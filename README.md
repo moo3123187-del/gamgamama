@@ -1,11 +1,11 @@
 # Unblocked Arcade
 
-A static site with a games hub and **245 browser games**. No framework, no build step,
+A static site with a games hub and **247 browser games**. No framework, no build step,
 no ads, no trackers, no accounts.
 
 243 of the games are imported from ten MIT-licensed collections and are credited in
-[`CREDITS.md`](CREDITS.md). The other two, Pizza Papa and Sundae Station, were written for this site
-and use no third-party code or art.
+[`CREDITS.md`](CREDITS.md). The other four — Pizza Papa, Sundae Station, Poly Circuit and Canyon Flip — were written
+for this site and use no third-party code or art.
 
 ## Layout
 
@@ -68,7 +68,7 @@ or `npx serve .`
 ```bash
 git init -b main
 git add .
-git commit -m "Unblocked Arcade: hub + 245 games"
+git commit -m "Unblocked Arcade: hub + 247 games"
 git remote add origin https://github.com/<your-user>/<your-repo>.git
 git push -u origin main
 ```

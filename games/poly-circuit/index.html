@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Poly Circuit</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;background:#070a12;color:#eef2ff;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  #wrap{position:relative;width:100%;max-width:1180px;aspect-ratio:16/10;margin:auto;background:#0b1020;border-radius:16px;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+  canvas#c{width:100%;height:100%;display:block;touch-action:none}
+  .hud{position:absolute;top:14px;left:14px;right:14px;display:flex;gap:8px;justify-content:space-between;pointer-events:none;opacity:0;transition:opacity .3s}
+  .hud.on{opacity:1}
+  .pill{background:rgba(9,13,24,.68);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:7px 13px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;backdrop-filter:blur(8px);letter-spacing:.02em}
+  .pill span{display:block;color:#8e9ab8;font-weight:600;font-size:9px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:2px}
+  .pill.speed b{font-size:20px}
+  .hud .row{display:flex;gap:8px}
+  #mm{position:absolute;right:14px;bottom:14px;width:150px;height:110px;border-radius:12px;background:rgba(9,13,24,.55);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s}
+  #mm.on{opacity:1}
+  .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(120% 100% at 50% 0%,rgba(30,41,80,.86),rgba(5,8,16,.95));backdrop-filter:blur(6px);text-align:center;z-index:4}
+  .ov.hide{display:none}
+  .panel{max-width:660px;width:100%}
+  .kicker{color:#7dd3fc;font-size:11px;letter-spacing:.28em;text-transform:uppercase;font-weight:700;margin-bottom:8px}
+  h1{font-size:40px;line-height:1;letter-spacing:-.02em;font-weight:800;background:linear-gradient(100deg,#fff,#b9d4ff 60%,#8b9dff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  h1 em{font-style:normal;background:linear-gradient(100deg,#22d3ee,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:#a9b6d4;font-size:14px;margin:10px 0 18px}
+  .tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .tcard{background:linear-gradient(170deg,rgba(255,255,255,.08),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px 10px;cursor:pointer;text-align:left;color:#eef2ff;transition:transform .15s,border-color .15s,background .15s;position:relative;overflow:hidden}
+  .tcard:hover{transform:translateY(-2px);border-color:rgba(125,211,252,.55)}
+  .tcard.sel{border-color:#22d3ee;background:linear-gradient(170deg,rgba(34,211,238,.2),rgba(167,139,250,.08))}
+  .tcard .nm{font-weight:700;font-size:14px;letter-spacing:.01em}
+  .tcard .meta{color:#93a2c1;font-size:11px;margin-top:5px;line-height:1.4}
+  .tcard .medal{position:absolute;top:9px;right:9px;font-size:13px}
+  .tcard .bar{height:3px;border-radius:3px;margin-bottom:9px;background:linear-gradient(90deg,#22d3ee,#a78bfa)}
+  .tcard[data-t=1] .bar{background:linear-gradient(90deg,#fb923c,#f43f5e)}
+  .tcard[data-t=2] .bar{background:linear-gradient(90deg,#34d399,#38bdf8)}
+  .btn{display:inline-flex;align-items:center;gap:9px;padding:13px 26px;border-radius:12px;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:#04121f;background:linear-gradient(100deg,#22d3ee,#a78bfa);box-shadow:0 10px 30px rgba(34,211,238,.25)}
+  .btn:hover{filter:brightness(1.08)}
+  .btn.ghost{background:transparent;color:#cfe0ff;border:1px solid rgba(255,255,255,.2);box-shadow:none}
+  .keys{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;color:#93a2c1;font-size:12px;margin-top:16px}
+  .keys kbd{display:inline-block;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:#e6eeff;font:inherit;font-size:11px;margin-right:3px}
+  .count{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 10px 40px rgba(34,211,238,.55);pointer-events:none;z-index:3;opacity:0}
+  .count.show{animation:pop .9s ease-out}
+  @keyframes pop{0%{opacity:0;transform:scale(1.5)}22%{opacity:1;transform:scale(1)}86%{opacity:1;transform:scale(1)}100%{opacity:.15;transform:scale(.94)}}
+  .toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:3;pointer-events:none;font-weight:800;font-size:20px;letter-spacing:.08em;text-transform:uppercase;color:#7dd3fc;text-shadow:0 4px 20px rgba(0,0,0,.8);opacity:0;transition:opacity .25s}
+  .toast.on{opacity:1}
+  .res{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0;text-align:left}
+  .res div{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px 12px}
+  .res span{display:block;color:#8e9ab8;font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px}
+  .res b{font-size:19px;font-variant-numeric:tabular-nums}
+  .medalbig{font-size:44px;margin-bottom:2px}
+  .mute{position:absolute;left:14px;bottom:14px;width:40px;height:40px;border-radius:11px;background:rgba(9,13,24,.7);border:1px solid rgba(255,255,255,.14);color:#cfe0ff;font-size:16px;cursor:pointer;z-index:5;backdrop-filter:blur(6px)}
+  .touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;padding:14px;z-index:3;pointer-events:none}
+  .touch .side{display:flex;gap:10px}
+  .touch button{pointer-events:auto;width:74px;height:66px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(12,20,38,.6);color:#fff;font-size:24px;backdrop-filter:blur(6px)}
+  .touch button.gas{background:rgba(34,211,238,.25);border-color:rgba(34,211,238,.5)}
+  .hintbar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#8e9ab8;font-size:11px;letter-spacing:.06em;opacity:0;transition:opacity .4s;pointer-events:none}
+  .hintbar.on{opacity:1}
+  @media(pointer:coarse){.touch{display:flex}#mm{width:110px;height:80px;bottom:96px}.hintbar{display:none}}
+  @media(max-width:680px){
+    #wrap{position:fixed;inset:0;max-width:none;width:100%;height:100%;aspect-ratio:auto;border-radius:0}
+    h1{font-size:30px}.tracks{grid-template-columns:1fr;gap:8px}.sub{font-size:13px;margin:8px 0 14px}.res{grid-template-columns:1fr 1fr}
+    .ov{align-items:flex-start;overflow-y:auto;padding:16px 14px 26px}
+    .tcard{padding:10px 12px}.keys{gap:10px;font-size:11px;margin-top:12px}
+    .count{font-size:86px}
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="hud" id="hud">
+    <div class="row">
+      <div class="pill"><span>Lap</span><b id="lap">1/3</b></div>
+      <div class="pill"><span>Time</span><b id="time">0:00.0</b></div>
+    </div>
+    <div class="row">
+      <div class="pill"><span>Best lap</span><b id="best">--</b></div>
+      <div class="pill speed"><span>km/h</span><b id="spd">0</b></div>
+    </div>
+  </div>
+  <canvas id="mm" width="300" height="220"></canvas>
+  <div class="toast" id="toast"></div>
+  <div class="count" id="count"></div>
+  <div class="hintbar" id="hintbar">Arrows / WASD to drive &middot; Space to drift &middot; R to restart</div>
+  <button class="mute" id="mute" aria-label="Sound on or off">♪</button>
+  <div class="touch">
+    <div class="side"><button id="tl">&#9664;</button><button id="tr">&#9654;</button></div>
+    <div class="side"><button id="tb">DRIFT</button><button class="gas" id="tg">GAS</button></div>
+  </div>
+
+  <div class="ov" id="menu">
+    <div class="panel">
+      <div class="kicker">Low-poly time trial</div>
+      <h1>Poly <em>Circuit</em></h1>
+      <p class="sub">Pick a track and race 3 laps. Chain the corners, use the drift, beat your best time.</p>
+      <div class="tracks" id="tracks"></div>
+      <button class="btn" id="startBtn">Start race ▶</button>
+      <div class="keys">
+        <div><kbd>↑</kbd><kbd>W</kbd> accelerate</div>
+        <div><kbd>←</kbd><kbd>→</kbd> steer</div>
+        <div><kbd>Space</kbd> drift</div>
+        <div><kbd>R</kbd> restart lap</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ov hide" id="result">
+    <div class="panel">
+      <div class="medalbig" id="medalBig">🥉</div>
+      <div class="kicker" id="resKicker">Race finished</div>
+      <h1 id="resTitle">Nice driving</h1>
+      <div class="res">
+        <div><span>Race time</span><b id="resTime">0:00.0</b></div>
+        <div><span>Best lap</span><b id="resLap">0:00.0</b></div>
+        <div><span>Top speed</span><b id="resTop">0</b></div>
+        <div><span>Track record</span><b id="resRecord">--</b></div>
+      </div>
+      <button class="btn" id="againBtn">Race again</button>
+      <button class="btn ghost" id="menuBtn" style="margin-left:8px">Change track</button>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

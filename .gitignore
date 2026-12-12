@@ -1,0 +1,6 @@
+node_modules/
+tools/game-check.json
+tools/smoke-results.json
+tools/smoke-*.json
+tools/shots/
+tools/*.png

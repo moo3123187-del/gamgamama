@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Canyon Flip</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;background:#0b0710;color:#fff2e2;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  #wrap{position:relative;width:100%;max-width:1100px;aspect-ratio:16/9;margin:auto;border-radius:16px;overflow:hidden;background:#1a1024;box-shadow:0 30px 90px rgba(0,0,0,.65)}
+  canvas#c{width:100%;height:100%;display:block;touch-action:none}
+  .hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;opacity:0;transition:opacity .3s}
+  .hud.on{opacity:1}
+  .pill{background:rgba(20,10,24,.6);border:1px solid rgba(255,214,170,.22);border-radius:12px;padding:7px 13px;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;backdrop-filter:blur(8px)}
+  .pill span{display:block;color:#e0a97c;font-size:9px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;margin-bottom:1px}
+  .fuel{width:120px;height:8px;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:5px;border:1px solid rgba(255,255,255,.15)}
+  .fuel i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#fbbf24,#f97316);transition:width .2s}
+  .combo{position:absolute;left:50%;top:20%;transform:translateX(-50%);font-weight:900;font-size:26px;letter-spacing:.04em;color:#ffd166;text-shadow:0 6px 24px rgba(0,0,0,.7);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;text-align:center}
+  .combo.on{opacity:1;transform:translateX(-50%) translateY(-6px)}
+  .ov{position:absolute;inset:0;display:grid;place-items:center;padding:22px;text-align:center;background:radial-gradient(120% 100% at 50% 10%,rgba(60,22,60,.85),rgba(8,5,14,.94));backdrop-filter:blur(5px);z-index:4}
+  .ov.hide{display:none}
+  .kicker{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#ffb066;font-weight:800;margin-bottom:8px}
+  h1{font-size:44px;line-height:1;font-weight:900;letter-spacing:-.02em;background:linear-gradient(100deg,#ffe6b0,#ff8f5a 55%,#ff4d6d);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:#e4b9a2;font-size:14px;margin:12px 0 20px;max-width:430px;line-height:1.5}
+  .btn{display:inline-flex;gap:8px;align-items:center;padding:13px 26px;border-radius:12px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:15px;color:#2b0d00;background:linear-gradient(100deg,#ffd166,#ff8f5a);box-shadow:0 12px 30px rgba(255,120,60,.3)}
+  .btn:hover{filter:brightness(1.07)}
+  .btn.ghost{background:transparent;color:#ffd9c4;border:1px solid rgba(255,200,160,.3);box-shadow:none}
+  .keys{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;color:#c79b8a;font-size:12px;margin-top:18px}
+  kbd{display:inline-block;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:inherit;font-size:11px;color:#ffe9d8;margin-right:3px}
+  .res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0;text-align:left}
+  .res div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 12px}
+  .res span{display:block;color:#c79b8a;font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px}
+  .res b{font-size:19px;font-variant-numeric:tabular-nums}
+  .touch{position:absolute;bottom:0;left:0;right:0;display:none;justify-content:space-between;padding:14px;z-index:3;pointer-events:none}
+  .touch .g{display:flex;gap:10px}
+  .touch button{pointer-events:auto;width:76px;height:70px;border-radius:16px;border:1px solid rgba(255,214,170,.3);background:rgba(40,18,32,.6);color:#fff;font-size:22px;backdrop-filter:blur(6px)}
+  @media(pointer:coarse){.touch{display:flex}}
+  @media(max-width:640px){
+    #wrap{position:fixed;inset:0;max-width:none;width:100%;height:100%;aspect-ratio:auto;border-radius:0}
+    .ov{align-items:flex-start;overflow-y:auto;padding:18px 14px 26px}
+    h1{font-size:32px}.res{grid-template-columns:1fr 1fr}.sub{font-size:13px;margin:8px 0 16px}
+  }
+  .mute{position:absolute;left:12px;bottom:12px;width:40px;height:40px;border-radius:11px;background:rgba(20,10,24,.6);border:1px solid rgba(255,214,170,.25);color:#ffd9c4;font-size:16px;cursor:pointer;z-index:5}
+  @media(pointer:coarse){.mute{bottom:96px}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="hud" id="hud">
+    <div class="pill"><span>Distance</span><b id="dist">0 m</b></div>
+    <div class="pill"><span>Score</span><b id="score">0</b><div class="fuel"><i id="fuelBar"></i></div></div>
+    <div class="pill"><span>Best</span><b id="best">0 m</b></div>
+  </div>
+  <div class="combo" id="combo"></div>
+  <button class="mute" id="mute" aria-label="Sound on or off">♪</button>
+  <div class="touch">
+    <div class="g"><button id="bl">◀</button><button id="br">▶</button></div>
+    <div class="g"><button id="bg">GAS</button></div>
+  </div>
+
+  <div class="ov" id="menu">
+    <div>
+      <div class="kicker">Stunt driving</div>
+      <h1>Canyon Flip</h1>
+      <p class="sub">Race the dunes, launch off the crests and spin in the air. Land on your wheels, grab fuel and go as far as you can.</p>
+      <button class="btn" id="startBtn">Start driving ▶</button>
+      <div class="keys">
+        <div><kbd>→</kbd><kbd>D</kbd> gas</div>
+        <div><kbd>←</kbd><kbd>A</kbd> brake / reverse</div>
+        <div>in the air: <kbd>←</kbd><kbd>→</kbd> spin</div>
+        <div><kbd>R</kbd> restart</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ov hide" id="over">
+    <div>
+      <div class="kicker" id="ovKicker">Run over</div>
+      <h1 id="ovTitle">Nice ride</h1>
+      <div class="res">
+        <div><span>Distance</span><b id="rDist">0 m</b></div>
+        <div><span>Score</span><b id="rScore">0</b></div>
+        <div><span>Best</span><b id="rBest">0 m</b></div>
+      </div>
+      <button class="btn" id="againBtn">Drive again</button>
+      <button class="btn ghost" id="menuBtn" style="margin-left:8px">Menu</button>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

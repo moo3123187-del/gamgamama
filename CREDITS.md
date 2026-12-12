@@ -25,6 +25,11 @@ games written for this arcade. They share the engine in `games/lib/papa-kitchen.
 in `games/lib/papa-kitchen.css`. They use no third-party code or art and are not copies of any
 commercial game.
 
+**Poly Circuit** (`games/poly-circuit/`) and **Canyon Flip** (`games/canyon-flip/`) are original
+driving games written for this arcade. Poly Circuit uses a small software 3D renderer in
+`games/poly-circuit/game.js`. Both use no third-party code or art and are not copies of any
+commercial game.
+
 ## Which folder each game came from
 
 - **free-html5-games** and **web-games**: the folder name is in the source repo's `games/` folder or
