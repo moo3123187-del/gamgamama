@@ -1,0 +1,82 @@
+# Credits and licences
+
+243 of the 245 games in this arcade were not written for this site. They are imported, mostly
+unchanged, from ten open-source collections. All of them use the MIT licence, which allows copying,
+changing and re-publishing as long as the copyright notice is kept. Full licence texts are in
+[`licenses/`](licenses).
+
+| Source | Copyright | Games here | Licence file |
+|---|---|---|---|
+| [bytenimble/free-html5-games](https://github.com/bytenimble/free-html5-games) | HTML5 Games Studio | 25 | `licenses/free-html5-games-LICENSE.txt` |
+| [mashukui/web-games](https://github.com/mashukui/web-games) | mashukui (马哥python说) | 39 | `licenses/web-games-LICENSE.txt` |
+| [triptych/web-games-andrew](https://github.com/triptych/web-games-andrew) | Andrew Wooldridge | 132 | `licenses/web-games-andrew-LICENSE.txt` |
+| [wavde/games](https://github.com/wavde/games) | Tejas Wavde | 29 | `licenses/browser-games-wavde-LICENSE.txt` |
+| [chirag127/games](https://github.com/chirag127/games) | Chirag Singhal | 3 | `licenses/oriz-games-chirag-LICENSE.txt` |
+| [ritaban06/mini-js-games-hub](https://github.com/ritaban06/mini-js-games-hub) | Ritaban Ghosh | 7 | `licenses/mini-js-games-hub-MIT.txt` |
+| [JeffreyHamilton6399/arcadia](https://github.com/JeffreyHamilton6399/arcadia) | Jeffrey Hamilton | 5 | `licenses/arcadia-MIT.txt` |
+| [js13kGames/offline-pizza](https://github.com/js13kGames/offline-pizza) | Marc | 1 | `licenses/offline-pizza-MIT.txt` |
+| [teamcalendar/projectgitgrub](https://github.com/teamcalendar/projectgitgrub) | teamcalendar (Ryan Luras, Arthur Jen, Zachary Tahsuda, Mark Myers) | 1 | `licenses/projectgitgrub-MIT.md` |
+| [kwong09/sunny-side-cafe](https://github.com/kwong09/sunny-side-cafe) | kwong09 | 1 | `licenses/sunny-side-cafe-MIT.txt` |
+
+## Games made for this site
+
+**Pizza Papa** (`games/pizza-papa/`) and **Sundae Station** (`games/sundae-station/`) are original
+games written for this arcade. They share the engine in `games/lib/papa-kitchen.js` and the styling
+in `games/lib/papa-kitchen.css`. They use no third-party code or art and are not copies of any
+commercial game.
+
+## Which folder each game came from
+
+- **free-html5-games** and **web-games**: the folder name is in the source repo's `games/` folder or
+  root; the mapping for every game is in the table at the bottom of this file.
+- **triptych/web-games-andrew**: the source folder is `game-001` … `game-169`. The exact mapping is
+  in [`credits/triptych-map.csv`](credits/triptych-map.csv) (slug ↔ `game-XXX` ↔ title).
+  Only the 132 games under 6 MB were imported; the large 3D titles were left out to keep the site small.
+- **wavde/games** and **chirag127/games**: the folder or file name is the game title, lowercased with
+  dashes (`freecell`, `klondike`, `zip`, `hangman`, `trivia`, `wordle`).
+- **mini-js-games-hub**: `cooking-challenge`, `burger-builder`, `8-ball-pool` (here `eight-ball-pool`),
+  `blackjack`, `pinball-wizard`, `asteroids` and `city-builder` keep their folder names.
+- **arcadia**: `slope` is here as `neon-slope`, `polytrack` as `polydrift`, `geometrydash` as
+  `rhythm-dash`, `run3` as `tunnel-run` and `doodlejump` as `doodle-hop`.
+- **offline-pizza**, **projectgitgrub** (here `gitgrub`) and **sunny-side-cafe** are single games.
+  Their licence and README files are not copied into the game folders; the licence text is in
+  `licenses/`.
+
+Shared files that came with the games:
+
+- `games/i18n.js`, `games/analytics.js`-free language layer — from **mashukui/web-games**
+- `games/lib/` (a11y, audio, PWA helpers and fonts) — from **triptych/web-games-andrew**
+- `games/gamekit.js`, `games/net.js`, `games/manpage.js`, `games/shared.css`, `games/soft.css`,
+  `games/manpage.css`, `games/manifest.json`, `games/fonts/`, `games/icons/`, `games/favicon.svg` —
+  from **wavde/games**
+
+## Changes made to the imported files
+
+1. `games/i18n.js`: the line that loads the author's GoatCounter analytics script is set to an empty
+   string, which the file's own comment describes as "nothing is loaded and no request is made".
+   This site therefore sends no analytics anywhere.
+2. Page titles of the games that still named their source hub were changed to the game name.
+   The "← Back" link to the source hub was removed from the 8-Ball Pool page, and the renamed
+   arcadia games (see above) had their on-page title changed to the new name. Gameplay code was not
+   touched.
+3. `games/sunny-side-cafe/`: the CSS and JS used absolute `https://kwong09.github.io/...` asset
+   URLs; these now point to the local `assets/` folder, so the game works offline and does not
+   depend on the author's site. The PNG images were resized to at most 900 px and re-compressed
+   (30.7 MB → 11.4 MB). `blankImage.PNG` was renamed to `blankImage.png` to match its link, and
+   `emptyImage.png` (linked by the script but missing from the source repo) was added as a copy of
+   the blank image.
+4. `games/doodle-hop/index.html`: the source started its animation loop before the first world was
+   made, so the loop stopped with an error and the canvas stayed blank. One line now makes the first
+   world at load time. Gameplay code is unchanged.
+5. `games/gitgrub/aboutus.html`: a `<script>` tag pointed at `js/app.js`, which does not exist in the
+   source repo, so it was removed. `LICENSE.md` was kept inside the folder because the game's own
+   credits link to it.
+6. Everything else in the game files is unchanged. Broken or third-party links inside a game page
+   stay as their author wrote them.
+
+## The hub
+
+`index.html`, `css/style.css`, `js/app.js` (the page and its logic) and `js/games-data.js` (the game
+list: titles, categories, one-line descriptions) are original code written for this project.
+
+If you re-publish this site, keep `CREDITS.md`, `credits/` and `licenses/` in it.

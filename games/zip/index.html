@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-perf.js"></script>
+<title>zip · games</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="description" content="Zip: draw one path visiting numbered waypoints in order, covering every cell.">
+<link rel="canonical" href="https://wavde.github.io/games/zip/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wavde.github.io/games/zip/">
+<meta property="og:title" content="zip · games">
+<meta property="og:description" content="Zip: draw one path visiting numbered waypoints in order, covering every cell.">
+<meta property="og:image" content="https://wavde.github.io/games/icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="manifest" href="../manifest.json">
+<link rel="preload" href="../fonts/fira-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="../manpage.css">
+<link rel="stylesheet" href="../soft.css">
+<style>
+  .zp-grid {
+    position: relative;
+    display: grid;
+    gap: 0;
+    width: min(480px, 92vw);
+    aspect-ratio: 1;
+    margin: 8px auto;
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+    background: var(--paper);
+    touch-action: none;
+    user-select: none;
+  }
+  .zp-cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--rule);
+    background: transparent;
+    color: var(--ink);
+    font-weight: 700;
+    font-size: clamp(0.9rem, 4.2vw, 1.3rem);
+  }
+  .zp-cell.on { background: #f6e3a1; }
+  .zp-cell .wp {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    z-index: 1;
+    width: 2em;
+    height: 2em;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--paper-light);
+    font-size: 0.9em;
+    font-weight: 700;
+  }
+  .zp-cell.start .wp { background: #2f6b2a; }
+  .zp-cell.end .wp { background: var(--ink-error); }
+  .zp-svg { position: absolute; inset: 0; pointer-events: none; }
+  .zp-svg polyline { stroke: #d48a00; }
+  .zp-wall-h, .zp-wall-v { position: absolute; z-index: 2; background: var(--ink); pointer-events: none; }
+  @keyframes zp-shake {
+    0%,100% { transform: translateX(0); }
+    20%,60% { transform: translateX(-3px); }
+    40%,80% { transform: translateX(3px); }
+  }
+  .zp-cell.invalid { animation: zp-shake 0.3s ease; background: #f4d3cf; }
+  @media (prefers-reduced-motion: reduce) { .zp-cell.invalid { animation: none; } }
+</style>
+</head>
+<body class="g-zip">
+<main class="wrap">
+  <div class="topbar">
+    <h1>zip</h1>
+    <a class="back" href="../">← all games</a>
+  </div>
+  <div class="panel">
+    <div class="row">
+      <p class="status" id="status">Connect 1 → 2 → 3 → … filling every cell.</p>
+      <p class="status">Time: <span id="time">0:00</span> · Best: <span id="best">-</span></p>
+      <button class="btn ghost tool-btn man-trigger" data-man="zip" data-man-title="ZIP(1)" type="button">
+        <span class="q">?</span> man
+      </button>
+    </div>
+    <div class="game-controls">
+      <div class="chips" id="chips" role="group" aria-label="Difficulty">
+        <button class="chip" data-diff="easy" type="button">Easy</button>
+        <button class="chip" data-diff="medium" type="button">Medium</button>
+        <button class="chip" data-diff="hard" type="button">Hard</button>
+      </div>
+      <button class="btn ghost tool-btn" id="new-btn" type="button"><span class="glyph">↻</span> new</button>
+    </div>
+    <div class="zp-grid" id="board">
+      <svg class="zp-svg" id="svg" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="toolbar">
+      <button class="btn ghost tool-btn" id="undo-btn" type="button"><span class="glyph">↶</span> undo</button>
+      <button class="btn ghost tool-btn" id="reset-btn" type="button"><span class="glyph">↻</span> reset</button>
+    </div>
+  </div>
+</main>
+
+<template id="man-zip">
+  <h2>Name</h2>
+  <p>zip: draw one continuous path through every cell, hitting the numbered waypoints in order.</p>
+
+  <h2>Rules</h2>
+  <ul>
+    <li>Start on cell <strong>1</strong>. End on the highest number.</li>
+    <li>Visit waypoints in ascending order: 1 → 2 → 3 → ….</li>
+    <li>Move only between orthogonally-adjacent cells.</li>
+    <li>Every cell must be visited <strong>exactly once</strong>.</li>
+    <li>Red lines mark walls. You cannot cross them.</li>
+  </ul>
+
+  <h2>Controls</h2>
+  <ul>
+    <li>Touch / click-and-drag from cell 1 to paint the path.</li>
+    <li>Or tap cells one by one. Each tap extends from the current end, or truncates back if you tap a cell already on the path.</li>
+    <li><code>↶ undo</code> removes the last cell. <code>↻ reset</code> clears the path.</li>
+    <li><strong>Keyboard</strong>: Tab to the board, arrow keys move, Enter or Space extends the path to that cell.</li>
+  </ul>
+
+  <h2>Difficulty</h2>
+  <ul>
+    <li><strong>Easy</strong>: 5×5. <strong>Medium</strong>: 6×6. <strong>Hard</strong>: 7×7.</li>
+    <li>Every puzzle has exactly one solution; the numbers and walls are chosen to rule out every other path.</li>
+  </ul>
+</template>
+
+<script defer src="../manpage.js"></script>
+<script defer src="../gamekit.js"></script>
+<script defer src="game.js"></script>
+</body>
+</html>

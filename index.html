@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080b13">
+<meta name="color-scheme" content="dark">
+<title>Unblocked Arcade — 245 free browser games</title>
+<meta name="description" content="245 browser games in one place. No install, no login, no ads. Arcade, puzzle, cooking, strategy, sports, cards and more.">
+<link rel="preload" href="js/games-data.js" as="script">
+<link rel="stylesheet" href="css/style.css">
+<style>html{background:#080b13}</style>
+<script src="js/games-data.js" defer></script>
+<script src="js/app.js" defer></script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <span class="brand-mark">🕹️</span>
+    <span class="brand-text">Unblocked<b>Arcade</b></span>
+  </a>
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input id="search" type="search" placeholder="Search games…" title="Press / to search" enterkeyhint="search" autocomplete="off" aria-label="Search games">
+    <button id="searchClear" class="search-clear hidden" type="button" aria-label="Clear search">✕</button>
+  </div>
+  <button id="randomBtn" class="btn ghost" type="button" title="Play a random game">🎲 Random</button>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Play now. <span class="grad">No install.</span></h1>
+    <p>245 browser games: 243 open-source picks from GitHub, plus two made here. Keyboard, mouse or touch. Nothing to install.</p>
+    <div class="hero-stats">
+      <div><b id="statGames">245</b><span>games</span></div>
+      <div><b>0</b><span>ads</span></div>
+      <div><b>0</b><span>installs</span></div>
+    </div>
+  </section>
+
+  <div class="filters">
+    <div id="chips" class="chips" role="tablist" aria-label="Categories"></div>
+    <div class="filters-right">
+      <span id="resultCount" class="result-count" aria-live="polite"></span>
+      <button id="favFilter" class="btn ghost small" type="button" aria-pressed="false">★ Favourites</button>
+    </div>
+  </div>
+
+  <div id="empty" class="empty hidden">
+    <p>No game matches that search.</p>
+    <button class="btn" type="button" onclick="var s=document.getElementById('search');s.value='';s.dispatchEvent(new Event('input'))">Clear search</button>
+  </div>
+
+  <noscript>
+    <div class="empty">
+      <p>This page needs JavaScript to show the game grid.</p>
+      <p><a class="btn" href="games/index.html">Open the plain list of all 245 games</a></p>
+    </div>
+  </noscript>
+
+  <div id="boot" class="empty">
+    <p>Loading games… If nothing appears, <a href="games/index.html">open the plain list of all 245 games</a>.</p>
+  </div>
+
+  <section id="grid" class="grid" aria-live="polite"></section>
+
+  <div id="moreWrap" class="more-wrap">
+    <button id="moreBtn" class="btn ghost" type="button">Show more games</button>
+  </div>
+
+  <section id="recentSection" class="hidden">
+    <h2 class="section-title">Recently played</h2>
+    <div id="recent" class="grid small-grid"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>All games are free to play. 243 are open source, made by other developers. Pizza Papa and Sundae Station are made here. <a href="CREDITS.md">Credits and licences</a>.</p>
+  <p class="muted">No trackers, no accounts, no ads. Deploy: push this folder to a GitHub repo, then turn on Pages in Settings → Pages.</p>
+</footer>
+
+<!-- Player -->
+<div id="player" class="player hidden" aria-hidden="true">
+  <div class="player-top">
+    <button id="closePlayer" class="btn ghost small" type="button" title="Close (Esc)">✕ Close</button>
+    <span id="playerTitle" class="player-title"></span>
+    <span id="playerFps" class="player-fps" title="Frames per second"></span>
+    <div class="player-actions">
+      <button id="boostBtn" class="btn ghost small" type="button" title="Boost speed: draw the game at lower resolution" aria-pressed="false">⚡</button>
+      <button id="reloadBtn" class="btn ghost small" type="button" title="Restart">↻</button>
+      <button id="fsBtn" class="btn ghost small" type="button" title="Fullscreen">⛶</button>
+      <a id="openTab" class="btn ghost small" href="#" target="_blank" rel="noopener" title="Open in new tab">↗</a>
+    </div>
+  </div>
+  <div class="player-body">
+    <iframe id="frame" title="Game" loading="lazy" allow="fullscreen; autoplay; gamepad" allowfullscreen></iframe>
+  </div>
+</div>
+
+
+</body>
+</html>

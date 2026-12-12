@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Papa's Pizzeria 🍕</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #140f0c; }
+  body { display: grid; place-items: center; padding: 10px; box-sizing: border-box; }
+  #stage { position: relative; width: 100%; max-width: 900px; aspect-ratio: 4 / 3; }
+  #stage ruffle-player { display: block; width: 100%; height: 100%; }
+  #loading {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font: 600 15px system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #f6e7d2; letter-spacing: .02em;
+  }
+  #loading.hide { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="loading">Loading Papa's Pizzeria…</div>
+</div>
+<script>
+  window.RufflePlayer = window.RufflePlayer || {};
+  window.RufflePlayer.config = {
+    publicPath: "../lib/ruffle/",
+    autoplay: "on",
+    unmuteOverlay: "hidden",
+    splashScreen: false,
+    letterbox: "on",
+    scale: "showAll",
+    quality: "low",
+    warnOnUnsupportedContent: false,
+    logLevel: "error"
+  };
+</script>
+<script src="../lib/ruffle/ruffle.js"></script>
+<script>
+  window.addEventListener("load", function () {
+    var loading = document.getElementById("loading");
+    try {
+      var player = window.RufflePlayer.newest().createPlayer();
+      player.style.width = "100%";
+      player.style.height = "100%";
+      player.style.display = "block";
+      document.getElementById("stage").appendChild(player);
+      player.load({ url: "papaspizzeria_v2.swf", autoplay: true });
+      player.addEventListener("loadedmetadata", function () { loading.classList.add("hide"); });
+      setTimeout(function () { loading.classList.add("hide"); }, 8000);
+    } catch (e) {
+      loading.textContent = "The player could not start.";
+    }
+  });
+</script>
+</body>
+</html>

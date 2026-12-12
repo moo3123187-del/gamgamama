@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-perf.js"></script>
+<title>hashi · games</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="description" content="Hashi (Bridges): connect numbered islands with bridges so every island has its count and all are linked.">
+<link rel="canonical" href="https://wavde.github.io/games/hashi/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wavde.github.io/games/hashi/">
+<meta property="og:title" content="hashi · games">
+<meta property="og:description" content="Hashi (Bridges): connect numbered islands with bridges so every island has its count and all are linked.">
+<meta property="og:image" content="https://wavde.github.io/games/icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="manifest" href="../manifest.json">
+<link rel="preload" href="../fonts/fira-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="../manpage.css">
+<link rel="stylesheet" href="../soft.css">
+<style>
+  .hs-wrap {
+    width: min(440px, 100%);
+    aspect-ratio: 1;
+    margin: 8px auto;
+    padding: 6px;
+    box-sizing: border-box;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+  }
+  .hs-board {
+    --n: 7;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(var(--n), 1fr);
+    grid-template-rows: repeat(var(--n), 1fr);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .hs-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .hs-dot { fill: var(--rule); }
+  .hs-bridge { stroke: var(--ink); stroke-width: 0.075; stroke-linecap: round; }
+  .hs-board.solved .hs-bridge { stroke: #2f6b2a; }
+  body.g-hashi .panel .hs-island {
+    position: relative;
+    z-index: 1;
+    place-self: center;
+    width: 92%;
+    height: 92%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid var(--ink);
+    background: var(--paper-light);
+    color: var(--ink);
+    font: 700 clamp(11px, calc(min(440px, 92vw) / var(--n) * 0.42), 20px) var(--font-mono);
+    line-height: 1;
+    cursor: pointer;
+  }
+  body.g-hashi .panel .hs-island:hover { background: var(--paper-light); border-color: var(--ink-soft); }
+  body.g-hashi .panel .hs-island.target { border-color: #9a6a00; border-style: dashed; }
+  body.g-hashi .panel .hs-island.sel { background: var(--select); border-color: var(--ink); box-shadow: 0 0 0 3px var(--select-ring); }
+  body.g-hashi .panel .hs-island.done { background: var(--solved); border-color: #2f6b2a; color: #1f4d1c; }
+  body.g-hashi .panel .hs-island.over { border-color: var(--ink-error); color: var(--ink-error); }
+  body.g-hashi .panel .hs-board.solved .hs-island { cursor: default; }
+</style>
+</head>
+<body class="g-hashi">
+<main class="wrap">
+  <div class="topbar">
+    <h1>hashi</h1>
+    <a class="back" href="../">← all games</a>
+  </div>
+  <div class="panel">
+    <div class="row">
+      <p class="status" id="status" aria-live="polite">Connect every island.</p>
+      <p class="status">Time: <span id="time">0:00</span> · Best: <span id="best">-</span></p>
+      <button class="btn ghost tool-btn man-trigger" data-man="hashi" data-man-title="HASHI(1)" type="button">
+        <span class="q">?</span> man
+      </button>
+    </div>
+    <div class="game-controls">
+      <div class="chips" id="chips" role="group" aria-label="Difficulty">
+        <button class="chip" data-diff="easy" type="button">Easy</button>
+        <button class="chip" data-diff="medium" type="button">Medium</button>
+        <button class="chip" data-diff="hard" type="button">Hard</button>
+      </div>
+      <button id="new-btn" class="btn ghost tool-btn" type="button"><span class="glyph">↻</span> new</button>
+    </div>
+    <div class="hs-wrap"><div class="hs-board" id="board" role="group" aria-label="Hashi board"></div></div>
+    <div class="toolbar">
+      <button class="btn ghost tool-btn" id="undo-btn" type="button"><span class="glyph">↶</span> undo</button>
+      <button class="btn ghost tool-btn" id="reset-btn" type="button"><span class="glyph">↻</span> reset</button>
+    </div>
+  </div>
+</main>
+
+<template id="man-hashi">
+  <h2>Name</h2>
+  <p>hashi: build bridges between numbered islands (also called <em>Bridges</em>).</p>
+
+  <h2>Rules</h2>
+  <ul>
+    <li>Each island's number is how many bridges must touch it.</li>
+    <li>Bridges run straight across or down between two islands, with nothing in between.</li>
+    <li>At most <strong>two</strong> bridges join any pair of islands, and bridges <strong>never cross</strong>.</li>
+    <li>When you're done, every island must be linked into <strong>one connected network</strong>.</li>
+  </ul>
+
+  <h2>Controls</h2>
+  <ul>
+    <li><strong>Tap</strong> an island, then tap a neighbor (dashed outline) to add a bridge. Or <strong>drag</strong> from one island to another.</li>
+    <li>Tapping the water between two islands works too.</li>
+    <li>Each tap cycles 0 → 1 → 2 → 0 bridges. Finished islands turn green; overfull ones turn red.</li>
+    <li><code>↶ undo</code> takes back one change; <code>↻ reset</code> clears the board. <code>↻ new</code> rolls a fresh puzzle; the daily puzzle loads by default.</li>
+    <li><strong>Keyboard</strong>: Tab to the board, arrow keys move, Enter or Space selects an island, then Enter on a neighbor adds a bridge.</li>
+  </ul>
+
+  <h2>Difficulty</h2>
+  <ul>
+    <li><strong>Easy</strong>: 7×7, solvable with counting rules alone. <strong>Medium</strong>: 9×9, needs some look-ahead ("if this were a double bridge…"). <strong>Hard</strong>: 11×11, more islands and loops, never solvable with counting alone.</li>
+    <li>Every puzzle has exactly one solution.</li>
+  </ul>
+
+  <h2>Strategy</h2>
+  <p class="muted">Start with islands that leave no choice: a 4 with two neighbors needs double bridges to both; an 8 needs doubles everywhere. A 1 next to only a 1 can't connect to it (they'd be cut off). Count each island's remaining capacity as you go.</p>
+</template>
+
+<script defer src="../manpage.js"></script>
+<script defer src="../gamekit.js"></script>
+<script defer src="game.js"></script>
+</body>
+</html>

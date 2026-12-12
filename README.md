@@ -1,0 +1,87 @@
+# Unblocked Arcade
+
+A static site with a games hub and **245 browser games**. No framework, no build step,
+no ads, no trackers, no accounts.
+
+243 of the games are imported from ten MIT-licensed collections and are credited in
+[`CREDITS.md`](CREDITS.md). The other two, Pizza Papa and Sundae Station, were written for this site
+and use no third-party code or art.
+
+## Layout
+
+```
+index.html              hub: search, categories, favourites, recently played, player overlay
+css/style.css           hub styling
+js/games-data.js        the game list (slug, title, category, icon, colour, one-line description)
+js/app.js               hub logic (search, filter, favourites, recents, player)
+games/<slug>/           one game per folder, each with its own index.html
+games/lib/              shared helpers + fonts used by the triptych games
+games/i18n.js           shared language file used by the mashukui games
+games/gamekit.js etc.   shared files used by the wavde games
+licenses/               full MIT licence texts of all five source collections
+credits/                slug → source folder map for the triptych games
+CREDITS.md              which games come from which repo, and the changes made
+.github/workflows/pages.yml   GitHub Pages deploy
+```
+
+## Where the games come from
+
+| Source | Games | Licence |
+|---|---|---|
+| [bytenimble/free-html5-games](https://github.com/bytenimble/free-html5-games) | 25 | MIT |
+| [mashukui/web-games](https://github.com/mashukui/web-games) | 39 | MIT |
+| [triptych/web-games-andrew](https://github.com/triptych/web-games-andrew) | 132 | MIT |
+| [wavde/games](https://github.com/wavde/games) | 29 | MIT |
+| [chirag127/games](https://github.com/chirag127/games) | 3 | MIT |
+| [ritaban06/mini-js-games-hub](https://github.com/ritaban06/mini-js-games-hub) | 7 | MIT |
+| [JeffreyHamilton6399/arcadia](https://github.com/JeffreyHamilton6399/arcadia) | 5 | MIT |
+| [js13kGames/offline-pizza](https://github.com/js13kGames/offline-pizza) | 1 | MIT |
+| [teamcalendar/projectgitgrub](https://github.com/teamcalendar/projectgitgrub) | 1 | MIT |
+| [kwong09/sunny-side-cafe](https://github.com/kwong09/sunny-side-cafe) | 1 | MIT |
+
+The licences allow re-publishing, so long as the copyright notice stays. That is why `licenses/`,
+`credits/` and `CREDITS.md` must stay in the repo.
+
+## Add a game
+
+1. Copy the game's folder to `games/<slug>/` (it must contain `index.html`).
+2. Add the licence text to `licenses/` and a line to `CREDITS.md`.
+3. Add one entry to `js/games-data.js`:
+   `{ slug:"my-game", title:"My Game", cat:"Arcade", icon:"🕹️", tint:"#6ee7ff,#0e7490", desc:"One line about it.", controls:"Arrows" }`
+   `cat` must be one of: Arcade, Puzzle, Strategy, Sports, Cards, Word, Cooking, Casual.
+   Optional `tags` add extra search words, for example `tags:"papa, pizzeria, chef"`.
+
+## Run it locally
+
+```bash
+python3 -m http.server 3005
+# open http://localhost:3005
+```
+
+or `npx serve .`
+
+## Put it on GitHub
+
+1. Make a new public repository on GitHub, with no README.
+2. In this folder:
+
+```bash
+git init -b main
+git add .
+git commit -m "Unblocked Arcade: hub + 245 games"
+git remote add origin https://github.com/<your-user>/<your-repo>.git
+git push -u origin main
+```
+
+3. On GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+   The included workflow publishes the site on every push to `main`.
+   (Or choose "Deploy from a branch" → `main` / `/ (root)`.)
+4. Your site is at `https://<your-user>.github.io/<your-repo>/`.
+
+The site is about 250 MB, mostly game art and audio. GitHub Pages accepts it, but the first publish
+takes a few minutes.
+
+## Note
+
+The name is only the theme of the collection. Whether a school, office or network lets you open the
+site is outside the site's control. Play only where you have permission.

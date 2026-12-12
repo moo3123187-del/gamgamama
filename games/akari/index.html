@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-perf.js"></script>
+<title>akari · games</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="description" content="Akari (Light Up): place bulbs so every cell is lit, no bulb shines on another, and numbered walls get their count.">
+<link rel="canonical" href="https://wavde.github.io/games/akari/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wavde.github.io/games/akari/">
+<meta property="og:title" content="akari · games">
+<meta property="og:description" content="Akari (Light Up): place bulbs so every cell is lit, no bulb shines on another, and numbered walls get their count.">
+<meta property="og:image" content="https://wavde.github.io/games/icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="manifest" href="../manifest.json">
+<link rel="preload" href="../fonts/fira-mono-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../shared.css">
+<link rel="stylesheet" href="../manpage.css">
+<link rel="stylesheet" href="../soft.css">
+<style>
+  .ak-board {
+    --n: 7;
+    display: grid;
+    grid-template-columns: repeat(var(--n), 1fr);
+    grid-template-rows: repeat(var(--n), 1fr);
+    gap: 2px;
+    width: min(440px, 100%);
+    aspect-ratio: 1;
+    margin: 8px auto;
+    padding: 2px;
+    box-sizing: border-box;
+    background: var(--ink);
+    border-radius: 6px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body.g-akari .panel .ak-cell {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: var(--paper);
+    cursor: pointer;
+  }
+  body.g-akari .panel .ak-cell:hover { background: var(--paper-hover); }
+  body.g-akari .panel .ak-cell.lit { background: #f6e3a1; }
+  body.g-akari .panel .ak-cell.lit:hover { background: #f9ebb8; }
+  .ak-cell.bulb::after {
+    content: "";
+    position: absolute;
+    inset: 22%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe27a, #e09a00);
+    box-shadow: 0 0 0 1.5px var(--ink-soft), 0 0 10px rgba(224, 154, 0, 0.55);
+  }
+  .ak-cell.bulb.clash::after { background: var(--ink-error); box-shadow: 0 0 0 1.5px var(--ink), 0 0 10px rgba(179, 38, 30, 0.5); }
+  .ak-cell.mark::after {
+    content: "";
+    position: absolute;
+    inset: 43%;
+    border-radius: 50%;
+    background: var(--ink-faint);
+  }
+  .ak-wall {
+    display: grid;
+    place-items: center;
+    border-radius: 2px;
+    background: var(--ink);
+    color: var(--paper);
+    font: 700 clamp(11px, calc(min(440px, 92vw) / var(--n) * 0.45), 20px) var(--font-mono);
+  }
+  .ak-wall.ok { color: #8f887d; }
+  .ak-wall.over { color: #ff8f85; }
+  .ak-board.solved .ak-cell { cursor: default; }
+  .ak-board.solved .ak-cell.lit { background: var(--solved); }
+</style>
+</head>
+<body class="g-akari">
+<main class="wrap">
+  <div class="topbar">
+    <h1>akari</h1>
+    <a class="back" href="../">← all games</a>
+  </div>
+  <div class="panel">
+    <div class="row">
+      <p class="status" id="status" aria-live="polite">Light every white cell.</p>
+      <p class="status">Time: <span id="time">0:00</span> · Best: <span id="best">-</span></p>
+      <button class="btn ghost tool-btn man-trigger" data-man="akari" data-man-title="AKARI(1)" type="button">
+        <span class="q">?</span> man
+      </button>
+    </div>
+    <div class="game-controls">
+      <div class="chips" id="chips" role="group" aria-label="Difficulty">
+        <button class="chip" data-diff="easy" type="button">Easy</button>
+        <button class="chip" data-diff="medium" type="button">Medium</button>
+        <button class="chip" data-diff="hard" type="button">Hard</button>
+      </div>
+      <button id="new-btn" class="btn ghost tool-btn" type="button"><span class="glyph">↻</span> new</button>
+    </div>
+    <div class="ak-board" id="board" role="group" aria-label="Akari board"></div>
+    <div class="toolbar">
+      <button class="btn ghost tool-btn" id="undo-btn" type="button"><span class="glyph">↶</span> undo</button>
+      <button class="btn ghost tool-btn" id="reset-btn" type="button"><span class="glyph">↻</span> reset</button>
+    </div>
+  </div>
+</main>
+
+<template id="man-akari">
+  <h2>Name</h2>
+  <p>akari: light up the grid (also called <em>Light Up</em>).</p>
+
+  <h2>Rules</h2>
+  <ul>
+    <li>Place bulbs in white cells. A bulb lights its own cell and every cell in its row and column until a wall blocks it.</li>
+    <li>Every white cell must be lit.</li>
+    <li>No bulb may shine on another bulb.</li>
+    <li>A numbered wall must have exactly that many bulbs directly next to it (up, down, left, right). Unnumbered walls can have any.</li>
+  </ul>
+
+  <h2>Controls</h2>
+  <ul>
+    <li><strong>Tap</strong> a white cell to cycle: empty → bulb → dot (marked empty) → empty.</li>
+    <li><strong>Right-click</strong> toggles a dot directly.</li>
+    <li>Lit cells glow; bulbs that see each other turn red; a number dims once it has exactly its bulbs.</li>
+    <li><code>↶ undo</code> takes back one change; <code>↻ reset</code> clears the board. <code>↻ new</code> rolls a fresh puzzle; the daily puzzle loads by default.</li>
+    <li><strong>Keyboard</strong>: Tab to the board, arrow keys move, Enter or Space cycles bulb/dot, <span class="kbd">X</span> toggles a dot.</li>
+  </ul>
+
+  <h2>Difficulty</h2>
+  <ul>
+    <li><strong>Easy</strong>: 7×7, solvable with direct rules alone. <strong>Medium</strong>: 9×9, needs some look-ahead ("if a bulb went here…"). <strong>Hard</strong>: 11×11, never solvable with direct rules alone.</li>
+    <li>Every puzzle has exactly one solution.</li>
+  </ul>
+
+  <h2>Strategy</h2>
+  <p class="muted">Start with 4s and 0s: a 4 is surrounded by bulbs, a 0 by dots. A 3 against an edge or another wall is full too. Dot every cell next to a 0 or a satisfied number. A cell that only one empty cell can light forces a bulb there.</p>
+</template>
+
+<script defer src="../manpage.js"></script>
+<script defer src="../gamekit.js"></script>
+<script defer src="game.js"></script>
+</body>
+</html>
