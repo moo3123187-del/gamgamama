@@ -1,6 +1,6 @@
 # Credits and licences
 
-243 of the 245 games in this arcade were not written for this site. They are imported, mostly
+243 of the 261 games in this arcade were not written for this site. They are imported, mostly
 unchanged, from ten open-source collections. All of them use the MIT licence, which allows copying,
 changing and re-publishing as long as the copyright notice is kept. Full licence texts are in
 [`licenses/`](licenses).
@@ -20,10 +20,29 @@ changing and re-publishing as long as the copyright notice is kept. Full licence
 
 ## Games made for this site
 
-**Pizza Papa** (`games/pizza-papa/`) and **Sundae Station** (`games/sundae-station/`) are original
-games written for this arcade. They share the engine in `games/lib/papa-kitchen.js` and the styling
-in `games/lib/papa-kitchen.css`. They use no third-party code or art and are not copies of any
-commercial game.
+**Pizza Papa** (`games/pizza-papa/`), **Sundae Station** (`games/sundae-station/`),
+**Burger Baron** (`games/burger-baron/`), **Dog House** (`games/dog-house/`),
+**Cupcake Corner** (`games/cupcake-corner/`), **Donut Dash** (`games/donut-dash/`),
+**Cheese Please** (`games/cheese-please/`), **Taco Truck** (`games/taco-truck/`),
+**Baker's Dozen** (`games/bakers-dozen/`), **Pancake Palace** (`games/pancake-palace/`),
+**Scoop Shop** (`games/scoop-shop/`), **Mocha Bar** (`games/mocha-bar/`),
+**Wing King** (`games/wing-king/`), **The Cluckery** (`games/cluckery/`),
+**Sushi Sprint** (`games/sushi-sprint/`) and **Paleteria** (`games/paleteria/`) are original
+restaurant games written for this arcade. They share the engine in `games/lib/papa-kitchen.js`,
+the styling in `games/lib/papa-kitchen.css`, and the same four-station shift: build, cook, finish
+(cut or top) and serve. They use no third-party code or art and are not copies of any commercial
+game. The recipes and shop layouts are original; the engine only imitates the general
+"take an order and cook it" genre.
+
+## Fonts
+
+The restaurant games load two fonts from `games/fonts/`, both under the
+[SIL Open Font License 1.1](https://openfontlicense.org):
+
+- **Baloo 2** by Ek Type, for menus and headings.
+- **Patrick Hand** by Patrick W. Smith, for the hand-written notes.
+
+Neither file is modified.
 
 **Poly Circuit** (`games/poly-circuit/`) and **Canyon Flip** (`games/canyon-flip/`) are original
 driving games written for this arcade. Poly Circuit uses a small software 3D renderer in
