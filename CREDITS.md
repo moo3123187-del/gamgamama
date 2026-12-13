@@ -1,7 +1,7 @@
 # Credits and licences
 
-806 of the 824 games in this arcade were not written for this site. They are imported, mostly
-unchanged, from eighteen open-source collections. All of them use the MIT licence, which allows
+822 of the 840 games in this arcade were not written for this site. They are imported, mostly
+unchanged, from nineteen open-source collections. All of them use the MIT licence, which allows
 copying, changing and re-publishing as long as the copyright notice is kept. One game also uses the
 Twemoji font, which is CC-BY 4.0. Full licence texts are in [`licenses/`](licenses).
 
@@ -25,6 +25,7 @@ Twemoji font, which is CC-BY 4.0. Full licence texts are in [`licenses/`](licens
 | [wangzifan396-wzf/mini-browser-games](https://github.com/wangzifan396-wzf/mini-browser-games) | wangzifan396-wzf | 124 | `licenses/mini-browser-games-MIT.txt` |
 | [TomMalbran/games](https://github.com/TomMalbran/games) | Tomás Malbrán | 7 | `licenses/games-TomMalbran-MIT.txt` |
 | [sausi-7/games](https://github.com/sausi-7/games) | Saurabh Singh | 53 | `licenses/games-sausi-MIT.txt` |
+| [channingbreeze/games](https://github.com/channingbreeze/games) | channingbreeze | 16 | `licenses/games-channingbreeze-MIT.txt` |
 
 ## Games made for this site
 
@@ -92,6 +93,9 @@ commercial game.
   the `games/utils/` folder, which is copied once.
 - **sausi-7/games**: the registry folder name (`kaiju-krush`). Phaser 3.60 loads from
   `games/vendor/phaser-3.60.0.min.js`. Two games with characters from other companies were left out.
+- **channingbreeze/games** (MIT, stated in its README): the folder name (`charge`). Phaser 2.6.2
+  loads from `games/vendor/phaser-2.6.2.min.js`. The collection also holds unfinished demos and
+  copies of famous games, so only sixteen finished, original games were taken.
 - **mashukui** and **arcadia** were imported a second time. When a name was already in the catalogue
   the new copy got a suffix: `-lite` for mashukui and `-nova` for arcadia. A second bytenimble import
   held the same 25 games that were already here, so those copies were dropped.
@@ -102,6 +106,7 @@ Shared files that came with the games:
 - `games/assets/` (stage light, audio and mission helpers, plus local `three.min.js` and
   `three-r128.min.js` engines) — from **NnopponS/100-games** and the two three.js games
 - `games/vendor/phaser-3.60.0.min.js` (Phaser game engine, MIT) — from **sausi-7/games**
+- `games/vendor/phaser-2.6.2.min.js` (Phaser game engine, MIT) — from **channingbreeze/games**
 - `games/i18n.js`, `games/analytics.js`-free language layer — from **mashukui/web-games**
 - `games/lib/` (a11y, audio, PWA helpers and fonts) — from **triptych/web-games-andrew**
 - `games/gamekit.js`, `games/net.js`, `games/manpage.js`, `games/shared.css`, `games/soft.css`,
@@ -137,6 +142,8 @@ Shared files that came with the games:
    while it loads. The player also sends the choice to the running game.
 8. The sausi pages load Phaser from `games/vendor/` instead of a CDN, and their character pictures
    were copied into the game folders. No game makes a request to a third-party site.
+9. Every game page now has the same `<title>` as its card in the hub, and the channingbreeze pages
+   load Phaser 2.6.2 from `games/vendor/` instead of the shared file at the top of that repo.
 9. Everything else in the game files is unchanged. Broken or third-party links inside a game page
    stay as their author wrote them.
 

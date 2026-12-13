@@ -200,7 +200,7 @@
       var fresh = frame.cloneNode(false);
       fresh.removeAttribute("src");
       fresh.src = "about:blank";
-      fresh.addEventListener("load", hookAudio);
+      fresh.addEventListener("load", syncMute);
       frame.parentNode.replaceChild(fresh, frame);
       frame = fresh;
     } catch (e) {
@@ -208,78 +208,21 @@
     }
   }
 
-  /* Mute is applied inside the game page. The page runs on this site, so the
-     hub can set its media to muted and pause its audio contexts. */
-  function hookAudio() {
+  /* The game page carries its own sound guard (js/game-audio.js). The hub
+     only tells that guard the saved choice, so there is one audio patch and
+     not two. */
+  function syncMute() {
     var w;
     try { w = frame.contentWindow; } catch (e) { return; }
     if (!w) return;
-    var g = w.__arcadeAudio;
-    if (!g) {
-      g = w.__arcadeAudio = { muted: muted, ctxs: [], held: [], patched: false };
-      var Native = w.AudioContext || w.webkitAudioContext;
-      if (Native) {
-        var Wrapped = function () {
-          var args = Array.prototype.slice.call(arguments);
-          var ctx = new (Function.prototype.bind.apply(Native, [null].concat(args)))();
-          g.ctxs.push(ctx);
-          var resume = ctx.resume;
-          ctx.resume = function () {
-            if (g.muted) return w.Promise ? w.Promise.resolve() : { then: function (f) { if (f) f(); } };
-            return resume.apply(ctx, arguments);
-          };
-          if (g.muted && ctx.suspend) {
-            try { ctx.suspend(); g.held.push(ctx); } catch (e) {}
-          }
-          return ctx;
-        };
-        Wrapped.prototype = Native.prototype;
-        try { w.AudioContext = Wrapped; } catch (e) {}
-        try { if (w.webkitAudioContext) w.webkitAudioContext = Wrapped; } catch (e) {}
-        g.patched = true;
-      }
-      var proto = w.HTMLMediaElement && w.HTMLMediaElement.prototype;
-      if (proto && proto.play) {
-        var origPlay = proto.play;
-        proto.play = function () {
-          try { if (g.muted) this.muted = true; } catch (e) {}
-          return origPlay.apply(this, arguments);
-        };
-      }
-    } else if (typeof g.setMuted === "function") {
-      g.setMuted(muted);
-      return;
-    } else {
-      g.muted = muted;
-    }
-    applyMute();
-  }
-
-  function applyMute() {
-    var w;
-    try { w = frame.contentWindow; } catch (e) { return; }
-    if (!w) return;
-    var g = w.__arcadeAudio;
-    if (!g) return;
-    g.muted = muted;
     try {
-      var media = w.document.querySelectorAll("audio, video");
-      for (var i = 0; i < media.length; i++) {
-        try { media[i].muted = muted; } catch (e) {}
+      if (w.__arcadeAudio && typeof w.__arcadeAudio.setMuted === "function") {
+        w.__arcadeAudio.setMuted(muted);
+        return;
       }
     } catch (e) {}
-    if (muted) {
-      for (var j = 0; j < g.ctxs.length; j++) {
-        var ctx = g.ctxs[j];
-        try {
-          if (ctx.state === "running") { ctx.suspend(); g.held.push(ctx); }
-        } catch (e) {}
-      }
-    } else {
-      while (g.held.length) {
-        try { g.held.pop().resume(); } catch (e) {}
-      }
-    }
+    /* Fallback for an old page without the guard. */
+    try { w.postMessage({ arcadeMute: muted }, "*"); } catch (e) {}
   }
 
   function setMute(on, save) {
@@ -290,8 +233,7 @@
       muteBtn.title = muted ? "Sound is off (click to turn on)" : "Sound is on (click to mute)";
       muteBtn.setAttribute("aria-label", muteBtn.title);
     }
-    applyMute();
-    try { frame.contentWindow.postMessage({ arcadeMute: muted }, "*"); } catch (e) {}
+    syncMute();
     if (save) writeJSON("ug.mute", muted);
   }
 
@@ -434,7 +376,7 @@
   }
   if (boostBtn) boostBtn.addEventListener("click", function () { setBoost(!boostOn, true); });
   if (muteBtn) muteBtn.addEventListener("click", function () { setMute(!muted, true); });
-  frame.addEventListener("load", hookAudio);
+  frame.addEventListener("load", syncMute);
   document.getElementById("reloadBtn").addEventListener("click", function () {
     if (current) frame.src = "games/" + current.slug + "/index.html?r=" + new Date().getTime();
   });

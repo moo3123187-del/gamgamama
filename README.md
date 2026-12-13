@@ -1,9 +1,9 @@
 # Unblocked Arcade
 
-A static site with a games hub and **824 browser games**. No framework, no build step,
+A static site with a games hub and **840 browser games**. No framework, no build step,
 no ads, no trackers, no accounts.
 
-806 of the games are imported from eighteen MIT-licensed collections and are credited in
+822 of the games are imported from nineteen MIT-licensed collections and are credited in
 [`CREDITS.md`](CREDITS.md). The other eighteen — the sixteen restaurant games (Pizza Papa, Sundae Station, Burger Baron,
 Dog House, Cupcake Corner, Donut Dash, Cheese Please, Taco Truck, Baker's Dozen, Pancake Palace,
 Scoop Shop, Mocha Bar, Wing King, The Cluckery, Sushi Sprint, Paleteria), plus Poly Circuit and
@@ -23,8 +23,8 @@ games/gamekit.js etc.   shared files used by the wavde games
 games/templates/        menus and effects shared by the LittleJS games
 games/dist/             LittleJS engine used by the LittleJS games
 games/assets/           stage helpers and a local three.min.js used by the 100-games set
-games/vendor/           local Phaser engine used by the sausi games
-licenses/               full licence texts of all eighteen source collections
+games/vendor/           local Phaser engines used by the imported Phaser games
+licenses/               full licence texts of all nineteen source collections
 credits/                slug → source folder map for the triptych games
 CREDITS.md              which games come from which repo, and the changes made
 .github/workflows/pages.yml   GitHub Pages deploy
@@ -49,6 +49,7 @@ CREDITS.md              which games come from which repo, and the changes made
 | [wangzifan396-wzf/mini-browser-games](https://github.com/wangzifan396-wzf/mini-browser-games) | 124 | MIT |
 | [TomMalbran/games](https://github.com/TomMalbran/games) | 7 | MIT |
 | [sausi-7/games](https://github.com/sausi-7/games) | 53 | MIT |
+| [channingbreeze/games](https://github.com/channingbreeze/games) | 16 | MIT |
 | [prateek121/90s-games](https://github.com/prateek121/90s-games) | 108 | MIT |
 | [he-is-talha/html-css-javascript-games](https://github.com/he-is-talha/html-css-javascript-games) | 27 | MIT |
 | [tvanas/html5-games](https://github.com/tvanas/html5-games) | 5 | MIT |

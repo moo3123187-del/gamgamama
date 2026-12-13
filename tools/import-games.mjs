@@ -32,7 +32,7 @@ const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
 // loads the guard before its own scripts.
 function withAudioGuard(html) {
   if (html.includes('game-audio.js')) return html;
-  const tag = '<script src="../../js/game-audio.js"></script>';
+  const tag = '<script src="../../js/game-audio.js?v=841"></script>';
   if (/<meta[^>]+charset[^>]*>/i.test(html)) return html.replace(/(<meta[^>]+charset[^>]*>)/i, `$1\n${tag}`);
   if (/<head[^>]*>/i.test(html)) return html.replace(/<head([^>]*)>/i, `<head$1>\n${tag}`);
   if (/<html[^>]*>/i.test(html)) return html.replace(/<html([^>]*)>/i, `<html$1>\n${tag}`);
@@ -325,6 +325,70 @@ if (exists(sausi)) {
         tags: (g.tags || []).join(', '),
       });
     }
+  }
+}
+
+// 12. channingbreeze/games: MIT licence (README, section 许可), Phaser 2.6.2
+// games with one folder each and a shared engine at the repo root. Only games
+// that use that one shared file are taken; games that need other shared
+// libraries are left out.
+const chan = '/tmp/srcchan';
+if (exists(chan)) {
+  const engine = path.join(GAMES, 'vendor', 'phaser-2.6.2.min.js');
+  if (!exists(engine)) {
+    fs.mkdirSync(path.dirname(engine), { recursive: true });
+    fs.copyFileSync(path.join(chan, 'phaser.min.js'), engine);
+  }
+  /* Games that copy a famous character or a famous title from another
+     company are not taken. */
+  const chanSkip = new Set([
+    '40963', '2048', 'breakout3', 'flappybird', 'flappybird3', 'fruit', 'fruitwar',
+    'hearthstone', 'hitgraywolf3', 'learn3', 'pacman', 'russianblock', 'simplechess',
+    'jokingyou', 'arpg', 'rpgdemo', 'swordart', 'dinosaur', 'findpath', 'puzzle',
+  ]);
+  /* Only games that were checked in the browser are on this list. */
+  const chanPick = [
+    'candytbc', 'charge', 'circlepath', 'collectstar', 'crazybird', 'downfloor',
+    'dragandmatch', 'eatball', 'kite', 'marathon', 'rocket', 'runrobot', 'snap',
+    'stardog', 'susliks', 'wipeglass',
+  ];
+  const chanCats = {
+    candytbc: 'Puzzle', circlepath: 'Puzzle', downfloor: 'Puzzle', dragandmatch: 'Puzzle',
+    eatball: 'Casual', kite: 'Casual', wipeglass: 'Casual',
+  };
+  for (const d of chanPick) {
+    if (chanSkip.has(d)) continue;
+    const dir = path.join(chan, d);
+    const idx = path.join(dir, 'index.html');
+    if (!exists(idx)) continue;
+    const raw = fs.readFileSync(idx, 'utf8');
+    /* Only the shared engine is allowed; other ../ links would be broken. */
+    const other = [...raw.matchAll(/(?:src|href)=["'](\.\.\/[^"']*)["']/g)]
+      .map((m) => m[1])
+      .filter((p) => p !== '../phaser.min.js' && !/favicon/i.test(p));
+    if (other.length) continue;
+    let size = 0;
+    const walk = (x) => {
+      for (const e of fs.readdirSync(x, { withFileTypes: true })) {
+        const f = path.join(x, e.name);
+        const st = fs.statSync(f);
+        if (e.isDirectory()) walk(f); else size += st.size;
+      }
+    };
+    walk(dir);
+    if (size > 2.6e6) continue;
+    const slug = d.toLowerCase();
+    const got = addGame(slug, dir, idx, {
+      copyDir: true,
+      brand: 'Arcade',
+      tag: 'arcade',
+      skipIfExists: true,
+      cat: chanCats[d] || pickCategory(slug, d),
+    });
+    if (!got) continue;
+    const page = path.join(GAMES, got, 'index.html');
+    fs.writeFileSync(page, fs.readFileSync(page, 'utf8')
+      .replace(/\.\.\/phaser\.min\.js/g, '../vendor/phaser-2.6.2.min.js'));
   }
 }
 

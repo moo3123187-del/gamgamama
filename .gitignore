@@ -3,4 +3,5 @@ tools/game-check.json
 tools/smoke-results.json
 tools/smoke-*.json
 tools/shots/
+tools/shots-new/
 tools/*.png

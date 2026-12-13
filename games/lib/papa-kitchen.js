@@ -1746,6 +1746,47 @@
         state.paintV++;
       }
 
+      /* A pizza peel under the pie and a little steam make the first screen
+         feel like the shop. */
+      /* the peel, tilted a little */
+      ctx.save();
+      ctx.translate(762, 302);
+      ctx.rotate(-0.045);
+      ctx.fillStyle = 'rgba(40,20,8,.22)';
+      ctx.beginPath();
+      ctx.ellipse(6, 12, 168, 168, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d8a463';
+      circle(ctx, 0, 0, 164);
+      ctx.fill();
+      ctx.strokeStyle = '#8a5526';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = '#c48a48';
+      rr(ctx, 150, -16, 168, 32, 16);
+      ctx.fill();
+      ctx.strokeStyle = '#8a5526';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      circle(ctx, 352, 0, 10);
+      ctx.fillStyle = '#82501f';
+      ctx.fill();
+      ctx.restore();
+
+      /* steam from the hot pizza */
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,.30)';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      for (var st = 0; st < 3; st++) {
+        var sx0 = 700 + st * 44;
+        ctx.beginPath();
+        ctx.moveTo(sx0, 176);
+        ctx.bezierCurveTo(sx0 - 16, 152, sx0 + 20, 136, sx0 + 4, 108);
+        ctx.stroke();
+      }
+      ctx.restore();
+
       drawBaseInked(762, 300, 136, { sauce: 1, cheese: 1 });
       var demo = cfg.demo || [];
       for (var i = 0; i < demo.length; i++) {

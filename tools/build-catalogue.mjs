@@ -29,6 +29,24 @@ if (games.length !== [...text.matchAll(/slug:"/g)].length) throw new Error('cata
 const total = games.length;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+// The browser tab must show the same name as the card.
+let retitled = 0;
+for (const g of games) {
+  const f = `games/${g.slug}/index.html`;
+  if (!fs.existsSync(f)) continue;
+  const html = fs.readFileSync(f, 'utf8');
+  const want = `<title>${esc(g.title)}</title>`;
+  const found = html.match(/<title[^>]*>[^<]*<\/title>/i);
+  if (found && found[0] !== want) {
+    fs.writeFileSync(f, html.replace(found[0], want));
+    retitled++;
+  } else if (!found && /<head[^>]*>/i.test(html)) {
+    fs.writeFileSync(f, html.replace(/<head([^>]*)>/i, `<head$1>${want}`));
+    retitled++;
+  }
+}
+if (retitled) console.log(`page titles fixed: ${retitled}`);
+
 const sections = {};
 for (const cat of CATS) sections[cat] = [];
 for (const g of games) (sections[g.cat] || (sections[g.cat] = [])).push(g);
