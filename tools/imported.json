@@ -1,72 +1,532 @@
 [
  {
-  "slug": "bounce-retro",
-  "title": "Bounce",
+  "slug": "endless-runner",
+  "title": "Endless Runner Deluxe",
   "cat": "Arcade",
   "icon": "🕹️",
   "tint": "#f97316,#7c2d12",
-  "desc": "Bounce a ball off your ship and break every brick. Clear the board to win.",
+  "desc": "Endless Runner Deluxe — a quick arcade game you can play in the browser.",
   "controls": "Keyboard / mouse / touch",
-  "tags": "bounce, retro"
+  "tags": "endless, runner, deluxe"
  },
  {
-  "slug": "defender-retro",
-  "title": "Defender",
-  "cat": "Arcade",
-  "icon": "🕹️",
-  "tint": "#f97316,#7c2d12",
-  "desc": "Defend your base from waves of attackers. Move, aim and shoot.",
-  "controls": "Keyboard / mouse / touch",
-  "tags": "defender, retro"
- },
- {
-  "slug": "pacman-retro",
-  "title": "Pac-Man Retro",
-  "cat": "Arcade",
-  "icon": "🕹️",
-  "tint": "#f97316,#7c2d12",
-  "desc": "Eat every dot and dodge the ghosts in this maze chase.",
-  "controls": "Keyboard / mouse / touch",
-  "tags": "pacman, retro, pac, man"
- },
- {
-  "slug": "puzzle-retro",
-  "title": "Puzzle Retro",
+  "slug": "6oct",
+  "title": "6 Octagons",
   "cat": "Puzzle",
   "icon": "🧩",
   "tint": "#38bdf8,#0c4a6e",
-  "desc": "Slide and match the pieces to solve each board.",
+  "desc": "Octagon-tile sliding puzzle.",
   "controls": "Keyboard / mouse / touch",
-  "tags": "puzzle, retro"
+  "tags": "tiles, minimal"
  },
  {
-  "slug": "snake-retro",
-  "title": "Snake Retro",
+  "slug": "abhita",
+  "title": "Abhita",
   "cat": "Arcade",
   "icon": "🕹️",
   "tint": "#f97316,#7c2d12",
-  "desc": "Grow the snake, eat the food and do not hit the wall.",
+  "desc": "Reflex-driven dodge mini-game.",
   "controls": "Keyboard / mouse / touch",
-  "tags": "snake, retro"
+  "tags": "reflex, dodge"
  },
  {
-  "slug": "spider-retro",
-  "title": "Spider Solitaire Retro",
-  "cat": "Cards",
-  "icon": "🃏",
-  "tint": "#fda4af,#881337",
-  "desc": "Play Spider Solitaire: build runs and clear the table.",
+  "slug": "alien-battle",
+  "title": "Alien Battle",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Top-down alien shooter. Survive the swarm.",
   "controls": "Keyboard / mouse / touch",
-  "tags": "spider, retro, solitaire"
+  "tags": "aliens, top-down, survival"
  },
  {
-  "slug": "tetris-retro",
-  "title": "Tetris Retro",
+  "slug": "antigravity",
+  "title": "Anti-Gravity",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Flip gravity to navigate hazards.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "physics, gravity"
+ },
+ {
+  "slug": "balance-stack",
+  "title": "Balance Stack",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Stack blocks without toppling the tower.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "stacking, balance"
+ },
+ {
+  "slug": "bird-shooter",
+  "title": "Bird Shooter",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Track and shoot flying birds.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "aim, reflex"
+ },
+ {
+  "slug": "breakoid",
+  "title": "Breakoid",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Breakout-style brick smashing.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "brick, paddle, classic"
+ },
+ {
+  "slug": "circuit-bulb",
+  "title": "Circuit Bulb",
   "cat": "Puzzle",
   "icon": "🧩",
   "tint": "#38bdf8,#0c4a6e",
-  "desc": "Stack falling blocks and clear full lines.",
+  "desc": "Wire circuits to light the bulb.",
   "controls": "Keyboard / mouse / touch",
-  "tags": "tetris, retro"
+  "tags": "logic, wires"
+ },
+ {
+  "slug": "collector",
+  "title": "Collector",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Sweep up coins before time runs out.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "coins, time-attack"
+ },
+ {
+  "slug": "color-dash",
+  "title": "Color Dash",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Match the player's color to pass each gate.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "color-match, reflex"
+ },
+ {
+  "slug": "cool-platformer",
+  "title": "Cool Platformer",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Run, jump, and dash through hazards.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "jump, run, platform"
+ },
+ {
+  "slug": "cosmic-cleaner",
+  "title": "Cosmic Cleaner",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "3D space-junk vacuum-up game.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "3d, space"
+ },
+ {
+  "slug": "crowd-control",
+  "title": "Crowd Control",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Steer your growing crowd through obstacles.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "growing, io-style"
+ },
+ {
+  "slug": "cut-rope",
+  "title": "Cut the Rope",
+  "cat": "Puzzle",
+  "icon": "🧩",
+  "tint": "#38bdf8,#0c4a6e",
+  "desc": "Slice ropes to land the candy in the goal.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "physics, slice"
+ },
+ {
+  "slug": "devil-king",
+  "title": "Devil King",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Hop hazards in a devilish trial run.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "challenge, jump"
+ },
+ {
+  "slug": "dodge-enemy",
+  "title": "Dodge Enemy",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Slip past charging enemies.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "dodge, reflex"
+ },
+ {
+  "slug": "dodge-master",
+  "title": "Dodge Master",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Endless dodging at increasing speed.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "endless, dodge"
+ },
+ {
+  "slug": "ellars",
+  "title": "Ellars",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Surreal arcade dodger.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "abstract, dodge"
+ },
+ {
+  "slug": "fly-monkey",
+  "title": "Fly Monkey",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Swing the monkey through the canopy.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "swing, jungle"
+ },
+ {
+  "slug": "forest-runner",
+  "title": "Forest Runner",
+  "cat": "Sports",
+  "icon": "🏆",
+  "tint": "#4ade80,#14532d",
+  "desc": "Sprint through a forest — dodge logs and gaps.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "runner, forest"
+ },
+ {
+  "slug": "fruit-basket",
+  "title": "Fruit Basket",
+  "cat": "Casual",
+  "icon": "🎈",
+  "tint": "#f472b6,#831843",
+  "desc": "Catch falling fruits in your basket.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "catch, fruits, cute"
+ },
+ {
+  "slug": "glass-step",
+  "title": "Glass Step",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Pick the safe glass tile. Don't fall.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "squid-game, pick"
+ },
+ {
+  "slug": "gun-run",
+  "title": "Gun Run",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Run-and-gun side-scroller.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "run-gun, side-scroll"
+ },
+ {
+  "slug": "kaiju-krush",
+  "title": "Kaiju Krush",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Smash through the city as a giant kaiju.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "destruction, kaiju"
+ },
+ {
+  "slug": "laser-bounce",
+  "title": "Laser Bounce",
+  "cat": "Puzzle",
+  "icon": "🧩",
+  "tint": "#38bdf8,#0c4a6e",
+  "desc": "Reflect lasers to hit all targets.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "lasers, reflect, logic"
+ },
+ {
+  "slug": "number-merge",
+  "title": "Number Merge",
+  "cat": "Puzzle",
+  "icon": "🧩",
+  "tint": "#38bdf8,#0c4a6e",
+  "desc": "Merge same numbers, climb the score.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "merge, numbers"
+ },
+ {
+  "slug": "orbital-outpost",
+  "title": "Orbital Outpost",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "3D space-station defense.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "3d, space, defense"
+ },
+ {
+  "slug": "planet-visitor",
+  "title": "Planet Visitor",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Land on alien planets in 3D.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "3d, space, explore"
+ },
+ {
+  "slug": "planet-war",
+  "title": "Planet War",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Defend your planet from cosmic invaders.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "3d, space, defense"
+ },
+ {
+  "slug": "projectile-enemy",
+  "title": "Projectile Enemy",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Dodge and counter ranged enemies.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "bullet-hell, reflex"
+ },
+ {
+  "slug": "road-cross",
+  "title": "Road Cross",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Cross busy roads safely.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "frogger, timing"
+ },
+ {
+  "slug": "robot-destruction",
+  "title": "Robot Destruction",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Blast incoming robots to scrap.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "robots, blaster"
+ },
+ {
+  "slug": "shadow-shooter",
+  "title": "Shadow Shooter",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Pick off shadow enemies from cover.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "stealth, shooter"
+ },
+ {
+  "slug": "shape-collector",
+  "title": "Shape Collector",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Catch only the matching shapes.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "shapes, match"
+ },
+ {
+  "slug": "shape-fitter",
+  "title": "Shape Fitter",
+  "cat": "Puzzle",
+  "icon": "🧩",
+  "tint": "#38bdf8,#0c4a6e",
+  "desc": "Fit shapes into the right slots.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "shapes, kids"
+ },
+ {
+  "slug": "shoot-enemy",
+  "title": "Shoot Enemy",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Pick off enemies before they reach you.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "aim, reflex"
+ },
+ {
+  "slug": "sky-high",
+  "title": "Sky High",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Climb endlessly into the sky.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "climb, endless"
+ },
+ {
+  "slug": "space-waves",
+  "title": "Space Waves",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Surf waves of space debris.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "space, wave"
+ },
+ {
+  "slug": "survival-run",
+  "title": "Survival Run",
+  "cat": "Sports",
+  "icon": "🏆",
+  "tint": "#4ade80,#14532d",
+  "desc": "Outrun the danger as long as you can.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "survival, runner"
+ },
+ {
+  "slug": "tap-target",
+  "title": "Tap Target",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Tap targets before they vanish.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "tap, reflex"
+ },
+ {
+  "slug": "tee-shooter",
+  "title": "Tee Shooter",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Tee-up trick-shot shooter.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "aim, tee"
+ },
+ {
+  "slug": "that-level-again-1",
+  "title": "That Level Again — 1",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Trick-platformer level 1.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "trick, platformer"
+ },
+ {
+  "slug": "that-level-again-2",
+  "title": "That Level Again — 2",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Trick-platformer level 2.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "trick, platformer"
+ },
+ {
+  "slug": "that-level-again-3",
+  "title": "That Level Again — 3",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Trick-platformer level 3.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "trick, platformer"
+ },
+ {
+  "slug": "that-level-again-4",
+  "title": "That Level Again — 4",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Trick-platformer level 4.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "trick, platformer"
+ },
+ {
+  "slug": "that-level-again-5",
+  "title": "That Level Again — 5",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Trick-platformer level 5.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "trick, platformer"
+ },
+ {
+  "slug": "tower-shooter",
+  "title": "Tower Shooter",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Defend your tower from waves of enemies.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "defense, tower"
+ },
+ {
+  "slug": "trench-defence",
+  "title": "Trench Defence",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Hold the trench against the assault.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "defense, war"
+ },
+ {
+  "slug": "unruly",
+  "title": "Unruly",
+  "cat": "Puzzle",
+  "icon": "🧩",
+  "tint": "#38bdf8,#0c4a6e",
+  "desc": "Place tiles by no-three-in-a-row rules.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "logic, binary"
+ },
+ {
+  "slug": "whack-a-bug",
+  "title": "Whack-a-Bug",
+  "cat": "Arcade",
+  "icon": "🕹️",
+  "tint": "#f97316,#7c2d12",
+  "desc": "Bonk the bugs as they pop up.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "whack, reflex"
+ },
+ {
+  "slug": "words-of-wonder",
+  "title": "Words of Wonder",
+  "cat": "Word",
+  "icon": "🔤",
+  "tint": "#facc15,#713f12",
+  "desc": "Build words from a wheel of letters.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "letters, spelling"
+ },
+ {
+  "slug": "penalty",
+  "title": "Penalty Shootout",
+  "cat": "Sports",
+  "icon": "🏆",
+  "tint": "#4ade80,#14532d",
+  "desc": "One-on-one penalty kicks vs the keeper.",
+  "controls": "Keyboard / mouse / touch",
+  "tags": "soccer, quick"
  }
 ]

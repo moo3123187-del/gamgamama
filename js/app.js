@@ -79,7 +79,7 @@
       ' aria-label="Play ' + esc(g.title) + '. ' + esc(g.controls) + '"' +
       ' title="' + esc(g.title) + ' — controls: ' + esc(g.controls) + '">' +
       '<div class="thumb" style="background:linear-gradient(140deg,' + esc(g.tint) + ')">' +
-        '<img class="shot" src="thumbs/' + esc(g.slug) + '.jpg" alt="" loading="lazy" decoding="async"' +
+        '<img class="shot" src="thumbs/' + esc(g.slug) + '.jpg" alt="" width="440" height="275" loading="lazy" decoding="async"' +
           ' onerror="this.remove()">' +
         '<span aria-hidden="true">' + esc(g.icon) + '</span>' +
         '<span class="play">▶ PLAY</span>' +
@@ -246,6 +246,9 @@
           return origPlay.apply(this, arguments);
         };
       }
+    } else if (typeof g.setMuted === "function") {
+      g.setMuted(muted);
+      return;
     } else {
       g.muted = muted;
     }
@@ -288,6 +291,7 @@
       muteBtn.setAttribute("aria-label", muteBtn.title);
     }
     applyMute();
+    try { frame.contentWindow.postMessage({ arcadeMute: muted }, "*"); } catch (e) {}
     if (save) writeJSON("ug.mute", muted);
   }
 
@@ -471,6 +475,13 @@
   /* Leaving the page must not leave a game playing in the background. */
   window.addEventListener("pagehide", function () {
     if (current) stopFrame();
+  });
+
+  /* Keep the button in step when another tab changes the setting. */
+  window.addEventListener("storage", function (e) {
+    if (e.key !== "ug.mute") return;
+    muted = e.newValue === "true";
+    setMute(muted, false);
   });
 
   /* Pause background filling while the page scrolls (passive listener). */

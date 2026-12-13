@@ -28,6 +28,18 @@ const RULES = [
 
 const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
 
+// The saved mute choice must work on a game page too, so every imported page
+// loads the guard before its own scripts.
+function withAudioGuard(html) {
+  if (html.includes('game-audio.js')) return html;
+  const tag = '<script src="../../js/game-audio.js"></script>';
+  if (/<meta[^>]+charset[^>]*>/i.test(html)) return html.replace(/(<meta[^>]+charset[^>]*>)/i, `$1\n${tag}`);
+  if (/<head[^>]*>/i.test(html)) return html.replace(/<head([^>]*)>/i, `<head$1>\n${tag}`);
+  if (/<html[^>]*>/i.test(html)) return html.replace(/<html([^>]*)>/i, `<html$1>\n${tag}`);
+  if (/<body[^>]*>/i.test(html)) return html.replace(/<body([^>]*)>/i, `<body$1>\n${tag}`);
+  return tag + html;
+}
+
 function pickCategory(slug, title) {
   const hay = (slug + ' ' + title).toLowerCase();
   for (const [cat, rx] of RULES) if (rx.test(hay)) return cat;
@@ -61,6 +73,7 @@ function descOf(html, title, cat) {
 
 function sanitize(html) {
   return html
+    .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/phaser@3\.60\.0\/dist\/phaser\.min\.js/g, '../vendor/phaser-3.60.0.min.js')
     .replace(/<script[^>]+src=["'](?:https?:)?\/\/[^"']*["'][^>]*>\s*<\/script>/gi, '')
     .replace(/<link[^>]+href=["'](?:https?:)?\/\/[^"']*["'][^>]*>/gi, '')
     .replace(/@import\s+url\(["']?(?:https?:)?\/\/[^)]*\)[^;]*;/gi, '')
@@ -99,6 +112,7 @@ function addGame(slug, srcDir, htmlFile, opts = {}) {
   let html = fs.readFileSync(htmlFile, 'utf8');
   html = sanitize(html);
   if (!/<meta charset/i.test(html)) html = html.replace(/<head([^>]*)>/i, '<head$1><meta charset="utf-8">');
+  html = withAudioGuard(html);
   fs.writeFileSync(path.join(dest, 'index.html'), html);
 
   const title0 = opts.title || titleOf(html, finalSlug);
@@ -107,7 +121,7 @@ function addGame(slug, srcDir, htmlFile, opts = {}) {
   if (usedTitles.has(title.toLowerCase())) title = `${title0} ${opts.brand || 'Classic'} 2`;
   usedTitles.add(title.toLowerCase());
   usedSlugs.add(finalSlug);
-  const cat = pickCategory(finalSlug, title);
+  const cat = opts.cat || pickCategory(finalSlug, title);
   imported.push({
     slug: finalSlug,
     title,
@@ -116,7 +130,7 @@ function addGame(slug, srcDir, htmlFile, opts = {}) {
     tint: (CATS[cat] || CATS.Arcade).tint,
     desc: opts.desc || descOf(html, title, cat),
     controls: opts.controls || 'Keyboard / mouse / touch',
-    tags: [...new Set((finalSlug + ' ' + title).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1))].slice(0, 6).join(', '),
+    tags: opts.tags || [...new Set((finalSlug + ' ' + title).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1))].slice(0, 6).join(', '),
   });
   return finalSlug;
 }
@@ -130,6 +144,8 @@ const share = (from, to) => {
 
 // Stop the LittleJS screenshot/report page from being treated as a game.
 const SKIP_DIRS = new Set(['report']);
+// Games with well-known characters from other companies are left out.
+const SKIP_SLUGS = new Set(['mario', 'flip-jump']);
 
 // 1. 90s-games: single-file HTML games.
 const s90 = '/tmp/src90/games';
@@ -264,6 +280,51 @@ if (exists(mal)) {
       desc: info[d][1],
       skipIfExists: true,
     });
+  }
+}
+
+// 11. sausi-7/games: Phaser 3.60 games with a shared engine in games/vendor.
+const sausi = '/tmp/srcsausi';
+if (exists(sausi)) {
+  const engine = path.join(GAMES, 'vendor', 'phaser-3.60.0.min.js');
+  if (!exists(engine)) {
+    fs.mkdirSync(path.dirname(engine), { recursive: true });
+    fs.copyFileSync('/tmp/vendor/phaser-3.60.0.min.js', engine);
+  }
+  const regFile = path.join(sausi, 'games/registry.json');
+  const catMap = {
+    puzzle: 'Puzzle', arcade: 'Arcade', shooter: 'Arcade', racing: 'Sports', sports: 'Sports',
+    platformer: 'Arcade', '3d': 'Arcade', casual: 'Casual', board: 'Strategy', 'word-quiz': 'Word',
+  };
+  if (exists(regFile)) {
+    for (const g of JSON.parse(fs.readFileSync(regFile, 'utf8')).games) {
+      const idx = path.join(sausi, g.path);
+      if (!exists(idx)) continue;
+      const dir = path.dirname(idx);
+      if (!fs.readFileSync(idx, 'utf8').includes('phaser@3.60.0')) continue;
+      let size = 0;
+      const walk = (x) => {
+        for (const e of fs.readdirSync(x, { withFileTypes: true })) {
+          const f = path.join(x, e.name);
+          const st = fs.statSync(f);
+          if (e.isDirectory()) walk(f); else size += st.size;
+        }
+      };
+      walk(dir);
+      if (size > 4e6) continue;
+      const slug = String(g.slug).toLowerCase().replace(/[^a-z0-9-]/g, '-');
+      if (SKIP_SLUGS.has(slug)) continue;
+      addGame(slug, dir, idx, {
+        copyDir: true,
+        brand: 'Plus',
+        tag: 'sausi',
+        skipIfExists: true,
+        title: g.name,
+        desc: g.description,
+        cat: catMap[g.category] || 'Arcade',
+        tags: (g.tags || []).join(', '),
+      });
+    }
   }
 }
 

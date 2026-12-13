@@ -1,0 +1,105 @@
+/* Sound guard for a game page.
+   Runs before the game's own scripts, so the saved mute choice works when a
+   game is opened in a new tab and when a game makes sound while it loads.
+   The hub also talks to this file with postMessage and the storage event. */
+(function () {
+  "use strict";
+
+  var muted = false;
+  try { muted = localStorage.getItem("ug.mute") === "true"; } catch (e) {}
+
+  var g = { muted: muted, ctxs: [], held: [], patched: true };
+  window.__arcadeAudio = g;
+
+  function muteMedia() {
+    if (!document.querySelectorAll) return;
+    var list = document.querySelectorAll("audio, video");
+    for (var i = 0; i < list.length; i++) {
+      try { list[i].muted = muted; } catch (e) {}
+    }
+  }
+
+  function apply() {
+    g.muted = muted;
+    muteMedia();
+    if (muted) {
+      for (var i = 0; i < g.ctxs.length; i++) {
+        var ctx = g.ctxs[i];
+        try {
+          if (ctx.state === "running") { ctx.suspend(); g.held.push(ctx); }
+        } catch (e) {}
+      }
+      if (!g.obs && window.MutationObserver && document.documentElement) {
+        try {
+          g.obs = new MutationObserver(muteMedia);
+          g.obs.observe(document.documentElement, { childList: true, subtree: true });
+        } catch (e) {}
+      }
+    } else {
+      if (g.obs) { try { g.obs.disconnect(); } catch (e) {} g.obs = null; }
+      while (g.held.length) {
+        try { g.held.pop().resume(); } catch (e) {}
+      }
+    }
+  }
+
+  function setMuted(on) {
+    muted = !!on;
+    apply();
+  }
+  g.setMuted = setMuted;
+
+  var Native = window.AudioContext || window.webkitAudioContext;
+  if (Native) {
+    var Wrapped = function () {
+      var args = Array.prototype.slice.call(arguments);
+      var ctx = new (Function.prototype.bind.apply(Native, [null].concat(args)))();
+      g.ctxs.push(ctx);
+      var resume = ctx.resume;
+      ctx.resume = function () {
+        if (g.muted) return window.Promise ? Promise.resolve() : { then: function (f) { if (f) f(); } };
+        return resume.apply(ctx, arguments);
+      };
+      if (g.muted && ctx.suspend) {
+        try { ctx.suspend(); g.held.push(ctx); } catch (e) {}
+      }
+      return ctx;
+    };
+    Wrapped.prototype = Native.prototype;
+    try { window.AudioContext = Wrapped; } catch (e) {}
+    try { if (window.webkitAudioContext) window.webkitAudioContext = Wrapped; } catch (e) {}
+  }
+
+  var proto = window.HTMLMediaElement && window.HTMLMediaElement.prototype;
+  if (proto && proto.play) {
+    var origPlay = proto.play;
+    proto.play = function () {
+      try { if (g.muted) this.muted = true; } catch (e) {}
+      return origPlay.apply(this, arguments);
+    };
+  }
+
+  /* Catches a media element that starts through an autoplay attribute. */
+  document.addEventListener("play", function (e) {
+    if (g.muted && e.target && "muted" in e.target) {
+      try { e.target.muted = true; } catch (x) {}
+    }
+  }, true);
+
+  function ready() {
+    apply();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ready);
+  else ready();
+
+  window.addEventListener("message", function (e) {
+    var d = e.data;
+    if (!d || typeof d.arcadeMute !== "boolean") return;
+    setMuted(d.arcadeMute);
+  });
+
+  window.addEventListener("storage", function (e) {
+    if (e.key !== "ug.mute") return;
+    setMuted(e.newValue === "true");
+  });
+})();
