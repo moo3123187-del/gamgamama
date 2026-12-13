@@ -1,9 +1,9 @@
 # Unblocked Arcade
 
-A static site with a games hub and **401 browser games**. No framework, no build step,
+A static site with a games hub and **764 browser games**. No framework, no build step,
 no ads, no trackers, no accounts.
 
-243 of the games are imported from ten MIT-licensed collections and are credited in
+746 of the games are imported from sixteen MIT-licensed collections and are credited in
 [`CREDITS.md`](CREDITS.md). The other eighteen — the sixteen restaurant games (Pizza Papa, Sundae Station, Burger Baron,
 Dog House, Cupcake Corner, Donut Dash, Cheese Please, Taco Truck, Baker's Dozen, Pancake Palace,
 Scoop Shop, Mocha Bar, Wing King, The Cluckery, Sushi Sprint, Paleteria), plus Poly Circuit and
@@ -20,7 +20,10 @@ games/<slug>/           one game per folder, each with its own index.html
 games/lib/              shared helpers + fonts used by the triptych games
 games/i18n.js           shared language file used by the mashukui games
 games/gamekit.js etc.   shared files used by the wavde games
-licenses/               full MIT licence texts of all five source collections
+games/templates/        menus and effects shared by the LittleJS games
+games/dist/             LittleJS engine used by the LittleJS games
+games/assets/           stage helpers and a local three.min.js used by the 100-games set
+licenses/               full licence texts of all sixteen source collections
 credits/                slug → source folder map for the triptych games
 CREDITS.md              which games come from which repo, and the changes made
 .github/workflows/pages.yml   GitHub Pages deploy
@@ -31,15 +34,21 @@ CREDITS.md              which games come from which repo, and the changes made
 | Source | Games | Licence |
 |---|---|---|
 | [bytenimble/free-html5-games](https://github.com/bytenimble/free-html5-games) | 25 | MIT |
-| [mashukui/web-games](https://github.com/mashukui/web-games) | 39 | MIT |
+| [mashukui/web-games](https://github.com/mashukui/web-games) | 87 | MIT |
 | [triptych/web-games-andrew](https://github.com/triptych/web-games-andrew) | 132 | MIT |
 | [wavde/games](https://github.com/wavde/games) | 29 | MIT |
 | [chirag127/games](https://github.com/chirag127/games) | 3 | MIT |
 | [ritaban06/mini-js-games-hub](https://github.com/ritaban06/mini-js-games-hub) | 7 | MIT |
-| [JeffreyHamilton6399/arcadia](https://github.com/JeffreyHamilton6399/arcadia) | 5 | MIT |
+| [JeffreyHamilton6399/arcadia](https://github.com/JeffreyHamilton6399/arcadia) | 33 | MIT |
 | [js13kGames/offline-pizza](https://github.com/js13kGames/offline-pizza) | 1 | MIT |
 | [teamcalendar/projectgitgrub](https://github.com/teamcalendar/projectgitgrub) | 1 | MIT |
 | [kwong09/sunny-side-cafe](https://github.com/kwong09/sunny-side-cafe) | 1 | MIT |
+| [KilledByAPixel/LittleJSArcade](https://github.com/KilledByAPixel/LittleJSArcade) | 63 | MIT |
+| [NnopponS/100-games](https://github.com/NnopponS/100-games) | 100 | MIT |
+| [wangzifan396-wzf/mini-browser-games](https://github.com/wangzifan396-wzf/mini-browser-games) | 124 | MIT |
+| [prateek121/90s-games](https://github.com/prateek121/90s-games) | 108 | MIT |
+| [he-is-talha/html-css-javascript-games](https://github.com/he-is-talha/html-css-javascript-games) | 27 | MIT |
+| [tvanas/html5-games](https://github.com/tvanas/html5-games) | 5 | MIT |
 
 The licences allow re-publishing, so long as the copyright notice stays. That is why `licenses/`,
 `credits/` and `CREDITS.md` must stay in the repo.
@@ -80,8 +89,8 @@ git push -u origin main
    (Or choose "Deploy from a branch" → `main` / `/ (root)`.)
 4. Your site is at `https://<your-user>.github.io/<your-repo>/`.
 
-The site is about 250 MB, mostly game art and audio. GitHub Pages accepts it, but the first publish
-takes a few minutes.
+The site is about 350 MB, mostly game art, audio and the LittleJS engine. GitHub Pages accepts it, but
+the first publish takes a few minutes.
 
 ## Note
 

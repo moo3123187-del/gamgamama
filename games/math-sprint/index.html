@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en" data-arcade-score-feedback="native">
+<head>
+<meta charset="UTF-8">
+<!-- daylight:early -->
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f1e7">
+<script src="../assets/audio-lifecycle.js?v=daylight1"></script>
+<!-- /daylight:early -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Math Sprint</title>
+<style>
+  * { box-sizing:border-box }
+  :root { color-scheme:light; --ink:#171b27; --muted:#54596a; --paper:#f5f1e7; --line:#bcb5a4; --race:#ff5a31; --win:#126943; --loss:#a32924 }
+  body { margin:0; min-height:100svh; display:grid; place-items:center; padding:16px 16px 55px; background:repeating-linear-gradient(0deg,transparent 0 31px,#2525220b 31px 32px),var(--paper); color:var(--ink); font:600 16px/1.4 system-ui,sans-serif; }
+  button { font:inherit; cursor:pointer; touch-action:manipulation; color:inherit }
+  button:focus-visible { outline:3px solid #155bcb; outline-offset:4px }
+  [hidden] { display:none!important }
+  .race-shell { width:min(100%,880px); min-width:0; }
+  .mast { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:13px; font:800 .72rem/1.3 ui-monospace,monospace; letter-spacing:.15em; text-transform:uppercase; }
+  .brand { display:flex; align-items:center; gap:9px; }
+  .brand svg { width:28px;height:28px; padding:5px; background:var(--ink); color:var(--paper); }
+  .race-mode { border:1px solid var(--line); padding:5px 8px; text-align:center; }
+  #overlay { display:grid; grid-template-columns:1fr .91fr; border:1px solid var(--ink); background:#fffcf4; box-shadow:6px 6px 0 var(--ink); overflow:hidden }
+  #overlay.hidden { display:none }
+  .brief { padding:clamp(19px,5vw,46px); min-width:0 }
+  .eyebrow { font:800 .69rem/1.3 ui-monospace,monospace; letter-spacing:.17em; color:var(--muted); text-transform:uppercase; }
+  #ov-title { margin:10px 0 13px; font-size:clamp(2.35rem,7.2vw,5rem); font-weight:950; text-transform:uppercase; letter-spacing:-.095em; line-height:.88; }
+  #ov-title .accent { display:block; color:#bc341b; }
+  #ov-body { color:#3e4451; margin-bottom:14px; }
+  .practice-skill { display:grid; gap:4px; margin:0 0 13px; font-size:.82rem; }
+  .practice-skill select { min-height:44px; width:100%; padding:4px 8px; font:inherit; color:inherit; background:#fff; border:1px solid var(--ink); }
+  #ov-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0 0 15px; }
+  .stat { border-top:1px solid var(--line); padding-top:5px; }
+  .stat .v { font-size:1.4rem; font-weight:900; line-height:1.15; font-variant-numeric:tabular-nums }
+  .stat .k { color:var(--muted); text-transform:uppercase; font:800 .66rem/1.4 ui-monospace,monospace }
+  #ov-btn { display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; min-height:48px; text-align:left; border:1px solid var(--ink); padding:9px 14px; background:#ffd45d; box-shadow:3px 3px 0 var(--ink); font-weight:900; }
+  #ov-btn::after { content:""; width:18px; height:18px; flex:none; background:no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 20 20%27%3E%3Cpath d=%27M4 15 15 4M6 4h9v9%27 fill=%27none%27 stroke=%27%23171b27%27 stroke-width=%272%27/%3E%3C/svg%3E"); }
+  #ov-btn:hover { background:#ffe488 }
+  #ov-btn:active { translate:2px 2px; box-shadow:1px 1px 0 var(--ink) }
+  .hint { margin:11px 0 0; color:var(--muted); font-size:.78rem }
+  .race-illustration { margin:0; overflow:hidden; background:#252c3d; display:grid; place-items:center; border-left:1px solid var(--ink); }
+  .race-illustration svg { width:100%; height:100%; display:block; }
+  .motion-streak { stroke-dasharray:52 21; animation:track 2s linear infinite }
+  @keyframes track { to { stroke-dashoffset:-73 } }
+  #race-play { border:1px solid var(--ink); box-shadow:5px 5px 0 var(--ink); background:#fffdf5; min-width:0 }
+  .race-clock { display:grid; grid-template-columns:66px 1fr; align-items:center; gap:12px; padding:12px 18px; background:var(--ink); color:#fff9e8; }
+  #clock { font-size:1.6rem; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #clock small { font-size:.8rem; font-weight:600 }
+  #timebar { position:relative; height:9px; background:#465064; overflow:hidden }
+  #timebar::after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#171b27 calc(25% - 2px) 25%); }
+  #timefill { position:absolute; inset:0; transform-origin:left center; background:#ffc64b }
+  #timefill.low { background:#ff7e68 }
+  #hud { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; border-bottom:1px solid var(--line); }
+  .hud-item { position:relative; padding:8px 3px; font-size:1.3rem; font-weight:900; line-height:1.25; font-variant-numeric:tabular-nums }
+  .hud-item + .hud-item { border-left:1px solid var(--line) }
+  .hud-label { display:block; color:var(--muted); font:800 .66rem/1.3 ui-monospace,monospace; letter-spacing:.09em; text-transform:uppercase }
+  #streak.hot { color:#a44b14 }
+  .flame { width:.8em;height:.8em }
+  #stage { display:grid; justify-items:center; padding:clamp(10px,3vw,23px); gap:9px; }
+  #equation { font-size:clamp(1.5rem,7.9vw,4.6rem); line-height:1.15; font-weight:950; letter-spacing:-.05em; font-variant-numeric:tabular-nums; text-align:center; white-space:nowrap; }
+  #equation .q { color:#bb361c }
+  #stage.flash-good #equation { color:var(--win) }
+  #stage.flash-bad #equation { color:var(--loss) }
+  .race-splits { display:flex; gap:4px; list-style:none; margin:0; padding:0 }
+  .race-splits li { display:grid; place-items:center; width:26px; height:21px; border:1px solid #a8a091; font:800 .68rem ui-monospace,monospace; color:#555764; }
+  .race-splits li[aria-current="step"] { color:var(--ink); border-color:var(--ink); background:#ffd45d; }
+  .race-splits li.cleared { color:white; border-color:var(--ink); background:var(--ink); }
+  #answers { width:min(100%,520px); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .ans { min-height:52px; display:grid; grid-template-columns:24px 1fr 24px; align-items:center; gap:4px; padding:5px 7px; border:1px solid var(--ink); background:#fff; box-shadow:2px 2px 0 var(--ink); font-size:clamp(1.35rem,5vw,2.1rem); line-height:1.15; font-weight:950; font-variant-numeric:tabular-nums; }
+  .ans .key { text-align:center; font:800 .68rem ui-monospace,monospace; border:1px solid currentColor; padding:3px 0; color:#555764 }
+  .ans:hover { background:#fff2ce }
+  .ans:active { translate:1px 1px }
+  .ans.good { color:var(--win); background:#d8f1e1 }
+  .ans.bad { color:var(--loss); background:#f9ded7 }
+  .ans.good .answer-mark::after { content:"✓" }
+  .ans.bad .answer-mark::after { content:"×" }
+  .answer-mark { font-size:.9rem; }
+  #toast { text-align:center; min-height:1.4em; margin:0; font-size:.82rem; color:var(--muted); }
+  #toast[data-tone="good"] { color:var(--win) }
+  #toast[data-tone="bad"] { color:var(--loss) }
+  @media (max-width:620px) {
+    #overlay { grid-template-columns:1fr }
+    .brief { grid-row:2 }
+    .race-illustration { height:clamp(94px,29vw,160px); border-left:0; border-bottom:1px solid var(--ink) }
+    .race-illustration svg { height:100%; width:100%; }
+    #ov-title { letter-spacing:-.08em }
+    #ov-title .accent { display:inline; }
+  }
+  @media (max-height:480px) and (orientation:landscape) {
+    body { padding:8px 12px 38px }
+    .brief { padding:13px 20px }
+    #ov-title { font-size:clamp(2.25rem,7vw,3.2rem); margin:7px 0 }
+    .mast { margin-bottom:6px }
+    #stage { padding:6px 12px; gap:5px }
+    #equation { font-size:clamp(1.5rem,6vw,2.7rem) }
+    .race-clock { padding:4px 13px }
+    .hud-item { padding:4px 3px }
+    .ans { min-height:44px }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .motion-streak { animation:none }
+  }
+</style>
+
+<script>window.__arcadeNativeUpgrade = {"id": 60, "name": "Two-Step Sprint", "description": "Some equations combine multiplication and addition or subtraction. Use order of operations."}; const mathParams = new URLSearchParams(location.search); const arcadeVariant = mathParams.get("mode") !== "practice" && (mathParams.get("mode") === "plus" || mathParams.get("plus") === "1");</script>
+</head>
+<body>
+<main class="race-shell">
+  <header class="mast">
+    <span class="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 15h16M2 10h11M5 5h13" fill="none" stroke="currentColor" stroke-width="2"/></svg>100 Games Arcade</span>
+    <span class="race-mode" id="race-mode">Classic</span>
+  </header>
+  <section id="overlay" aria-labelledby="ov-title">
+    <div class="brief">
+      <div class="eyebrow" id="race-kicker">60-second number race</div>
+      <h1 id="ov-title">Math <span class="accent">Sprint</span></h1>
+      <div id="ov-body">Build a streak before the clock runs out. A wrong answer costs <strong>2 seconds.</strong></div>
+      <label class="practice-skill" id="skill-label" hidden>Difficulty
+        <select id="practice-skill"><option value="0">Warm-up</option><option value="1">Mixed skills</option><option value="2">Times tables &amp; division</option><option value="3">Expert</option></select>
+      </label>
+      <div id="ov-stats" hidden></div>
+      <button id="ov-btn" type="button">Start</button>
+      <p class="hint" id="race-hint">Tap an answer or press 1–4.</p>
+    </div>
+    <figure class="race-illustration" aria-hidden="true">
+      <svg viewBox="0 0 440 360" preserveAspectRatio="xMidYMid slice">
+        <defs><pattern id="finish-check" width="22" height="22" patternUnits="userSpaceOnUse"><path fill="#ffefc6" d="M0 0h11v11H0zm11 11h11v11H11z"/></pattern></defs>
+        <path fill="#202733" d="M0 0h440v360H0z"/>
+        <g fill="none" stroke-width="4" transform="rotate(-22 220 180)">
+          <path stroke="#d54d33" stroke-width="65" d="M-90 223H540"/><path stroke="#ff8256" stroke-width="65" d="M-90 153H540"/>
+          <path stroke="#ffe1a0" d="M-90 119H540m-630 68H540m-630 70H540"/>
+          <path class="motion-streak" stroke="#ffe1a0" opacity=".55" d="M-90 144H540m-630 78H540"/>
+          <path fill="url(#finish-check)" d="M351 118h22v140h-22z"/>
+        </g>
+        <g transform="translate(219 173) rotate(-12)">
+          <path stroke="#11141d" stroke-width="13" d="M0-75v-28m-19-1h38m36 45 14-14"/>
+          <circle r="76" fill="#fff1c8" stroke="#11141d" stroke-width="9"/>
+          <circle r="61" fill="#30394b" stroke="#b57c52" stroke-width="3"/>
+          <path d="M0-54v11m0 86v11m-54-54h11m86 0h11" stroke="#ffe6ae" stroke-width="4"/>
+          <path d="M0 0l25-36" stroke="#ff6942" stroke-linecap="round" stroke-width="6"/><circle r="6" fill="#ffe6ae"/>
+        </g>
+        <g font-family="monospace" font-size="26" font-weight="bold" fill="#ffe5a4"><text x="64" y="109">×</text><text x="323" y="265">÷</text><text x="62" y="284">+</text></g>
+      </svg>
+    </figure>
+  </section>
+  <section id="race-play" aria-label="Math Sprint race" hidden>
+    <div class="race-clock">
+      <div id="clock" aria-label="Seconds remaining"><span id="seconds">60</span><small> s</small></div>
+      <div id="timebar" aria-hidden="true"><div id="timefill"></div></div>
+    </div>
+    <div id="hud">
+      <div class="hud-item"><span class="hud-label">Score</span><span id="score">0</span></div>
+      <div class="hud-item"><span class="hud-label">Level</span><span id="level">1</span></div>
+      <div class="hud-item"><span class="hud-label">Streak</span><span id="streak">0</span></div>
+    </div>
+    <div id="stage">
+      <ol class="race-splits" aria-label="Difficulty levels"><li>1</li><li>2</li><li>3</li><li>4</li></ol>
+      <div id="equation" aria-live="polite" aria-atomic="true">3 + 4 = <span class="q">?</span></div>
+      <div id="answers"></div>
+      <p id="toast" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var drill = new URLSearchParams(location.search).get('mode') === 'practice';
+  var DRILL_COUNT = 10;
+  var skill = document.getElementById('practice-skill');
+  var DURATION = 60000;
+  var PENALTY = 2000;
+  var LEVEL_AT = [0, 15000, 30000, 45000];
+
+  var scoreEl = document.getElementById('score');
+  var streakEl = document.getElementById('streak');
+  var levelEl = document.getElementById('level');
+  var eqEl = document.getElementById('equation');
+  var answersEl = document.getElementById('answers');
+  var stageEl = document.getElementById('stage');
+  var fillEl = document.getElementById('timefill');
+  var overlay = document.getElementById('overlay');
+  var ovTitle = document.getElementById('ov-title');
+  var ovBody = document.getElementById('ov-body');
+  var ovStats = document.getElementById('ov-stats');
+  var ovBtn = document.getElementById('ov-btn');
+  var toastEl = document.getElementById('toast');
+  var play = document.getElementById('race-play');
+  var secondsEl = document.getElementById('seconds');
+  var clockEl = document.getElementById('clock');
+  var kicker = document.getElementById('race-kicker');
+  var hint = document.getElementById('race-hint');
+  var splits = document.querySelectorAll('.race-splits li');
+  var resultTarget = document.getElementById('race-mode');
+  var clockUnit = document.querySelector('#clock small');
+  if (drill) {
+    resultTarget.textContent = 'Practice';
+    kicker.textContent = 'Untimed equation drill';
+    ovTitle.innerHTML = 'Math <span class="accent">Practice</span>';
+    ovBody.textContent = 'Answer 10 questions at your own pace. See the correct answer after any miss.';
+    document.getElementById('skill-label').hidden = false;
+    clockUnit.textContent = ' / 10';
+    ovBtn.textContent = 'Start drill';
+  } else if (arcadeVariant) {
+    resultTarget.textContent = 'Two-Step';
+    ovBody.innerHTML = 'Use order of operations to build a streak. A wrong answer costs <strong>2 seconds.</strong>';
+  }
+
+  var score, streak, bestStreak, correct, answered;
+  var endTime, timerId, questionId, lock, current, level, running = false, pauseSeenAt = null;
+  var bestScore = loadBest();
+  if (!drill && bestScore > 0) hint.textContent = 'Personal best: ' + bestScore + ' · Tap an answer or press 1–4.';
+
+  function loadBest() {
+    try { return parseInt(localStorage.getItem('mathSprintBest'), 10) || 0; }
+    catch (e) { return 0; }
+  }
+  function saveBest(v) {
+    try { localStorage.setItem('mathSprintBest', String(v)); } catch (e) {}
+  }
+
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function pick(arr) { return arr[rnd(arr.length)]; }
+
+  /* ---- question generation: difficulty scales with elapsed time ---- */
+  function makeQuestion(lv) {
+    if (arcadeVariant && (lv>=2 || Math.random()<.40)) {
+      var x=2+rnd(lv<2?6:11), y=2+rnd(7), z=1+rnd(11), sign=Math.random()<.5 ? 1 : -1;
+      return {text:x+' × '+y+(sign===1?' + ':' − ')+z,ans:x*y+sign*z};
+    }
+    var a, b, op, ans;
+    if (lv === 0) {            // small add/sub
+      op = pick(['+', '+', '-']);
+      a = 2 + rnd(11); b = 2 + rnd(11);
+      if (op === '-' && b > a) { var t = a; a = b; b = t; }
+      ans = op === '+' ? a + b : a - b;
+    } else if (lv === 1) {     // bigger add/sub, easy multiply
+      op = pick(['+', '-', 'x', 'x']);
+      if (op === 'x') { a = 2 + rnd(6); b = 2 + rnd(6); ans = a * b; }
+      else {
+        a = 5 + rnd(21); b = 3 + rnd(18);
+        if (op === '-' && b > a) { var t2 = a; a = b; b = t2; }
+        ans = op === '+' ? a + b : a - b;
+      }
+    } else if (lv === 2) {     // times tables, division, two-digit add/sub
+      op = pick(['x', 'x', '/', '+', '-']);
+      if (op === 'x') { a = 3 + rnd(10); b = 3 + rnd(10); ans = a * b; }
+      else if (op === '/') { b = 2 + rnd(8); ans = 2 + rnd(11); a = b * ans; }
+      else {
+        a = 15 + rnd(46); b = 12 + rnd(39);
+        if (op === '-' && b > a) { var t3 = a; a = b; b = t3; }
+        ans = op === '+' ? a + b : a - b;
+      }
+    } else {                   // lv 3: everything bigger
+      op = pick(['x', '/', '+', '-']);
+      if (op === 'x') { a = pick([11 + rnd(9), 12 + rnd(14)]); b = 3 + rnd(7); ans = a * b; }
+      else if (op === '/') { b = 3 + rnd(10); ans = 6 + rnd(15); a = b * ans; }
+      else {
+        a = 40 + rnd(60); b = 25 + rnd(75);
+        if (op === '-' && b > a) { var t4 = a; a = b; b = t4; }
+        ans = op === '+' ? a + b : a - b;
+      }
+    }
+    var glyph = { '+': '+', '-': '−', 'x': '×', '/': '÷' }[op];
+    return { text: a + ' ' + glyph + ' ' + b, ans: ans };
+  }
+
+  function makeChoices(ans) {
+    var set = {}, out = [ans];
+    set[ans] = true;
+    var offsets = [1, -1, 2, -2, 3, -3, 10, -10, 5, -5, 11, -11, 4, -4, 20, -20];
+    var guard = 0;
+    while (out.length < 4 && guard++ < 200) {
+      var c = ans + pick(offsets);
+      if (out.length === 3 && Math.random() < 0.3) c = ans * 2 + pick([1, -1, 0]);
+      if (!set[c]) { set[c] = true; out.push(c); }
+    }
+    while (out.length < 4) { c = ans + 20 + out.length * 7; if (!set[c]) { set[c] = true; out.push(c); } }
+    // shuffle
+    for (var i = out.length - 1; i > 0; i--) {
+      var j = rnd(i + 1), tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+    }
+    return out;
+  }
+
+  function levelFor(elapsed) {
+    var lv = 0;
+    for (var i = 0; i < LEVEL_AT.length; i++) if (elapsed >= LEVEL_AT[i]) lv = i;
+    return lv;
+  }
+
+  function updateSplits() {
+    splits.forEach(function (split, i) {
+      split.classList.toggle('cleared', i < level);
+      if (i === level) split.setAttribute('aria-current', 'step');
+      else split.removeAttribute('aria-current');
+    });
+  }
+
+  function nextQuestion() {
+    if (!running) return;
+    if (window.AAA?.isPaused()) {
+      questionId = setTimeout(nextQuestion, 50);
+      return;
+    }
+    resumeClock();
+    if (drill && answered === DRILL_COUNT) { finish(); return; }
+    if (!drill && endTime <= Date.now()) return;
+    if (drill) paintDrillProgress();
+    var elapsed = DURATION - (endTime - Date.now());
+    var lv = drill ? Number(skill.value) : levelFor(Math.max(0, elapsed));
+    if (lv !== level) {
+      level = lv;
+      levelEl.textContent = lv + 1;
+      updateSplits();
+      if (window.AAA) AAA.sfx.level();
+    }
+    current = makeQuestion(lv);
+    eqEl.innerHTML = current.text + ' = <span class="q">?</span>';
+    var choices = makeChoices(current.ans);
+    var keepFocus = answersEl.contains(document.activeElement);
+    answersEl.innerHTML = '';
+    choices.forEach(function (c, i) {
+      var btn = document.createElement('button');
+      btn.className = 'ans';
+      btn.dataset.val = c;
+      btn.type = 'button';
+      btn.setAttribute('aria-label', String(c));
+      btn.setAttribute('aria-keyshortcuts', String(i + 1));
+      btn.innerHTML = '<span class="key" aria-hidden="true">' + (i + 1) + '</span><span>' + c + '</span><span class="answer-mark" aria-hidden="true"></span>';
+      btn.addEventListener('click', function () { answer(btn); });
+      answersEl.appendChild(btn);
+    });
+    if (keepFocus) answersEl.firstElementChild.focus({preventScroll:true});
+    lock = false;
+  }
+
+  function showToast(msg, tone) {
+    toastEl.textContent = msg;
+    toastEl.dataset.tone = tone || '';
+  }
+
+  function flash(good) {
+    stageEl.classList.remove('flash-good', 'flash-bad');
+    void stageEl.offsetWidth;
+    stageEl.classList.add(good ? 'flash-good' : 'flash-bad');
+    setTimeout(function () { stageEl.classList.remove('flash-good', 'flash-bad'); }, 200);
+  }
+
+  var FLAME_SVG = '<svg class="flame" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c1 3-3 4.5-3 8a3.5 3.5 0 0 0 7 0c0-2-1.2-3-1.7-4.2C9.4 5.6 9 3.6 8 1z" fill="#fb923c"/><path d="M8.6 8c.9 1 .4 2.6-.6 3.2 1.9-.3 2.7-1.9 2.1-3.4-.3 1-1 1.2-1.5.2z" fill="#fde047"/></svg>';
+
+  function updateHud() {
+    scoreEl.textContent = score;
+    if (streak >= 5) {
+      if (streakEl.dataset.flame !== '1') { streakEl.dataset.flame = '1'; streakEl.innerHTML = FLAME_SVG + ' <span id="streakN"></span>'; }
+      document.getElementById('streakN').textContent = streak;
+    } else {
+      if (streakEl.dataset.flame === '1') { streakEl.dataset.flame = ''; streakEl.textContent = ''; }
+      streakEl.textContent = streak;
+    }
+    streakEl.classList.toggle('hot', streak >= 5);
+  }
+
+  function answer(btn) {
+    if (!running || lock || window.AAA?.isPaused()) return;
+    resumeClock();
+    if (!drill && endTime <= Date.now()) return;
+    lock = true;
+    answered++;
+    var good = btn.dataset.val === String(current.ans);
+    var buttons = answersEl.children;
+    for (var k = 0; k < buttons.length; k++) {
+      if (buttons[k].dataset.val === String(current.ans)) buttons[k].classList.add('good');
+    }
+    if (good) {
+      var pts = 10 + level * 5 + Math.min(streak, 10) * 2;
+      score += pts;
+      streak++;
+      if (streak > bestStreak) bestStreak = streak;
+      correct++;
+      flash(true);
+      showToast('Correct · +' + pts + ' points' + (streak % 5 === 0 ? ' · ' + streak + ' in a row!' : ''), 'good');
+      if (window.AAA) { AAA.sfx.coin(); if (streak > 0 && streak % 5 === 0) { AAA.sfx.power(); AAA.flash(0.1); } }
+    } else {
+      btn.classList.add('bad');
+      streak = 0;
+      if (!drill) endTime = Math.max(Date.now(), endTime - PENALTY);
+      flash(false);
+      showToast('Last answer: ' + current.ans + (drill ? '' : ' · −2 seconds'), 'bad');
+      if (window.AAA) AAA.sfx.error();
+    }
+    updateHud();
+    questionId = setTimeout(nextQuestion, drill ? (good ? 300 : 900) : (good ? 160 : 420));
+  }
+
+  function paintDrillProgress() {
+    secondsEl.textContent = Math.min(answered + 1, DRILL_COUNT);
+    clockEl.setAttribute('aria-label', 'Question ' + Math.min(answered + 1, DRILL_COUNT) + ' of ' + DRILL_COUNT);
+    fillEl.style.transform = 'scaleX(' + answered / DRILL_COUNT + ')';
+  }
+  var lastTickSec = -1;
+  function resumeClock() {
+    if (pauseSeenAt !== null) {
+      endTime += Date.now() - pauseSeenAt;
+      pauseSeenAt = null;
+    }
+  }
+  function tick() {
+    if (window.AAA?.isPaused()) {
+      if (pauseSeenAt === null) pauseSeenAt = Date.now();
+      timerId = setTimeout(tick, 50);
+      return;
+    }
+    resumeClock();
+    var left = endTime - Date.now();
+    if (left <= 0) { finish(); return; }
+    fillEl.style.transform = 'scaleX(' + Math.min(1,left / DURATION) + ')';
+    fillEl.classList.toggle('low', left < 10000);
+    var sec = Math.ceil(left / 1000);
+    if (sec !== lastTickSec) {
+      lastTickSec = sec;
+      secondsEl.textContent = sec;
+      clockEl.setAttribute('aria-label', sec + ' seconds remaining');
+      if (sec <= 10 && window.AAA) AAA.sfx.tick();
+    }
+    timerId = setTimeout(tick, 50);
+  }
+
+  function start() {
+    if (running || window.AAA?.isPaused()) return;
+    running = true;
+    score = 0; streak = 0; bestStreak = 0; correct = 0; answered = 0; level = 0;
+    lastTickSec = -1;
+    pauseSeenAt = null;
+    levelEl.textContent = '1';
+    endTime = Date.now() + DURATION;
+    overlay.classList.add('hidden');
+    play.hidden = false;
+    updateSplits();
+    showToast('Build a streak');
+    fillEl.classList.remove('low');
+    fillEl.style.transform = 'scaleX(1)';
+    updateHud();
+    nextQuestion();
+    answersEl.firstElementChild?.focus({preventScroll:true});
+    if (!drill) tick();
+  }
+
+  function finish() {
+    if (!running) return;
+    running = false;
+    clearTimeout(timerId);
+    clearTimeout(questionId);
+    var newBest = !drill && score > bestScore;
+    if (newBest) { bestScore = score; saveBest(score); }
+    if (window.AAA) { if (newBest) { AAA.sfx.win(); AAA.flash(0.25); } else AAA.sfx.over(); }
+    var acc = answered ? Math.round(correct / answered * 100) : 0;
+    ovTitle.innerHTML = drill ? 'Drill <span class="accent">complete.</span>' : 'Race <span class="accent">finished.</span>';
+    kicker.textContent = drill ? 'Practice results' : newBest ? 'New personal best' : 'Finish line';
+    ovBody.innerHTML =
+      'You solved <b>' + correct + '</b> of <b>' + answered + '</b> problems.';
+    ovStats.innerHTML =
+      '<div class="stat"><div class="v">' + score + '</div><div class="k">Score</div></div>' +
+      '<div class="stat"><div class="v">' + bestStreak + '</div><div class="k">Best streak</div></div>' +
+      '<div class="stat"><div class="v">' + acc + '%</div><div class="k">Accuracy</div></div>' +
+      (drill ? '<div class="stat"><div class="v">' + correct + ' / ' + DRILL_COUNT + '</div><div class="k">Solved</div></div>' : '<div class="stat"><div class="v">' + bestScore + '</div><div class="k">Best score</div></div>');
+    ovStats.hidden = false;
+    hint.textContent = drill ? 'Pick another difficulty or try another set.' : 'Tap Play again for a fresh set of questions.';
+    ovBtn.textContent = drill ? 'Another drill' : 'Play again';
+    play.hidden = true;
+    overlay.classList.remove('hidden');
+    ovBtn.focus({preventScroll:true});
+  }
+
+  ovBtn.addEventListener('click', start);
+
+  window.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey || window.AAA?.isPaused()) return;
+    if (!overlay.classList.contains('hidden')) {
+      if (e.key === 'Enter' && e.target === document.body) { e.preventDefault(); start(); }
+      return;
+    }
+    if (!/^[1-4]$/.test(e.key)) return;
+    var n = Number(e.key);
+    if (n >= 1 && n <= 4) {
+      var btn = answersEl.children[n - 1];
+      if (btn) answer(btn);
+    }
+  });
+
+  // Report native gameplay state to the optional mission engine.
+  window.__arcadeMissionSource = Object.assign({"id":60,"label":"Correct equations","goals":[8,16,25],"note":"Choose correct answers before the game clock expires. Wrong answers cost time.","seconds":70}, { read: () => { return (correct); } });
+})();
+</script>
+
+<script src="../assets/aaa-arcade.js?v=daylight1" defer></script>
+<script src="../assets/features.js?v=daylight1" defer></script>
+<script src="../assets/missions.js?v=daylight1" defer></script>
+</body>
+</html>

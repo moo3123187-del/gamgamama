@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- daylight:early -->
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f9ff">
+<script src="../assets/audio-lifecycle.js?v=daylight1"></script>
+<script src="../assets/stage-light.js?v=daylight1"></script>
+<!-- /daylight:early -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Wordle Clone</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background:
+      radial-gradient(ellipse 70% 45% at 50% -8%, rgba(62,158,87,0.20) 0%, transparent 60%),
+      radial-gradient(ellipse 45% 35% at 88% 105%, rgba(181,159,59,0.14) 0%, transparent 55%),
+      linear-gradient(160deg, #0c1220 0%, #101a2e 50%, #0a0e1a 100%);
+    color: #eee;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 12px;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+  h1 {
+    font-size: clamp(1.7rem, 6vw, 2.4rem);
+    letter-spacing: 9px;
+    margin-bottom: 2px;
+    font-weight: 900;
+    background: linear-gradient(180deg, #fff 15%, #9be08a 50%, #3e9e57 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 22px rgba(62,158,87,0.5));
+  }
+  .subtitle { color: #7d8aa8; margin-bottom: 12px; font-size: .75rem; letter-spacing: .3em; text-transform: uppercase; }
+
+  #toast {
+    position: fixed;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-6px);
+    background: #e8ecf5;
+    color: #141a2e;
+    font-weight: 800;
+    font-size: .92rem;
+    letter-spacing: .04em;
+    padding: 11px 20px;
+    border-radius: 10px;
+    opacity: 0;
+    transition: opacity .2s, transform .2s;
+    pointer-events: none;
+    z-index: 20;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .board {
+    display: grid;
+    grid-template-rows: repeat(6, 1fr);
+    gap: 6px;
+    width: min(330px, 90vw);
+    margin-bottom: 18px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .tile {
+    aspect-ratio: 1;
+    border: 2px solid #2e3350;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.85rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #fff;
+    background: rgba(255,255,255,0.03);
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.35);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .tile.filled {
+    border-color: #5a629c;
+    background: rgba(90,98,156,0.14);
+    animation: pop .12s ease;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.35), 0 0 14px rgba(120,140,255,0.25);
+  }
+  @keyframes pop { 0% { transform: scale(.78); } 100% { transform: scale(1); } }
+
+  .tile.flip { animation: flip .5s ease forwards; }
+  @keyframes flip {
+    0% { transform: rotateX(0); }
+    50% { transform: rotateX(90deg); }
+    100% { transform: rotateX(0); }
+  }
+  .tile.correct {
+    background: linear-gradient(160deg, #4ecb71, #2e8a4c);
+    border-color: #5ee388;
+    box-shadow: 0 0 20px rgba(74,222,128,0.45), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+  .tile.present {
+    background: linear-gradient(160deg, #d9b73f, #a8871f);
+    border-color: #eacc5e;
+    box-shadow: 0 0 20px rgba(234,204,94,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+  .tile.absent  { background: #22243a; border-color: #2c2f4a; color: #6d7392; }
+
+  .row.shake { animation: shake .5s ease; }
+  @keyframes shake {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(4px); }
+    30%, 50%, 70% { transform: translateX(-6px); }
+    40%, 60% { transform: translateX(6px); }
+  }
+  .tile.win { animation: bounce 1s ease; }
+  @keyframes bounce {
+    0%, 20% { transform: translateY(0); }
+    40% { transform: translateY(-24px); }
+    60% { transform: translateY(0); }
+    80% { transform: translateY(-10px); }
+    100% { transform: translateY(0); }
+  }
+
+  .keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: min(500px, 97vw);
+    align-items: center;
+  }
+  .krow { display: flex; gap: 5px; width: 100%; justify-content: center; }
+  .key {
+    flex: 0 1 44px;
+    height: 54px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: .92rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 7px;
+    background: linear-gradient(180deg, #4a5074, #3a3f60);
+    color: #e6eaff;
+    cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.4);
+    transition: transform .07s, background .15s, box-shadow .07s;
+    font-family: inherit;
+    touch-action: manipulation;
+  }
+  .key:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.4); }
+  .key.wide { flex-basis: 70px; font-size: .7rem; letter-spacing: .06em; }
+  @media (hover: hover) { .key:hover { background: #5a6190; transform: translateY(-1px); } }
+  .key.correct { background: linear-gradient(180deg, #4ecb71, #2e8a4c); border-color: #5ee388; box-shadow: 0 0 12px rgba(74,222,128,0.4); }
+  .key.present { background: linear-gradient(180deg, #d9b73f, #a8871f); border-color: #eacc5e; box-shadow: 0 0 12px rgba(234,204,94,0.35); }
+  .key.absent  { background: #1d1f31; color: #4d5272; border-color: #262a44; box-shadow: none; }
+
+  .restart {
+    margin-top: 16px;
+    padding: 11px 28px;
+    font-size: .82rem;
+    font-weight: 800;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #4ecb71, #2e8a4c);
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(62,158,87,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+    transition: transform .1s, filter .15s;
+    font-family: inherit;
+    touch-action: manipulation;
+  }
+  .restart:active { transform: translateY(1px); }
+  @media (hover: hover) { .restart:hover { filter: brightness(1.12); transform: translateY(-2px); } }
+  .stats { margin-top: 12px; display: flex; gap: 8px; font-size: .74rem; font-weight: 700; flex-wrap: wrap; justify-content: center; }
+  .stats span { padding: 4px 11px; border-radius: 999px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.11); color: #93a0c4; }
+  .stats b { color: #7fe3a0; margin-left: 3px; }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(8,10,22,.78);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    opacity: 0; pointer-events: none; transition: opacity .3s;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .panel {
+    background: linear-gradient(165deg, #171d36, #0d1122);
+    border: 1px solid rgba(255,255,255,0.13);
+    border-radius: 22px;
+    padding: 30px 40px;
+    text-align: center;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.7);
+    transform: translateY(14px) scale(.94);
+    transition: transform .3s cubic-bezier(.2,1.4,.4,1);
+    max-width: 92vw;
+    min-width: min(340px, 90vw);
+  }
+  .overlay.show .panel { transform: translateY(0) scale(1); }
+  .panel h2 { font-size: 2rem; margin-bottom: 6px; letter-spacing: .08em; }
+  .panel.win h2 { color: #5ee388; text-shadow: 0 0 26px rgba(74,222,128,0.6); }
+  .panel.lose h2 { color: #ff6b81; text-shadow: 0 0 26px rgba(255,107,129,0.55); }
+  .panel p { color: #aab; margin-bottom: 14px; font-size: .95rem; }
+  .panel b { color: #f0c75e; text-transform: uppercase; letter-spacing: 2px; }
+  #dist { margin: 4px 0 18px; display: flex; flex-direction: column; gap: 4px; }
+  .drow { display: flex; align-items: center; gap: 8px; font-size: .75rem; color: #8b93b8; }
+  .drow .dl { width: 10px; text-align: right; font-weight: 800; }
+  .drow .dt { height: 16px; border-radius: 4px; min-width: 18px; background: #2c3050; display: flex; align-items: center; justify-content: flex-end; padding-right: 5px; font-weight: 800; color: #cfd6f2; transition: width .5s cubic-bezier(.2,1,.3,1); }
+  .drow .dt.hot { background: linear-gradient(90deg, #4ecb71, #2e8a4c); color: #fff; }
+  .cf { position: fixed; width: 9px; height: 9px; border-radius: 2px; z-index: 30; pointer-events: none; }
+</style>
+<!-- daylight:late -->
+<link rel="stylesheet" href="../assets/stage-light.css?v=daylight1">
+<!-- /daylight:late -->
+</head>
+<body>
+<h1>WORDLE</h1>
+<div class="subtitle">Guess the 5-letter word in 6 tries</div>
+
+<div id="toast"></div>
+<div class="board" id="board"></div>
+<div class="keyboard" id="keyboard"></div>
+<button class="restart" id="restart">New Game</button>
+<div class="stats" id="stats"></div>
+
+<div class="overlay" id="overlay">
+  <div class="panel" id="panel">
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <div id="dist"></div>
+    <button class="restart" id="overlayRestart">Play Again</button>
+  </div>
+</div>
+
+<script>
+// ---- Word lists ----
+const ANSWERS = [
+'ABOUT','ABOVE','ABUSE','ACTOR','ACUTE','ADMIT','ADOPT','ADULT','AFTER','AGAIN',
+'AGENT','AGREE','AHEAD','ALARM','ALBUM','ALERT','ALIKE','ALIVE','ALLOW','ALONE',
+'ALONG','ALTER','ANGEL','ANGER','ANGLE','ANGRY','APART','APPLE','APPLY','ARENA',
+'ARGUE','ARISE','ARRAY','ASIDE','ASSET','AUDIO','AUDIT','AVOID','AWARD','AWARE',
+'AWFUL','BADGE','BADLY','BAKER','BASIC','BEACH','BEGAN','BEGIN','BEING','BELOW',
+'BENCH','BIRTH','BLACK','BLAME','BLANK','BLIND','BLOCK','BLOOD','BOARD','BOOST',
+'BOOTH','BOUND','BRAIN','BRAND','BRAVE','BREAD','BREAK','BREED','BRIEF','BRING',
+'BROAD','BROKE','BROWN','BUILD','BUILT','BUYER','CABIN','CABLE','CANAL','CANDY',
+'CARGO','CARRY','CATCH','CAUSE','CHAIN','CHAIR','CHAOS','CHARM','CHART','CHASE',
+'CHEAP','CHECK','CHEST','CHIEF','CHILD','CHINA','CHOSE','CIVIL','CLAIM','CLASS',
+'CLEAN','CLEAR','CLICK','CLIMB','CLOCK','CLOSE','CLOUD','COACH','COAST','COULD',
+'COUNT','COURT','COVER','CRAFT','CRASH','CREAM','CRIME','CROSS','CROWD','CROWN',
+'CURVE','CYCLE','DAILY','DANCE','DEALT','DEATH','DEBUT','DELAY','DELTA','DENSE',
+'DEPTH','DIARY','DIRTY','DOUBT','DOZEN','DRAFT','DRAMA','DREAM','DRESS','DRIED',
+'DRINK','DRIVE','DROVE','DYING','EAGER','EARLY','EARTH','EIGHT','ELITE','EMPTY',
+'ENEMY','ENJOY','ENTER','ENTRY','EQUAL','ERROR','EVENT','EVERY','EXACT','EXIST',
+'EXTRA','FAITH','FALSE','FAULT','FAVOR','FENCE','FEVER','FIELD','FIFTH','FIFTY',
+'FIGHT','FINAL','FIRST','FIXED','FLAME','FLASH','FLEET','FLOOR','FOCUS','FORCE',
+'FORTH','FORTY','FOUND','FRAME','FRANK','FRAUD','FRESH','FRONT','FRUIT','FULLY',
+'FUNNY','GIANT','GIVEN','GLASS','GLOBE','GLORY','GRACE','GRADE','GRAIN','GRAND',
+'GRANT','GRASS','GREAT','GREEN','GROSS','GROUP','GROWN','GUARD','GUESS','GUEST',
+'GUIDE','HAPPY','HEART','HEAVY','HENCE','HORSE','HOTEL','HOUSE','HUMAN','IDEAL',
+'IMAGE','INDEX','INNER','INPUT','ISSUE','JAPAN','JOINT','JUDGE','KNIFE','KNOCK',
+'KNOWN','LABEL','LARGE','LASER','LATER','LAUGH','LAYER','LEARN','LEASE','LEAST',
+'LEAVE','LEGAL','LEVEL','LIGHT','LIMIT','LIVED','LOCAL','LOGIC','LOOSE','LOWER',
+'LUCKY','LUNCH','LYING','MAGIC','MAJOR','MAKER','MARCH','MATCH','MAYBE','MAYOR',
+'MEANT','MEDIA','METAL','METER','MIGHT','MINOR','MINUS','MIXED','MODEL','MONEY',
+'MONTH','MORAL','MOTOR','MOUNT','MOUSE','MOUTH','MOVIE','MUSIC','NEEDS','NEVER',
+'NEWLY','NIGHT','NOISE','NORTH','NOTED','NOVEL','NURSE','OCCUR','OCEAN','OFFER',
+'OFTEN','ORDER','OTHER','OUGHT','PAINT','PANEL','PAPER','PARTY','PEACE','PHASE',
+'PHONE','PHOTO','PIECE','PILOT','PITCH','PLACE','PLAIN','PLANE','PLANT','PLATE',
+'POINT','POUND','POWER','PRESS','PRICE','PRIDE','PRIME','PRINT','PRIOR','PRIZE',
+'PROOF','PROUD','PROVE','QUEEN','QUICK','QUIET','QUITE','RADIO','RAISE','RANGE',
+'RAPID','RATIO','REACH','READY','REFER','RIGHT','RIVER','ROBOT','ROCKY','ROMAN',
+'ROUGH','ROUND','ROUTE','ROYAL','RURAL','SCALE','SCENE','SCOPE','SCORE','SENSE',
+'SERVE','SEVEN','SHALL','SHAPE','SHARE','SHARP','SHEET','SHELF','SHELL','SHIFT',
+'SHINE','SHIRT','SHOCK','SHOOT','SHORT','SHOWN','SIGHT','SINCE','SIXTH','SIXTY',
+'SIZED','SKILL','SLEEP','SLIDE','SMALL','SMART','SMILE','SMOKE','SOLID','SOLVE',
+'SORRY','SOUND','SOUTH','SPACE','SPARE','SPEAK','SPEED','SPEND','SPENT','SPLIT',
+'SPOKE','SPORT','STAFF','STAGE','STAND','START','STATE','STEAM','STEEL','STICK',
+'STILL','STOCK','STONE','STOOD','STORE','STORM','STORY','STRIP','STUCK','STUDY',
+'STUFF','STYLE','SUGAR','SUITE','SUPER','SWEET','TABLE','TAKEN','TASTE','TAXES',
+'TEACH','TEETH','THANK','THEFT','THEIR','THEME','THERE','THESE','THICK','THING',
+'THINK','THIRD','THOSE','THREE','THREW','THROW','TIGHT','TIMES','TIRED','TITLE',
+'TODAY','TOPIC','TOTAL','TOUCH','TOUGH','TOWER','TRACK','TRADE','TRAIN','TREAT',
+'TREND','TRIAL','TRIBE','TRICK','TRIED','TRUCK','TRULY','TRUST','TRUTH','TWICE',
+'UNDER','UNION','UNITY','UNTIL','UPPER','UPSET','URBAN','USAGE','USUAL','VALID',
+'VALUE','VIDEO','VIRUS','VISIT','VITAL','VOICE','WASTE','WATCH','WATER','WHEEL',
+'WHERE','WHICH','WHILE','WHITE','WHOLE','WHOSE','WOMAN','WOMEN','WORLD','WORRY',
+'WORSE','WORST','WORTH','WOULD','WRITE','WRONG','WROTE','YIELD','YOUNG','YOUTH'
+];
+const EXTRA = [
+'ABBEY','ABIDE','ABYSS','ACORN','ADAGE','ADEPT','ADOBE','ADORE','ADORN','AFFIX',
+'AFOOT','AGATE','AGILE','AGLOW','AGONY','AISLE','ALIBI','ALLEY','ALLOY','ALOFT',
+'ALOHA','ALPHA','AMBER','AMBLE','AMEND','AMIGO','AMISS','AMONG','AMPLE','AMUSE',
+'ANNEX','ANNOY','ANVIL','AORTA','APHID','ARBOR','ARDOR','AROSE','ASCOT','ASHEN',
+'ASKEW','ATLAS','ATOLL','ATONE','ATTIC','AUGUR','AUNTY','AVAIL','AVERT','AVIAN',
+'AWAIT','AWAKE','AWOKE','AXIOM','AZURE','BACON','BAGEL','BALMY','BANJO','BARGE',
+'BARON','BASIL','BASIN','BATCH','BATHE','BATON','BAYOU','BEADY','BEARD','BEAST',
+'BEFIT','BEGOT','BEGUN','BEIGE','BELAY','BELCH','BELLE','BELLY','BERTH','BESET',
+'BEVEL','BINGE','BINGO','BIOME','BISON','BLAND','BLARE','BLAST','BLAZE','BLEAK',
+'BLEAT','BLEED','BLEND','BLESS','BLIMP','BLINK','BLISS','BLITZ','BLOAT','BLOKE',
+'BLOND','BLOOM','BLUFF','BLUNT','BLURB','BLURT','BLUSH','BOAST','BOGUS','BONUS',
+'BOOZE','BOSOM','BOTCH','BOXER','BRACE','BRAID','BRAKE','BRASH','BRASS','BRAWL',
+'BRAWN','BRIDE','BRINE','BRINK','BRISK','BROIL','BROOD','BROOK','BROOM','BROTH',
+'BRUNT','BRUSH','BRUTE','BUDGE','BUGGY','BUGLE','BULGE','BULKY','BULLY','BUNCH',
+'BUNNY','BURLY','BURNT','BURST','BUSHY','BUTTE','CACHE','CADET','CAGEY','CAIRN',
+'CAMEL','CAMEO','CANOE','CANON','CAPER','CARAT','CARVE','CASTE','CAULK','CEDAR',
+'CHAFE','CHAMP','CHANT','CHARD','CHASM','CHEEK','CHEER','CHESS','CHIDE','CHILL',
+'CHIME','CHIMP','CHIRP','CHOIR','CHOKE','CHORD','CHORE','CHUCK','CHUNK','CHURN',
+'CHUTE','CIDER','CIGAR','CINCH','CIRCA','CIVIC','CLACK','CLAMP','CLANG','CLANK',
+'CLASH','CLASP','CLERK','CLEAT','CLIFF','CLING','CLINK','CLOAK','CLOTH','CLOVE',
+'CLUCK','CLUMP','COBRA','COCOA','COLON','COMET','COMFY','COMIC','CONCH','CONDO',
+'CORAL','CORNY','COUCH','COUGH','COUPE','COVEN','COVET','COWER','COYLY','CRACK',
+'CRANE','CRANK','CRATE','CRAVE','CRAWL','CRAZE','CRAZY','CREAK','CREDO','CREED',
+'CREEK','CREEP','CREPE','CREST','CRICK','CRIED','CRISP','CROAK','CRONE','CRONY',
+'CROOK','CRUDE','CRUEL','CRUMB','CRUSH','CRUST','CRYPT','CUBIC','CUMIN','CUPID',
+'CURIO','CURLY','CURRY','CURSE','CURVY','CYNIC','DAISY','DANDY','DATUM','DAUNT',
+'DEBAR','DEBIT','DECAL','DECAY','DECOR','DECOY','DECRY','DEIGN','DEITY','DEMON',
+'DEMUR','DENIM','DERBY','DETER','DETOX','DEUCE','DICEY','DIGIT','DIMLY','DINER',
+'DINGO','DINGY','DIODE','DIRGE','DISCO','DITCH','DITTO','DITTY','DIVER','DIZZY',
+'DODGE','DODGY','DOGMA','DOING','DOLLY','DONOR','DONUT','DOWDY','DOWEL','DOWRY',
+'DRAIN','DRAKE','DRANK','DRAPE','DRAWL','DRAWN','DREAD','DRILL','DRONE','DROOL',
+'DROOP','DRYER','DRYLY','DUCHY','DULLY','DUMMY','DUMPY','DUNCE','DUSKY','DUSTY',
+'DUTCH','DWARF','DWELL','DWELT','EAGLE','EBONY','EDIFY','EGRET','EJECT','ELATE',
+'ELBOW','ELDER','ELEGY','ELFIN','ELIDE','ELUDE','ELVES','EMAIL','EMBED','EMBER',
+'EMCEE','EMOTE','ENACT','ENDOW','ENSUE','ENVOY','EPOCH','EPOXY','EQUIP','ERODE',
+'ERUPT','ESSAY','ETHER','ETHIC','ETHOS','EVADE','EVICT','EVOKE','EXALT','EXCEL',
+'EXERT','EXILE','EXPAT','EXPEL','EXTOL','FABLE','FACET','FAINT','FAIRY','FANCY',
+'FARCE','FATAL','FATTY','FAUNA','FEAST','FEIGN','FELLA','FELON','FEMUR','FERAL',
+'FETCH','FETUS','FIBER','FICUS','FIEND','FIERY','FILLY','FILMY','FILTH','FINCH',
+'FINER','FISHY','FIZZY','FJORD','FLACK','FLAIR','FLAKY','FLANK','FLARE','FLECK',
+'FLIER','FLING','FLINT','FLIRT','FLOAT','FLOCK','FLOOD','FLOSS','FLOUR','FLOUT',
+'FLUFF','FLUID','FLUKE','FLUME','FLUNG','FLUNK','FLUSH','FLUTE','FOAMY','FOCAL',
+'FOGGY','FOIST','FOLIO','FOLLY','FORAY','FORGE','FORGO','FORTE','FORUM','FOYER',
+'FRAIL','FREAK','FREED','FRILL','FRISK','FROCK','FROND','FROST','FROTH','FROWN',
+'FROZE','FUDGE','FUGUE','FUNGI','FUNKY','FURRY','FUSSY','FUZZY','GAFFE','GAILY',
+'GAMER','GAMMA','GAMUT','GASSY','GAUDY','GAUGE','GAUNT','GAUZE','GAVEL','GAWKY',
+'GECKO','GEESE','GENIE','GENRE','GHOUL','GIDDY','GIRLY','GIVER','GLADE','GLAND',
+'GLARE','GLAZE','GLEAM','GLEAN','GLIDE','GLINT','GLOAT','GLOSS','GLOVE','GNOME',
+'GOING','GOLLY','GONER','GOODY','GOOEY','GOOFY','GOOSE','GORGE','GOUGE','GOURD',
+'GRAFT','GRAIL','GRAVY','GREED','GREET','GRIME','GRIMY','GRIND','GRIPE','GROAN',
+'GROIN','GROOM','GROPE','GROUT','GROVE','GROWL','GRUEL','GRUFF','GRUNT','GUANO',
+'GUAVA','GUILT','GUISE','GULCH','GULLY','GUMBO','GUSTO','GUSTY','GUTSY','GYPSY',
+'HABIT','HAIRY','HALVE','HANDY','HAREM','HARPY','HARSH','HASTE','HATCH','HATER',
+'HAUNT','HAVEN','HAVOC','HAZEL','HEARD','HEATH','HEAVE','HEDGE','HEIST','HELIX',
+'HELLO','HERON','HILLY','HINGE','HIPPO','HOARD','HOBBY','HOIST','HOLLY','HOMER',
+'HONEY','HONOR','HORDE','HORNY','HOUND','HOVEL','HOVER','HOWDY','HUMID','HUMOR',
+'HUNKY','HURRY','HUSKY','HUTCH','HYDRO','HYENA','ICING','IDLER','IDIOT','IGLOO',
+'IMPEL','IMPLY','INANE','INBOX','INCUR','INERT','INFER','INGOT','INLAY','INLET',
+'INTER','INTRO','IRATE','IRONY','ISLET','ITCHY','IVORY','JAUNT','JAZZY','JELLY',
+'JERKY','JETTY','JEWEL','JIFFY','JOIST','JOKER','JOLLY','JOUST','JUICE','JUICY',
+'JUMBO','JUMPY','JUNTA','JUROR','KARMA','KAYAK','KAZOO','KEBAB','KHAKI','KIOSK',
+'KITTY','KNAVE','KNEAD','KNEEL','KNELT','KNOLL','KOALA','KUDOS','LABOR','LADEN',
+'LADLE','LAGER','LANCE','LANKY','LAPEL','LAPSE','LARGO','LASSO','LATTE','LEACH',
+'LEAFY','LEAKY','LEANT','LEAPT','LEASH','LEDGE','LEFTY','LEGGY','LEMON','LEMUR',
+'LEVER','LILAC','LIMBO','LINGO','LINEN','LINER','LIPID','LITHE','LIVER','LIVID',
+'LLAMA','LOAMY','LOBBY','LODGE','LOFTY','LONER','LOOPY','LORRY','LOUSY','LOYAL',
+'LUCID','LUMEN','LUMPY','LUNAR','LUNGE','LUPUS','LURCH','LURID','LUSTY','LYRIC',
+'MACAW','MACHO','MADAM','MADLY','MAFIA','MAIZE','MAMBO','MANGO','MANGY','MANIA',
+'MANIC','MANOR','MAPLE','MARRY','MARSH','MASON','MATEY','MAUVE','MAVEN','MAXIM',
+'MEALY','MEATY','MECCA','MEDAL','MELON','MERCY','MERGE','MERIT','MERRY','MESSY',
+'MICRO','MIDGE','MIDST','MILKY','MIMIC','MINCE','MINER','MINTY','MIRTH','MISER',
+'MISSY','MISTY','MOCHA','MODAL','MOGUL','MOIST','MOLAR','MOLDY','MOMMY','MOOSE',
+'MOPED','MORPH','MOSSY','MOTEL','MOTIF','MOTTO','MOUND','MOURN','MOWER','MUCKY',
+'MUCUS','MUDDY','MULCH','MUMMY','MUNCH','MURAL','MURKY','MUSHY','MUSTY','MYRRH',
+'NACHO','NADIR','NAIVE','NANNY','NASAL','NASTY','NATAL','NAVAL','NAVEL','NEIGH',
+'NERDY','NERVE','NERVY','NICHE','NIECE','NIFTY','NINJA','NOBLE','NOMAD','NONCE',
+'NOOSE','NOSEY','NOTCH','NUDGE','NUTTY','NYLON','NYMPH','OAKEN','OBESE','ODDLY',
+'OFFAL','OLIVE','OMBRE','OMEGA','ONION','ONSET','OPERA','OPINE','OPIUM','ORBIT',
+'ORGAN','OTTER','OUNCE','OUTDO','OUTER','OVARY','OVERT','OVINE','OVOID','OWING',
+'OWLET','OXIDE','OZONE','PADDY','PAGAN','PALER','PALSY','PANSY','PAPAL','PARKA',
+'PARRY','PARSE','PASTA','PASTE','PASTY','PATCH','PATIO','PATTY','PAYEE','PAYER',
+'PEARL','PECAN','PEDAL','PENNY','PERCH','PERIL','PERKY','PESKY','PESTO','PETAL',
+'PETTY','PHONY','PIANO','PICKY','PIETY','PIGGY','PINCH','PINEY','PINKY','PINTO',
+'PIPER','PIQUE','PITHY','PIVOT','PIXEL','PIXIE','PLAID','PLAIT','PLANK','PLAZA',
+'PLEAD','PLEAT','PLIED','PLUCK','PLUMB','PLUME','PLUMP','PLUNK','PLUSH','POISE',
+'POKER','POLAR','POLKA','POLYP','PORCH','POSER','POSIT','POSSE','POUCH','POUTY',
+'PRANK','PRAWN','PREEN','PRICK','PRISM','PRIVY','PROBE','PRONE','PRONG','PROSE',
+'PROWL','PROXY','PRUDE','PRUNE','PSALM','PUDGY','PUFFY','PULPY','PULSE','PUNCH',
+'PUPIL','PUPPY','PUREE','PURSE','PUSHY','PUTTY','PYGMY','QUACK','QUAIL','QUAKE',
+'QUALM','QUARK','QUART','QUASH','QUEER','QUELL','QUERY','QUEST','QUEUE','QUILL',
+'QUILT','QUIRK','QUOTA','QUOTE','QUOTH','RABBI','RABID','RACER','RAINY','RALLY',
+'RANCH','RANDY','RARER','RASPY','RATTY','RAVEN','RAZOR','REACT','REBEL','REBUS',
+'REBUT','RECAP','RECUR','REEDY','REIGN','RELAX','RELAY','RELIC','REMIT','RENAL',
+'REPEL','REPLY','RESET','RESIN','RETCH','RETRO','RETRY','REUSE','REVEL','REVUE',
+'RHINO','RHYME','RIDGE','RIFLE','RIGID','RIGOR','RINSE','RIPEN','RISEN','RISKY',
+'RIVAL','RIVET','ROACH','ROAST','ROBIN','RODEO','ROGER','ROGUE','ROOMY','ROOST',
+'ROTOR','ROUGE','ROWER','RUDDY','RULER','RUMBA','RUMOR','RUNIC','RUNNY','RUSTY',
+'SABER','SABLE','SADLY','SAINT','SALAD','SALON','SALSA','SALTY','SALVE','SALVO',
+'SANDY','SANER','SASSY','SATIN','SATYR','SAUCE','SAUCY','SAUNA','SAUTE','SAVOY',
+'SAVVY','SCALD','SCAMP','SCANT','SCARE','SCARF','SCARY','SCENT','SCION','SCOFF',
+'SCOLD','SCONE','SCOOP','SCORN','SCOUR','SCOUT','SCOWL','SCRAM','SCRAP','SCREW',
+'SCRUB','SCRUM','SCUBA','SEDAN','SEEDY','SEIZE','SEPIA','SERIF','SERUM','SETUP',
+'SHACK','SHADE','SHADY','SHAFT','SHAKY','SHALT','SHAME','SHANK','SHARD','SHARK',
+'SHAVE','SHAWL','SHEAR','SHEEN','SHEEP','SHEER','SHEIK','SHIED','SHINY','SHIRE',
+'SHIRK','SHOAL','SHONE','SHOOK','SHORE','SHOUT','SHOVE','SHOWY','SHRED','SHREW',
+'SHRUB','SHRUG','SHUCK','SHUNT','SHUSH','SIEGE','SIEVE','SIGMA','SILKY','SILLY',
+'SINEW','SINGE','SIREN','SITAR','SKATE','SKEIN','SKIER','SKIFF','SKIMP','SKIRT',
+'SKULK','SKULL','SKUNK','SLACK','SLAIN','SLANG','SLANT','SLASH','SLATE','SLEET',
+'SLEPT','SLICE','SLICK','SLIME','SLIMY','SLING','SLINK','SLOOP','SLOPE','SLOTH',
+'SLUMP','SLUNG','SLURP','SLUSH','SLYLY','SMACK','SMELT','SMIRK','SMITE','SMITH',
+'SMOCK','SMOTE','SNACK','SNAIL','SNAKE','SNAKY','SNARE','SNARL','SNEAK','SNEER',
+'SNIDE','SNIFF','SNIPE','SNOOP','SNORE','SNORT','SNOUT','SNOWY','SNUCK','SNUFF',
+'SOAPY','SOBER','SOGGY','SONAR','SONIC','SOOTH','SOOTY','SOWER','SPADE','SPANK',
+'SPARK','SPASM','SPAWN','SPEAR','SPECK','SPELT','SPICE','SPICY','SPIED','SPIEL',
+'SPILL','SPILT','SPINE','SPINY','SPIRE','SPITE','SPLAT','SPOIL','SPOOF','SPOOK',
+'SPOOL','SPOON','SPORE','SPOUT','SPRAY','SPREE','SPRIG','SPUNK','SPURN','SQUAD',
+'SQUAT','SQUID','STAIR','STAKE','STALE','STALK','STALL','STAMP','STANK','STARE',
+'STARK','STASH','STAVE','STEAD','STEAK','STEAL','STEED','STEEP','STEER','STEIN',
+'STERN','STIFF','STILT','STING','STINK','STINT','STOAT','STOIC','STOKE','STOMP',
+'STOOP','STOUT','STOVE','STRAP','STRAW','STRAY','STRUM','STRUT','STUMP','STUNG',
+'STUNT','SUAVE','SUEDE','SULKY','SUNNY','SURGE','SURLY','SUSHI','SWAMI','SWAMP',
+'SWARM','SWASH','SWATH','SWEAR','SWEAT','SWEEP','SWELL','SWEPT','SWIFT','SWINE',
+'SWING','SWIRL','SWISH','SWOOP','SWORD','SWORE','SWORN','SWUNG','SYRUP','TABBY',
+'TACIT','TACKY','TAFFY','TAINT','TALLY','TALON','TAMER','TANGO','TANGY','TAPER',
+'TAPIR','TARDY','TAROT','TASTY','TATTY','TAUNT','TAWNY','TEARY','TEASE','TEDDY',
+'TEMPO','TENOR','TENSE','TENTH','TEPEE','TEPID','TERRA','TERSE','TESTY','TEXAN',
+'THETA','THIGH','THINE','THORN','THUMB','THUMP','THYME','TIARA','TIBIA','TIDAL',
+'TIGER','TILDE','TIMER','TIMID','TIPSY','TITAN','TITHE','TOAST','TOKEN','TONAL',
+'TONIC','TOOTH','TOPAZ','TORCH','TORSO','TORUS','TOTEM','TOXIC','TOXIN','TRACE',
+'TRACT','TRAIL','TRAIT','TRAMP','TRASH','TRAWL','TREAD','TRIAD','TRICE','TRILL',
+'TRIPE','TRITE','TROLL','TROOP','TROPE','TROUT','TROVE','TRUCE','TRUNK','TRUSS',
+'TRYST','TUBER','TULIP','TUMOR','TUNIC','TURBO','TUTOR','TWANG','TWEAK','TWEED',
+'TWEET','TWERP','TWINE','TWIRL','TWIST','UDDER','ULCER','ULTRA','UNCLE','UNDUE',
+'UNFIT','UNIFY','UNITE','UNSET','UNWED','URINE','USHER','UTTER','VAGUE','VALET',
+'VALOR','VALVE','VAPID','VAPOR','VAULT','VAUNT','VEGAN','VENOM','VENUE','VERGE',
+'VERSE','VERVE','VICAR','VIGIL','VIGOR','VILLA','VINYL','VIOLA','VIPER','VIRAL',
+'VISTA','VIVID','VIXEN','VOCAL','VODKA','VOGUE','VOMIT','VOTER','VOUCH','VOWEL',
+'VYING','WACKY','WAFER','WAGON','WAIST','WAIVE','WALTZ','WARTY','WASPY','WEARY',
+'WEAVE','WEDGE','WEEDY','WEIGH','WEIRD','WELSH','WENCH','WHACK','WHALE','WHARF',
+'WHEAT','WHELP','WHIFF','WHINE','WHINY','WHIRL','WHISK','WHOOP','WIDEN','WIDER',
+'WIDOW','WIDTH','WIELD','WIGHT','WILLY','WIMPY','WINCE','WINCH','WINDY','WIPER',
+'WIRED','WISPY','WITCH','WITTY','WOKEN','WOOZY','WORDY','WOVEN','WRACK','WRATH',
+'WREAK','WRECK','WREST','WRING','WRIST','YACHT','YEAST','YODEL','YOKEL','ZEBRA',
+'ZESTY','ZONAL'
+];
+const VALID = new Set([...ANSWERS, ...EXTRA]);
+
+const arcadePlus = (new URLSearchParams(location.search).get('mode') === 'plus');
+const ROWS = 6, COLS = 5;
+const WIN_MSGS = ['Genius!', 'Magnificent!', 'Impressive!', 'Splendid!', 'Great!', 'Phew!'];
+const KB_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+
+const boardEl = document.getElementById('board');
+const keyboardEl = document.getElementById('keyboard');
+const toastEl = document.getElementById('toast');
+const overlay = document.getElementById('overlay');
+const panel = document.getElementById('panel');
+const resultTitle = document.getElementById('resultTitle');
+const resultText = document.getElementById('resultText');
+const statsEl = document.getElementById('stats');
+
+let answer, guesses, current, over, busy;
+let tiles = [], keyEls = {}, toastTimer;
+let stats = { p: 0, w: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0, 0] };
+try { Object.assign(stats, JSON.parse(localStorage.getItem(('wd_stats' + (new URLSearchParams(location.search).get('mode')==='plus'?'_plus':''))) || '{}')); } catch (e) {}
+
+// ---------- Procedural SFX ----------
+const SFX = (() => {
+  let ctx = null;
+  function ac() {
+    if (ctx === null) { const A = window.AudioContext || window.webkitAudioContext; ctx = A ? new A() : false; }
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return ctx || null;
+  }
+  const ok = () => localStorage.getItem('aaa_sfx') !== '0';
+  function tone(f, d, type, v, slide, when) {
+    if (!ok()) return; const c = ac(); if (!c) return;
+    try {
+      const t = c.currentTime + (when || 0);
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, slide), t + d);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(v || 0.08, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0006, t + d);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + d + 0.03);
+    } catch (e) {}
+  }
+  function noise(dur, v, fq, when) {
+    if (!ok()) return; const c = ac(); if (!c) return;
+    try {
+      const t = c.currentTime + (when || 0), n = Math.floor(c.sampleRate * dur);
+      const b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+      const s = c.createBufferSource(); s.buffer = b;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = fq || 1200;
+      const g = c.createGain(); g.gain.value = v || 0.1;
+      s.connect(f); f.connect(g); g.connect(c.destination); s.start(t);
+    } catch (e) {}
+  }
+  return {
+    unlock: ac,
+    type: () => tone(820 + Math.random() * 120, 0.04, 'triangle', 0.04),
+    del: () => tone(420, 0.05, 'triangle', 0.04, 300),
+    err: () => { tone(160, 0.14, 'square', 0.05, 110); noise(0.08, 0.05, 600); },
+    flip: i => { noise(0.09, 0.045, 2400); tone(300 + i * 60, 0.07, 'sine', 0.035, 420 + i * 60); },
+    land: r => tone(r === 'correct' ? 880 : r === 'present' ? 620 : 260, 0.1, 'triangle', 0.05),
+    win: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.22, 'triangle', 0.09, null, i * 0.09)); },
+    lose: () => { [392, 330, 277, 220].forEach((f, i) => tone(f, 0.26, 'sawtooth', 0.05, f * 0.92, i * 0.14)); }
+  };
+})();
+window.addEventListener('pointerdown', SFX.unlock, { passive: true });
+window.addEventListener('keydown', SFX.unlock);
+
+function confetti() {
+  const colors = ['#4ecb71', '#eacc5e', '#5ee388', '#38bdf8', '#f472b6', '#a78bfa'];
+  for (let i = 0; i < 56; i++) {
+    const p = document.createElement('div');
+    p.className = 'cf';
+    const x = innerWidth / 2 + (Math.random() - 0.5) * 300;
+    p.style.left = x + 'px'; p.style.top = (innerHeight * 0.3) + 'px';
+    p.style.background = colors[(Math.random() * colors.length) | 0];
+    document.body.appendChild(p);
+    const a = Math.random() * Math.PI * 2, sp = 120 + Math.random() * 300;
+    const vx = Math.cos(a) * sp, vy = Math.sin(a) * sp - 170, rot = Math.random() * 720 - 360, t0 = performance.now();
+    (function step(now) {
+      const t = (now - t0) / 1000;
+      if (t > 1.6) { p.remove(); return; }
+      p.style.transform = `translate(${vx * t}px,${vy * t + 330 * t * t}px) rotate(${rot * t}deg)`;
+      p.style.opacity = Math.max(0, 1 - t / 1.6);
+      requestAnimationFrame(step);
+    })(t0);
+  }
+}
+
+// ---- Setup ----
+function buildBoard() {
+  boardEl.innerHTML = '';
+  tiles = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const rowTiles = [];
+    for (let c = 0; c < COLS; c++) {
+      const t = document.createElement('div');
+      t.className = 'tile';
+      row.appendChild(t);
+      rowTiles.push(t);
+    }
+    boardEl.appendChild(row);
+    tiles.push(rowTiles);
+  }
+}
+
+function buildKeyboard() {
+  keyboardEl.innerHTML = '';
+  keyEls = {};
+  KB_ROWS.forEach((letters, i) => {
+    const row = document.createElement('div');
+    row.className = 'krow';
+    if (i === 2) row.appendChild(makeKey('Enter', 'ENTER', true));
+    for (const ch of letters) row.appendChild(makeKey(ch, ch, false));
+    if (i === 2) row.appendChild(makeKey(BS_ICON, 'BACKSPACE', true));
+    keyboardEl.appendChild(row);
+  });
+}
+
+const BS_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h11a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H9l-6-8z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg>';
+
+function makeKey(label, code, wide) {
+  const b = document.createElement('button');
+  b.className = 'key' + (wide ? ' wide' : '');
+  if (label.indexOf('<') === 0) b.innerHTML = label; else b.textContent = label;
+  b.addEventListener('click', () => handleInput(code));
+  keyEls[code] = b;
+  return b;
+}
+
+function newGame() {
+  answer = ANSWERS[Math.floor(Math.random() * ANSWERS.length)];
+  guesses = [];
+  current = '';
+  over = false;
+  busy = false;
+  overlay.classList.remove('show');
+  buildBoard();
+  buildKeyboard();
+  updateStats();
+}
+
+// ---- Input ----
+function handleInput(key) {
+  if (over || busy) return;
+  if (key === 'ENTER') return submitGuess();
+  if (key === 'BACKSPACE') {
+    if (current.length) {
+      current = current.slice(0, -1);
+      SFX.del();
+      paintRow();
+    }
+    return;
+  }
+  if (/^[A-Z]$/.test(key) && current.length < COLS) {
+    current += key;
+    SFX.type();
+    paintRow();
+  }
+}
+
+function paintRow() {
+  const rowTiles = tiles[guesses.length];
+  for (let c = 0; c < COLS; c++) {
+    const t = rowTiles[c];
+    t.textContent = current[c] || '';
+    t.classList.toggle('filled', !!current[c]);
+  }
+}
+
+// ---- Guess evaluation ----
+function evaluate(guess) {
+  const res = Array(COLS).fill('absent');
+  const counts = {};
+  for (let i = 0; i < COLS; i++) {
+    if (guess[i] === answer[i]) res[i] = 'correct';
+    else counts[answer[i]] = (counts[answer[i]] || 0) + 1;
+  }
+  for (let i = 0; i < COLS; i++) {
+    if (res[i] !== 'correct' && counts[guess[i]] > 0) {
+      res[i] = 'present';
+      counts[guess[i]]--;
+    }
+  }
+  return res;
+}
+
+function submitGuess() {
+  if (current.length < COLS) {
+    shakeRow(guesses.length);
+    SFX.err();
+    toast('Not enough letters');
+    return;
+  }
+  if (!VALID.has(current)) {
+    shakeRow(guesses.length);
+    SFX.err();
+    toast('Not in word list');
+    return;
+  }
+  if (arcadePlus) {
+    for (const previous of guesses) {
+      const known=evaluate(previous), minCounts={};
+      for(let i=0;i<COLS;i++){
+        if(known[i]==='correct' && current[i]!==previous[i]) {toast('Keep '+previous[i]+' in position '+(i+1));return;}
+        if(known[i]==='correct'||known[i]==='present') minCounts[previous[i]]=(minCounts[previous[i]]||0)+1;
+      }
+      for(const [ch,n] of Object.entries(minCounts)){
+        if([...current].filter(x=>x===ch).length<n){toast('Your guess must include '+ch);return;}
+      }
+    }
+  }
+  busy = true;
+  const guess = current;
+  const res = evaluate(guess);
+  const rowIdx = guesses.length;
+  const rowTiles = tiles[rowIdx];
+
+  rowTiles.forEach((t, i) => {
+    t.style.animationDelay = (i * 280) + 'ms';
+    t.classList.add('flip');
+    setTimeout(() => SFX.flip(i), i * 280);
+    setTimeout(() => { t.classList.add(res[i]); SFX.land(res[i]); }, i * 280 + 250);
+  });
+
+  setTimeout(() => {
+    updateKeyboard(guess, res);
+    guesses.push(guess);
+    current = '';
+    busy = false;
+    stats.p++;
+    if (guess === answer) {
+      over = true;
+      stats.w++;
+      stats.streak++;
+      stats.best = Math.max(stats.best, stats.streak);
+      stats.dist[rowIdx]++;
+      SFX.win();
+      confetti();
+      rowTiles.forEach((t, i) => {
+        t.style.animationDelay = (i * 100) + 'ms';
+        t.classList.add('win');
+      });
+      endPanel('win', WIN_MSGS[rowIdx], `Solved in ${rowIdx + 1} of ${ROWS} guesses`);
+      setTimeout(() => overlay.classList.add('show'), 1200);
+    } else if (guesses.length >= ROWS) {
+      over = true;
+      stats.streak = 0;
+      SFX.lose();
+      endPanel('lose', 'GAME OVER', `The word was <b>${answer}</b>`);
+      setTimeout(() => overlay.classList.add('show'), 600);
+    }
+    localStorage.setItem(('wd_stats' + (new URLSearchParams(location.search).get('mode')==='plus'?'_plus':'')), JSON.stringify(stats));
+    updateStats();
+  }, COLS * 280 + 400);
+}
+
+function updateKeyboard(guess, res) {
+  const rank = { absent: 0, present: 1, correct: 2 };
+  for (let i = 0; i < COLS; i++) {
+    const k = keyEls[guess[i]];
+    const cur = rank[res[i]];
+    const prev = ['absent', 'present', 'correct'].findIndex(c => k.classList.contains(c));
+    if (cur > prev) {
+      k.classList.remove('absent', 'present', 'correct');
+      k.classList.add(res[i]);
+    }
+  }
+}
+
+function shakeRow(rowIdx) {
+  const row = boardEl.children[rowIdx];
+  row.classList.add('shake');
+  setTimeout(() => row.classList.remove('shake'), 500);
+}
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1200);
+}
+
+function updateStats() {
+  const pct = stats.p ? Math.round(stats.w / stats.p * 100) : 0;
+  statsEl.innerHTML =
+    `<span>Played<b>${stats.p}</b></span><span>Win %<b>${pct}</b></span>` +
+    `<span>Streak<b>${stats.streak}</b></span><span>Best<b>${stats.best}</b></span>`;
+}
+
+function endPanel(cls, title, html) {
+  panel.className = 'panel ' + cls;
+  resultTitle.textContent = title;
+  resultText.innerHTML = html;
+  const max = Math.max(1, ...stats.dist);
+  document.getElementById('dist').innerHTML = stats.dist.map((n, i) =>
+    `<div class="drow"><span class="dl">${i + 1}</span><div class="dt${cls === 'win' && guesses.length - 1 === i ? ' hot' : ''}" style="width:${Math.max(9, n / max * 100)}%">${n}</div></div>`
+  ).join('');
+}
+
+// Physical keyboard support
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (overlay.classList.contains('show')) {
+    if (e.key === 'Enter') newGame();
+    return;
+  }
+  if (e.key === 'Enter') handleInput('ENTER');
+  else if (e.key === 'Backspace') handleInput('BACKSPACE');
+  else {
+    const ch = e.key.toUpperCase();
+    if (/^[A-Z]$/.test(ch)) handleInput(ch);
+  }
+});
+
+document.getElementById('restart').addEventListener('click', newGame);
+document.getElementById('overlayRestart').addEventListener('click', newGame);
+
+newGame();
+
+  window.__arcadeNativeUpgrade = {"id": 23, "name": "Hard Wordle", "description": "every later guess must keep all known greens and include known yellow letters; feedback explains each rejection."};
+  // Report native gameplay state to the optional mission engine.
+  window.__arcadeMissionSource = Object.assign({"id":23,"label":"Guesses to solve","goals":[6,4,3],"note":"Solve the word within fewer attempts. Invalid words and failed rounds do not count.","kind":"lower"}, { read: () => { return (over && guesses.at(-1) === answer ? guesses.length : Infinity); } });
+</script>
+
+<script src="../assets/aaa-arcade.js?v=daylight1" defer></script>
+<script src="../assets/features.js?v=daylight1" defer></script>
+<script src="../assets/missions.js?v=daylight1" defer></script>
+</body>
+</html>

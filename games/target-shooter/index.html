@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en" data-arcade-score-feedback="native">
+<head>
+<meta charset="UTF-8">
+<!-- daylight:early -->
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f9ff">
+<script src="../assets/audio-lifecycle.js?v=daylight1"></script>
+<script src="../assets/stage-light.js?v=daylight1"></script>
+<!-- /daylight:early -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Target Shooter</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0d1117;
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    color: #e6edf3;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+
+  #arena {
+    position: absolute;
+    inset: 0;
+    cursor: crosshair;
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(35, 60, 100, 0.25), transparent 70%),
+      repeating-linear-gradient(0deg, transparent 0 39px, rgba(255,255,255,0.03) 39px 40px),
+      repeating-linear-gradient(90deg, transparent 0 39px, rgba(255,255,255,0.03) 39px 40px),
+      #0d1117;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    pointer-events: none;
+    z-index: 10;
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-group { display: flex; gap: 18px; align-items: center; }
+  .stat { text-align: center; min-width: 64px; }
+  .stat .label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #7d8590;
+  }
+  .stat .value { font-size: 22px; font-weight: 700; }
+  #timeVal { color: #58a6ff; }
+  #accVal  { color: #3fb950; }
+  #scoreVal{ color: #f2cc60; }
+
+  #timebar {
+    position: absolute;
+    top: 0; left: 0;
+    height: 4px;
+    width: 100%;
+    background: #58a6ff;
+    transform-origin: left;
+    z-index: 11;
+    transition: background 0.3s;
+  }
+  #timebar.low { background: #f85149; }
+
+  /* ---------- Targets ---------- */
+  .target {
+    position: absolute;
+    border-radius: 50%;
+    cursor: crosshair;
+    will-change: transform, opacity;
+    box-shadow: 0 0 14px rgba(248, 81, 73, 0.35);
+    background: radial-gradient(circle,
+      #ffea00 0%, #ffea00 12%,
+      #f85149 12%, #f85149 38%,
+      #f0f6fc 38%, #f0f6fc 62%,
+      #f85149 62%, #f85149 100%);
+  }
+  .target::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2px solid rgba(248, 81, 73, 0.5);
+    opacity: 0;
+  }
+  .target.expiring::after { opacity: 1; animation: ring 0.35s linear infinite; }
+  @keyframes ring {
+    0%   { transform: scale(1);    opacity: 0.9; }
+    100% { transform: scale(1.25); opacity: 0; }
+  }
+
+  .bonus {
+    background: radial-gradient(circle,
+      #fff 0%, #fff 15%,
+      #bc8cff 15%, #bc8cff 45%,
+      #f0f6fc 45%, #f0f6fc 65%,
+      #bc8cff 65%, #bc8cff 100%);
+    box-shadow: 0 0 18px rgba(188, 140, 255, 0.6);
+  }
+
+  /* ---------- Click ripple / miss marker ---------- */
+  .miss-mark {
+    position: absolute;
+    width: 18px; height: 18px;
+    margin: -9px 0 0 -9px;
+    pointer-events: none;
+    z-index: 19;
+    animation: missfade 0.45s ease-out forwards;
+  }
+  .miss-mark::before, .miss-mark::after {
+    content: "";
+    position: absolute;
+    left: 8px; top: 0;
+    width: 2px; height: 18px;
+    background: #f85149;
+  }
+  .miss-mark::before { transform: rotate(45deg); }
+  .miss-mark::after  { transform: rotate(-45deg); }
+  @keyframes missfade {
+    0%   { transform: scale(1.4); opacity: 1; }
+    100% { transform: scale(0.7); opacity: 0; }
+  }
+
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: rgba(13, 17, 23, 0.88);
+    backdrop-filter: blur(4px);
+    z-index: 50;
+    text-align: center;
+    padding: 20px;
+  }
+  .overlay h1 {
+    font-size: clamp(34px, 7vw, 60px);
+    letter-spacing: 4px;
+    color: #f85149;
+    text-shadow: 0 0 30px rgba(248, 81, 73, 0.45);
+  }
+  .overlay h1 span { color: #e6edf3; }
+  .overlay p { color: #8b949e; max-width: 460px; line-height: 1.6; }
+  .btn {
+    pointer-events: auto;
+    background: #f85149;
+    color: #fff;
+    border: none;
+    padding: 14px 44px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .btn:hover { transform: scale(1.06); box-shadow: 0 0 24px rgba(248, 81, 73, 0.55); }
+
+  .final-stats {
+    display: flex;
+    gap: 28px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .final-stats .stat .value { font-size: 34px; }
+  #rankLine { font-size: 20px; color: #f2cc60; font-weight: 700; }
+
+  .hidden { display: none !important; }
+</style>
+
+<script>window.__arcadeNativeUpgrade = {"id": 45, "name": "Discipline Range", "description": "Missed clicks cost 0.75 seconds, while moving targets keep their normal lifespan."}; const arcadeVariant = new URLSearchParams(location.search).get("mode") === "plus" || new URLSearchParams(location.search).get("plus") === "1";</script>
+<!-- daylight:late -->
+<link rel="stylesheet" href="../assets/stage-light.css?v=daylight1">
+<!-- /daylight:late -->
+</head>
+<body>
+
+<div id="arena"></div>
+
+<div id="timebar"></div>
+
+<div id="hud">
+  <div class="hud-group">
+    <div class="stat"><div class="label">Score</div><div class="value" id="scoreVal">0</div></div>
+    <div class="stat"><div class="label">Hits</div><div class="value" id="hitsVal">0</div></div>
+    <div class="stat"><div class="label">Misses</div><div class="value" id="missVal">0</div></div>
+  </div>
+  <div class="hud-group">
+    <div class="stat"><div class="label">Accuracy</div><div class="value" id="accVal">--%</div></div>
+    <div class="stat"><div class="label">Time</div><div class="value" id="timeVal">30</div></div>
+  </div>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <h1>TARGET <span>SHOOTER</span></h1>
+  <p>Click the bullseyes before they vanish! Smaller and faster targets are worth more points.
+     Purple targets are bonus targets worth 150. Missed clicks count against your accuracy.
+     You have 30 seconds.</p>
+  <button class="btn" id="startBtn">START</button>
+</div>
+
+<div class="overlay hidden" id="endOverlay">
+  <h1>TIME <span>UP</span></h1>
+  <div id="rankLine"></div>
+  <div class="final-stats">
+    <div class="stat"><div class="label">Score</div><div class="value" id="finalScore">0</div></div>
+    <div class="stat"><div class="label">Hits</div><div class="value" id="finalHits">0</div></div>
+    <div class="stat"><div class="label">Misses</div><div class="value" id="finalMiss">0</div></div>
+    <div class="stat"><div class="label">Escaped</div><div class="value" id="finalEsc">0</div></div>
+    <div class="stat"><div class="label">Accuracy</div><div class="value" id="finalAcc">0%</div></div>
+  </div>
+  <button class="btn" id="restartBtn">RESTART</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ===== AAA audio kit (procedural; honors overlay prefs) =====
+  var AC = null;
+  function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+  function sfxOn(){try{return localStorage.getItem('aaa_sfx')!=='0'}catch(e){return true}}
+  function bgmOn(){try{return localStorage.getItem('aaa_bgm')!=='0'}catch(e){return true}}
+  function tone(f,d,ty,v,sl,t){if(!sfxOn())return;var c=ac();if(!c)return;try{var n=c.currentTime+(t||0),o=c.createOscillator(),g=c.createGain();o.type=ty||'sine';o.frequency.setValueAtTime(f,n);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(30,sl),n+d);g.gain.setValueAtTime(.0008,n);g.gain.linearRampToValueAtTime(v||.08,n+.012);g.gain.exponentialRampToValueAtTime(.0006,n+d);o.connect(g);g.connect(c.destination);o.start(n);o.stop(n+d+.05)}catch(e){}}
+  function nz(d,v,f,q,ty,t){if(!sfxOn())return;var c=ac();if(!c)return;try{var n=c.currentTime+(t||0),L=Math.ceil(c.sampleRate*d),b=c.createBuffer(1,L,c.sampleRate),dd=b.getChannelData(0);for(var i=0;i<L;i++)dd[i]=(Math.random()*2-1)*(1-i/L);var s=c.createBufferSource();s.buffer=b;var fl=c.createBiquadFilter();fl.type=ty||'bandpass';fl.frequency.value=f||1400;fl.Q.value=q||.8;var g=c.createGain();g.gain.setValueAtTime(v||.1,n);g.gain.exponentialRampToValueAtTime(.0006,n+d);s.connect(fl);fl.connect(g);g.connect(c.destination);s.start(n)}catch(e){}}
+  function mtone(f,d,ty,v,sl,t){var c=ac();if(!c)return;try{var n=c.currentTime+(t||0),o=c.createOscillator(),g=c.createGain();o.type=ty||'sine';o.frequency.setValueAtTime(f,n);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(30,sl),n+d);g.gain.setValueAtTime(.0008,n);g.gain.linearRampToValueAtTime(v||.05,n+.02);g.gain.exponentialRampToValueAtTime(.0006,n+d);o.connect(g);g.connect(c.destination);o.start(n);o.stop(n+d+.05)}catch(e){}}
+  function mnz(d,v,f,q,ty,t){var c=ac();if(!c)return;try{var n=c.currentTime+(t||0),L=Math.ceil(c.sampleRate*d),b=c.createBuffer(1,L,c.sampleRate),dd=b.getChannelData(0);for(var i=0;i<L;i++)dd[i]=(Math.random()*2-1)*(1-i/L);var s=c.createBufferSource();s.buffer=b;var fl=c.createBiquadFilter();fl.type=ty||'highpass';fl.frequency.value=f||8000;fl.Q.value=q||1;var g=c.createGain();g.gain.setValueAtTime(v||.05,n);g.gain.exponentialRampToValueAtTime(.0006,n+d);s.connect(fl);fl.connect(g);g.connect(c.destination);s.start(n)}catch(e){}}
+  function stinger(w){(w?[523,659,784,1047]:[392,349,311,262]).forEach(function(f,i){tone(f,w?.18:.22,w?'triangle':'sawtooth',w?.09:.05,null,i*(w?.09:.11))})}
+  var bgmI=0,bgmNext=-1,BSTEP=60/128/2;
+  var BASS=[55,55,82.41,65.41,55,55,98,73.42],ARP=[220,261.63,329.63,261.63,440,392,329.63,246.94];
+  setInterval(function(){if(!bgmOn()){bgmNext=-1;return}var c=ac();if(!c||c.state!=='running')return;if(bgmNext<0)bgmNext=c.currentTime+.06;var a=c.currentTime+.32;while(bgmNext<a){var s=bgmI%16,t=bgmNext;if(s===0||s===8||(running&&(s===4||s===12)))mtone(150,.16,'sine',.18,44,t);if(s%4===2)mnz(.045,.028,8500,1.2,'highpass',t);if(s%2===0)mtone(BASS[(bgmI>>1)%8]*.5,.24,'triangle',.05,null,t);if(running&&s%4===0)mtone(ARP[(bgmI>>2)%8],.12,'sine',.024,null,t);bgmNext+=BSTEP;bgmI++}},80);
+
+  var GAME_SECONDS = 30;
+  var arena = document.getElementById("arena");
+  var timebar = document.getElementById("timebar");
+
+  var scoreEl = document.getElementById("scoreVal");
+  var hitsEl = document.getElementById("hitsVal");
+  var missEl = document.getElementById("missVal");
+  var accEl = document.getElementById("accVal");
+  var timeEl = document.getElementById("timeVal");
+
+  var startOverlay = document.getElementById("startOverlay");
+  var endOverlay = document.getElementById("endOverlay");
+
+  var targets = [];       // {el, x, y, vx, vy, r, born, life, points}
+  var running = false;
+  var score, hits, misses, escaped, combo, prevLeft;
+  var best = 0;
+  try { best = parseInt(localStorage.getItem('ts_best') || '0', 10) || 0; } catch (e) {}
+  var startTime, lastSpawn, rafId;
+  var elapsed = 0, rangePenalty = 0;
+
+  function rand(min, max) { return min + Math.random() * (max - min); }
+
+  function spawnInterval() {
+    // spawn faster as time goes on: ~800ms -> ~380ms
+    return 800 - (elapsed / GAME_SECONDS) * 420;
+  }
+
+  function spawnTarget() {
+    var W = arena.clientWidth, H = arena.clientHeight;
+    var bonus = Math.random() < 0.08;
+    var r = bonus ? rand(16, 22) : (arcadeVariant ? rand(15, 34) : rand(16, 42));
+    var x = rand(r + 8, W - r - 8);
+    var y = rand(r + 60, H - r - 8); // keep below HUD
+
+    // speed scales up over the round
+    var speed = rand(40, 90) + (elapsed / GAME_SECONDS) * 120;
+    var ang = rand(0, Math.PI * 2);
+
+    var el = document.createElement("div");
+    el.className = "target" + (bonus ? " bonus" : "");
+    var size = r * 2;
+    el.style.width = size + "px";
+    el.style.height = size + "px";
+
+    // smaller targets are worth more
+    var points = bonus ? 150 : Math.round(120 - (r - 16) * (90 / 26));
+
+    var t = {
+      el: el, x: x, y: y, r: r,
+      vx: Math.cos(ang) * speed,
+      vy: Math.sin(ang) * speed,
+      born: elapsed,
+      life: rand(1.4, 2.3) - (elapsed / GAME_SECONDS) * 0.4,
+      points: points
+    };
+    if (t.life < 0.9) t.life = 0.9;
+
+    el.addEventListener("pointerdown", function (e) {
+      e.stopPropagation();
+      hitTarget(t);
+    });
+
+    arena.appendChild(el);
+    targets.push(t);
+    position(t);
+  }
+
+  function position(t) {
+    t.el.style.transform =
+      "translate(" + (t.x - t.r) + "px," + (t.y - t.r) + "px)" +
+      " scale(" + t.scale + ")";
+    t.el.style.opacity = t.opacity;
+  }
+
+  function hitTarget(t) {
+    if (!running || t.dead) return;
+    t.dead = true;
+    score += t.points;
+    hits++;
+    combo++;
+    nz(.05,.14,1900,2.5);
+    tone(540 + t.points * 1.6,.1,'triangle',.1);
+    if (t.points >= 100) { tone(1046,.14,'sine',.07,null,.05); tone(1568,.18,'sine',.05,null,.11); }
+    if (combo > 0 && combo % 5 === 0) {
+      tone(880,.1,'sine',.06); tone(1174,.14,'sine',.06,null,.08);
+    }
+    window.AAA?.popup(0, 0, "+" + t.points + (combo >= 2 ? " · ×" + combo + " combo" : ""));
+    removeTarget(t);
+    updateHud();
+  }
+
+  function removeTarget(t) {
+    var i = targets.indexOf(t);
+    if (i !== -1) targets.splice(i, 1);
+    if (t.el.parentNode) t.el.parentNode.removeChild(t.el);
+  }
+
+  function missMark(x, y) {
+    var el = document.createElement("div");
+    el.className = "miss-mark";
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+    arena.appendChild(el);
+    setTimeout(function () { el.remove(); }, 450);
+  }
+
+  arena.addEventListener("pointerdown", function (e) {
+    if (!running) return;
+    nz(.07,.09,2600,1.2,'highpass');  // shot crack
+    misses++;
+    if (arcadeVariant) rangePenalty += .75;
+    combo = 0;
+    tone(160,.12,'square',.05,90);
+    missMark(e.clientX, e.clientY);
+    updateHud();
+  });
+
+  function update(now) {
+    if (!running) return;
+    elapsed = (now - startTime) / 1000;
+    var dt = Math.min(0.05, (now - update.last) / 1000);
+    update.last = now;
+
+    if (elapsed + rangePenalty >= GAME_SECONDS) { endGame(); return; }
+
+    // spawn
+    if (now - lastSpawn > spawnInterval()) {
+      lastSpawn = now;
+      spawnTarget();
+    }
+
+    var W = arena.clientWidth, H = arena.clientHeight;
+    var floor = 56; // HUD height
+
+    for (var i = targets.length - 1; i >= 0; i--) {
+      var t = targets[i];
+      var age = elapsed - t.born;
+
+      if (age >= t.life) {
+        escaped++;
+        nz(.09,.04,700,1,'lowpass');
+        removeTarget(t);
+        continue;
+      }
+
+      // move + bounce off walls (below HUD)
+      t.x += t.vx * dt;
+      t.y += t.vy * dt;
+      if (t.x < t.r + 4)     { t.x = t.r + 4;     t.vx = Math.abs(t.vx); }
+      if (t.x > W - t.r - 4) { t.x = W - t.r - 4; t.vx = -Math.abs(t.vx); }
+      if (t.y < t.r + floor) { t.y = t.r + floor; t.vy = Math.abs(t.vy); }
+      if (t.y > H - t.r - 4) { t.y = H - t.r - 4; t.vy = -Math.abs(t.vy); }
+
+      // pop-in scale, shrink + fade when expiring
+      var remain = t.life - age;
+      t.scale = age < 0.15 ? age / 0.15 : 1;
+      t.opacity = remain < 0.5 ? remain / 0.5 : 1;
+      if (remain < 0.7) t.el.classList.add("expiring");
+
+      position(t);
+    }
+
+    // timer
+    var left = Math.max(0,Math.ceil(GAME_SECONDS-elapsed-rangePenalty));
+    if (left !== prevLeft && left <= 5 && left > 0) tone(920,.05,'square',.06);
+    prevLeft = left;
+    timeEl.textContent = left;
+    var frac = 1 - (elapsed + rangePenalty) / GAME_SECONDS;
+    timebar.style.transform = "scaleX(" + frac + ")";
+    timebar.classList.toggle("low", frac < 0.25);
+
+    rafId = requestAnimationFrame(update);
+  }
+
+  function updateHud() {
+    scoreEl.textContent = score;
+    hitsEl.textContent = hits;
+    missEl.textContent = misses;
+    var shots = hits + misses;
+    accEl.textContent = shots ? Math.round((hits / shots) * 100) + "%" : "--%";
+  }
+
+  function startGame() {
+    // clear any leftovers
+    while (targets.length) removeTarget(targets[0]);
+    arena.querySelectorAll(".pop,.miss-mark").forEach(function (n) { n.remove(); });
+
+    score = 0; hits = 0; misses = 0; escaped = 0; elapsed = 0; rangePenalty = 0;
+    combo = 0; prevLeft = GAME_SECONDS;
+    running = true;
+    ac();
+    tone(240,.22,'sine',.08,620);
+    updateHud();
+    timeEl.textContent = GAME_SECONDS;
+    timebar.style.transform = "scaleX(1)";
+    timebar.classList.remove("low");
+
+    startOverlay.classList.add("hidden");
+    endOverlay.classList.add("hidden");
+
+    startTime = performance.now();
+    update.last = startTime;
+    lastSpawn = startTime - 500; // first target appears quickly
+    rafId = requestAnimationFrame(update);
+  }
+
+  function endGame() {
+    running = false;
+    cancelAnimationFrame(rafId);
+    while (targets.length) removeTarget(targets[0]);
+
+    var shots = hits + misses;
+    var acc = shots ? Math.round((hits / shots) * 100) : 0;
+
+    document.getElementById("finalScore").textContent = score;
+    document.getElementById("finalHits").textContent = hits;
+    document.getElementById("finalMiss").textContent = misses;
+    document.getElementById("finalEsc").textContent = escaped;
+    document.getElementById("finalAcc").textContent = acc + "%";
+
+    var rank =
+      score >= 2000 ? "SHARPSHOOTER" :
+      score >= 1400 ? "MARKSMAN" :
+      score >= 900  ? "DEADEYE" :
+      score >= 500  ? "ROOKIE" : "KEEP PRACTICING";
+    var newBest = score > best;
+    if (newBest) { best = score; try { localStorage.setItem('ts_best', String(best)); } catch (e) {} }
+    document.getElementById("rankLine").textContent = "Rank: " + rank + "  ·  Best: " + best + (newBest ? " (NEW!)" : "");
+    stinger(newBest);
+
+    endOverlay.classList.remove("hidden");
+  }
+
+  document.getElementById("startBtn").addEventListener("click", startGame);
+  document.getElementById("restartBtn").addEventListener("click", startGame);
+
+  // also allow Enter / Space to start or restart
+  document.addEventListener("keydown", function (e) {
+    if (!running && (e.code === "Enter" || e.code === "Space")) {
+      e.preventDefault();
+      startGame();
+    }
+  });
+
+  // Report native gameplay state to the optional mission engine.
+  window.__arcadeMissionSource = Object.assign({"id":45,"label":"Accurate hits","goals":[8,18,30],"note":"Land hits while maintaining at least 65% accuracy. Only hits made with that accuracy add challenge progress."}, { read: () => { return (hits >= 1 && hits / (hits + misses) >= 0.65 ? hits : 0); } });
+})();
+</script>
+
+<script src="../assets/aaa-arcade.js?v=daylight1" defer></script>
+<script src="../assets/features.js?v=daylight1" defer></script>
+<script src="../assets/missions.js?v=daylight1" defer></script>
+</body>
+</html>

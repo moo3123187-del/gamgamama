@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- daylight:early -->
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f5f9ff">
+<script src="../assets/audio-lifecycle.js?v=daylight1"></script>
+<script src="../assets/stage-light.js?v=daylight1"></script>
+<!-- /daylight:early -->
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1,user-scalable=no">
+<title>Strike Alley Bowling</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;background:linear-gradient(180deg,#12182b,#0b0f1c);color:#fff;font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;gap:10px;touch-action:manipulation;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  canvas{touch-action:none}
+  .wrap{width:min(640px,100%);display:flex;flex-direction:column;gap:8px}
+  .scorecard{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;background:#1b233d;padding:6px;border-radius:10px;border:1px solid rgba(255,255,255,.12);font-size:.72rem}
+  .fbox{background:#0f1526;border-radius:6px;padding:3px;text-align:center;border:1px solid rgba(255,255,255,.08)}
+  .fbox.active{border-color:#fbbf24;background:#1e2644}
+  .fnum{color:#94a3b8;font-size:.65rem}
+  .frolls{font-weight:800;min-height:16px;color:#e2e8f0}
+  .ftot{font-weight:900;color:#fbbf24;min-height:16px}
+  canvas{width:min(100%,58vh);height:auto;aspect-ratio:1/1;background:#161d33;border-radius:14px;border:2px solid #2d3a5e;display:block;margin:0 auto}
+  .ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#1b233d;padding:10px 14px;border-radius:12px}
+  .ctrl label{font-size:.82rem;font-weight:700;display:flex;align-items:center;gap:6px;color:#cbd5e1}
+  input[type=range]{accent-color:#fbbf24;cursor:pointer}
+  button{padding:10px 20px;border:none;border-radius:10px;font-weight:900;cursor:pointer;font-family:inherit}
+  .btn-roll{background:linear-gradient(135deg,#fbbf24,#f97316);color:#111827}
+  .btn-res{background:#334155;color:#fff}
+  #status{text-align:center;font-weight:800;color:#fbbf24;min-height:22px}
+</style>
+
+<script>window.__arcadeNativeUpgrade = {"id": 50, "name": "Sport Oil", "description": "The front of the bowling lane resists spin. The ball hooks hard in the back half."}; const arcadeVariant = new URLSearchParams(location.search).get("mode") === "plus" || new URLSearchParams(location.search).get("plus") === "1";</script>
+<!-- daylight:late -->
+<link rel="stylesheet" href="../assets/stage-light.css?v=daylight1">
+<!-- /daylight:late -->
+</head>
+<body>
+<div class="wrap">
+  <div id="aaa-score" class="sr">0</div>
+  <div class="scorecard" id="scorecard"></div>
+  <div id="status">Aim, set curve, and press BOWL (or Space)!</div>
+  <canvas id="c" width="480" height="480"></canvas>
+  <div class="ctrl">
+    <label>Aim <input type="range" id="aim" min="-95" max="95" value="0"></label>
+    <label>Curve <input type="range" id="curve" min="-60" max="60" value="0"></label>
+    <label>Power <input type="range" id="power" min="45" max="100" value="85"></label>
+    <div style="display:flex;gap:8px">
+      <button class="btn-roll" id="rollBtn">BOWL</button>
+      <button class="btn-res" id="resetBtn">Restart</button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const c = document.getElementById('c'), ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  const scorecard = document.getElementById('scorecard');
+  const statusEl = document.getElementById('status');
+  const aimEl = document.getElementById('aim'), curveEl = document.getElementById('curve'), powerEl = document.getElementById('power');
+  const rollBtn = document.getElementById('rollBtn');
+
+  let pins = [], ball = null, rolling = false, settleTimer = 0;
+  let rolls = [], frame = 0, rollInFrame = 0, gameOver = false;
+
+  // ===== AAA audio kit (procedural; honors overlay prefs) =====
+  let AC=null;
+  function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+  function sfxOn(){try{return localStorage.getItem('aaa_sfx')!=='0'}catch(e){return true}}
+  function bgmOn(){try{return localStorage.getItem('aaa_bgm')!=='0'}catch(e){return true}}
+  function tone(f,d,ty,v,sl,t){if(!sfxOn())return;const c=ac();if(!c)return;try{const n=c.currentTime+(t||0),o=c.createOscillator(),g=c.createGain();o.type=ty||'sine';o.frequency.setValueAtTime(f,n);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(30,sl),n+d);g.gain.setValueAtTime(.0008,n);g.gain.linearRampToValueAtTime(v||.08,n+.012);g.gain.exponentialRampToValueAtTime(.0006,n+d);o.connect(g);g.connect(c.destination);o.start(n);o.stop(n+d+.05)}catch(e){}}
+  function nz(d,v,f,q,ty,t){if(!sfxOn())return;const c=ac();if(!c)return;try{const n=c.currentTime+(t||0),L=Math.ceil(c.sampleRate*d),b=c.createBuffer(1,L,c.sampleRate),dd=b.getChannelData(0);for(let i=0;i<L;i++)dd[i]=(Math.random()*2-1)*(1-i/L);const s=c.createBufferSource();s.buffer=b;const fl=c.createBiquadFilter();fl.type=ty||'bandpass';fl.frequency.value=f||1400;fl.Q.value=q||.8;const g=c.createGain();g.gain.setValueAtTime(v||.1,n);g.gain.exponentialRampToValueAtTime(.0006,n+d);s.connect(fl);fl.connect(g);g.connect(c.destination);s.start(n)}catch(e){}}
+  function mtone(f,d,ty,v,sl,t){const c=ac();if(!c)return;try{const n=c.currentTime+(t||0),o=c.createOscillator(),g=c.createGain();o.type=ty||'sine';o.frequency.setValueAtTime(f,n);if(sl)o.frequency.exponentialRampToValueAtTime(Math.max(30,sl),n+d);g.gain.setValueAtTime(.0008,n);g.gain.linearRampToValueAtTime(v||.05,n+.02);g.gain.exponentialRampToValueAtTime(.0006,n+d);o.connect(g);g.connect(c.destination);o.start(n);o.stop(n+d+.05)}catch(e){}}
+  function stinger(w){(w?[523,659,784,1047]:[392,349,311,262]).forEach(function(f,i){(w?mtone:tone)(f,w?.2:.24,w?'triangle':'sawtooth',w?.09:.05,null,i*(w?.1:.12))})}
+  function clack(v){nz(.09,Math.min(.18,v||.12),1200+Math.random()*1400,2.2);tone(200+Math.random()*300,.05,'square',.05)}
+  // lounge groove
+  let bgmI=0,bgmNext=-1;const BSTEP=60/96/2;const BASS=[55,55,65.41,73.42],ARP=[220,277.18,329.63,392];
+  setInterval(()=>{if(!bgmOn()){bgmNext=-1;return}const c=ac();if(!c||c.state!=='running')return;if(bgmNext<0)bgmNext=c.currentTime+.06;const a=c.currentTime+.32;while(bgmNext<a){const s=bgmI%16,t=bgmNext;
+    if(s===0||s===10)mtone(110,.18,'sine',.14,50,t);
+    if(s%8===4)nz(.03,.02,9000,1,'highpass',t);
+    if(s%2===0)mtone(BASS[(bgmI>>1)%4]*.5,.3,'triangle',.045,null,t);
+    if(s%4===2)mtone(ARP[(bgmI>>2)%4],.18,'sine',.02,null,t);
+    bgmNext+=BSTEP;bgmI++}},80);
+  const scoreChip=document.getElementById('aaa-score');
+  let best=0;try{best=+localStorage.getItem('bw_best')||0}catch(e){}
+  let rumbleT=0,inGutter=false,confetti=[];
+
+  function setupPins() {
+    pins = [];
+    const startY = 128, dx = 24, dy = 21;
+    let idx = 0;
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col <= row; col++) {
+        const x = W/2 + (col - row/2) * dx;
+        const y = startY - row * dy;
+        pins.push({ id: idx++, x, y, vx: 0, vy: 0, r: 8, down: false });
+      }
+    }
+  }
+
+  function computeScores() {
+    const frames = [];
+    let ri = 0, total = 0;
+    for (let f = 0; f < 10; f++) {
+      const r1 = rolls[ri], r2 = rolls[ri+1], r3 = rolls[ri+2];
+      let disp = '', score = null;
+      if (f < 9) {
+        if (r1 === 10) {
+          disp = 'X';
+          if (r2 !== undefined && r3 !== undefined) { total += 10 + r2 + r3; score = total; }
+          ri += 1;
+        } else if (r1 !== undefined && r2 !== undefined) {
+          if (r1 + r2 === 10) {
+            disp = `${r1} /`;
+            if (r3 !== undefined) { total += 10 + r3; score = total; }
+          } else {
+            disp = `${r1} ${r2}`;
+            total += r1 + r2; score = total;
+          }
+          ri += 2;
+        } else if (r1 !== undefined) {
+          disp = `${r1}`;
+          ri += 1;
+        }
+      } else {
+        const arr = [];
+        for (let k = ri; k < rolls.length; k++) arr.push(rolls[k]);
+        disp = arr.map((v, idx) => v === 10 ? 'X' : (idx === 1 && arr[0] !== 10 && arr[0]+v === 10) ? '/' : v).join(' ');
+        if ((arr.length >= 2 && arr[0] + arr[1] < 10) || arr.length === 3) {
+          total += arr.reduce((a,b) => a+b, 0);
+          score = total;
+        }
+      }
+      frames.push({ disp, score });
+    }
+    return frames;
+  }
+
+  function renderScorecard() {
+    const fs = computeScores();
+    scorecard.innerHTML = fs.map((f, i) => `
+      <div class="fbox ${i === frame && !gameOver ? 'active' : ''}">
+        <div class="fnum">${i+1}</div>
+        <div class="frolls">${f.disp || '-'}</div>
+        <div class="ftot">${f.score !== null ? f.score : ''}</div>
+      </div>`).join('');
+  }
+
+  function reset() {
+    rolls = []; frame = 0; rollInFrame = 0; gameOver = false; rolling = false; ball = null;
+    setupPins();
+    renderScorecard();
+    statusEl.textContent = 'Frame 1 — Aim and press BOWL!';
+    rollBtn.disabled = false;
+  }
+
+  function throwBall() {
+    if (rolling || gameOver) return;
+    const aim = Number(aimEl.value);
+    const curve = Number(curveEl.value);
+    const pow = Number(powerEl.value);
+    const spd = 420 + pow * 4.2;
+    const ang = -Math.PI/2 + aim * 0.0022;
+    ball = {
+      x: W/2 + aim * 0.85,
+      y: H - 35,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      spin: curve * 2.3,
+      r: 14
+    };
+    rolling = true;
+    settleTimer = 0;
+    rollBtn.disabled = true;
+    inGutter = false; rumbleT = 0;
+    nz(.4,.1,500,.8,'lowpass'); tone(180,.15,'sine',.07,120);
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.03, (now - last) / 1000);
+    last = now;
+    if (rolling) update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function update(dt) {
+    if (ball) {
+      ball.vx += ball.spin * dt * (arcadeVariant ? (ball.y > H * .52 ? .26 : 1.78) : 1);
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      // Gutter check
+      if (ball.x < W/2 - 120 || ball.x > W/2 + 120) {
+        if (!inGutter) { inGutter = true; nz(.2,.16,240,.9,'lowpass'); tone(130,.25,'sawtooth',.06,80); }
+        ball.vx = 0;
+        ball.spin = 0;
+        ball.x = ball.x < W/2 ? W/2 - 128 : W/2 + 128;
+      }
+      // rolling rumble
+      if (!inGutter) {
+        rumbleT += dt;
+        if (rumbleT > .09) { rumbleT = 0; nz(.08,.045,260,.7,'lowpass'); }
+      }
+      // Ball-pin collisions
+      for (const p of pins) {
+        const dx = p.x - ball.x, dy = p.y - ball.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < ball.r + p.r && dist > 0.01) {
+          const nx = dx / dist, ny = dy / dist;
+          p.vx += nx * 380 + ball.vx * 0.45;
+          p.vy += ny * 380 + ball.vy * 0.45;
+          if (!p.down) { p.down = true; clack(.16); }
+          ball.vx *= 0.94; ball.vy *= 0.94;
+        }
+      }
+      if (ball.y < -30) ball = null;
+    }
+
+    // Pin-pin collisions
+    for (let i = 0; i < pins.length; i++) {
+      const a = pins[i];
+      a.x += a.vx * dt; a.y += a.vy * dt;
+      a.vx *= 0.94; a.vy *= 0.94;
+      if (Math.hypot(a.vx, a.vy) > 25) a.down = true;
+      for (let j = i + 1; j < pins.length; j++) {
+        const b = pins[j];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < a.r + b.r && dist > 0.01) {
+          const nx = dx / dist, ny = dy / dist;
+          const rel = (a.vx - b.vx)*nx + (a.vy - b.vy)*ny;
+          if (rel > 0) {
+            a.vx -= rel * nx * 0.85; a.vy -= rel * ny * 0.85;
+            b.vx += rel * nx * 0.85; b.vy += rel * ny * 0.85;
+            if (!a.down || !b.down) clack(Math.min(.16, rel * .0004));
+            a.down = true; b.down = true;
+          }
+        }
+      }
+    }
+
+    settleTimer += dt;
+    const movingPins = pins.some(p => Math.hypot(p.vx, p.vy) > 12);
+    if (!ball && (!movingPins || settleTimer > 2.8)) {
+      finishRoll();
+    }
+  }
+
+  function finishRoll() {
+    rolling = false;
+    const knockedNow = pins.filter(p => p.down).length;
+    const prevKnocked = (rollInFrame === 0) ? 0 : (10 - pins.filter(p => !p.down).length - (10 - pins.length));
+    // Recompute properly: pins array only holds standing pins before roll!
+    const newlyDown = pins.filter(p => p.down).length;
+    rolls.push(newlyDown);
+
+    if (frame < 9) {
+      if (rollInFrame === 0 && newlyDown === 10) {
+        statusEl.textContent = 'STRIKE!';
+        stinger(true);
+        for (let i = 0; i < 50; i++) confetti.push({x:W/2,y:130,vx:(Math.random()-.5)*420,vy:-Math.random()*380-40,t:0,c:['#fbbf24','#ef4444','#3b82f6','#7ee787'][i%4]});
+        frame++; rollInFrame = 0; setupPins();
+      } else if (rollInFrame === 0) {
+        statusEl.textContent = `Knocked ${newlyDown}! Second ball.`;
+        if (newlyDown === 0) tone(180,.3,'sawtooth',.05,110);
+        rollInFrame = 1;
+        pins = pins.filter(p => !p.down);
+      } else {
+        const totalF = rolls[rolls.length - 2] + newlyDown;
+        statusEl.textContent = totalF === 10 ? 'SPARE!' : `Frame ${frame+1} complete (${totalF})`;
+        if (totalF === 10) { tone(660,.12,'triangle',.08); tone(880,.18,'triangle',.08,null,.1); }
+        frame++; rollInFrame = 0; setupPins();
+      }
+    } else {
+      // 10th frame
+      const f10start = rolls.length - 1 - rollInFrame;
+      const r1 = rolls[f10start], r2 = rolls[f10start + 1], r3 = rolls[f10start + 2];
+      if (rollInFrame === 0) {
+        if (r1 === 10) { statusEl.textContent = '10th Frame STRIKE!'; stinger(true);
+          for (let i = 0; i < 50; i++) confetti.push({x:W/2,y:130,vx:(Math.random()-.5)*420,vy:-Math.random()*380-40,t:0,c:['#fbbf24','#ef4444','#3b82f6','#7ee787'][i%4]});
+          setupPins(); }
+        else { statusEl.textContent = `10th Frame: ${r1} down`; pins = pins.filter(p => !p.down); }
+        rollInFrame = 1;
+      } else if (rollInFrame === 1) {
+        if (r1 === 10 || r1 + r2 === 10) {
+          statusEl.textContent = r1 + r2 === 10 && r1 !== 10 ? 'SPARE! Bonus ball!' : 'Bonus ball!';
+          if (r2 === 10 || r1 + r2 === 10) setupPins(); else pins = pins.filter(p => !p.down);
+          rollInFrame = 2;
+        } else {
+          endGame();
+        }
+      } else {
+        endGame();
+      }
+    }
+    renderScorecard();
+    if (!gameOver) rollBtn.disabled = false;
+  }
+
+  function endGame() {
+    gameOver = true;
+    const fs = computeScores();
+    const finalScore = fs[9].score || 0;
+    const nb = finalScore > best;
+    if (nb) { best = finalScore; try { localStorage.setItem('bw_best', String(best)); } catch(e){} }
+    if (scoreChip) scoreChip.textContent = finalScore;
+    statusEl.textContent = `GAME OVER! Final Score: ${finalScore}${nb ? ' — NEW BEST!' : (best ? ' (best ' + best + ')' : '')}`;
+    stinger(finalScore >= 100 || nb);
+    rollBtn.disabled = true;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0f1526';
+    ctx.fillRect(0, 0, W, H);
+    // Gutters & Lane
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(W/2 - 140, 20, 280, H - 20);
+    const lane = ctx.createLinearGradient(0, 20, 0, H);
+    lane.addColorStop(0, '#c89b5e');
+    lane.addColorStop(1, '#e6be83');
+    ctx.fillStyle = lane;
+    ctx.fillRect(W/2 - 115, 20, 230, H - 20);
+
+    // Lane boards + shine + arrows
+    ctx.strokeStyle = 'rgba(120,70,20,.16)';
+    for (let x = W/2 - 92; x < W/2 + 115; x += 23) {
+      ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, H); ctx.stroke();
+    }
+    const shine = ctx.createLinearGradient(W/2 - 115, 0, W/2 + 115, 0);
+    shine.addColorStop(0, 'rgba(255,255,255,0)');
+    shine.addColorStop(0.5, 'rgba(255,255,255,.13)');
+    shine.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = shine;
+    ctx.fillRect(W/2 - 115, 20, 230, H - 20);
+    // lane arrows (diamond markers)
+    ctx.fillStyle = 'rgba(90,50,20,.5)';
+    for (const ax of [-69, -34.5, 0, 34.5, 69]) {
+      ctx.beginPath();
+      ctx.moveTo(W/2 + ax, 320); ctx.lineTo(W/2 + ax - 5, 332); ctx.lineTo(W/2 + ax + 5, 332);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(W/2 + ax, 260); ctx.lineTo(W/2 + ax - 4, 270); ctx.lineTo(W/2 + ax + 4, 270);
+      ctx.fill();
+    }
+    // pin deck shadow
+    ctx.fillStyle = 'rgba(0,0,0,.3)';
+    ctx.fillRect(W/2 - 115, 20, 230, 130);
+    // gutters shading
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.fillRect(W/2 - 140, 20, 25, H - 20);
+    ctx.fillRect(W/2 + 115, 20, 25, H - 20);
+
+    // Aim guide
+    if (!rolling && !gameOver) {
+      const aim = Number(aimEl.value), curve = Number(curveEl.value);
+      const sx = W/2 + aim * 0.85, sy = H - 35;
+      ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + aim * 0.4, H/2, sx + aim * 0.7 + curve * 1.1, 90);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Pins (wobble while moving)
+    for (const p of pins) {
+      if (p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
+      const spd = Math.hypot(p.vx, p.vy);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      if (p.down && spd > 10) ctx.rotate((Math.random() - .5) * .5);
+      ctx.fillStyle = p.down ? '#94a3b8' : '#ffffff';
+      ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 4;
+      ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI*2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, p.r - 3, 0, Math.PI*2); ctx.stroke();
+      if (!p.down) { ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0, -2, 1.6, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
+
+    // Ball
+    const bx = ball ? ball.x : W/2 + Number(aimEl.value) * 0.85;
+    const by = ball ? ball.y : H - 35;
+    ctx.fillStyle = '#3b82f6';
+    ctx.beginPath(); ctx.arc(bx, by, 14, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#1d4ed8';
+    ctx.beginPath(); ctx.arc(bx - 4, by - 4, 3, 0, Math.PI*2); ctx.arc(bx + 3, by - 5, 3, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(bx - 3, by - 3, 9, Math.PI * 1.1, Math.PI * 1.5); ctx.stroke();
+
+    // confetti
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const p = confetti[i];
+      p.x += p.vx / 60; p.y += p.vy / 60; p.vy += 480 / 60; p.t++;
+      if (p.y > H + 10) { confetti.splice(i, 1); continue; }
+      ctx.fillStyle = p.c;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.t * .15); ctx.fillRect(-4, -3, 8, 6); ctx.restore();
+    }
+  }
+
+  rollBtn.onclick = throwBall;
+  document.getElementById('resetBtn').onclick = reset;
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); throwBall(); }
+  });
+  reset();
+  requestAnimationFrame(loop);
+
+  // Report native gameplay state to the optional mission engine.
+  window.__arcadeMissionSource = Object.assign({"id":50,"label":"Official game score","goals":[85,125,175],"note":"Finish ten frames. The final score includes strike and spare bonuses.","seconds":420}, { read: () => { return (gameOver ? (computeScores().at(-1)?.score || 0) : 0); } });
+})();
+</script>
+
+<script src="../assets/aaa-arcade.js?v=daylight1" defer></script>
+<script src="../assets/features.js?v=daylight1" defer></script>
+<script src="../assets/missions.js?v=daylight1" defer></script>
+</body>
+</html>

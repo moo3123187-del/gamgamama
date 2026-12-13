@@ -17,13 +17,13 @@ const CATS = {
 };
 
 const RULES = [
-  ['Cards', /\b(solitaire|poker|blackjack|mahjong|card|cards|klondike|spider|rummy|uno|bridge|hearts|freecell)\b/],
-  ['Word', /\b(word|words|hangman|typing|type|quiz|riddle|scrabble|anagram|cipher|spelling|speak|guess|math|trivia)\b/],
-  ['Strategy', /\b(chess|checkers|strategy|tower|defen[cs]e|city|empire|war|risk|tactics|hex|go|othello|dominion|logic|gate|sequence|mastermind|sudoku|nonogram|kakuro|futoshiki|nurikabe|slitherlink|hitori|tents|skyscraper|akari|zip|queens|patches|battleships|hashi|lits|norinori|star)\b/],
-  ['Puzzle', /\b(2048|tetris|maze|puzzle|match|mine|sokoban|hanoi|slide|connect|memory|flood|merge|block|blocks|bubble|jigsaw|wordle|sort|stack|labyrinth)\b/],
-  ['Sports', /\b(golf|pool|soccer|football|basket|tennis|bowl|hockey|racing|race|car|bike|skate)\b/],
-  ['Casual', /\b(simon|whack|paint|pixel|clicker|dress|pet|farm|music|rhythm|tap|idle|color|catch|garden|cook|kitchen|pizza|cafe|burger|sushi|taco|diner|bakery|coffee|noodle|ramen|donut|bbq|grill|bakery)\b/],
-  ['Arcade', /\b(snake|breakout|brick|flappy|asteroid|space|invader|pong|pac|runner|run|jump|dash|shoot|bullet|dodge|meteor|laser|neon|retro|arcade|climber|flyer|surfer|blaster|breach|cyber|fling|leap|bounce|reflex|reaction|tap|tap)\b/],
+  ['Cards', /\b(solitaire|poker|blackjack|mahjong|card|cards|klondike|spider|rummy|uno|bridge|hearts|freecell|domino|dominoes)\b/],
+  ['Word', /\b(word|words|hangman|typing|type|quiz|riddle|scrabble|anagram|cipher|spelling|speak|guess|math|trivia|translate|emoji)\b/],
+  ['Strategy', /\b(chess|checkers|strategy|tower|defen[cs]e|city|empire|war|risk|tactics|hex|go|othello|dominion|logic|gate|sequence|mastermind|sudoku|nonogram|kakuro|futoshiki|nurikabe|slitherlink|hitori|tents|skyscraper|akari|zip|queens|patches|battleships|hashi|lits|norinori|star|go|knight|auto|forge|chess)\b/],
+  ['Puzzle', /\b(2048|tetris|maze|puzzle|match|mine|sokoban|hanoi|slide|connect|memory|flood|merge|block|blocks|bubble|jigsaw|wordle|sort|stack|labyrinth|drop|pipe|link|nonogram|light|lights)\b/],
+  ['Sports', /\b(golf|pool|soccer|football|basket|tennis|bowl|hockey|racing|race|car|bike|skate|curling|darts|archery|penalty|hoop|throw|derby|air hockey)\b/],
+  ['Casual', /\b(simon|whack|paint|pixel|clicker|dress|pet|farm|music|rhythm|tap|idle|color|catch|garden|cook|kitchen|pizza|cafe|burger|sushi|taco|diner|bakery|coffee|noodle|ramen|donut|bbq|grill|click|cookie|beat|piano)\b/],
+  ['Arcade', /\b(snake|breakout|brick|flappy|asteroid|space|invader|pong|pac|runner|run|jump|dash|shoot|bullet|dodge|meteor|laser|neon|retro|arcade|climber|flyer|surfer|blaster|breach|cyber|fling|leap|bounce|reflex|reaction|bug|survivors|fighter|racer|jet|blast|frog|pill|astro)\b/],
 ];
 
 const clean = (s) => (s || '').replace(/\s+/g, ' ').trim();
@@ -34,13 +34,17 @@ function pickCategory(slug, title) {
   return 'Arcade';
 }
 
-function titleOf(html, fallback) {
+function titleOf(html, fallback, brand = '') {
   let t = (html.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || fallback;
   t = clean(t)
-    .replace(/\s*[-–|]\s*(90s games|action game|puzzle game|arcade game|games?|talha|game)\s*$/i, '')
+    .replace(/\s*[-–|:]\s*(arcadia|90s games|action game|puzzle game|arcade game|games?|talha|game)\s*$/i, '')
+    .replace(/\s*—.*$/, '')
+    .replace(/\s*\|.*$/, '')
+    .replace(/^littlejs\s*[-–—:]?\s*/i, '')
     .replace(/^talha\s*[-–]\s*/i, '')
+    .replace(/\s*\(prototype\)\s*$/i, '')
     .replace(/\s*game$/i, '')
-    .replace(/\s*[-–|]\s*$/,'');
+    .replace(/\s*[-–|]\s*$/, '');
   if (!t) t = fallback;
   return t;
 }
@@ -60,18 +64,30 @@ function sanitize(html) {
     .replace(/<script[^>]+src=["'](?:https?:)?\/\/[^"']*["'][^>]*>\s*<\/script>/gi, '')
     .replace(/<link[^>]+href=["'](?:https?:)?\/\/[^"']*["'][^>]*>/gi, '')
     .replace(/@import\s+url\(["']?(?:https?:)?\/\/[^)]*\)[^;]*;/gi, '')
-    .replace(/<link[^>]+href=["']\/(?!\/)[^"']*["'][^>]*>/gi, '');
+    .replace(/<link[^>]+href=["']\/(?!\/)[^"']*["'][^>]*>/gi, '')
+    .replace(/<link[^>]+rel=["'](?:shortcut )?icon["'][^>]+href=["']\.\.\/[^"']*["'][^>]*>/gi, '')
+    .replace(/<a[^>]+saveone\.pro[^>]*>[\s\S]*?<\/a>\s*(?:<span[^>]*common\.freeVideo[^>]*>[\s\S]*?<\/span>)?/gi, '')
+    .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/three@[\d.]+\/build\/three\.min\.js/g, '../assets/three.min.js');
 }
 
 const imported = [];
 const usedTitles = new Set();
+const usedSlugs = new Set();
 if (fs.existsSync('js/games-data.js')) {
-  for (const m of fs.readFileSync('js/games-data.js', 'utf8').matchAll(/title:"([^"]+)"/g)) usedTitles.add(m[1].toLowerCase());
+  const text = fs.readFileSync('js/games-data.js', 'utf8');
+  for (const m of text.matchAll(/title:"([^"]+)"/g)) usedTitles.add(m[1].toLowerCase());
+  for (const m of text.matchAll(/slug:"([^"]+)"/g)) usedSlugs.add(m[1]);
 }
 
 function addGame(slug, srcDir, htmlFile, opts = {}) {
-  const dest = path.join(GAMES, slug);
-  if (fs.existsSync(path.join(dest, 'index.html'))) return false;
+  let finalSlug = slug;
+  if (opts.skipIfExists && (usedSlugs.has(finalSlug) || fs.existsSync(path.join(GAMES, finalSlug)))) return null;
+  if (usedSlugs.has(finalSlug) || fs.existsSync(path.join(GAMES, finalSlug))) {
+    finalSlug = `${slug}-${opts.tag || 'more'}`;
+    let n = 2;
+    while (usedSlugs.has(finalSlug) || fs.existsSync(path.join(GAMES, finalSlug))) finalSlug = `${slug}-${opts.tag || 'more'}-${n++}`;
+  }
+  const dest = path.join(GAMES, finalSlug);
   fs.mkdirSync(dest, { recursive: true });
   if (opts.copyDir) {
     for (const entry of fs.readdirSync(srcDir)) {
@@ -85,58 +101,142 @@ function addGame(slug, srcDir, htmlFile, opts = {}) {
   if (!/<meta charset/i.test(html)) html = html.replace(/<head([^>]*)>/i, '<head$1><meta charset="utf-8">');
   fs.writeFileSync(path.join(dest, 'index.html'), html);
 
-  const title0 = titleOf(html, slug);
+  const title0 = opts.title || titleOf(html, finalSlug);
   let title = title0;
-  if (usedTitles.has(title.toLowerCase())) title = `${title0} Classic`;
-  if (usedTitles.has(title.toLowerCase())) title = `${title0} ${opts.brand || '90s'}`;
+  if (usedTitles.has(title.toLowerCase())) title = `${title0} ${opts.brand || 'Classic'}`;
+  if (usedTitles.has(title.toLowerCase())) title = `${title0} ${opts.brand || 'Classic'} 2`;
   usedTitles.add(title.toLowerCase());
-  const cat = pickCategory(slug, title);
+  usedSlugs.add(finalSlug);
+  const cat = pickCategory(finalSlug, title);
   imported.push({
-    slug,
+    slug: finalSlug,
     title,
     cat,
     icon: (CATS[cat] || CATS.Arcade).icon,
     tint: (CATS[cat] || CATS.Arcade).tint,
-    desc: descOf(html, title, cat),
+    desc: opts.desc || descOf(html, title, cat),
     controls: opts.controls || 'Keyboard / mouse / touch',
-    tags: [...new Set((slug + ' ' + title).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1))].slice(0, 6).join(', '),
+    tags: [...new Set((finalSlug + ' ' + title).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1))].slice(0, 6).join(', '),
   });
-  return true;
+  return finalSlug;
 }
+
+const exists = (p) => fs.existsSync(p);
+
+// Shared runtime folders that imported pages point at from games/<slug>/.
+const share = (from, to) => {
+  if (!exists(to)) fs.cpSync(from, to, { recursive: true });
+};
+
+// Stop the LittleJS screenshot/report page from being treated as a game.
+const SKIP_DIRS = new Set(['report']);
 
 // 1. 90s-games: single-file HTML games.
 const s90 = '/tmp/src90/games';
-if (fs.existsSync(s90)) {
+if (exists(s90)) {
   for (const f of fs.readdirSync(s90).filter((f) => f.endsWith('.html')).sort()) {
-    const slug = f.replace(/\.html$/, '');
-    addGame(slug, s90, path.join(s90, f), { brand: '90s' });
+    addGame(f.replace(/\.html$/, ''), s90, path.join(s90, f), { brand: '90s', tag: '90s', skipIfExists: true });
   }
 }
 
 // 2. Talha: folder per game.
 const talha = '/tmp/srcgames';
-if (fs.existsSync(talha)) {
+if (exists(talha)) {
   for (const d of fs.readdirSync(talha).sort()) {
     const dir = path.join(talha, d);
     const idx = path.join(dir, 'index.html');
-    if (!fs.statSync(dir).isDirectory() || !fs.existsSync(idx)) continue;
+    if (!fs.statSync(dir).isDirectory() || !exists(idx)) continue;
     const slug = d.replace(/^\d+-/, '').replace(/-Game$/, '').toLowerCase();
-    addGame(slug, dir, idx, { copyDir: true, brand: 'Classic' });
+    addGame(slug, dir, idx, { copyDir: true, brand: 'Classic', tag: 'classic', skipIfExists: true });
   }
 }
 
 // 3. tvanas: folder per game.
 const tv = '/tmp/srctv';
-if (fs.existsSync(tv)) {
+if (exists(tv)) {
   const map = { bounceit: 'bounce-it', brickit: 'brick-it', snakeit: 'snake-it', sweepit: 'sweep-it' };
   for (const d of Object.keys(map)) {
     const dir = path.join(tv, d);
     const idx = path.join(dir, 'index.html');
-    if (!fs.existsSync(idx)) continue;
-    addGame(map[d], dir, idx, { copyDir: true, brand: 'Classic' });
+    if (!exists(idx)) continue;
+    addGame(map[d], dir, idx, { copyDir: true, brand: 'Classic', tag: 'classic', skipIfExists: true });
+  }
+}
+
+// 4. bytenimble/free-html5-games: folder per game, fully self-contained.
+const free = '/tmp/srcfree/games';
+if (exists(free)) {
+  for (const d of fs.readdirSync(free).sort()) {
+    const dir = path.join(free, d);
+    const idx = path.join(dir, 'index.html');
+    if (!fs.statSync(dir).isDirectory() || !exists(idx)) continue;
+    addGame(d.toLowerCase(), dir, idx, { copyDir: true, brand: 'Studio', tag: 'studio' });
+  }
+}
+
+// 5. LittleJS Arcade: single-file games that load shared templates + engine.
+const lit = '/tmp/srclit';
+if (exists(lit)) {
+  share(path.join(lit, 'templates'), path.join(GAMES, 'templates'));
+  share(path.join(lit, 'dist'), path.join(GAMES, 'dist'));
+  for (const f of fs.readdirSync(path.join(lit, 'games')).filter((f) => f.endsWith('.html')).sort()) {
+    const slug = f.replace(/\.html$/, '').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
+    addGame(slug, path.join(lit, 'games'), path.join(lit, 'games', f), { brand: 'Arcade', tag: 'arcade' });
+  }
+}
+
+// 6. NnopponS/100-games: numbered folder per game, shared assets folder.
+const nopp = '/tmp/srcnopp';
+if (exists(nopp)) {
+  share(path.join(nopp, 'assets'), path.join(GAMES, 'assets'));
+  for (const d of fs.readdirSync(nopp).sort()) {
+    const dir = path.join(nopp, d);
+    const idx = path.join(dir, 'index.html');
+    if (!fs.statSync(dir).isDirectory() || !exists(idx) || SKIP_DIRS.has(d)) continue;
+    const slug = d.replace(/^\d+-/, '').toLowerCase();
+    addGame(slug, dir, idx, { copyDir: true, brand: 'Deluxe', tag: 'deluxe' });
+  }
+}
+
+// 7. mashukui/web-games: folder per game + shared i18n.js.
+const mash = '/tmp/srcmash';
+if (exists(mash)) {
+  share(path.join(mash, 'i18n.js'), path.join(GAMES, 'i18n.js'));
+  for (const d of fs.readdirSync(mash).sort()) {
+    const dir = path.join(mash, d);
+    const idx = path.join(dir, 'index.html');
+    if (!fs.statSync(dir).isDirectory() || !exists(idx)) continue;
+    addGame(d.toLowerCase(), dir, idx, { copyDir: true, brand: 'Lite', tag: 'lite' });
+  }
+}
+
+// 8. Arcadia: folder per game.
+const arc = '/tmp/srcarc/games';
+if (exists(arc)) {
+  for (const d of fs.readdirSync(arc).sort()) {
+    const dir = path.join(arc, d);
+    const idx = path.join(dir, 'index.html');
+    if (!fs.statSync(dir).isDirectory() || !exists(idx)) continue;
+    addGame(d.toLowerCase(), dir, idx, { copyDir: true, brand: 'Nova', tag: 'nova' });
+  }
+}
+
+// 9. mini-browser-games: single-file HTML games at the repo root (Chinese UI).
+const wang = '/tmp/srcwang';
+if (exists(wang)) {
+  for (const f of fs.readdirSync(wang).filter((f) => f.endsWith('.html') && f !== 'index.html').sort()) {
+    const slug = f.replace(/\.html$/, '').toLowerCase();
+    const title = slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    addGame(slug, wang, path.join(wang, f), {
+      title,
+      brand: 'Club',
+      tag: 'club',
+      desc: `${title} — a fast little game with a Chinese interface. Play free in your browser.`,
+      tags: `${slug.replace(/-/g, ', ')}, chinese, 中文`,
+    });
   }
 }
 
 fs.writeFileSync('tools/imported.json', JSON.stringify(imported, null, 1));
 console.log('imported', imported.length, 'games');
-console.log(imported.map((g) => g.slug).join(' '));
+console.log(imported.map((g) => `${g.slug}=${g.title}`).join('\n'));

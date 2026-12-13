@@ -1,25 +1,28 @@
 # Credits and licences
 
-383 of the 401 games in this arcade were not written for this site. They are imported, mostly
-unchanged, from ten open-source collections. All of them use the MIT licence, which allows copying,
-changing and re-publishing as long as the copyright notice is kept. Full licence texts are in
-[`licenses/`](licenses).
+746 of the 764 games in this arcade were not written for this site. They are imported, mostly
+unchanged, from sixteen open-source collections. All of them use the MIT licence, which allows
+copying, changing and re-publishing as long as the copyright notice is kept. One game also uses the
+Twemoji font, which is CC-BY 4.0. Full licence texts are in [`licenses/`](licenses).
 
 | Source | Copyright | Games here | Licence file |
 |---|---|---|---|
 | [bytenimble/free-html5-games](https://github.com/bytenimble/free-html5-games) | HTML5 Games Studio | 25 | `licenses/free-html5-games-LICENSE.txt` |
-| [mashukui/web-games](https://github.com/mashukui/web-games) | mashukui (马哥python说) | 39 | `licenses/web-games-LICENSE.txt` |
+| [mashukui/web-games](https://github.com/mashukui/web-games) | mashukui (马哥python说) | 87 | `licenses/web-games-LICENSE.txt` |
 | [triptych/web-games-andrew](https://github.com/triptych/web-games-andrew) | Andrew Wooldridge | 132 | `licenses/web-games-andrew-LICENSE.txt` |
 | [wavde/games](https://github.com/wavde/games) | Tejas Wavde | 29 | `licenses/browser-games-wavde-LICENSE.txt` |
 | [chirag127/games](https://github.com/chirag127/games) | Chirag Singhal | 3 | `licenses/oriz-games-chirag-LICENSE.txt` |
 | [ritaban06/mini-js-games-hub](https://github.com/ritaban06/mini-js-games-hub) | Ritaban Ghosh | 7 | `licenses/mini-js-games-hub-MIT.txt` |
-| [JeffreyHamilton6399/arcadia](https://github.com/JeffreyHamilton6399/arcadia) | Jeffrey Hamilton | 5 | `licenses/arcadia-MIT.txt` |
+| [JeffreyHamilton6399/arcadia](https://github.com/JeffreyHamilton6399/arcadia) | Jeffrey Hamilton | 33 | `licenses/arcadia-MIT.txt` |
 | [js13kGames/offline-pizza](https://github.com/js13kGames/offline-pizza) | Marc | 1 | `licenses/offline-pizza-MIT.txt` |
 | [teamcalendar/projectgitgrub](https://github.com/teamcalendar/projectgitgrub) | teamcalendar (Ryan Luras, Arthur Jen, Zachary Tahsuda, Mark Myers) | 1 | `licenses/projectgitgrub-MIT.md` |
 | [kwong09/sunny-side-cafe](https://github.com/kwong09/sunny-side-cafe) | kwong09 | 1 | `licenses/sunny-side-cafe-MIT.txt` |
 | [prateek121/90s-games](https://github.com/prateek121/90s-games) | Prateek | 108 | `licenses/90s-games-MIT.txt` |
 | [he-is-talha/html-css-javascript-games](https://github.com/he-is-talha/html-css-javascript-games) | Talha Bin Yousaf | 27 | `licenses/html-css-javascript-games-MIT.txt` |
 | [tvanas/html5-games](https://github.com/tvanas/html5-games) | Thijs van As | 5 | `licenses/html5-games-tvanas-MIT.txt` |
+| [KilledByAPixel/LittleJSArcade](https://github.com/KilledByAPixel/LittleJSArcade) | Frank Force | 63 | `licenses/LittleJSArcade-MIT.txt` |
+| [NnopponS/100-games](https://github.com/NnopponS/100-games) | Worapon Sangsasri (NnopponS) | 100 | `licenses/100-games-MIT.txt` |
+| [wangzifan396-wzf/mini-browser-games](https://github.com/wangzifan396-wzf/mini-browser-games) | wangzifan396-wzf | 124 | `licenses/mini-browser-games-MIT.txt` |
 
 ## Games made for this site
 
@@ -47,6 +50,13 @@ The restaurant games load two fonts from `games/fonts/`, both under the
 
 Neither file is modified.
 
+## Twemoji font
+
+**Emoji Survivors** (`games/emoji-survivors/`) loads `twemoji.ttf`, the Twemoji Mozilla COLR/CPAL
+colour font, so its emoji sprites look the same on every system. Twemoji graphics are licensed under
+[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/); the full notice is in
+[`licenses/TWEMOJI-LICENSE.txt`](licenses/TWEMOJI-LICENSE.txt). The file is not modified.
+
 **Poly Circuit** (`games/poly-circuit/`) and **Canyon Flip** (`games/canyon-flip/`) are original
 driving games written for this arcade. Poly Circuit uses a small software 3D renderer in
 `games/poly-circuit/game.js`. Both use no third-party code or art and are not copies of any
@@ -68,9 +78,23 @@ commercial game.
 - **offline-pizza**, **projectgitgrub** (here `gitgrub`) and **sunny-side-cafe** are single games.
   Their licence and README files are not copied into the game folders; the licence text is in
   `licenses/`.
+- **LittleJSArcade**: the source file name, with camelCase split into dashes (`floppyBird.html` →
+  `floppy-bird`). Its `templates/` and `dist/` folders are copied once to `games/templates/` and
+  `games/dist/`; every game loads them from there.
+- **100-games**: the numbered folder name without its number (`07-whack-a-mole` → `whack-a-mole`).
+  The shared `assets/` folder is copied once to `games/assets/`. A documentation page called `report`
+  was not included because it is not a game.
+- **mini-browser-games**: the source file name (`air-hockey.html` → `air-hockey`). The game screens
+  and instructions are in Chinese; the catalogue titles and descriptions on this site are in English.
+- **mashukui** and **arcadia** were imported a second time. When a name was already in the catalogue
+  the new copy got a suffix: `-lite` for mashukui and `-nova` for arcadia. A second bytenimble import
+  held the same 25 games that were already here, so those copies were dropped.
 
 Shared files that came with the games:
 
+- `games/templates/`, `games/dist/` (LittleJS engine) — from **KilledByAPixel/LittleJSArcade**
+- `games/assets/` (stage light, audio and mission helpers, plus a local `three.min.js`) — from
+  **NnopponS/100-games**
 - `games/i18n.js`, `games/analytics.js`-free language layer — from **mashukui/web-games**
 - `games/lib/` (a11y, audio, PWA helpers and fonts) — from **triptych/web-games-andrew**
 - `games/gamekit.js`, `games/net.js`, `games/manpage.js`, `games/shared.css`, `games/soft.css`,
@@ -98,7 +122,10 @@ Shared files that came with the games:
 5. `games/gitgrub/aboutus.html`: a `<script>` tag pointed at `js/app.js`, which does not exist in the
    source repo, so it was removed. `LICENSE.md` was kept inside the folder because the game's own
    credits link to it.
-6. Everything else in the game files is unchanged. Broken or third-party links inside a game page
+6. The second bulk import removed the SaveOne footer ad from the mashukui pages, along with external
+   scripts, stylesheets and fonts (Google Fonts included). Pages that needed Three.js now load the
+   local `games/assets/three.min.js`, so no game makes a request to a third-party site.
+7. Everything else in the game files is unchanged. Broken or third-party links inside a game page
    stay as their author wrote them.
 
 ## The hub

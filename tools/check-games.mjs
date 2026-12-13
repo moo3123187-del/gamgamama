@@ -38,8 +38,9 @@ for (const g of games) {
   const html = fs.readFileSync(page, 'utf8');
   // src="..." and href="..."
   for (const m of html.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/gi)) checkRef(dir, m[1], 'index.html');
-  // url(...) in inline CSS and <style>
-  for (const m of html.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)) checkRef(dir, m[1], 'index.html css');
+  // url(...) in inline CSS and <style> (skip JS strings that also call url())
+  const css = html.replace(/<script[\s\S]*?<\/script>/gi, ' ');
+  for (const m of css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi)) checkRef(dir, m[1], 'index.html css');
   ok.push(g.slug);
 }
 
