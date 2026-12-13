@@ -15,5 +15,20 @@
 	<body>
 		<script src="../vendor/phaser-2.6.2.min.js"></script>
 		<script src="js/main.js"></script>
-	</body>
+	<script>
+document.addEventListener("keydown", function (e) {
+  var g = window.Phaser && Phaser.GAMES && Phaser.GAMES[0];
+  if (!g || g.state.current !== "play") return;
+  var s = g.state.states.play;
+  if (!s) return;
+  if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+    e.preventDefault();
+    s.runLeft();
+  } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+    e.preventDefault();
+    s.runRight();
+  }
+});
+</script>
+</body>
 </html>

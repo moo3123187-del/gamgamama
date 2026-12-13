@@ -41,5 +41,30 @@
 <body>
   <div id="tips"></div>
   <img style="opacity:0;position:absolute;left:-100%;top:-100%;z-index:-1" src="assets/images/bg-circle.png">
+<script>
+/* Keys 1, 2 and 3 hold a charging post, like a finger on the screen. */
+(function () {
+  var xs = { "1": 100, "2": 300, "3": 530 };
+  var holding = false;
+  function post() {
+    var g = window.Phaser && Phaser.GAMES && Phaser.GAMES[0];
+    return g && g.state.states.game;
+  }
+  document.addEventListener("keydown", function (e) {
+    if (holding || !xs[e.key]) return;
+    var s = post();
+    if (!s || s.isOver) return;
+    e.preventDefault();
+    holding = true;
+    s.handonDown(null, { x: xs[e.key], y: s.world.height - 10 });
+  });
+  document.addEventListener("keyup", function () {
+    if (!holding) return;
+    var s = post();
+    holding = false;
+    if (s) s.handonUp();
+  });
+})();
+</script>
 </body>
 </html>

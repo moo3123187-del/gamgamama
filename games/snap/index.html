@@ -50,5 +50,15 @@
     <div class="game-intro-car"></div>
     <div class="game-intro-close"></div>
   </div>
+<script>
+document.addEventListener("keydown", function (e) {
+  if (e.key !== " " && e.key !== "Spacebar") return;
+  e.preventDefault();
+  var g = window.Phaser && Phaser.GAMES && Phaser.GAMES[0];
+  if (!g || g.paused) return;
+  var s = g.state.states.game;
+  if (s && s.pai) s.pai();
+});
+</script>
 </body>
 </html>

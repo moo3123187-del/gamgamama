@@ -5,3 +5,4 @@ tools/smoke-*.json
 tools/shots/
 tools/shots-new/
 tools/*.png
+tools/shots-16/

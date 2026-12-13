@@ -6,6 +6,7 @@ Kiteflying.Game.prototype = {
 
         this.game.touchControl = this.game.plugins.add(Phaser.Plugin.TouchControl);
         this.game.touchControl.settings.singleDirection = false; //控制方式 false:360°控制 true:上下左右控制
+        this.keys = this.game.input.keyboard.createCursorKeys();
 
         this.bg = this.add.tileSprite(0,0,Kiteflying.GAME_WIDTH,Kiteflying.GAME_HEIGHT,'gameBg');
 
@@ -42,6 +43,15 @@ Kiteflying.Game.prototype = {
             this.bg.tilePosition.x += this.easeInSpeed(this.speed.x/3);
             this.kite.x -= this.easeInSpeed(this.speed.x);
             this.kite.y -= this.easeInSpeed(this.speed.y);
+            var k = this.keys;
+            if (k) {
+                var kx = (k.left.isDown ? -1 : 0) + (k.right.isDown ? 1 : 0);
+                var ky = (k.up.isDown ? -1 : 0) + (k.down.isDown ? 1 : 0);
+                if (kx || ky) {
+                    this.kite.x += kx * 6;
+                    this.kite.y += ky * 6;
+                }
+            }
         }
     },
     rd : function(n,m){

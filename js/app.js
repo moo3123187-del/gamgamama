@@ -200,7 +200,7 @@
       var fresh = frame.cloneNode(false);
       fresh.removeAttribute("src");
       fresh.src = "about:blank";
-      fresh.addEventListener("load", syncMute);
+      fresh.addEventListener("load", frameReady);
       frame.parentNode.replaceChild(fresh, frame);
       frame = fresh;
     } catch (e) {
@@ -223,6 +223,14 @@
     } catch (e) {}
     /* Fallback for an old page without the guard. */
     try { w.postMessage({ arcadeMute: muted }, "*"); } catch (e) {}
+  }
+
+  /* Keys must reach the game as soon as it opens, not only after a click
+     inside the frame. */
+  function frameReady() {
+    syncMute();
+    try { frame.focus(); } catch (e) {}
+    try { if (frame.contentWindow) frame.contentWindow.focus(); } catch (e) {}
   }
 
   function setMute(on, save) {
@@ -376,7 +384,7 @@
   }
   if (boostBtn) boostBtn.addEventListener("click", function () { setBoost(!boostOn, true); });
   if (muteBtn) muteBtn.addEventListener("click", function () { setMute(!muted, true); });
-  frame.addEventListener("load", syncMute);
+  frame.addEventListener("load", frameReady);
   document.getElementById("reloadBtn").addEventListener("click", function () {
     if (current) frame.src = "games/" + current.slug + "/index.html?r=" + new Date().getTime();
   });

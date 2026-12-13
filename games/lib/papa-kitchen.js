@@ -649,6 +649,310 @@
       ctx.restore();
     }
 
+    /* A station counter in the shop style: thick dark frame, a wood top and a
+       small plate with the station name. */
+    function stationFrame(x, y, w, h, fill, label, seed, noGrain, plateLeft) {
+      rr(ctx, x + 4, y + 9, w, h, 22);
+      ctx.fillStyle = 'rgba(40,20,8,.30)';
+      ctx.fill();
+
+      rr(ctx, x, y, w, h, 22);
+      ctx.fillStyle = shade(fill || pal.wood, -0.38);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      rr(ctx, x + 7, y + 9, w - 14, h - 16, 16);
+      ctx.fillStyle = fill || pal.wood;
+      ctx.fill();
+      if (!noGrain) woodGrain(x + 7, y + 9, w - 14, h - 16, seed || 'station');
+      rr(ctx, x + 7, y + 9, w - 14, 12, 8);
+      ctx.fillStyle = 'rgba(255,255,255,.16)';
+      ctx.fill();
+      rr(ctx, x + 7, y + h - 17, w - 14, 10, 5);
+      ctx.fillStyle = 'rgba(38,18,6,.15)';
+      ctx.fill();
+
+      if (label) {
+        ctx.font = F(15, 800);
+        var tw = ctx.measureText(label.toUpperCase()).width;
+        var pw = Math.max(132, tw + 46), ph = 30;
+        var px = plateLeft ? x + 24 : x + w / 2 - pw / 2;
+        var py = plateLeft ? y + 14 : y - 13;
+        rr(ctx, px + 2, py + 4, pw, ph, 9);
+        ctx.fillStyle = 'rgba(40,20,8,.28)';
+        ctx.fill();
+        rr(ctx, px, py, pw, ph, 9);
+        var pg = ctx.createLinearGradient(0, py, 0, py + ph);
+        pg.addColorStop(0, '#fff6e2');
+        pg.addColorStop(1, '#e8cfa6');
+        ctx.fillStyle = pg;
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        circle(ctx, px + 12, py + ph / 2, 2.6);
+        ctx.fillStyle = '#9a774f';
+        ctx.fill();
+        circle(ctx, px + pw - 12, py + ph / 2, 2.6);
+        ctx.fill();
+        text(label.toUpperCase(), px + pw / 2, py + 21, 14, 800, pal.ink, 'center');
+      }
+    }
+
+    function bell(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.fillStyle = 'rgba(40,20,8,.16)';
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 16, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      rr(ctx, -14, -2, 28, 5, 2.5);
+      ctx.fillStyle = '#b9b9c4';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-10, -2);
+      ctx.bezierCurveTo(-11, -16, 11, -16, 10, -2);
+      ctx.closePath();
+      var g = ctx.createLinearGradient(-10, -15, 10, 0);
+      g.addColorStop(0, '#fff3b0');
+      g.addColorStop(0.5, '#e8c050');
+      g.addColorStop(1, '#b98a20');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      circle(ctx, 0, -16, 3.2);
+      ctx.fillStyle = '#d8b04a';
+      ctx.fill();
+      ctx.stroke();
+      circle(ctx, 0, -1, 2.1);
+      ctx.fillStyle = '#6d5a3a';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function paperBag(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.fillStyle = '#fffaf0';
+      rr(ctx, 3, -19, 11, 15, 1);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(63,36,22,.4)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      rr(ctx, -18, -7, 36, 34, 4);
+      ctx.fillStyle = '#d9b07a';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.7;
+      ctx.stroke();
+      rr(ctx, -15, -11, 30, 8, 2);
+      ctx.fillStyle = '#c99a5f';
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(120,76,36,.32)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-7, -5);
+      ctx.lineTo(-7, 25);
+      ctx.moveTo(7, -5);
+      ctx.lineTo(7, 25);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function receiptPaper(x, y, s) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      ctx.beginPath();
+      ctx.moveTo(-10, -20);
+      ctx.lineTo(10, -20);
+      ctx.lineTo(10, 16);
+      for (var i = 0; i < 4; i++) {
+        ctx.lineTo(10 - (i + 0.5) * 5, 19);
+        ctx.lineTo(10 - (i + 1) * 5, 16);
+      }
+      ctx.lineTo(-10, 16);
+      ctx.closePath();
+      ctx.fillStyle = '#fffdf4';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(63,36,22,.45)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(90,60,36,.35)';
+      ctx.lineWidth = 1.4;
+      for (var l = 0; l < 4; l++) {
+        ctx.beginPath();
+        ctx.moveTo(-6, -12 + l * 7);
+        ctx.lineTo(l % 2 ? 2 : 6, -12 + l * 7);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function plateStack(x, y, s) {
+      ctx.fillStyle = 'rgba(40,20,8,.16)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 5, 40 * s, 10 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (var i = 4; i >= 0; i--) {
+        ctx.beginPath();
+        ctx.ellipse(x, y - i * 6 * s, 34 * s, 9 * s, 0, 0, Math.PI * 2);
+        ctx.fillStyle = i === 4 ? '#fffaf0' : '#efe3ce';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(63,36,22,.45)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        if (i === 4) {
+          ctx.beginPath();
+          ctx.ellipse(x, y - i * 6 * s, 26 * s, 6 * s, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(120,86,50,.30)';
+          ctx.stroke();
+        }
+      }
+    }
+
+    function rollingPin(x, y, s, angle) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle || 0);
+      ctx.scale(s, s);
+      rr(ctx, -58, -4, 22, 8, 4);
+      ctx.fillStyle = '#b98a4e';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      rr(ctx, 36, -4, 22, 8, 4);
+      ctx.fill();
+      ctx.stroke();
+      rr(ctx, -36, -8, 72, 16, 8);
+      ctx.fillStyle = '#e0bd86';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      rr(ctx, -30, -4.5, 60, 4, 2);
+      ctx.fillStyle = 'rgba(255,255,255,.32)';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function sauceBowl(x, y, s, colour) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(s, s);
+      /* the bowl body, then the rim and the sauce inside */
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 30, 16, 0, 0, Math.PI);
+      ctx.fillStyle = '#c9803f';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 30, 11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#e8b274';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 23, 7.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = colour || '#b8402c';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(-7, 0, 8, 3, -0.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,.20)';
+      ctx.fill();
+      ctx.save();
+      ctx.translate(14, -8);
+      ctx.rotate(-0.55);
+      rr(ctx, 0, -3, 30, 6, 3);
+      ctx.fillStyle = '#e8d8bc';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function hangingLamp(x, top, len, s) {
+      ctx.strokeStyle = '#4a3524';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, top + len);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(x, top + len);
+      ctx.scale(s, s);
+      var g = ctx.createLinearGradient(0, 4, 0, 86);
+      g.addColorStop(0, 'rgba(255,226,150,.30)');
+      g.addColorStop(1, 'rgba(255,226,150,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-20, 4);
+      ctx.lineTo(20, 4);
+      ctx.lineTo(46, 86);
+      ctx.lineTo(-46, 86);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-24, 0);
+      ctx.quadraticCurveTo(0, -30, 24, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#b9552f';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 24, 6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#f7d27a';
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function menuBoard(x, y, w, h) {
+      rr(ctx, x + 3, y + 6, w, h, 10);
+      ctx.fillStyle = 'rgba(40,20,8,.3)';
+      ctx.fill();
+      rr(ctx, x, y, w, h, 10);
+      ctx.fillStyle = '#7a4a2a';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      rr(ctx, x + 8, y + 8, w - 16, h - 16, 6);
+      ctx.fillStyle = '#2f3b33';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.12)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      text('TODAY', x + w / 2, y + 30, 12, 800, 'rgba(255,250,225,.75)', 'center');
+      text('MENU', x + w / 2, y + 48, 17, 800, '#fff4d8', 'center');
+      ctx.strokeStyle = 'rgba(255,244,216,.55)';
+      ctx.lineWidth = 2;
+      for (var i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(x + 18, y + 66 + i * 14);
+        ctx.lineTo(x + w - 18, y + 66 + i * 14);
+        ctx.stroke();
+      }
+    }
+
     function star(cx, cy, r) {
       ctx.beginPath();
       for (var i = 0; i < 10; i++) {
@@ -723,6 +1027,7 @@
 
     function drawButton(b) {
       if (b.kind === 'hit') return;
+      if (b.icon) { drawBin(b); return; }
       ctx.save();
       ctx.globalAlpha = b.disabled ? 0.42 : 1;
 
@@ -778,6 +1083,66 @@
         ctx.fillStyle = '#fff';
         ctx.font = F(11, 700);
         ctx.fillText('x' + b.count, b.x + b.w - 3, b.y + 4);
+      }
+      ctx.restore();
+    }
+
+    /* an ingredient bin: dark steel tray, the food in the well, a paper label */
+    function drawBin(b) {
+      ctx.save();
+      ctx.globalAlpha = b.disabled ? 0.42 : 1;
+      rr(ctx, b.x + 2, b.y + 4, b.w, b.h, 10);
+      ctx.fillStyle = 'rgba(52,30,16,.30)';
+      ctx.fill();
+
+      rr(ctx, b.x, b.y, b.w, b.h, 10);
+      var g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+      g.addColorStop(0, '#91613a');
+      g.addColorStop(0.55, '#6d4526');
+      g.addColorStop(1, '#4e2f18');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      rr(ctx, b.x + 5, b.y + 6, b.w - 10, b.h - 12, 7);
+      var wg = ctx.createLinearGradient(0, b.y + 6, 0, b.y + b.h - 6);
+      wg.addColorStop(0, '#3a2418');
+      wg.addColorStop(1, '#5a3c26');
+      ctx.fillStyle = wg;
+      ctx.fill();
+      rr(ctx, b.x + 5, b.y + 6, b.w - 10, 5, 3);
+      ctx.fillStyle = 'rgba(255,255,255,.20)';
+      ctx.fill();
+
+      var glow = ctx.createRadialGradient(b.x + 26, b.y + b.h / 2, 2, b.x + 26, b.y + b.h / 2, 26);
+      glow.addColorStop(0, 'rgba(255,240,200,.28)');
+      glow.addColorStop(1, 'rgba(255,240,200,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(b.x + 4, b.y + 6, 46, b.h - 12);
+
+      itemAt(b.icon, b.x + 26, b.y + b.h / 2, 0.56, 0);
+
+      ctx.font = F(12, 700);
+      ctx.fillStyle = '#fff4df';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      var label = b.label;
+      while (ctx.measureText(label).width > b.w - 36 && label.length > 4) label = label.slice(0, -2) + '…';
+      ctx.fillText(label, b.x + 47, b.y + b.h / 2 + 1);
+
+      if (b.count > 0) {
+        circle(ctx, b.x + b.w - 4, b.y + 5, 10);
+        ctx.fillStyle = pal.accent2;
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.font = F(11, 700);
+        ctx.textAlign = 'center';
+        ctx.fillText('x' + b.count, b.x + b.w - 4, b.y + 6);
       }
       ctx.restore();
     }
@@ -1065,26 +1430,48 @@
       var cv = makeCanvas(W, H), c = cv.getContext('2d');
       c.fillStyle = pal.bg;
       c.fillRect(0, 0, W, H);
-      var g = c.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, 'rgba(255,250,232,.6)');
-      g.addColorStop(0.6, 'rgba(255,240,210,0)');
-      g.addColorStop(1, 'rgba(92,54,26,.16)');
-      c.fillStyle = g;
-      c.fillRect(0, 0, W, H);
 
-      var bw = 104, bh = 52, row, col;
-      for (row = -1; row * bh < H + bh; row++) {
-        for (col = -1; col * bw < W + bw; col++) {
-          var x = col * bw + (row % 2 ? bw / 2 : 0), y = row * bh;
-          if ((row * 5 + col * 3) % 4 === 0) {
-            c.fillStyle = 'rgba(255,255,255,.10)';
-            c.fillRect(x + 2, y + 2, bw - 6, bh - 6);
-          }
-          c.strokeStyle = 'rgba(120,80,46,.11)';
-          c.lineWidth = 2;
-          c.strokeRect(x + 1, y + 1, bw - 4, bh - 4);
+      /* wallpaper: warm stripes with a small diamond motif */
+      var sw = 46;
+      for (var x = 0; x < W + sw; x += sw) {
+        c.fillStyle = (x / sw) % 2 ? 'rgba(255,255,255,.11)' : 'rgba(150,96,52,.05)';
+        c.fillRect(x, 0, sw, H);
+      }
+      c.strokeStyle = 'rgba(150,96,52,.11)';
+      c.lineWidth = 1.2;
+      for (var yy = 30; yy < H; yy += 52) {
+        for (var xx = 24; xx < W + sw; xx += 46) {
+          c.beginPath();
+          c.moveTo(xx, yy - 7);
+          c.lineTo(xx + 7, yy);
+          c.lineTo(xx, yy + 7);
+          c.lineTo(xx - 7, yy);
+          c.closePath();
+          c.stroke();
         }
       }
+
+      /* wainscot band low on the wall, under the counters */
+      var wy = 466;
+      var wg = c.createLinearGradient(0, wy, 0, H);
+      wg.addColorStop(0, 'rgba(122,78,44,.16)');
+      wg.addColorStop(1, 'rgba(92,56,30,.26)');
+      c.fillStyle = wg;
+      c.fillRect(0, wy, W, H - wy);
+      c.fillStyle = 'rgba(255,248,232,.28)';
+      c.fillRect(0, wy, W, 4);
+      c.strokeStyle = 'rgba(100,64,36,.18)';
+      c.lineWidth = 2;
+      for (var px2 = 10; px2 < W; px2 += 150) {
+        c.strokeRect(px2 + 5, wy + 18, 130, H - wy - 30);
+      }
+
+      var g = c.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(255,250,232,.55)');
+      g.addColorStop(0.6, 'rgba(255,240,210,0)');
+      g.addColorStop(1, 'rgba(92,54,26,.14)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
 
       var vg = c.createRadialGradient(W / 2, H * 0.42, 220, W / 2, H * 0.5, 740);
       vg.addColorStop(0, 'rgba(0,0,0,0)');
@@ -1175,6 +1562,23 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
+      /* punched holes and a torn bottom edge, like a real order slip */
+      circle(ctx, x + w / 2 - 17, y + 13, 5);
+      ctx.fillStyle = 'rgba(63,36,22,.20)';
+      ctx.fill();
+      circle(ctx, x + w / 2 + 17, y + 13, 5);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x + 12, y + h - 3);
+      var teeth = 13, toothW = (w - 24) / teeth;
+      for (var ti = 0; ti < teeth; ti++) {
+        ctx.lineTo(x + 12 + toothW * (ti + 0.5), y + h + 8);
+        ctx.lineTo(x + 12 + toothW * (ti + 1), y + h - 3);
+      }
+      ctx.closePath();
+      ctx.fillStyle = pal.card;
+      ctx.fill();
+
       /* a strip of tape holding the paper */
       ctx.save();
       ctx.translate(x + 30, y + 1);
@@ -1186,7 +1590,14 @@
       ctx.strokeRect(-34, -9, 68, 20);
       ctx.restore();
 
-      text('ORDER', x + 20, y + 30, 20, 400, pal.muted, 'left', true);
+      /* red order tab, like the paper slips in the shop */
+      rr(ctx, x + 16, y + 9, 94, 25, 6);
+      ctx.fillStyle = pal.accent;
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      text('ORDER', x + 63, y + 27, 15, 800, '#fffaf0', 'center', true);
 
       /* a small portrait, cropped like a photo */
       var pW = 74, pX = x + w - 94, pY = y + 18;
@@ -1331,8 +1742,21 @@
     function foodSpot() { return { x: 660, y: 246, r: cfg.radius || 112 }; }
 
     function drawBuild() {
-      panel(348, 92, 624, 318, pal.wood, 20);
-      woodGrain(348, 92, 624, 318, cfg.slug);
+      stationFrame(348, 92, 624, 318, pal.wood, (labels.build || 'Build') + ' Station', cfg.slug, false, true);
+
+      /* the prep counter: tools that suit this shop, plus a dusting of flour */
+      var prep = (cfg.baseWord || '').toLowerCase();
+      if (/dough|bread|cookie|donut|cupcake|shell/.test(prep)) rollingPin(884, 146, 0.9, -0.14);
+      else plateStack(890, 330, 0.85);
+      sauceBowl(890, 214, 0.8, (cfg.fillColors && cfg.fillColors[fills[0]]) || '#b8402c');
+      sauceBowl(418, 152, 0.9, (cfg.fillColors && cfg.fillColors[fills[0]]) || '#b8402c');
+      for (var fd = 0; fd < 26; fd++) {
+        var fx = 370 + hash(cfg.slug + 'flour' + fd) * 260;
+        var fy = 108 + hash('y' + fd + cfg.slug) * 286;
+        circle(ctx, fx, fy, 0.8 + hash('r' + fd) * 1.8);
+        ctx.fillStyle = 'rgba(255,250,238,.45)';
+        ctx.fill();
+      }
 
       var spot = foodSpot();
       var glow = ctx.createRadialGradient(spot.x, spot.y - 10, 16, spot.x, spot.y + 10, spot.r * 1.9);
@@ -1360,7 +1784,19 @@
         hintStrip('Click an item to add it to the ' + (cfg.baseWord || 'base') + '.');
       }
 
+      /* a dark shelf under the bins so they sit like real ingredient trays */
       var cols = cfg.cols || 4, gap = 8;
+      var shelfRows = Math.max(1, Math.ceil(items.length / cols));
+      rr(ctx, 340, 428, 640, shelfRows * 54 + 6, 12);
+      ctx.fillStyle = '#4b2f1b';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      rr(ctx, 346, 433, 628, 8, 4);
+      ctx.fillStyle = 'rgba(255,255,255,.10)';
+      ctx.fill();
+
       var bw = (624 - (cols - 1) * gap) / cols;
       for (var k = 0; k < items.length; k++) {
         var item = items[k];
@@ -1410,18 +1846,58 @@
       if (kind === 'fryer' || kind === 'freezer') {
         var cold = kind === 'freezer';
         rr(ctx, x, y, w, h, 18);
-        ctx.fillStyle = cold ? '#cfe4ee' : '#5a4a42';
+        var steel = ctx.createLinearGradient(0, y, 0, y + h);
+        if (cold) { steel.addColorStop(0, '#eaf6fb'); steel.addColorStop(1, '#a6c4d3'); }
+        else { steel.addColorStop(0, '#b9ab9c'); steel.addColorStop(1, '#6a5b50'); }
+        ctx.fillStyle = steel;
         ctx.fill();
-        rr(ctx, x + 16, y + 16, w - 32, h - 32, 12);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255,255,255,.35)';
+        for (var rvt = 0; rvt < 8; rvt++) {
+          circle(ctx, x + 22 + rvt * (w - 44) / 7, y + 13, 2.4);
+          ctx.fill();
+          circle(ctx, x + 22 + rvt * (w - 44) / 7, y + h - 13, 2.4);
+          ctx.fill();
+        }
+
+        /* a glass vat: frost for the freezer, hot oil for the fryer */
+        rr(ctx, x + 18, y + 20, w - 36, h - 44, 14);
         ctx.fillStyle = cold ? '#eef9ff' : '#2f231d';
         ctx.fill();
-        ctx.strokeStyle = cold ? 'rgba(120,180,210,.6)' : 'rgba(255,220,140,.35)';
+        ctx.strokeStyle = 'rgba(63,36,22,.55)';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.save();
+        rr(ctx, x + 18, y + 20, w - 36, h - 44, 14);
+        ctx.clip();
+        var mist = ctx.createLinearGradient(0, y + 20, 0, y + h - 24);
+        mist.addColorStop(0, cold ? 'rgba(200,240,255,.45)' : 'rgba(255,190,90,.14)');
+        mist.addColorStop(1, cold ? 'rgba(255,255,255,.05)' : 'rgba(60,30,10,.25)');
+        ctx.fillStyle = mist;
+        ctx.fillRect(x + 18, y + 20, w - 36, h - 44);
+        ctx.restore();
+        ctx.strokeStyle = cold ? 'rgba(120,180,210,.55)' : 'rgba(255,220,140,.30)';
         ctx.lineWidth = 2;
         for (var i = 0; i < 9; i++) {
           var a = i * 1.7 + state.t * (cold ? 0.4 : 1.4);
           circle(ctx, x + w / 2 + Math.cos(a) * (w * 0.22), y + h * 0.4 + Math.sin(a * 1.3) * (h * 0.22), 3 + (i % 3));
           ctx.stroke();
         }
+
+        /* the drain tap and the handle bar */
+        rr(ctx, x + 30, y + h - 26, w - 60, 9, 4.5);
+        ctx.fillStyle = cold ? '#8fb0bf' : '#4a3d34';
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        circle(ctx, x + w - 44, y + h - 21, 7);
+        ctx.fillStyle = cold ? '#d7ecf6' : '#2b2420';
+        ctx.fill();
+        ctx.stroke();
         return;
       }
       if (kind === 'blender') {
@@ -1455,20 +1931,108 @@
         ctx.fillRect(x + 14, y + h * 0.2, w - 28, 8);
         return;
       }
-      /* oven and brew use a dark chamber with a glow */
+      /* oven and brew: a heavy metal body with a glowing mouth */
       rr(ctx, x, y, w, h, 22);
-      ctx.fillStyle = '#3a2a26';
+      var body = ctx.createLinearGradient(0, y, 0, y + h);
+      body.addColorStop(0, '#7a5140');
+      body.addColorStop(0.55, '#4e3329');
+      body.addColorStop(1, '#38231c');
+      ctx.fillStyle = body;
       ctx.fill();
-      rr(ctx, x + 22, y + 22, w - 44, h - 44, 16);
-      ctx.fillStyle = '#241a18';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.4;
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255,230,190,.32)';
+      for (var rv = 0; rv < 10; rv++) {
+        circle(ctx, x + 18 + rv * (w - 36) / 9, y + 14, 2.6);
+        ctx.fill();
+        circle(ctx, x + 18 + rv * (w - 36) / 9, y + h - 14, 2.6);
+        ctx.fill();
+      }
+
+      /* the mouth: a dark arch with a warm glow deep inside */
+      var mx2 = x + w * 0.10, my2 = y + h * 0.10, mw2 = w * 0.80, mh2 = h * 0.70;
+      rr(ctx, mx2, my2, mw2, mh2, 26);
+      ctx.fillStyle = '#170d0a';
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.08)';
-      for (var gx2 = x + 34; gx2 < x + w - 30; gx2 += 26) ctx.fillRect(gx2, y + h * 0.72, 3, h * 0.14);
+      ctx.strokeStyle = '#2a1812';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      var fire = ctx.createRadialGradient(x + w / 2, my2 + mh2 * 0.74, 12, x + w / 2, my2 + mh2 * 0.74, mw2 * 0.46);
+      fire.addColorStop(0, 'rgba(255,176,84,.52)');
+      fire.addColorStop(0.6, 'rgba(210,90,30,.20)');
+      fire.addColorStop(1, 'rgba(120,40,10,0)');
+      ctx.fillStyle = fire;
+      ctx.fillRect(mx2, my2, mw2, mh2);
+
+      /* hot coals at the base and the stone shelf the food rests on */
+      for (var co = 0; co < 9; co++) {
+        circle(ctx, mx2 + 40 + co * (mw2 - 80) / 8, my2 + mh2 - 12 - (co % 2) * 4, 5 + (co % 3) * 2);
+        ctx.fillStyle = 'rgba(240,110,40,' + (0.35 + (co % 3) * 0.12) + ')';
+        ctx.fill();
+      }
+      rr(ctx, mx2 + 12, my2 + mh2 * 0.62, mw2 - 24, 13, 7);
+      ctx.fillStyle = '#2c211c';
+      ctx.fill();
+      rr(ctx, mx2 + 12, my2 + mh2 * 0.62, mw2 - 24, 4, 2);
+      ctx.fillStyle = 'rgba(255,255,255,.12)';
+      ctx.fill();
+
+      /* knobs and a heat gauge on the front rail */
+      for (var kb = 0; kb < 3; kb++) {
+        circle(ctx, x + w * 0.22 + kb * 34, y + h * 0.88, 9);
+        ctx.fillStyle = '#241a16';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,220,180,.35)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x + w * 0.22 + kb * 34, y + h * 0.88);
+        ctx.lineTo(x + w * 0.22 + kb * 34, y + h * 0.88 - 9);
+        ctx.strokeStyle = '#f0b060';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      circle(ctx, x + w * 0.78, y + h * 0.88, 13);
+      ctx.fillStyle = '#f3ead2';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + w * 0.78, y + h * 0.88);
+      ctx.lineTo(x + w * 0.78 + 8, y + h * 0.88 - 6);
+      ctx.strokeStyle = '#b8402c';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
+
+    function machineLabel() {
+      var kind = cfg.machine || 'oven';
+      if (kind === 'grill') return 'Grill';
+      if (kind === 'fryer') return 'Fryer';
+      if (kind === 'freezer') return 'Freezer';
+      if (kind === 'griddle') return 'Griddle';
+      if (kind === 'blender') return 'Blender';
+      if (kind === 'brew') return 'Brew Station';
+      return 'Oven';
+    }
+
+    /* words that fit the machine, so a fryer never says "baked" */
+    function cookWords() {
+      var kind = cfg.machine || 'oven';
+      if (kind === 'grill') return { raw: 'RAW', good: 'GRILLED', bad: 'BURNT', unit: '% grilled' };
+      if (kind === 'fryer') return { raw: 'RAW', good: 'CRISPY', bad: 'BURNT', unit: '% fried' };
+      if (kind === 'freezer') return { raw: 'SOFT', good: 'READY', bad: 'HARD', unit: '% frozen' };
+      if (kind === 'griddle') return { raw: 'RAW', good: 'GOLDEN', bad: 'BURNT', unit: '% cooked' };
+      if (kind === 'blender') return { raw: 'CHUNKY', good: 'SMOOTH', bad: 'OVERMIXED', unit: '% blended' };
+      if (kind === 'brew') return { raw: 'WEAK', good: 'PERFECT', bad: 'BITTER', unit: '% brewed' };
+      return { raw: 'RAW', good: 'PERFECT', bad: 'BURNT', unit: '% baked' };
     }
 
     function drawCook() {
-      panel(348, 92, 624, 356, pal.wood, 22);
-      woodGrain(348, 92, 624, 356, cfg.slug + 'cook');
+      stationFrame(348, 92, 624, 356, pal.wood, machineLabel(), cfg.slug + 'cook');
       drawMachine(366, 106, 588, 308);
 
       var spot = foodSpot();
@@ -1517,12 +2081,13 @@
       ctx.closePath();
       ctx.fill();
 
-      text('RAW', 352, 460, 13, 700, pal.muted, 'left', true);
-      text('PERFECT', mx + mw * 0.77, 460, 13, 700, '#2f8f4e', 'center', true);
-      text('BURNT', 972, 460, 13, 700, '#a3452a', 'right', true);
+      var words = cookWords();
+      text(words.raw, 352, 460, 13, 700, pal.muted, 'left', true);
+      text(words.good, mx + mw * 0.77, 460, 13, 700, '#2f8f4e', 'center', true);
+      text(words.bad, 972, 460, 13, 700, '#a3452a', 'right', true);
 
       text('Stop in the green zone.', 348, 530, 16, 400, pal.muted, 'left', true);
-      text(Math.round(v * 100) + '% baked', 972, 530, 16, 700, pal.ink, 'right', true);
+      text(Math.round(v * 100) + words.unit, 972, 530, 16, 700, pal.ink, 'right', true);
       button(760, 552, 212, 52, cfg.stopLabel || 'Take it out', function () { takeOut(false); }, {
         kind: 'primary', disabled: !state.cooking
       });
@@ -1532,8 +2097,9 @@
     }
 
     function drawCutStation() {
-      panel(410, 92, 500, 352, '#d9ab6f', 18);
-      woodGrain(410, 92, 500, 352, cfg.slug + 'cut');
+      stationFrame(410, 92, 500, 352, '#d9ab6f', 'Cutting Board', cfg.slug + 'cut');
+      plateStack(868, 356, 0.95);
+      sauceBowl(444, 148, 0.8, '#c98a2e');
 
       var cx = 660, cy = 246, R = cfg.radius || 124;
       drawFood(cx, cy, R);
@@ -1565,7 +2131,7 @@
       var ka = state.cuts.length < slices
         ? Math.atan2(state.pointer.y - cy, state.pointer.x - cx)
         : state.cutAngle;
-      if (!state.pointer.inside) ka = -Math.PI / 2;
+      if (!state.pointer.inside) ka = 0.72;
       if (!isFinite(ka)) ka = -Math.PI / 2;
       ctx.save();
       ctx.translate(cx, cy);
@@ -1636,13 +2202,26 @@
     }
 
     function drawTopStation() {
-      panel(348, 92, 624, 318, pal.wood, 20);
-      woodGrain(348, 92, 624, 318, cfg.slug + 'top');
+      stationFrame(348, 92, 624, 318, pal.wood, 'Topping Bar', cfg.slug + 'top');
+      plateStack(884, 352, 0.95);
+      sauceBowl(418, 152, 0.9, '#c98a2e');
       var spot = foodSpot();
       drawFood(spot.x, spot.y, spot.r);
       hintStrip('Add the finishing touches, then serve.');
 
+      /* the bin shelf, same as the build station */
       var cols = cfg.cols || 4, gap = 8;
+      var shelfRows = Math.max(1, Math.ceil(finishing.length / cols));
+      rr(ctx, 340, 428, 640, shelfRows * 54 + 6, 12);
+      ctx.fillStyle = '#4b2f1b';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      rr(ctx, 346, 433, 628, 8, 4);
+      ctx.fillStyle = 'rgba(255,255,255,.10)';
+      ctx.fill();
+
       var bw = (624 - (cols - 1) * gap) / cols;
       for (var k = 0; k < finishing.length; k++) {
         var item = finishing[k];
@@ -1675,24 +2254,42 @@
     }
 
     function drawServe() {
-      panel(366, 92, 578, 414, pal.card, 22);
+      stationFrame(366, 92, 578, 414, pal.card, 'Serve Counter', 'serve', true);
 
-      var pW = 84, pX = 392, pY = 116;
+      /* the customer stands at the counter, not just a small photo */
+      var pW = 132, pH = 128, pX = 386, pY = 106;
       ctx.save();
-      rr(ctx, pX, pY, pW, pW, 12);
+      rr(ctx, pX, pY, pW, pH, 18);
       ctx.clip();
-      face(pX + pW / 2, pY + 44, 31, state.customer, state.results.left ? 'sad' : 'ok');
+      var cbg = ctx.createLinearGradient(0, pY, 0, pY + pH);
+      cbg.addColorStop(0, '#fff1d2');
+      cbg.addColorStop(1, '#efd3a4');
+      ctx.fillStyle = cbg;
+      ctx.fillRect(pX, pY, pW, pH);
+      face(pX + pW / 2, pY + 62, 46, state.customer, state.results.left ? 'sad' : 'ok');
       ctx.restore();
-      rr(ctx, pX, pY, pW, pW, 12);
-      ctx.strokeStyle = 'rgba(63,36,22,.3)';
-      ctx.lineWidth = 1.6;
+      rr(ctx, pX, pY, pW, pH, 18);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      rr(ctx, pX + 4, pY + 4, pW - 8, pH - 8, 14);
+      ctx.strokeStyle = 'rgba(255,255,255,.45)';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      text(state.customer.name, 498, 150, 26, 800, pal.ink);
+      /* the pass: a bag, a receipt and the service bell */
+      paperBag(716, 208, 0.9);
+      receiptPaper(792, 208, 0.9);
+      bell(880, 232, 0.95);
+      rr(ctx, 690, 232, 224, 9, 5);
+      ctx.fillStyle = 'rgba(120,86,50,.20)';
+      ctx.fill();
+
+      text(state.customer.name, 548, 152, 27, 800, pal.ink);
       var sub = state.results.left ? 'Left without paying'
         : state.results.total >= 0.93 ? 'Perfect order!'
           : state.results.total >= 0.7 ? 'Nice work on that one.' : 'Thanks for the order!';
-      text(sub, 498, 176, 16, 400, pal.muted, 'left', true);
+      text(sub, 548, 178, 16, 400, pal.muted, 'left', true);
 
       for (var i = 0; i < 5; i++) {
         star(772 + i * 32, 154, 14);
@@ -1724,6 +2321,8 @@
     function drawTitle() {
       if (!wallCache) wallCache = buildWall();
       ctx.drawImage(wallCache, 0, 0, W, H);
+      hangingLamp(604, 0, 22, 0.8);
+      menuBoard(774, 20, 184, 100);
       var glow = ctx.createRadialGradient(762, 290, 40, 762, 300, 430);
       glow.addColorStop(0, 'rgba(255,240,200,.75)');
       glow.addColorStop(1, 'rgba(255,226,170,0)');
@@ -1792,6 +2391,19 @@
       for (var i = 0; i < demo.length; i++) {
         itemAt(demo[i][0], 762 + demo[i][1], 300 + demo[i][2], (demo[i][3] || 1) * 1.1, i * 0.8);
       }
+
+      /* a small pass shelf with a bag and the bell */
+      rr(ctx, 560, 552, 274, 16, 8);
+      ctx.fillStyle = shade(pal.wood, -0.2);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      rr(ctx, 566, 553, 262, 5, 2.5);
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ctx.fill();
+      paperBag(640, 530, 0.95);
+      bell(772, 552, 1.05);
 
       var size = 60;
       ctx.font = F(size, 800);

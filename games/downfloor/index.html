@@ -10,5 +10,13 @@
     		<script type="text/javascript"></script>
     </head>
     <body>
-    </body>
+    <script>
+document.addEventListener("keydown", function (e) {
+  if (e.key !== " " && e.key !== "Spacebar") return;
+  e.preventDefault();
+  var g = window.Phaser && Phaser.GAMES && Phaser.GAMES[0];
+  if (g && g.input && g.input.onDown) g.input.onDown.dispatch();
+});
+</script>
+</body>
 </html>

@@ -35,5 +35,15 @@ window.onload = function() {
 
 </script>
 
+<script>
+document.addEventListener("keydown", function (e) {
+  if (e.key !== " " && e.key !== "Spacebar" && e.key !== "ArrowUp") return;
+  var g = window.Phaser && Phaser.GAMES && Phaser.GAMES[0];
+  if (!g || g.state.current !== "Game") return;
+  e.preventDefault();
+  var s = g.state.states.Game;
+  if (s && s.jump) s.jump();
+});
+</script>
 </body>
 </html>

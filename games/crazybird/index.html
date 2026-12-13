@@ -46,4 +46,18 @@
 </head>
 <body>
   <div id="game" class="game"></div>
+<script>
+document.addEventListener("keydown", function (e) {
+  var g = window.Phaser && Phaser.GAMES && Phaser.GAMES[0];
+  if (!g) return;
+  var s = g.state.states.StartState;
+  if (!s) return;
+  if (e.key === " " || e.key === "Spacebar" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (s.jump) s.jump();
+  } else if (e.key === "ArrowRight") {
+    if (s.run) s.run();
+  }
+});
+</script>
 </body>

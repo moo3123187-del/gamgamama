@@ -13,5 +13,14 @@
   <script src="js/game.js"></script>
 	</head>
 	<body>
-	</body>
+	<script>
+document.addEventListener("keydown", function (e) {
+  if (e.key !== " " && e.key !== "Spacebar") return;
+  e.preventDefault();
+  var g = window.Phaser && Phaser.GAMES && Phaser.GAMES[0];
+  var s = g && g.state.states.PlayGame;
+  if (s && s.changeBall) s.changeBall();
+});
+</script>
+</body>
 </html>

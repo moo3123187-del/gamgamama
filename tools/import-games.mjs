@@ -356,6 +356,25 @@ if (exists(chan)) {
     candytbc: 'Puzzle', circlepath: 'Puzzle', downfloor: 'Puzzle', dragandmatch: 'Puzzle',
     eatball: 'Casual', kite: 'Casual', wipeglass: 'Casual',
   };
+  /* Checked by hand: the real name, what you do, and the keys that work. */
+  const chanInfo = {
+    candytbc: { title: 'Monster Wants Candy', desc: 'Tap the falling candy before it hits the floor. Grab as many as you can.', controls: 'Mouse / touch · arrows + Space' },
+    charge: { title: 'Neon Charge', desc: 'Hold a charging post to keep the car moving. Do not let it slow down.', controls: 'Hold click / tap · keys 1 2 3' },
+    circlepath: { title: 'Circle Path', desc: 'Tap when the moving ball reaches the next circle. The path turns each time.', controls: 'Click / tap · Space' },
+    collectstar: { title: 'Star Collector', desc: 'Run, jump and collect the stars. Grab the diamond to win.', controls: 'Arrow keys · A D' },
+    crazybird: { title: 'Crazy Bird', desc: 'Run and jump through the hills. Collect kiwi fruit, dodge the cats and reach the end.', controls: 'S jump · K run · arrows' },
+    downfloor: { title: 'Down Floor', desc: 'Drop the hero and bounce down the floors. Collect coins and dodge the skulls.', controls: 'Click / tap · Space' },
+    dragandmatch: { title: 'Drag and Match', desc: 'Drag a row or a column to line up three or more tiles and clear them.', controls: 'Drag / touch · arrows + Space' },
+    eatball: { title: 'Ball Grow', desc: 'Eat the smaller balls, grow big and stay away from the bigger ones.', controls: 'Mouse / touch · arrow keys' },
+    kite: { title: 'Fly a Kite', desc: 'Steer the kite through the branches and fly as far as you can.', controls: 'Drag / touch · arrow keys' },
+    marathon: { title: 'Tokyo Marathon', desc: 'Run the city marathon. Change lanes to dodge the traffic and keep going.', controls: 'Lane buttons · up / down arrows' },
+    rocket: { title: 'Rocket Ascent', desc: 'Fly the rocket up through the asteroids and score as far as you can.', controls: 'Arrows / click left or right' },
+    runrobot: { title: 'Run Robot Run', desc: 'Run and jump through the robot course without falling.', controls: 'Click / tap · Space' },
+    snap: { title: 'Car Snap', desc: 'Photograph each car before it leaves the road. Watch your film.', controls: 'Click / tap · Space' },
+    stardog: { title: 'Star Dog', desc: 'Jump and climb for stars and diamonds. Do not fall on the enemies.', controls: 'Arrow keys' },
+    susliks: { title: 'Whack a Suslik', desc: 'Whack every suslik that pops up before the time runs out.', controls: 'Mouse / touch · arrows + Space' },
+    wipeglass: { title: 'Wipe the Glass', desc: 'Wipe the dirty glass clean with a cloth.', controls: 'Drag / touch · arrows + Space' },
+  };
   for (const d of chanPick) {
     if (chanSkip.has(d)) continue;
     const dir = path.join(chan, d);
@@ -384,6 +403,7 @@ if (exists(chan)) {
       tag: 'arcade',
       skipIfExists: true,
       cat: chanCats[d] || pickCategory(slug, d),
+      ...(chanInfo[d] || {}),
     });
     if (!got) continue;
     const page = path.join(GAMES, got, 'index.html');

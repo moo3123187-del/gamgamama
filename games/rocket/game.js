@@ -33,6 +33,18 @@
 		}
 		this.create=function(){
  			game.physics.startSystem(Phaser.Physics.ARCADE);
+			/* No tilt sensor on most computers, so keys and clicks steer too. */
+			var kLeft = game.input.keyboard.addKey(Phaser.Keyboard.LEFT);
+			kLeft.onDown.add(function () { gammadirection = -1; });
+			var kA = game.input.keyboard.addKey(Phaser.Keyboard.A);
+			kA.onDown.add(function () { gammadirection = -1; });
+			var kRight = game.input.keyboard.addKey(Phaser.Keyboard.RIGHT);
+			kRight.onDown.add(function () { gammadirection = 1; });
+			var kD = game.input.keyboard.addKey(Phaser.Keyboard.D);
+			kD.onDown.add(function () { gammadirection = 1; });
+			game.input.onDown.add(function (p) {
+				gammadirection = p.x > game.world.centerX ? 1 : -1;
+			});
  			var bg = game.add.group();
 			obstacles = game.add.group();
 			obstacles.enableBody = true;
