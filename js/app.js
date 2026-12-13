@@ -181,8 +181,33 @@
   }
 
   /* ---------- player ---------- */
+  /* Silence and destroy the game frame. Removing the iframe is the only sure
+     way to stop sounds from every game, including Web Audio. */
+  function stopFrame() {
+    if (!frame) return;
+    try {
+      var doc = frame.contentDocument;
+      if (doc) {
+        var media = doc.querySelectorAll("audio, video");
+        for (var i = 0; i < media.length; i++) {
+          try { media[i].pause(); media[i].removeAttribute("src"); media[i].load(); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+    try {
+      var fresh = frame.cloneNode(false);
+      fresh.removeAttribute("src");
+      fresh.src = "about:blank";
+      frame.parentNode.replaceChild(fresh, frame);
+      frame = fresh;
+    } catch (e) {
+      try { frame.src = "about:blank"; } catch (e2) {}
+    }
+  }
+
   function openGame(g, push) {
     if (!g) return;
+    if (current) stopFrame();
     current = g;
     frame.src = "games/" + g.slug + "/index.html";
     playerTitle.textContent = g.title + "  ·  " + g.controls;
@@ -211,7 +236,7 @@
   function closeGame(push) {
     player.className = "player hidden";
     player.setAttribute("aria-hidden", "true");
-    frame.src = "about:blank";
+    stopFrame();
     if (playerFps) { playerFps.textContent = ""; playerFps.className = "player-fps"; }
     document.body.style.overflow = "";
     current = null;
@@ -353,6 +378,11 @@
   window.addEventListener("popstate", function () {
     var g = findGame(location.hash.replace("#", ""));
     if (g) openGame(g, false); else closeGame(false);
+  });
+
+  /* Leaving the page must not leave a game playing in the background. */
+  window.addEventListener("pagehide", function () {
+    if (current) stopFrame();
   });
 
   /* Pause background filling while the page scrolls (passive listener). */
