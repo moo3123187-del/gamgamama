@@ -1295,7 +1295,7 @@
         var note = wrap(cfg.tips[0], 246, 14, 400, true);
         for (var ni = 0; ni < note.length && ni < 2; ni++) {
           var nl = note[ni];
-          if (ni === 1 && note.length > 2) nl = nl.replace(/[ ,;.]+$/, '') + '…';
+          if (ni === 1 && note.length > 2) nl = nl.replace(/\s+\S*$/, '') + '…';
           text(nl, x + 22, y + 346 + ni * 19, 14, 400, 'rgba(80,50,30,.62)', 'left', true);
         }
       }

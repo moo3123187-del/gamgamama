@@ -77,6 +77,8 @@
       ' aria-label="Play ' + esc(g.title) + '. ' + esc(g.controls) + '"' +
       ' title="' + esc(g.title) + ' — controls: ' + esc(g.controls) + '">' +
       '<div class="thumb" style="background:linear-gradient(140deg,' + esc(g.tint) + ')">' +
+        '<img class="shot" src="thumbs/' + esc(g.slug) + '.jpg" alt="" loading="lazy" decoding="async"' +
+          ' onerror="this.remove()">' +
         '<span aria-hidden="true">' + esc(g.icon) + '</span>' +
         '<span class="play">▶ PLAY</span>' +
         '<button class="fav' + (fav ? " on" : "") + '" type="button" title="Favourite"' +
