@@ -18,8 +18,10 @@
   var playerTitle = document.getElementById("playerTitle");
   var playerFps = document.getElementById("playerFps");
   var boostBtn = document.getElementById("boostBtn");
+  var muteBtn = document.getElementById("muteBtn");
   var boostPref = readJSON("ug.boost", null);
   var boostOn = boostPref === true;
+  var muted = readJSON("ug.mute", false) === true;
   var lowStreak = 0;
   var searchEl = document.getElementById("search");
   var moreBtn = document.getElementById("moreBtn");
@@ -198,11 +200,95 @@
       var fresh = frame.cloneNode(false);
       fresh.removeAttribute("src");
       fresh.src = "about:blank";
+      fresh.addEventListener("load", hookAudio);
       frame.parentNode.replaceChild(fresh, frame);
       frame = fresh;
     } catch (e) {
       try { frame.src = "about:blank"; } catch (e2) {}
     }
+  }
+
+  /* Mute is applied inside the game page. The page runs on this site, so the
+     hub can set its media to muted and pause its audio contexts. */
+  function hookAudio() {
+    var w;
+    try { w = frame.contentWindow; } catch (e) { return; }
+    if (!w) return;
+    var g = w.__arcadeAudio;
+    if (!g) {
+      g = w.__arcadeAudio = { muted: muted, ctxs: [], held: [], patched: false };
+      var Native = w.AudioContext || w.webkitAudioContext;
+      if (Native) {
+        var Wrapped = function () {
+          var args = Array.prototype.slice.call(arguments);
+          var ctx = new (Function.prototype.bind.apply(Native, [null].concat(args)))();
+          g.ctxs.push(ctx);
+          var resume = ctx.resume;
+          ctx.resume = function () {
+            if (g.muted) return w.Promise ? w.Promise.resolve() : { then: function (f) { if (f) f(); } };
+            return resume.apply(ctx, arguments);
+          };
+          if (g.muted && ctx.suspend) {
+            try { ctx.suspend(); g.held.push(ctx); } catch (e) {}
+          }
+          return ctx;
+        };
+        Wrapped.prototype = Native.prototype;
+        try { w.AudioContext = Wrapped; } catch (e) {}
+        try { if (w.webkitAudioContext) w.webkitAudioContext = Wrapped; } catch (e) {}
+        g.patched = true;
+      }
+      var proto = w.HTMLMediaElement && w.HTMLMediaElement.prototype;
+      if (proto && proto.play) {
+        var origPlay = proto.play;
+        proto.play = function () {
+          try { if (g.muted) this.muted = true; } catch (e) {}
+          return origPlay.apply(this, arguments);
+        };
+      }
+    } else {
+      g.muted = muted;
+    }
+    applyMute();
+  }
+
+  function applyMute() {
+    var w;
+    try { w = frame.contentWindow; } catch (e) { return; }
+    if (!w) return;
+    var g = w.__arcadeAudio;
+    if (!g) return;
+    g.muted = muted;
+    try {
+      var media = w.document.querySelectorAll("audio, video");
+      for (var i = 0; i < media.length; i++) {
+        try { media[i].muted = muted; } catch (e) {}
+      }
+    } catch (e) {}
+    if (muted) {
+      for (var j = 0; j < g.ctxs.length; j++) {
+        var ctx = g.ctxs[j];
+        try {
+          if (ctx.state === "running") { ctx.suspend(); g.held.push(ctx); }
+        } catch (e) {}
+      }
+    } else {
+      while (g.held.length) {
+        try { g.held.pop().resume(); } catch (e) {}
+      }
+    }
+  }
+
+  function setMute(on, save) {
+    muted = !!on;
+    if (muteBtn) {
+      muteBtn.textContent = muted ? "🔇" : "🔊";
+      muteBtn.setAttribute("aria-pressed", String(muted));
+      muteBtn.title = muted ? "Sound is off (click to turn on)" : "Sound is on (click to mute)";
+      muteBtn.setAttribute("aria-label", muteBtn.title);
+    }
+    applyMute();
+    if (save) writeJSON("ug.mute", muted);
   }
 
   function openGame(g, push) {
@@ -343,6 +429,8 @@
     if (save) writeJSON("ug.boost", boostOn);
   }
   if (boostBtn) boostBtn.addEventListener("click", function () { setBoost(!boostOn, true); });
+  if (muteBtn) muteBtn.addEventListener("click", function () { setMute(!muted, true); });
+  frame.addEventListener("load", hookAudio);
   document.getElementById("reloadBtn").addEventListener("click", function () {
     if (current) frame.src = "games/" + current.slug + "/index.html?r=" + new Date().getTime();
   });
@@ -391,6 +479,7 @@
   }, false);
 
   /* ---------- init ---------- */
+  setMute(muted, false);
   document.getElementById("statGames").textContent = GAMES.length;
   renderChips();
   applyFilters();

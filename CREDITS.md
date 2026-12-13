@@ -1,7 +1,7 @@
 # Credits and licences
 
-746 of the 764 games in this arcade were not written for this site. They are imported, mostly
-unchanged, from sixteen open-source collections. All of them use the MIT licence, which allows
+753 of the 771 games in this arcade were not written for this site. They are imported, mostly
+unchanged, from seventeen open-source collections. All of them use the MIT licence, which allows
 copying, changing and re-publishing as long as the copyright notice is kept. One game also uses the
 Twemoji font, which is CC-BY 4.0. Full licence texts are in [`licenses/`](licenses).
 
@@ -23,6 +23,7 @@ Twemoji font, which is CC-BY 4.0. Full licence texts are in [`licenses/`](licens
 | [KilledByAPixel/LittleJSArcade](https://github.com/KilledByAPixel/LittleJSArcade) | Frank Force | 63 | `licenses/LittleJSArcade-MIT.txt` |
 | [NnopponS/100-games](https://github.com/NnopponS/100-games) | Worapon Sangsasri (NnopponS) | 100 | `licenses/100-games-MIT.txt` |
 | [wangzifan396-wzf/mini-browser-games](https://github.com/wangzifan396-wzf/mini-browser-games) | wangzifan396-wzf | 124 | `licenses/mini-browser-games-MIT.txt` |
+| [TomMalbran/games](https://github.com/TomMalbran/games) | Tomás Malbrán | 7 | `licenses/games-TomMalbran-MIT.txt` |
 
 ## Games made for this site
 
@@ -86,6 +87,8 @@ commercial game.
   was not included because it is not a game.
 - **mini-browser-games**: the source file name (`air-hockey.html` → `air-hockey`). The game screens
   and instructions are in Chinese; the catalogue titles and descriptions on this site are in English.
+- **TomMalbran/games**: the folder name plus `-retro` (`snake` → `snake-retro`). All seven games share
+  the `games/utils/` folder, which is copied once.
 - **mashukui** and **arcadia** were imported a second time. When a name was already in the catalogue
   the new copy got a suffix: `-lite` for mashukui and `-nova` for arcadia. A second bytenimble import
   held the same 25 games that were already here, so those copies were dropped.

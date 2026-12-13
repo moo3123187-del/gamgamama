@@ -771,4 +771,11 @@ var GAMES = [
   { slug:"wind-tunnel-contracts", title:"Wind Tunnel Contracts", cat:"Arcade", icon:"🕹️", tint:"#f97316,#7c2d12", desc:"Wind Tunnel Contracts — a fast little game with a Chinese interface. Play free in your browser.", controls:"Keyboard / mouse / touch", tags:"wind, tunnel, contracts" },
   { slug:"wonder-park", title:"Wonder Park", cat:"Arcade", icon:"🕹️", tint:"#f97316,#7c2d12", desc:"Wonder Park — a fast little game with a Chinese interface. Play free in your browser.", controls:"Keyboard / mouse / touch", tags:"wonder, park" },
   { slug:"word-grid", title:"Word Grid", cat:"Word", icon:"🔤", tint:"#facc15,#713f12", desc:"Word Grid — a fast little game with a Chinese interface. Play free in your browser.", controls:"Keyboard / mouse / touch", tags:"word, grid" },
+  { slug:"bounce-retro", title:"Bounce", cat:"Arcade", icon:"🕹️", tint:"#f97316,#7c2d12", desc:"Bounce a ball off your ship and break every brick. Clear the board to win.", controls:"Keyboard / mouse / touch", tags:"bounce, retro" },
+  { slug:"defender-retro", title:"Defender", cat:"Arcade", icon:"🕹️", tint:"#f97316,#7c2d12", desc:"Defend your base from waves of attackers. Move, aim and shoot.", controls:"Keyboard / mouse / touch", tags:"defender, retro" },
+  { slug:"pacman-retro", title:"Pac-Man Retro", cat:"Arcade", icon:"🕹️", tint:"#f97316,#7c2d12", desc:"Eat every dot and dodge the ghosts in this maze chase.", controls:"Keyboard / mouse / touch", tags:"pacman, retro, pac, man" },
+  { slug:"puzzle-retro", title:"Puzzle Retro", cat:"Puzzle", icon:"🧩", tint:"#38bdf8,#0c4a6e", desc:"Slide and match the pieces to solve each board.", controls:"Keyboard / mouse / touch", tags:"puzzle, retro" },
+  { slug:"snake-retro", title:"Snake Retro", cat:"Arcade", icon:"🕹️", tint:"#f97316,#7c2d12", desc:"Grow the snake, eat the food and do not hit the wall.", controls:"Keyboard / mouse / touch", tags:"snake, retro" },
+  { slug:"spider-retro", title:"Spider Solitaire Retro", cat:"Cards", icon:"🃏", tint:"#fda4af,#881337", desc:"Play Spider Solitaire: build runs and clear the table.", controls:"Keyboard / mouse / touch", tags:"spider, retro, solitaire" },
+  { slug:"tetris-retro", title:"Tetris Retro", cat:"Puzzle", icon:"🧩", tint:"#38bdf8,#0c4a6e", desc:"Stack falling blocks and clear full lines.", controls:"Keyboard / mouse / touch", tags:"tetris, retro" },
 ];

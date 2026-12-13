@@ -163,14 +163,15 @@ if (exists(tv)) {
   }
 }
 
-// 4. bytenimble/free-html5-games: folder per game, fully self-contained.
+// 4. bytenimble/free-html5-games: the same 25 games already came in from the
+// 90s-games set, so this source is off to keep the catalogue free of copies.
 const free = '/tmp/srcfree/games';
-if (exists(free)) {
+if (false && exists(free)) {
   for (const d of fs.readdirSync(free).sort()) {
     const dir = path.join(free, d);
     const idx = path.join(dir, 'index.html');
     if (!fs.statSync(dir).isDirectory() || !exists(idx)) continue;
-    addGame(d.toLowerCase(), dir, idx, { copyDir: true, brand: 'Studio', tag: 'studio' });
+    addGame(d.toLowerCase(), dir, idx, { copyDir: true, brand: 'Studio', tag: 'studio', skipIfExists: true });
   }
 }
 
@@ -181,7 +182,7 @@ if (exists(lit)) {
   share(path.join(lit, 'dist'), path.join(GAMES, 'dist'));
   for (const f of fs.readdirSync(path.join(lit, 'games')).filter((f) => f.endsWith('.html')).sort()) {
     const slug = f.replace(/\.html$/, '').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
-    addGame(slug, path.join(lit, 'games'), path.join(lit, 'games', f), { brand: 'Arcade', tag: 'arcade' });
+    addGame(slug, path.join(lit, 'games'), path.join(lit, 'games', f), { brand: 'Arcade', tag: 'arcade', skipIfExists: true });
   }
 }
 
@@ -194,7 +195,7 @@ if (exists(nopp)) {
     const idx = path.join(dir, 'index.html');
     if (!fs.statSync(dir).isDirectory() || !exists(idx) || SKIP_DIRS.has(d)) continue;
     const slug = d.replace(/^\d+-/, '').toLowerCase();
-    addGame(slug, dir, idx, { copyDir: true, brand: 'Deluxe', tag: 'deluxe' });
+    addGame(slug, dir, idx, { copyDir: true, brand: 'Deluxe', tag: 'deluxe', skipIfExists: true });
   }
 }
 
@@ -206,7 +207,7 @@ if (exists(mash)) {
     const dir = path.join(mash, d);
     const idx = path.join(dir, 'index.html');
     if (!fs.statSync(dir).isDirectory() || !exists(idx)) continue;
-    addGame(d.toLowerCase(), dir, idx, { copyDir: true, brand: 'Lite', tag: 'lite' });
+    addGame(d.toLowerCase(), dir, idx, { copyDir: true, brand: 'Lite', tag: 'lite', skipIfExists: true });
   }
 }
 
@@ -217,7 +218,7 @@ if (exists(arc)) {
     const dir = path.join(arc, d);
     const idx = path.join(dir, 'index.html');
     if (!fs.statSync(dir).isDirectory() || !exists(idx)) continue;
-    addGame(d.toLowerCase(), dir, idx, { copyDir: true, brand: 'Nova', tag: 'nova' });
+    addGame(d.toLowerCase(), dir, idx, { copyDir: true, brand: 'Nova', tag: 'nova', skipIfExists: true });
   }
 }
 
@@ -233,6 +234,35 @@ if (exists(wang)) {
       tag: 'club',
       desc: `${title} — a fast little game with a Chinese interface. Play free in your browser.`,
       tags: `${slug.replace(/-/g, ', ')}, chinese, 中文`,
+      skipIfExists: true,
+    });
+  }
+}
+
+// 10. TomMalbran/games: folder per game, shared utils/ folder, ES modules.
+const mal = '/tmp/srcmal';
+if (exists(mal)) {
+  share(path.join(mal, 'utils'), path.join(GAMES, 'utils'));
+  const info = {
+    bounce: ['Bounce', 'Bounce a ball off your ship and break every brick. Clear the board to win.'],
+    defender: ['Defender', 'Defend your base from waves of attackers. Move, aim and shoot.'],
+    pacman: ['Pac-Man Retro', 'Eat every dot and dodge the ghosts in this maze chase.'],
+    puzzle: ['Puzzle Retro', 'Slide and match the pieces to solve each board.'],
+    snake: ['Snake Retro', 'Grow the snake, eat the food and do not hit the wall.'],
+    spider: ['Spider Solitaire Retro', 'Play Spider Solitaire: build runs and clear the table.'],
+    tetris: ['Tetris Retro', 'Stack falling blocks and clear full lines.'],
+  };
+  for (const d of Object.keys(info)) {
+    const dir = path.join(mal, d);
+    const idx = path.join(dir, 'index.html');
+    if (!exists(idx)) continue;
+    addGame(`${d}-retro`, dir, idx, {
+      copyDir: true,
+      brand: 'Retro',
+      tag: 'retro',
+      title: info[d][0],
+      desc: info[d][1],
+      skipIfExists: true,
     });
   }
 }
