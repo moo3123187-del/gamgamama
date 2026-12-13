@@ -1,6 +1,6 @@
 # Unblocked Arcade
 
-A static site with a games hub and **275 browser games**. No framework, no build step,
+A static site with a games hub and **401 browser games**. No framework, no build step,
 no ads, no trackers, no accounts.
 
 243 of the games are imported from ten MIT-licensed collections and are credited in

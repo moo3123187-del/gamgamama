@@ -1,0 +1,73 @@
+// Merges tools/imported.json into js/games-data.js and rebuilds the static
+// games/index.html list (all sections, counts and the search total).
+import fs from 'node:fs';
+
+const dataPath = 'js/games-data.js';
+const listPath = 'games/index.html';
+const CATS = ['Arcade', 'Puzzle', 'Strategy', 'Sports', 'Cards', 'Word', 'Cooking', 'Casual'];
+
+let text = fs.readFileSync(dataPath, 'utf8');
+const imported = fs.existsSync('tools/imported.json') ? JSON.parse(fs.readFileSync('tools/imported.json', 'utf8')) : [];
+
+const existing = new Set([...text.matchAll(/slug:"([^"]+)"/g)].map((m) => m[1]));
+const lines = imported
+  .filter((g) => !existing.has(g.slug))
+  .map((g) => `  { slug:"${g.slug}", title:"${g.title.replace(/"/g, "'")}", cat:"${g.cat}", icon:"${g.icon}", tint:"${g.tint}", desc:"${g.desc.replace(/"/g, "'")}", controls:"${g.controls}", tags:"${g.tags}" },`);
+
+if (lines.length) {
+  text = text.replace(/\n\];\s*$/, '\n' + lines.join('\n') + '\n];\n');
+  fs.writeFileSync(dataPath, text);
+}
+
+// Parse the catalogue back out of the data file.
+const games = [...text.matchAll(/^\s*\{\s*(slug:"[^\n]*?)\s*\},?\s*$/gm)].map((m) => {
+  // eslint-disable-next-line no-new-func
+  return new Function(`return {${m[1]}}`)();
+});
+if (games.length !== [...text.matchAll(/slug:"/g)].length) throw new Error('catalogue parse mismatch');
+
+const total = games.length;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const sections = {};
+for (const cat of CATS) sections[cat] = [];
+for (const g of games) (sections[g.cat] || (sections[g.cat] = [])).push(g);
+
+let html = '';
+for (const cat of CATS) {
+  const list = sections[cat] || [];
+  html += `<h2 id="cat-${cat}">${cat} (${list.length})</h2>\n<ul>\n`;
+  for (const g of list) {
+    const s = esc(`${g.title} ${g.cat} ${g.tags || ''}`.toLowerCase().replace(/"/g, ''));
+    html += `<li data-s="${s}"><a href="${g.slug}/index.html">${esc(g.title)}</a></li>\n`;
+  }
+  html += '</ul>\n';
+}
+
+let page = fs.readFileSync(listPath, 'utf8');
+const start = page.indexOf('<h2 id="cat-');
+const end = page.lastIndexOf('</ul>');
+if (start < 0 || end < 0) throw new Error('list markers not found');
+page = page.slice(0, start) + html.trimEnd() + page.slice(end + '</ul>'.length);
+page = page
+  .replace(/<title>[^<]*<\/title>/, `<title>All ${total} games — Unblocked Arcade</title>`)
+  .replace(/<h1>[^<]*<\/h1>/, `<h1>All ${total} games</h1>`)
+  .replace(/(<p id="count"[^>]*>)[^<]*(<\/p>)/, `$1${total} games$2`)
+  .replace(/var total=\d+;/, `var total=${total};`);
+fs.writeFileSync(listPath, page);
+
+// Hub page numbers.
+const hubPath = 'index.html';
+let hub = fs.readFileSync(hubPath, 'utf8');
+const made = 18;
+hub = hub
+  .replace(/\d+ free browser games/, `${total} free browser games`)
+  .replace(/content="\d+ browser games/, `content="${total} browser games`)
+  .replace(/games-data\.js\?v=\d+/g, `games-data.js?v=${total}`)
+  .replace(/<p>\d+ browser games: \d+ open-source picks/, `<p>${total} browser games: ${total - made} open-source picks`)
+  .replace(/id="statGames">\d+</, `id="statGames">${total}<`)
+  .replace(/all \d+ games/g, `all ${total} games`);
+fs.writeFileSync(hubPath, hub);
+
+console.log(`catalogue: ${total} games`);
+for (const cat of CATS) console.log(` ${cat}: ${(sections[cat] || []).length}`);

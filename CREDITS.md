@@ -1,6 +1,6 @@
 # Credits and licences
 
-257 of the 275 games in this arcade were not written for this site. They are imported, mostly
+383 of the 401 games in this arcade were not written for this site. They are imported, mostly
 unchanged, from ten open-source collections. All of them use the MIT licence, which allows copying,
 changing and re-publishing as long as the copyright notice is kept. Full licence texts are in
 [`licenses/`](licenses).
@@ -17,9 +17,9 @@ changing and re-publishing as long as the copyright notice is kept. Full licence
 | [js13kGames/offline-pizza](https://github.com/js13kGames/offline-pizza) | Marc | 1 | `licenses/offline-pizza-MIT.txt` |
 | [teamcalendar/projectgitgrub](https://github.com/teamcalendar/projectgitgrub) | teamcalendar (Ryan Luras, Arthur Jen, Zachary Tahsuda, Mark Myers) | 1 | `licenses/projectgitgrub-MIT.md` |
 | [kwong09/sunny-side-cafe](https://github.com/kwong09/sunny-side-cafe) | kwong09 | 1 | `licenses/sunny-side-cafe-MIT.txt` |
-| [prateek121/90s-games](https://github.com/prateek121/90s-games) | Prateek | 10 | `licenses/90s-games-MIT.txt` |
-| [he-is-talha/html-css-javascript-games](https://github.com/he-is-talha/html-css-javascript-games) | Talha Bin Yousaf | 3 | `licenses/html-css-javascript-games-MIT.txt` |
-| [tvanas/html5-games](https://github.com/tvanas/html5-games) | Thijs van As | 1 | `licenses/html5-games-tvanas-MIT.txt` |
+| [prateek121/90s-games](https://github.com/prateek121/90s-games) | Prateek | 108 | `licenses/90s-games-MIT.txt` |
+| [he-is-talha/html-css-javascript-games](https://github.com/he-is-talha/html-css-javascript-games) | Talha Bin Yousaf | 27 | `licenses/html-css-javascript-games-MIT.txt` |
+| [tvanas/html5-games](https://github.com/tvanas/html5-games) | Thijs van As | 5 | `licenses/html5-games-tvanas-MIT.txt` |
 
 ## Games made for this site
 
