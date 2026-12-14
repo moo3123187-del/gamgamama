@@ -26,10 +26,10 @@ html, body {
 }
 .bar i { display: block; height: 100%; width: 100%; border-radius: 7px; transition: width .16s linear; }
 .bar.hp i { background: linear-gradient(90deg, #ff4d5e, #ff8a6a); box-shadow: 0 0 10px rgba(255,77,94,.45); }
-.bar.dash { height: 7px; margin-top: 8px; }
+.bar.dash { height: 10px; margin-top: 8px; }
 .bar.dash i { background: linear-gradient(90deg, #3c8bff, #65e7ff); }
 .bar.dash span {
-  position: absolute; inset: 0; font-size: 8px; letter-spacing: .22em;
+  position: absolute; inset: 0; font-size: 7px; letter-spacing: .18em;
   color: #061018; font-weight: 800; display: flex; align-items: center; justify-content: center;
 }
 #rapidTag {
