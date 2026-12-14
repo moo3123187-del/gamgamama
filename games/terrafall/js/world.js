@@ -460,8 +460,10 @@ export class World {
         }
       }
     }
-    this.spawn = { x: (cx - 2) * TS, y: (floor - 1) * TS - 28 };
-    this.guideSpot = { x: (right - 3) * TS, y: (floor - 1) * TS - 28 };
+    /* Start outside, beside the campfire. The cabin stays a place to
+       enter, not a box that traps a new player at the first step. */
+    this.spawn = { x: (right + 1) * TS, y: (floor - 1) * TS - 28 };
+    this.guideSpot = { x: (right + 4) * TS, y: (floor - 1) * TS - 28 };
     return floor;
   }
 

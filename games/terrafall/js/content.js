@@ -44,8 +44,9 @@ addTile(tile(T.AIR, "Air", { solid: false }));
 addTile(tile(T.DIRT, "Dirt", { hp: 16, drop: "dirt", c1: "#7a5232", c2: "#5a3a20", c3: "#966a44" }));
 addTile(tile(T.GRASS, "Grass", { hp: 16, drop: "dirt", c1: "#5c9c4c", c2: "#3f7436", c3: "#7ec45e" }));
 addTile(tile(T.STONE, "Stone", { hp: 34, drop: "stone", c1: "#6b6f78", c2: "#4a4e57", c3: "#8e939c" }));
-addTile(tile(T.WOOD, "Trunk", { hp: 26, drop: "wood", c1: "#6a4426", c2: "#4a2d17", c3: "#8b5d34" }));
-addTile(tile(T.LEAVES, "Leaves", { hp: 8, drop: null, c1: "#3f7d3a", c2: "#2c5a2a", c3: "#63a94e" }));
+/* Trees do not block movement, as in the sandbox games this one follows. */
+addTile(tile(T.WOOD, "Trunk", { solid: false, hp: 26, drop: "wood", c1: "#6a4426", c2: "#4a2d17", c3: "#8b5d34" }));
+addTile(tile(T.LEAVES, "Leaves", { solid: false, hp: 8, drop: null, c1: "#3f7d3a", c2: "#2c5a2a", c3: "#63a94e" }));
 addTile(tile(T.COPPER, "Copper Ore", { hp: 38, drop: "copper_ore", c1: "#a86f46", c2: "#7c4c2c", c3: "#d99a6a" }));
 addTile(tile(T.IRON, "Iron Ore", { hp: 46, drop: "iron_ore", c1: "#9aa3ae", c2: "#6a737e", c3: "#d4dbe3" }));
 addTile(tile(T.SILVER, "Silver Ore", { hp: 56, drop: "silver_ore", c1: "#b9c7d4", c2: "#8494a4", c3: "#eef6ff" }));
@@ -84,7 +85,7 @@ addTile(tile(T.FURNACE, "Furnace", { solid: false, hp: 24, drop: "furnace", ligh
 addTile(tile(T.ANVIL, "Anvil", { solid: false, hp: 30, drop: "anvil", c1: "#5c6068", c2: "#3a3d44", c3: "#9aa0a8", hit: "craft" }));
 addTile(tile(T.ASH_GRASS, "Ashen Turf", { hp: 16, drop: "ash", c1: "#704a58", c2: "#4c303c", c3: "#95616f" }));
 addTile(tile(T.GLADE_GRASS, "Glade Moss", { hp: 16, drop: "dirt", c1: "#3f8a62", c2: "#2a6044", c3: "#67bd84" }));
-addTile(tile(T.GLADE_WOOD, "Glade Trunk", { hp: 34, drop: "wood", c1: "#4c6a3c", c2: "#334a27", c3: "#729854" }));
+addTile(tile(T.GLADE_WOOD, "Glade Trunk", { solid: false, hp: 34, drop: "wood", c1: "#4c6a3c", c2: "#334a27", c3: "#729854" }));
 addTile(tile(T.VINE, "Vine", { solid: false, deco: true, hp: 2, drop: "fiber", c1: "#4b9a54", c2: "#2f6d37", c3: "#7fc46a" }));
 addTile(tile(T.BONE, "Old Bones", { solid: false, deco: true, hp: 10, drop: "bone", c1: "#d9d0b8", c2: "#a99e83", c3: "#f4ecd8" }));
 addTile(tile(T.POT, "Clay Pot", { solid: false, deco: true, hp: 6, drop: "pot", c1: "#b07a58", c2: "#7c5038", c3: "#d6a078" }));
