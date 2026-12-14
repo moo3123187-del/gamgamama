@@ -11,7 +11,7 @@ export const T = {
   AIR: 0, DIRT: 1, GRASS: 2, STONE: 3, DEEP: 4, SAND: 5, SANDSTONE: 6, SNOW: 7, ICE: 8,
   WOOD: 9, LEAVES: 10, PLANKS: 11, BRICK: 12, GLASS: 13, TORCH: 14, BENCH: 15,
   FURNACE: 16, ANVIL: 17, CHEST: 18, LADDER: 19, COPPER: 20, IRON: 21, GOLD: 22,
-  CRYSTAL: 23, BEDROCK: 24, LAVA: 25, SEAL: 26, TUFT: 27, MUSHROOM: 28
+  CRYSTAL: 23, BEDROCK: 24, LAVA: 25, SEAL: 26, TUFT: 27, MUSHROOM: 28, WATER: 29
 };
 
 /* solid    blocks the player
@@ -48,7 +48,8 @@ TILES[T.IRON] = { name: "Iron Ore", solid: true, hard: 0.9, tier: 2, tool: "pick
 TILES[T.GOLD] = { name: "Gold Ore", solid: true, hard: 1.1, tier: 3, tool: "pick", drop: "goldOre", map: "#f0c54a" };
 TILES[T.CRYSTAL] = { name: "Crystal", solid: true, hard: 1.5, tier: 4, tool: "pick", drop: "crystal", light: 2.6, map: "#6fe6ff" };
 TILES[T.BEDROCK] = { name: "Bedrock", solid: true, hard: 99, tier: 99, tool: "pick", drop: null, map: "#23262e" };
-TILES[T.LAVA] = { name: "Lava", solid: false, liquid: true, hard: 99, tier: 99, tool: null, drop: null, light: 7.5, damage: 16, map: "#e85a2a" };
+TILES[T.LAVA] = { name: "Lava", solid: false, liquid: true, liquidType: "lava", hard: 99, tier: 99, tool: null, drop: null, light: 7.5, damage: 16, map: "#e85a2a" };
+TILES[T.WATER] = { name: "Water", solid: false, liquid: true, liquidType: "water", hard: 99, tier: 99, tool: null, drop: null, map: "#2f7fa8" };
 TILES[T.SEAL] = { name: "Warden Seal", solid: true, hard: 3.2, tier: 5, tool: "pick", drop: null, light: 1.2, map: "#b06ad6", seal: true };
 TILES[T.TUFT] = { name: "Grass Tuft", solid: false, hard: 0.02, tier: 0, tool: null, hand: true, drop: null, map: "#5d9a52" };
 TILES[T.MUSHROOM] = { name: "Mushroom", solid: false, hard: 0.03, tier: 0, tool: null, hand: true, drop: "mushroom", map: "#d8b85a" };

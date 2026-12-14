@@ -1,5 +1,5 @@
 /* Deepstone — world generation, tiles, light sources and saving. */
-import { TS, WORLD_W as W, WORLD_H as H, T, TILES } from "./data.js";
+import { TS, WORLD_W as W, WORLD_H as H, T, TILES } from "./data.js?v=5";
 
 export function hashString(s) {
   let h = 2166136261 >>> 0;
@@ -104,10 +104,13 @@ export class World {
     this.lights.clear();
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
-        const def = TILES[this.tiles[y * W + x]];
-        if (def && def.light) {
-          this.lights.set(x + "," + y, { x, y, r: def.light, i: 1, c: LIGHT_COLOURS[this.tiles[y * W + x]] || "#ffcf80" });
-        }
+        const id = this.tiles[y * W + x];
+        const def = TILES[id];
+        if (!def || !def.light) continue;
+        // Lava covers wide floors; one light per few surface tiles is plenty and
+        // stops overlapping bloom from blowing the whole cavern out to white.
+        if (id === T.LAVA && (x % 3 !== 0 || this.tiles[(y - 1) * W + x] === T.LAVA)) continue;
+        this.lights.set(x + "," + y, { x, y, r: def.light, i: 1, c: LIGHT_COLOURS[id] || "#ffcf80" });
       }
     }
   }
@@ -236,6 +239,26 @@ export class World {
     }
     for (let y = H - 3; y < H; y++) for (let x = 0; x < W; x++) this.tiles[y * W + x] = T.BEDROCK;
 
+    // ponds near the camp and in the wild; small pools in the caves
+    const homeX = this.spawn.x;
+    this.makeSurfacePond(homeX + 15, 5, 3);
+    for (let i = 0; i < 3; i++) {
+      const px = 20 + Math.floor(rng() * (W - 40));
+      if (Math.abs(px - homeX) > 32) this.makeSurfacePond(px, 4 + Math.floor(rng() * 3), 2 + Math.floor(rng() * 2));
+    }
+    for (let i = 0; i < 26; i++) {
+      const px = 6 + Math.floor(rng() * (W - 12));
+      const py = 138 + Math.floor(rng() * (H - 168));
+      if (this.tiles[py * W + px] !== T.AIR || !this.solid(px, py + 1)) continue;
+      if (this.tiles[(py - 1) * W + px] !== T.AIR) continue;
+      let nearLava = false;
+      for (let dy = -2; dy <= 2 && !nearLava; dy++) for (let dx = -4; dx <= 4; dx++) {
+        if (this.inBounds(px + dx, py + dy) && this.tiles[(py + dy) * W + px + dx] === T.LAVA) { nearLava = true; break; }
+      }
+      if (nearLava) continue;
+      this.makeCavePool(px, py, 2 + Math.floor(rng() * 3), 1 + Math.floor(rng() * 2));
+    }
+
     // boss chamber
     this.carveBossRoom(rng);
 
@@ -326,6 +349,46 @@ export class World {
       const x = cx - hw + 2 + Math.floor(rng() * (hw * 2 - 4));
       const y = cy + hh - 1;
       this.tiles[y * W + x] = T.CRYSTAL;
+    }
+  }
+
+  /* ---------------- water ---------------- */
+  makeSurfacePond(cx, halfW = 5, depth = 3) {
+    cx = Math.max(halfW + 5, Math.min(W - halfW - 5, cx | 0));
+    const level = this.bumps[cx];
+    if (level < 8 || level > H - 24) return;
+    const left = cx - halfW, right = cx + halfW;
+    for (let x = left; x <= right; x++) {
+      const edge = Math.abs(x - cx) / Math.max(1, halfW);
+      const d = Math.max(1, Math.round(depth * (1 - edge * 0.36)));
+      for (let y = level - 2; y < level; y++) if (this.inBounds(x, y)) this.tiles[y * W + x] = T.AIR;
+      for (let y = level; y <= level + d; y++) if (this.inBounds(x, y)) this.tiles[y * W + x] = T.WATER;
+      const fy = level + d + 1;
+      if (this.inBounds(x, fy)) {
+        const cur = this.tiles[fy * W + x];
+        if (cur === T.AIR || cur === T.WATER) this.tiles[fy * W + x] = edge > 0.72 ? T.SAND : T.DIRT;
+      }
+      if (this.inBounds(x, fy + 1)) {
+        const cur2 = this.tiles[(fy + 1) * W + x];
+        if (cur2 === T.AIR || cur2 === T.WATER) this.tiles[(fy + 1) * W + x] = T.STONE;
+      }
+    }
+  }
+
+  makeCavePool(x, y, halfW = 3, depth = 2) {
+    for (let dx = -halfW; dx <= halfW; dx++) {
+      const edge = Math.abs(dx) / Math.max(1, halfW);
+      const d = Math.max(1, depth - (edge > 0.66 ? 1 : 0));
+      for (let dy = 0; dy <= d; dy++) {
+        const tx = x + dx, ty = y - dy;
+        if (!this.inBounds(tx, ty)) continue;
+        if (this.tiles[ty * W + tx] === T.AIR) this.tiles[ty * W + tx] = T.WATER;
+      }
+      const fy = y + 1;
+      if (this.inBounds(x + dx, fy)) {
+        const cur = this.tiles[fy * W + x + dx];
+        if (cur === T.AIR || cur === T.WATER) this.tiles[fy * W + x + dx] = T.STONE;
+      }
     }
   }
 

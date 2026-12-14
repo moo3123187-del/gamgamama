@@ -10,15 +10,16 @@
 <title>Deepstone</title>
 <meta name="description" content="Deepstone — dig, build, craft and fight through a living world of caves, ore and old stone. Survive the night, wake the Warden and take the deep.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%8F%EF%B8%8F%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <canvas id="game" aria-label="Deepstone world"></canvas>
 <div id="vignette"></div>
 
 <div id="hud" class="hidden">
-  <div id="hudLeft">
+  <div id="hudLeft" class="hudCard">
     <div id="hearts" aria-label="Health"></div>
+    <div id="hpTrack" aria-hidden="true"><i id="hpChip"></i><i id="hpFill"></i></div>
     <div id="stats">
       <span id="depthLabel">Surface</span>
       <span id="clockLabel">Day 1 · 06:00</span>
@@ -42,6 +43,7 @@
   <div id="toastStack"></div>
   <div id="hintBar"></div>
   <div id="hurtFlash"></div>
+  <div id="lowHealth"></div>
 </div>
 
 <div id="touch" class="hidden">
@@ -110,6 +112,6 @@
 
 <div id="rotateNote">Deepstone plays best in landscape.</div>
 
-<script type="module" src="js/game.js?v=3"></script>
+<script type="module" src="js/game.js?v=5"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* Deepstone — main game: loop, player, creatures, world actions, HUD and UI. */
-import { TS, WORLD_W, WORLD_H, T, TILES, ITEMS, RECIPES, LOOT, START_ITEMS, SAVE_KEY, DAY_LEN } from "./data.js";
-import { World } from "./world.js";
-import { buildArt } from "./art.js";
+import { TS, WORLD_W, WORLD_H, T, TILES, ITEMS, RECIPES, LOOT, START_ITEMS, SAVE_KEY, DAY_LEN } from "./data.js?v=5";
+import { World } from "./world.js?v=5";
+import { buildArt } from "./art.js?v=5";
 
 const W = WORLD_W, H = WORLD_H;
 const GRAV = 1150, MOVE = 152, JUMP = 432, REACH = 6 * TS;
@@ -24,7 +24,8 @@ const S = {
   aim: { x: 0, y: 0 }, mine: null, placeCd: 0,
   spawnT: 3, boss: null, bossDead: false,
   lastSave: 0, hudT: 0, mapT: 0, hintT: 0, hint: "",
-  jumpQueued: 0, held: null, seed: "", norm: 0
+  jumpQueued: 0, held: null, seed: "", norm: 0,
+  ambient: [], rings: [], hitStop: 0, footT: 0, bubbleT: 0, ambT: 0, touchJump: false, craftFilter: false
 };
 
 /* ---------------- boot ---------------- */
@@ -56,16 +57,19 @@ function resize() {
   const dpr = 1;
   canvas.width = Math.floor(innerWidth * dpr);
   canvas.height = Math.floor(innerHeight * dpr);
-  S.zoom = clamp(Math.min(canvas.width / 560, canvas.height / 320), 1, 2.2);
+  const narrow = innerWidth < 520;
+  S.zoom = clamp(Math.min(canvas.width / 560, canvas.height / 320), narrow ? 1.3 : 1, 2.2);
   ctx.imageSmoothingEnabled = false;
 }
 addEventListener("resize", resize);
 
 function detectTouch() {
   S.touch = ("ontouchstart" in window) || matchMedia("(pointer: coarse)").matches;
-  $("touch").classList.toggle("hidden", !S.touch);
+  $("touch").classList.toggle("hidden", !S.touch || S.mode !== "play");
+  document.body.classList.toggle("touch", S.touch);
+  document.body.classList.toggle("desktop", !S.touch);
   $("hintBar").textContent = S.touch
-    ? "Drag the left stick to move. Tap ⚒ to use or dig. 🎒 bag, 🔨 craft."
+    ? "Left stick moves. Hold ⚒ to dig or place. 🎒 pack · 🔨 craft · ↑ jump."
     : "A / D move · Space jump · Left click dig or swing · Right click place · E bag · C craft";
 }
 
@@ -124,8 +128,9 @@ function makePlayer() {
   const sx = S.world.spawn.x, sy = S.world.spawn.y;
   const p = {
     x: (sx + 0.5) * TS, y: sy * TS - 14, vx: 0, vy: 0, w: 12, h: 28,
-    hp: 100, maxHp: 100, onGround: false, face: 1, sel: 0, inv: new Array(30).fill(null),
-    swing: 0, atkCd: 0, hurtT: 0, invuln: 2, jumpBuf: 0, coyote: 0, regenT: 0, walkT: 0
+    hp: 100, maxHp: 100, hpChip: 100, onGround: false, face: 1, sel: 0, inv: new Array(30).fill(null),
+    swing: 0, atkCd: 0, hurtT: 0, invuln: 2, jumpBuf: 0, coyote: 0, regenT: 0, walkT: 0,
+    wasInWater: false, wasOnGround: true
   };
   for (const it of START_ITEMS) addItemTo(p.inv, it.id, it.n);
   return p;
@@ -184,6 +189,7 @@ function startGame(seedArg, data) {
   S.world = world;
   S.seed = world.seedStr;
   S.mobs = []; S.drops = []; S.parts = []; S.nums = []; S.shots = [];
+  S.ambient = []; S.rings = []; S.hitStop = 0; S.footT = 0; S.bubbleT = 0; S.ambT = 0; S.craftFilter = false;
   S.mine = null; S.boss = null; S.bossDead = !!(data && data.bossDead);
   S.panel = null; S.chestKey = null; S.held = null;
   S.player = makePlayer();
@@ -197,6 +203,9 @@ function startGame(seedArg, data) {
     (d.inv || []).forEach((s, i) => { if (s && ITEMS[s.id] && i < 30) p.inv[i] = { id: s.id, n: s.n }; });
     if (!p.inv.some(Boolean)) for (const it of START_ITEMS) addItemTo(p.inv, it.id, it.n);
     p.invuln = 2;
+    p.hpChip = p.hp;
+    p.wasInWater = false;
+    p.wasOnGround = true;
   }
   S.lastSave = S.time;
   S.mode = "play";
@@ -205,6 +214,7 @@ function startGame(seedArg, data) {
   $("deadScreen").classList.add("hidden");
   $("winScreen").classList.add("hidden");
   $("hud").classList.remove("hidden");
+  $("touch").classList.toggle("hidden", !S.touch);
   $("bossBar").classList.add("hidden");
   S.cam.x = p().x - canvas.width / S.zoom / 2;
   S.cam.y = p().y - canvas.height / S.zoom * 0.55;
@@ -251,7 +261,7 @@ function bindInput() {
   };
   $("btnContinue").onclick = loadGame;
   $("btnHow").onclick = () => openPanel("help");
-  $("btnKeep").onclick = () => { $("winScreen").classList.add("hidden"); S.mode = "play"; };
+  $("btnKeep").onclick = () => { $("winScreen").classList.add("hidden"); S.mode = "play"; $("touch").classList.toggle("hidden", !S.touch); };
   $("btnRespawn").onclick = respawn;
   $("panelClose").onclick = closePanel;
   $("panelBackdrop").onclick = closePanel;
@@ -334,7 +344,7 @@ function bindInput() {
     el.addEventListener("pointercancel", off);
     el.addEventListener("pointerleave", off);
   };
-  hold("btnJump", () => { S.jumpQueued = 0.14; }, () => {});
+  hold("btnJump", () => { S.jumpQueued = 0.14; S.touchJump = true; }, () => { S.touchJump = false; });
   hold("btnUse", () => { S.touchUse = true; }, () => { S.touchUse = false; });
   $("btnInv").onclick = () => togglePanel("inv");
   $("btnCraft").onclick = () => togglePanel("craft");
@@ -407,13 +417,16 @@ function refreshHotbar() {
 function update(dt) {
   if (S.mode === "title") {
     S.time += dt;
+    updateAmbient(dt, true);
+    updateParts(dt);
     panTitleCamera(dt);
     return;
   }
   if (S.panel) { updateHeldPosition(S.mouse.x, S.mouse.y); return; }
-  if (S.mode !== "play") { updateParts(dt); return; }
+  if (S.mode !== "play") { updateParts(dt); updateAmbient(dt, false); updateRings(dt); return; }
   if (document.hidden) return;
 
+  if (S.hitStop > 0) { S.hitStop -= dt; dt *= 0.2; }
   S.time += dt;
   S.shake = Math.max(0, S.shake - dt * 26);
   updatePlayer(dt);
@@ -421,11 +434,20 @@ function update(dt) {
   updateShots(dt);
   updateDrops(dt);
   updateParts(dt);
+  updateAmbient(dt, false);
+  updateRings(dt);
   spawnTick(dt);
   updateCamera(dt);
 
+  if (S.player) {
+    const p = S.player;
+    if (p.hp > p.hpChip) p.hpChip = p.hp;
+    else p.hpChip = Math.max(p.hp, p.hpChip - dt * 28);
+    document.body.classList.toggle("lowhp", p.hp / p.maxHp < 0.3 && S.mode === "play");
+  }
+
   S.hudT -= dt;
-  if (S.hudT <= 0) { S.hudT = 0.25; refreshHud(); }
+  if (S.hudT <= 0) { S.hudT = 0.2; refreshHud(); }
   S.mapT -= dt;
   if (S.mapT <= 0) { S.mapT = 0.5; drawMinimap(); }
   if (S.time - S.lastSave > 20) saveGame();
@@ -443,6 +465,9 @@ function updatePlayer(dt) {
   p.atkCd = Math.max(0, p.atkCd - dt);
   S.placeCd = Math.max(0, S.placeCd - dt);
 
+  const inWater = overlapsTile(p, T.WATER);
+  const inLava = overlapsTile(p, T.LAVA);
+
   let mx = 0;
   if (S.keys.a || S.keys.arrowleft) mx--;
   if (S.keys.d || S.keys.arrowright) mx++;
@@ -450,17 +475,22 @@ function updatePlayer(dt) {
   mx = clamp(mx, -1, 1);
   if (Math.abs(mx) > 0.12) p.face = sign(mx);
 
-  const targetV = mx * MOVE;
+  const targetV = mx * MOVE * (inWater ? 0.62 : 1);
   const accel = p.onGround ? 1700 : 950;
   p.vx += clamp(targetV - p.vx, -accel * dt, accel * dt);
-  if (Math.abs(mx) < 0.05) p.vx *= Math.pow(0.0004, dt);
+  if (Math.abs(mx) < 0.05) p.vx *= Math.pow(inWater ? 0.02 : 0.0004, dt);
 
   const cx = txOf(p.x), cy = tyOf(p.y + 4);
   const ladder = TILES[w.get(cx, cy)].climb || TILES[w.get(cx, cy - 1)].climb;
-  const up = S.keys.w || S.keys.arrowup || (S.joy.active && S.joy.y < -0.35);
+  const up = S.keys.w || S.keys.arrowup || (S.joy.active && S.joy.y < -0.35) || S.touchJump || S.keys[" "];
   const down = S.keys.s || S.keys.arrowdown || (S.joy.active && S.joy.y > 0.35);
   if (ladder) {
     p.vy = up ? -110 : down ? 120 : Math.min(p.vy, 20);
+  } else if (inWater) {
+    p.vy += GRAV * 0.16 * dt;
+    p.vy = Math.min(p.vy, 64);
+    if (up) { p.vy = Math.max(p.vy - 900 * dt, -150); p.jumpBuf = 0; }
+    p.vy *= Math.pow(0.22, dt);
   } else {
     p.vy += GRAV * dt;
     if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0)) {
@@ -471,10 +501,35 @@ function updatePlayer(dt) {
   if (!ladder && down && p.onGround) { /* drop through? no platforms */ }
   p.vy = Math.min(p.vy, 900);
 
+  const fallV = p.vy;
   moveBodyX(p, p.vx * dt, true);
   p.onGround = false;
   moveBodyY(p, p.vy * dt);
   if (p.onGround) p.walkT += Math.abs(p.vx) * dt;
+
+  if (inWater && !p.wasInWater) {
+    burst(p.x, p.y + 10, "#8fd8ff", 12, 90, 0.55, "splash");
+    sfx("jump"); S.shake = Math.max(S.shake, 1.6);
+  }
+  if (p.onGround && !p.wasOnGround && fallV > 320) {
+    burst(p.x, p.y + 13, "#b8a27a", 8, 46, 0.5, "dust");
+    S.shake = Math.max(S.shake, 2);
+  }
+  p.wasInWater = inWater;
+  p.wasOnGround = p.onGround;
+
+  if (p.onGround && Math.abs(p.vx) > 45 && !inWater) {
+    S.footT -= dt;
+    if (S.footT <= 0) { S.footT = 0.17; burst(p.x, p.y + 13, "#b8a27a", 2, 18, 0.35, "dust"); }
+  }
+  if (inWater) {
+    S.bubbleT -= dt;
+    if (S.bubbleT <= 0) {
+      S.bubbleT = 0.2;
+      S.ambient.push({ kind: "bubble", x: p.x + (Math.random() - 0.5) * 10, y: p.y + 8, vx: (Math.random() - 0.5) * 8, vy: -24, life: 1.1, max: 1.1, size: 1 + Math.random() * 1.6, seed: Math.random() * 6 });
+    }
+  }
+  if (inLava) { if (Math.random() < dt * 8) S.ambient.push({ kind: "ember", x: p.x + (Math.random() - 0.5) * 10, y: p.y + 8, vx: (Math.random() - 0.5) * 10, vy: -30, life: 0.6, max: 0.6, size: 1.5, seed: Math.random() * 6 }); }
 
   if (p.x < 8) { p.x = 8; p.vx = 0; }
   if (p.x > W * TS - 8) { p.x = W * TS - 8; p.vx = 0; }
@@ -689,7 +744,9 @@ function attackSword(item) {
     m.vx += sign(m.x - p.x) * (crit ? 170 : 110);
     m.vy -= 55;
     addNum(m.x, m.y - m.h / 2 - 4, String(dmg), crit ? "#ffe08a" : "#ffffff");
-    burst(m.x, m.y, "#ffd2a8", crit ? 8 : 4, 80, 0.35);
+    burst(m.x, m.y, "#ffd2a8", crit ? 9 : 5, 90, 0.35, "spark");
+    S.rings.push({ x: m.x, y: m.y, r: 4, max: crit ? 30 : 22, life: 0.28, color: crit ? "#ffe08a" : "#ffd2a8" });
+    S.hitStop = Math.max(S.hitStop, crit ? 0.06 : 0.04);
     S.shake = Math.max(S.shake, crit ? 5 : 2.5);
     hitAny = true;
     if (m.hp <= 0) killMob(m);
@@ -842,6 +899,7 @@ function killMob(m) {
       if (S.mode === "play" || S.mode === "win") {
         S.mode = "win";
         $("winScreen").classList.remove("hidden");
+        $("touch").classList.add("hidden");
         sfx("win");
         saveGame();
       }
@@ -964,13 +1022,15 @@ function updateDrops(dt) {
 }
 
 /* ---------------- particles & numbers ---------------- */
-function burst(x, y, color, n, spd, life) {
+function burst(x, y, color, n, spd, life, kind) {
+  const k = kind || "chip";
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = Math.random() * spd;
     S.parts.push({
-      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - spd * 0.2,
-      g: 260, life: life * (0.6 + Math.random() * 0.6), max: life,
-      size: 1 + Math.random() * 2.4, color
+      kind: k, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - spd * 0.2,
+      g: k === "smoke" ? -30 : k === "splash" ? 340 : k === "dust" ? 40 : 260,
+      life: life * (0.6 + Math.random() * 0.6), max: life,
+      size: (k === "dust" ? 2 : 1) + Math.random() * (k === "dust" ? 3 : 2.4), color
     });
   }
 }
@@ -987,15 +1047,188 @@ function updateParts(dt) {
 }
 function addNum(x, y, text, color) { S.nums.push({ x, y, text, color, life: 0.8 }); }
 
+/* ---------------- ambient life ---------------- */
+function pushAmbient(a) {
+  const cap = S.mode === "title" ? 70 : 170;
+  if (S.ambient.length >= cap) return;
+  a.max = a.max || a.life;
+  a.seed = a.seed === undefined ? Math.random() * 6.28 : a.seed;
+  a.front = a.front !== undefined ? a.front : Math.random() < 0.5;
+  S.ambient.push(a);
+}
+function isUnderground() {
+  if (!S.world) return false;
+  const px = S.player ? txOf(S.player.x) : S.world.spawn.x;
+  const py = S.player ? tyOf(S.player.y) : S.world.spawn.y;
+  return py > S.world.surface[clamp(px, 0, W - 1)] + 4;
+}
+function visibleBox() {
+  return { l: S.cam.x, r: S.cam.x + viewW(), t: S.cam.y, b: S.cam.y + viewH() };
+}
+function spawnLeaf() {
+  if (!S.world) return;
+  const v = visibleBox();
+  for (let tries = 0; tries < 7; tries++) {
+    const tx = txOf(v.l + Math.random() * (v.r - v.l));
+    if (tx < 2 || tx >= W - 2) continue;
+    const s = S.world.surface[tx];
+    for (let dy = 1; dy < 9; dy++) {
+      const ty = s - dy;
+      if (S.world.get(tx, ty) === T.LEAVES) {
+        pushAmbient({ kind: "leaf", x: (tx + Math.random()) * TS, y: (ty + Math.random()) * TS, vx: (Math.random() - 0.5) * 14, vy: 10 + Math.random() * 12, rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 4, size: 1.6 + Math.random() * 1.6, color: Math.random() < 0.5 ? "#6db45a" : Math.random() < 0.5 ? "#c9a94e" : "#4f9448", life: 5 + Math.random() * 4, front: Math.random() < 0.35 });
+        return;
+      }
+    }
+  }
+}
+function spawnDust() {
+  if (!S.world) return;
+  const v = visibleBox();
+  for (let tries = 0; tries < 5; tries++) {
+    const x = v.l + Math.random() * (v.r - v.l), y = v.t + Math.random() * (v.b - v.t);
+    const tx = txOf(x), ty = tyOf(y);
+    if (tx < 0 || tx >= W || ty < 0 || ty >= H) continue;
+    if (ty <= S.world.surface[tx] + 1) continue;
+    if (S.world.get(tx, ty) !== T.AIR) continue;
+    pushAmbient({ kind: "dust", x, y, vx: (Math.random() - 0.5) * 5, vy: -2 - Math.random() * 4, size: 0.7 + Math.random() * 1.2, color: Math.random() < 0.5 ? "#9fb6c8" : "#d8c8a8", life: 3 + Math.random() * 4, front: false });
+    return;
+  }
+}
+function spawnSmoke() {
+  if (!S.world) return;
+  const v = visibleBox();
+  const lights = [];
+  for (const l of S.world.lights.values()) {
+    const id = S.world.get(l.x, l.y);
+    if (id !== T.TORCH && id !== T.FURNACE) continue;
+    const x = (l.x + 0.5) * TS, y = (l.y + 0.5) * TS;
+    if (x > v.l - 60 && x < v.r + 60 && y > v.t - 60 && y < v.b + 60) lights.push({ x, y, id });
+  }
+  if (!lights.length) return;
+  const l = lights[(Math.random() * lights.length) | 0];
+  pushAmbient({ kind: "smoke", x: l.x + (Math.random() - 0.5) * 5, y: l.y - 4, vx: 0, vy: 10 + Math.random() * 8, size: 1.6 + Math.random() * 2, color: l.id === T.FURNACE ? "#b8a898" : "#a8b8c4", life: 1.6 + Math.random() * 1.4, front: true });
+}
+function spawnEmber() {
+  if (!S.world) return;
+  const v = visibleBox();
+  const lava = [];
+  for (const l of S.world.lights.values()) {
+    if (S.world.get(l.x, l.y) !== T.LAVA) continue;
+    const x = (l.x + 0.5) * TS, y = (l.y + 0.5) * TS;
+    if (x > v.l - 40 && x < v.r + 40 && y > v.t - 40 && y < v.b + 40) lava.push({ x, y });
+  }
+  if (!lava.length) return;
+  const l = lava[(Math.random() * lava.length) | 0];
+  pushAmbient({ kind: "ember", x: l.x + (Math.random() - 0.5) * 14, y: l.y, vx: (Math.random() - 0.5) * 10, vy: 24 + Math.random() * 26, size: 1 + Math.random() * 1.6, color: Math.random() < 0.5 ? "#ffb054" : "#ff6a2a", life: 1.2 + Math.random() * 1.2, front: true });
+}
+function spawnFirefly() {
+  if (!S.world) return;
+  const base = S.player ? txOf(S.player.x) : S.world.spawn.x;
+  const tx = clamp(base + Math.round((Math.random() - 0.5) * 36), 2, W - 3);
+  const s = S.world.surface[tx];
+  if (S.world.get(tx, s) !== T.GRASS) return;
+  pushAmbient({ kind: "firefly", x: (tx + Math.random()) * TS, y: (s - 1 - Math.random() * 3) * TS, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 4, size: 1.1 + Math.random() * 1.1, color: "#d8ff9a", life: 4 + Math.random() * 4, front: true });
+}
+function spawnBubble() {
+  if (!S.world) return;
+  const v = visibleBox();
+  for (let tries = 0; tries < 6; tries++) {
+    const tx = txOf(v.l + Math.random() * (v.r - v.l)), ty = tyOf(v.t + Math.random() * (v.b - v.t));
+    if (tx < 0 || tx >= W || ty < 0 || ty >= H) continue;
+    if (S.world.get(tx, ty) !== T.WATER) continue;
+    pushAmbient({ kind: "bubble", x: (tx + Math.random()) * TS, y: (ty + Math.random()) * TS, vx: (Math.random() - 0.5) * 6, vy: 12 + Math.random() * 14, size: 0.8 + Math.random() * 1.6, color: "#9fe6ff", life: 1 + Math.random() * 1.4, front: true });
+    return;
+  }
+}
+function updateAmbient(dt, title) {
+  if (!S.world) return;
+  S.ambT -= dt;
+  if (S.ambT <= 0) {
+    S.ambT = title ? 0.08 : 0.11;
+    const r = Math.random();
+    if (r < 0.3) spawnLeaf();
+    else if (r < 0.48 && (title || isUnderground())) spawnDust();
+    else if (r < 0.7) spawnSmoke();
+    else if (r < 0.82) spawnEmber();
+    else if (r < 0.92 && isNight()) spawnFirefly();
+    else spawnBubble();
+  }
+  for (const a of S.ambient) {
+    a.life -= dt;
+    if (a.kind === "leaf") {
+      a.x += (a.vx + Math.sin(S.time * 1.7 + a.seed) * 12) * dt;
+      a.y += a.vy * dt; a.vy = Math.min(a.vy + 7 * dt, 28); a.rot += a.spin * dt;
+    } else if (a.kind === "dust") {
+      a.x += a.vx * dt + Math.sin(S.time * 0.7 + a.seed) * 3 * dt;
+      a.y += a.vy * dt;
+    } else if (a.kind === "smoke") {
+      a.y -= a.vy * dt; a.x += Math.sin(S.time * 1.2 + a.seed) * 5 * dt; a.size += dt * 4;
+    } else if (a.kind === "ember") {
+      a.y -= a.vy * dt; a.x += Math.sin(S.time * 3 + a.seed) * 8 * dt;
+    } else if (a.kind === "firefly") {
+      a.x += Math.sin(S.time * 0.9 + a.seed) * 9 * dt;
+      a.y += Math.cos(S.time * 0.7 + a.seed) * 6 * dt;
+    } else if (a.kind === "bubble") {
+      a.y -= a.vy * dt; a.x += Math.sin(S.time * 2 + a.seed) * 3 * dt;
+    } else if (a.kind === "splash") {
+      a.x += a.vx * dt; a.y += a.vy * dt; a.vy += 320 * dt;
+    }
+  }
+  const v = visibleBox();
+  S.ambient = S.ambient.filter((a) => a.life > 0 && a.x > v.l - 160 && a.x < v.r + 160 && a.y > v.t - 160 && a.y < v.b + 220);
+}
+function updateRings(dt) {
+  for (const r of S.rings) { r.life -= dt; r.r += (r.max - r.r) * Math.min(1, dt * 9); }
+  S.rings = S.rings.filter((r) => r.life > 0);
+}
+function drawAmbient(front) {
+  for (const a of S.ambient) {
+    if (!!a.front !== !!front) continue;
+    const alpha = clamp(a.life / a.max, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = alpha * (a.kind === "dust" ? 0.5 : a.kind === "smoke" ? 0.22 : 1);
+    if (a.kind === "leaf") {
+      ctx.translate(a.x, a.y); ctx.rotate(a.rot);
+      ctx.fillStyle = a.color; ctx.beginPath(); ctx.ellipse(0, 0, a.size * 1.6, a.size * 0.7, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = "rgba(20,40,20,.35)"; ctx.lineWidth = 0.5; ctx.stroke();
+    } else if (a.kind === "dust") {
+      ctx.fillStyle = a.color; ctx.fillRect(a.x, a.y, a.size, a.size);
+    } else if (a.kind === "smoke") {
+      const g = ctx.createRadialGradient(a.x, a.y, 1, a.x, a.y, a.size * 3);
+      g.addColorStop(0, a.color); g.addColorStop(1, "rgba(120,130,140,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a.x, a.y, a.size * 3, 0, 7); ctx.fill();
+    } else if (a.kind === "ember" || a.kind === "firefly") {
+      ctx.shadowColor = a.color; ctx.shadowBlur = a.kind === "firefly" ? 8 : 5;
+      ctx.fillStyle = a.color; ctx.beginPath(); ctx.arc(a.x, a.y, a.size, 0, 7); ctx.fill();
+      ctx.shadowBlur = 0;
+    } else if (a.kind === "bubble") {
+      ctx.strokeStyle = a.color; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.arc(a.x, a.y, a.size, 0, 7); ctx.stroke();
+    } else if (a.kind === "splash") {
+      ctx.fillStyle = a.color; ctx.beginPath(); ctx.arc(a.x, a.y, a.size, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function drawRings() {
+  for (const r of S.rings) {
+    ctx.save(); ctx.globalAlpha = clamp(r.life / 0.28, 0, 1);
+    ctx.strokeStyle = r.color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 7); ctx.stroke();
+    ctx.restore();
+  }
+}
+
 /* ---------------- camera ---------------- */
 function viewW() { return canvas.width / S.zoom; }
 function viewH() { return canvas.height / S.zoom; }
 
 function updateCamera(dt) {
   const p = S.player;
-  const tx = p.x - viewW() / 2;
-  const ty = p.y - viewH() * 0.55;
-  const k = 1 - Math.pow(0.0001, dt);
+  const leadX = clamp(p.vx * 0.33, -74, 74) + clamp((S.aim.x - p.x) * 0.1, -46, 46);
+  const leadY = clamp(p.vy * 0.1, -34, 34);
+  const tx = p.x + leadX - viewW() / 2;
+  const ty = p.y + leadY - viewH() * 0.55;
+  const k = 1 - Math.pow(0.0016, dt);
   S.cam.x += (tx - S.cam.x) * k;
   S.cam.y += (ty - S.cam.y) * k;
   S.cam.x = clamp(S.cam.x, 0, W * TS - viewW());
@@ -1024,8 +1257,12 @@ function hurt(dmg) {
   const p = S.player;
   if (!p || p.invuln > 0 || S.mode !== "play") return;
   p.hp -= dmg;
+  p.hpChip = Math.max(p.hpChip, p.hp + dmg);
   p.hurtT = 0.4; p.invuln = 0.9; p.regenT = 0;
   S.shake = Math.max(S.shake, 6);
+  S.hitStop = Math.max(S.hitStop, 0.03);
+  S.rings.push({ x: p.x, y: p.y, r: 5, max: 28, life: 0.3, color: "#ff6a5a" });
+  burst(p.x, p.y, "#ff6a5a", 9, 70, 0.45, "spark");
   sfx("hurt");
   const f = $("hurtFlash");
   f.classList.add("on");
@@ -1035,6 +1272,7 @@ function hurt(dmg) {
     S.mode = "dead";
     dieText();
     $("deadScreen").classList.remove("hidden");
+    $("touch").classList.add("hidden");
     $("bossBar").classList.add("hidden");
     saveGame();
   }
@@ -1042,14 +1280,15 @@ function hurt(dmg) {
 
 function respawn() {
   const p = S.player;
-  p.hp = p.maxHp;
+  p.hp = p.maxHp; p.hpChip = p.maxHp;
   p.x = (S.world.spawn.x + 0.5) * TS;
   p.y = S.world.spawn.y * TS - 14;
-  p.vx = 0; p.vy = 0; p.invuln = 2.5;
+  p.vx = 0; p.vy = 0; p.invuln = 2.5; p.wasInWater = false; p.wasOnGround = true;
   S.mobs = S.mobs.filter((m) => Math.hypot(m.x - p.x, m.y - p.y) > 20 * TS && !m.boss);
   S.mode = "play";
   $("deadScreen").classList.add("hidden");
   $("winScreen").classList.add("hidden");
+  $("touch").classList.toggle("hidden", !S.touch);
   if (S.boss && !S.bossDead) $("bossBar").classList.remove("hidden");
   toast("You wake at camp.");
   saveGame();
@@ -1090,14 +1329,20 @@ function draw() {
   ctx.scale(zoom, zoom);
   ctx.translate(-cx, -cy);
   drawWorld(cx, cy);
+  if (S.mode === "play" && S.player) drawPlaceGhost();
+  drawAmbient(false);
   if (S.mode !== "title") {
     drawDrops();
     drawMobs();
-    if (S.player) S.art.player(ctx, S.player, S.time);
+    if (S.player) { S.art.player(ctx, S.player, S.time); if (S.player.swing > 0) drawSlash(); }
     drawShots();
+    drawAmbient(true);
     drawParticles();
+    drawRings();
     drawNums();
     if (S.touch && S.mode === "play") drawReticle();
+  } else {
+    drawAmbient(true);
   }
   ctx.restore();
 
@@ -1114,28 +1359,120 @@ function drawWorld(cx, cy) {
       const id = w.get(x, y);
       const def = TILES[id];
       if (!def) continue;
-      if (y > w.surface[x] && !def.solid) {
-        ctx.drawImage(art.cave, x * TS, y * TS);
-      } else if (y > w.surface[x] && id === T.AIR) {
-        ctx.drawImage(art.cave, x * TS, y * TS);
-      }
+      const below = y > w.surface[x];
+      if (below && (id === T.AIR || !def.solid)) ctx.drawImage(art.cave, x * TS, y * TS);
       if (id === T.AIR) continue;
+      if (id === T.WATER) { drawWaterTile(x, y); continue; }
       const tex = art.tiles[id];
       if (tex) {
         const v = (x * 13 + y * 7) & 3;
-        ctx.drawImage(tex[v], x * TS, y * TS);
+        let ox = 0;
+        if (id === T.TUFT) ox = Math.sin(S.time * 2.2 + x * 0.7) * 0.8;
+        else if (id === T.LEAVES) ox = Math.sin(S.time * 1.5 + y * 0.6 + x * 0.3) * 0.5;
+        ctx.drawImage(tex[v], x * TS + ox, y * TS);
       }
       if (id === T.LAVA) {
-        const a = 0.25 + Math.sin(S.time * 2 + x * 0.7) * 0.08;
+        const t = S.time;
+        const a = 0.22 + Math.sin(t * 2 + x * 0.7) * 0.08;
         ctx.fillStyle = `rgba(255,190,90,${a.toFixed(3)})`;
         ctx.fillRect(x * TS, y * TS, TS, TS);
+        ctx.strokeStyle = `rgba(255,240,170,${(0.24 + Math.sin(t * 3 + x + y) * 0.1).toFixed(3)})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const wy = y * TS + 4 + Math.sin(t * 2.4 + x * 0.8) * 3;
+        ctx.moveTo(x * TS + 1, wy); ctx.quadraticCurveTo(x * TS + 8, wy - 3, x * TS + 15, wy + 1);
+        ctx.stroke();
+        if (Math.sin(t * 1.7 + x * 2.1 + y) > 0.72) {
+          ctx.fillStyle = "rgba(255,230,150,.65)";
+          ctx.beginPath(); ctx.arc(x * TS + 4 + (x * 7 + y * 3) % 9, y * TS + 5 + (x + y) % 7, 1.3, 0, 7); ctx.fill();
+        }
       }
+      if (id === T.TORCH) art.torchFlame(ctx, x * TS, y * TS, S.time, x + y);
+      if (id === T.CRYSTAL) art.crystalSpark(ctx, x * TS, y * TS, S.time, x * 3 + y);
+      if (id === T.FURNACE) art.furnaceGlow(ctx, x * TS, y * TS, S.time, x);
+      if (id === T.SEAL) art.sealPulse(ctx, x * TS, y * TS, S.time);
     }
   }
   if (S.mine) {
     const st = Math.min(3, Math.ceil(S.mine.prog * 3));
-    S.art.crack(ctx, S.mine.tx * TS, S.mine.ty * TS, TS, st);
+    const px = S.mine.tx * TS, py = S.mine.ty * TS;
+    S.art.crack(ctx, px, py, TS, st);
+    const cx = px + 8, cy = py + 8;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,244,200,.9)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(S.mine.prog, 0, 1)); ctx.stroke();
+    ctx.strokeStyle = "rgba(20,30,40,.35)"; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(cx, cy, 10, 0, 7); ctx.stroke();
+    ctx.restore();
   }
+}
+
+function drawWaterTile(x, y) {
+  const w = S.world, t = S.time;
+  const px = x * TS, py = y * TS;
+  const top = w.get(x, y - 1) !== T.WATER;
+  const g = ctx.createLinearGradient(0, py, 0, py + TS);
+  g.addColorStop(0, top ? "rgba(108,206,226,.86)" : "rgba(46,126,166,.74)");
+  g.addColorStop(1, "rgba(9,44,78,.88)");
+  ctx.fillStyle = g; ctx.fillRect(px, py, TS, TS);
+  ctx.strokeStyle = "rgba(180,240,255,.32)"; ctx.lineWidth = 1;
+  for (let i = 0; i < 2; i++) {
+    const yy = py + 4 + i * 6 + Math.sin(t * 1.8 + x * 0.8 + i) * 1.5;
+    ctx.beginPath(); ctx.moveTo(px + 1, yy);
+    ctx.quadraticCurveTo(px + 5, yy - 2, px + 9, yy);
+    ctx.quadraticCurveTo(px + 13, yy + 2, px + 15, yy);
+    ctx.stroke();
+  }
+  if (top) {
+    ctx.strokeStyle = "rgba(232,255,255,.78)"; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i <= TS; i += 2) {
+      const yy = py + 2 + Math.sin((px + i) * 0.22 + t * 2.4) * 1.2;
+      if (i === 0) ctx.moveTo(px + i, yy); else ctx.lineTo(px + i, yy);
+    }
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    for (let i = 0; i < 3; i++) ctx.fillRect(px + 2 + ((x * 7 + i * 5) % 12), py + 1 + Math.sin(t * 2 + x + i) * 1, 2, 1);
+  } else {
+    ctx.fillStyle = "rgba(6,28,56,.16)"; ctx.fillRect(px, py, TS, TS);
+  }
+}
+
+function drawSlash() {
+  const p = S.player;
+  if (!p || p.swing <= 0) return;
+  const k = clamp(p.swing, 0, 1);
+  ctx.save();
+  ctx.translate(p.x, p.y - 3);
+  ctx.scale(p.face, 1);
+  ctx.rotate(-0.5 + (1 - k) * 1.6);
+  ctx.strokeStyle = `rgba(255,246,214,${(0.75 * k).toFixed(3)})`;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, 23, -0.95, 0.95); ctx.stroke();
+  ctx.strokeStyle = `rgba(159,230,208,${(0.4 * k).toFixed(3)})`;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(0, 0, 27, -0.8, 0.8); ctx.stroke();
+  ctx.restore();
+}
+
+function drawPlaceGhost() {
+  const stack = heldStack();
+  if (!stack) return;
+  const it = ITEMS[stack.id];
+  if (!it || it.tile === undefined) return;
+  if (Math.hypot(S.aim.x - S.player.x, S.aim.y - S.player.y) > REACH) return;
+  const tx = txOf(S.aim.x), ty = tyOf(S.aim.y);
+  if (S.world.get(tx, ty) !== T.AIR || !hasNeighbour(tx, ty)) return;
+  const pb = bodyBox(S.player);
+  if (!(pb.r < tx * TS || pb.l > (tx + 1) * TS || pb.b < ty * TS || pb.t > (ty + 1) * TS)) return;
+  const tex = S.art.tiles[it.tile];
+  ctx.save();
+  ctx.globalAlpha = 0.32;
+  if (tex) ctx.drawImage(tex[0], tx * TS, ty * TS);
+  ctx.globalAlpha = 0.85;
+  ctx.strokeStyle = "#9fe6d0"; ctx.lineWidth = 1.4;
+  ctx.strokeRect(tx * TS + 1.5, ty * TS + 1.5, TS - 3, TS - 3);
+  ctx.restore();
 }
 
 function drawDrops() { for (const d of S.drops) S.art.drop(ctx, d, S.time); }
@@ -1174,101 +1511,172 @@ function drawNums() {
   ctx.textAlign = "left";
 }
 
-let lightCanvas = null, lightCtx = null;
+function hexToRgb(hex) {
+  const v = parseInt(String(hex).slice(1), 16);
+  return `${(v >> 16) & 255},${(v >> 8) & 255},${v & 255}`;
+}
+
+let lightCanvas = null, lightCtx = null, lightImg = null;
+let tintCanvas = null, tintCtx = null, tintImg = null;
 function drawLighting(cw, ch, cx, cy, day) {
   const zoom = S.zoom, w = S.world;
-  const areaW = Math.ceil(cw / zoom / TS) + 2;
-  const areaH = Math.ceil(ch / zoom / TS) + 2;
+  const areaW = Math.ceil(cw / zoom / TS) * 2 + 4;
+  const areaH = Math.ceil(ch / zoom / TS) * 2 + 4;
   if (!lightCanvas || lightCanvas.width !== areaW || lightCanvas.height !== areaH) {
-    lightCanvas = document.createElement("canvas");
-    lightCanvas.width = areaW; lightCanvas.height = areaH;
+    lightCanvas = document.createElement("canvas"); lightCanvas.width = areaW; lightCanvas.height = areaH;
     lightCtx = lightCanvas.getContext("2d");
+    lightImg = lightCtx.createImageData(areaW, areaH);
+    tintCanvas = document.createElement("canvas"); tintCanvas.width = areaW; tintCanvas.height = areaH;
+    tintCtx = tintCanvas.getContext("2d");
+    tintImg = tintCtx.createImageData(areaW, areaH);
   }
   const x0 = txOf(cx) - 1, y0 = tyOf(cy) - 1;
-  const img = lightCtx.createImageData(areaW, areaH);
-  const data = img.data;
+  const data = lightImg.data, tdata = tintImg.data;
   const dayL = day < 0.04 ? clamp(day / 0.04, 0, 1) : day < 0.56 ? 1 : day < 0.66 ? 1 - (day - 0.56) / 0.1 : 0;
-  const ambient = 0.05 + dayL * 0.95;
+  const night = 1 - dayL;
+  const ambient = 0.22 + dayL * 0.78;
   const lights = [];
   for (const l of w.lights.values()) {
-    const d = Math.abs(l.x - (x0 + areaW / 2)) + Math.abs(l.y - (y0 + areaH / 2));
-    if (d < areaW + areaH + 14) lights.push(l);
+    const d = Math.abs(l.x - (x0 + areaW / 4)) + Math.abs(l.y - (y0 + areaH / 4));
+    if (d < areaW / 2 + areaH / 2 + 18) lights.push(l);
   }
   const p = S.player;
+  const ptx = p ? txOf(p.x) : -999, pty = p ? tyOf(p.y) : -999;
+  const holdingTorch = p && p.inv[p.sel] && p.inv[p.sel].id === "torch";
+  const sunCol = dayL > 0.5 ? [255, 238, 200] : [110, 140, 204];
+  const dead = {};
 
   for (let j = 0; j < areaH; j++) {
     for (let i = 0; i < areaW; i++) {
-      const tx = x0 + i, ty = y0 + j;
+      const tx = x0 + i * 0.5, ty = y0 + j * 0.5;
+      const itx = Math.floor(tx), ity = Math.floor(ty);
       const idx = (j * areaW + i) * 4;
-      let L;
-      if (ty < 0 || ty >= H || tx < 0 || tx >= W) L = 0.02;
-      else if (ty < w.surface[tx]) L = w.get(tx, ty) === T.AIR ? 1 : 0.05 + dayL * 0.95;
-      else {
-        L = 0.06;
-        const dep = ty - w.surface[tx];
-        if (dep < 16) L = Math.max(L, ambient * 0.95 * Math.max(0, 1 - dep / 16));
+      let L = 0.02, cr = sunCol[0], cg = sunCol[1], cb = sunCol[2];
+      if (ity < 0 || ity >= H || itx < 0 || itx >= W) {
+        L = 0.02;
+      } else if (ity < w.surface[itx]) {
+        L = w.get(itx, ity) === T.AIR ? 1 : 0.34 + dayL * 0.66;
+      } else {
+        L = 0.055;
+        cr = 20; cg = 34; cb = 58;
+        const dep = ity - w.surface[itx];
+        if (dep < 18) {
+          const a = ambient * 0.95 * Math.max(0, 1 - dep / 18);
+          if (a > L) { L = a; cr = sunCol[0]; cg = sunCol[1]; cb = sunCol[2]; }
+        }
         for (const l of lights) {
           const dx = tx - l.x, dy = ty - l.y;
           const d2 = dx * dx + dy * dy;
           if (d2 > l.r * l.r) continue;
           const d = Math.sqrt(d2);
-          const v = (1 - d / l.r) * 0.92 * (0.9 + 0.1 * Math.sin(S.time * 8 + l.x));
-          if (v > L) L = v;
+          const v = Math.pow(Math.max(0, 1 - d / l.r), 1.35) * 0.95 * (0.9 + 0.1 * Math.sin(S.time * 8 + l.x));
+          if (v > L) {
+            L = v;
+            const rgb = l._rgb || (l._rgb = hexToRgb(l.c).split(",").map(Number));
+            cr = rgb[0]; cg = rgb[1]; cb = rgb[2];
+          }
         }
         if (p) {
-          const dx = tx - txOf(p.x), dy = ty - tyOf(p.y);
+          const dx = tx - ptx, dy = ty - pty;
           const d2 = dx * dx + dy * dy;
-          if (d2 < 9) L = Math.max(L, 0.42 * (1 - Math.sqrt(d2) / 3));
+          const rr = holdingTorch ? 4.6 : 3.1;
+          if (d2 < rr * rr) {
+            const v = 0.4 * (1 - Math.sqrt(d2) / rr);
+            if (v > L) { L = v; cr = holdingTorch ? 255 : 190; cg = holdingTorch ? 190 : 225; cb = holdingTorch ? 110 : 255; }
+          }
         }
         if (S.boss && !S.bossDead) {
           const dx = tx - txOf(S.boss.x), dy = ty - tyOf(S.boss.y);
           const d2 = dx * dx + dy * dy;
-          if (d2 < 49) L = Math.max(L, 0.6 * (1 - Math.sqrt(d2) / 7));
+          if (d2 < 64) {
+            const v = 0.62 * (1 - Math.sqrt(d2) / 8);
+            if (v > L) { L = v; cr = 196; cg = 120; cb = 255; }
+          }
         }
-        const id = w.get(tx, ty);
-        if (id === T.LAVA) L = Math.max(L, 0.9);
+        const id = w.get(itx, ity);
+        if (id === T.LAVA) { L = Math.max(L, 0.92); cr = 255; cg = 120; cb = 46; }
+        if (id === T.WATER) { L = Math.max(L, 0.16); cr = 70; cg = 150; cb = 190; }
       }
-      data[idx] = 3; data[idx + 1] = 6; data[idx + 2] = 12;
-      data[idx + 3] = Math.round((1 - clamp(L, 0, 1)) * 242);
+      const dk = 1 - clamp(L, 0, 1);
+      data[idx] = 4; data[idx + 1] = 8; data[idx + 2] = 16;
+      data[idx + 3] = Math.round(dk * 240);
+      tdata[idx] = cr; tdata[idx + 1] = cg; tdata[idx + 2] = cb;
+      tdata[idx + 3] = Math.round(clamp(L, 0, 1) * 18);
     }
   }
-  lightCtx.putImageData(img, 0, 0);
+  lightCtx.putImageData(lightImg, 0, 0);
+  tintCtx.putImageData(tintImg, 0, 0);
   ctx.save();
   ctx.imageSmoothingEnabled = true;
   const px = (x0 * TS - cx) * zoom, py = (y0 * TS - cy) * zoom;
-  ctx.drawImage(lightCanvas, 0, 0, areaW, areaH, px, py, areaW * TS * zoom, areaH * TS * zoom);
-  // night tint over everything, so the player is not brighter than the land
-  const night = 1 - dayL;
-  if (night > 0) { ctx.fillStyle = `rgba(6,12,28,${(night * 0.28).toFixed(3)})`; ctx.fillRect(0, 0, cw, ch); }
+  const dw = areaW * (TS / 2) * zoom, dh = areaH * (TS / 2) * zoom;
+  ctx.drawImage(lightCanvas, 0, 0, areaW, areaH, px, py, dw, dh);
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.32;
+  ctx.drawImage(tintCanvas, 0, 0, areaW, areaH, px, py, dw, dh);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
+  if (night > 0) { ctx.fillStyle = `rgba(6,12,28,${(night * 0.2).toFixed(3)})`; ctx.fillRect(0, 0, cw, ch); }
   ctx.restore();
 }
 
+let bloomCanvas = null, bloomCtx = null;
 function drawGlows(cw, ch, cx, cy) {
   const w = S.world, zoom = S.zoom;
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
+  const bw = Math.max(1, Math.floor(cw / 2)), bh = Math.max(1, Math.floor(ch / 2));
+  if (!bloomCanvas || bloomCanvas.width !== bw || bloomCanvas.height !== bh) {
+    bloomCanvas = document.createElement("canvas");
+    bloomCanvas.width = bw; bloomCanvas.height = bh;
+    bloomCtx = bloomCanvas.getContext("2d");
+  }
+  bloomCtx.setTransform(1, 0, 0, 1, 0, 0);
+  bloomCtx.clearRect(0, 0, bw, bh);
+  bloomCtx.save();
+  bloomCtx.scale(0.5, 0.5);
+  const glow = (sx, sy, rad, rgb, alpha) => {
+    const g = bloomCtx.createRadialGradient(sx, sy, 0, sx, sy, rad);
+    g.addColorStop(0, `rgba(${rgb},${alpha.toFixed(3)})`);
+    g.addColorStop(0.45, `rgba(${rgb},${(alpha * 0.28).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    bloomCtx.fillStyle = g;
+    bloomCtx.beginPath(); bloomCtx.arc(sx, sy, rad, 0, 7); bloomCtx.fill();
+  };
   for (const l of w.lights.values()) {
     const sx = (l.x + 0.5) * TS * zoom - cx * zoom;
     const sy = (l.y + 0.5) * TS * zoom - cy * zoom;
-    if (sx < -120 || sy < -120 || sx > cw + 120 || sy > ch + 120) continue;
-    const r = l.r * TS * zoom * 1.15;
+    if (sx < -180 || sy < -180 || sx > cw + 180 || sy > ch + 180) continue;
     const flick = 0.75 + 0.25 * Math.sin(S.time * 9 + l.x * 1.7);
-    const hex = l.c.replace("#", "");
-    const rv = parseInt(hex.slice(0, 2), 16), gv = parseInt(hex.slice(2, 4), 16), bv = parseInt(hex.slice(4, 6), 16);
-    const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
-    g.addColorStop(0, `rgba(${rv},${gv},${bv},${(0.32 * flick).toFixed(3)})`);
-    g.addColorStop(0.4, `rgba(${rv},${gv},${bv},${(0.10 * flick).toFixed(3)})`);
-    g.addColorStop(1, `rgba(${rv},${gv},${bv},0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill();
+    const lava = l.r > 6;
+    glow(sx, sy, l.r * TS * zoom * 1.35, l._rgb ? l._rgb.join(",") : hexToRgb(l.c), (lava ? 0.07 : 0.18) * flick);
+  }
+  const p = S.player;
+  if (p) {
+    const sx = p.x * zoom - cx * zoom, sy = (p.y - 4) * zoom - cy * zoom;
+    const holdingTorch = p.inv[p.sel] && p.inv[p.sel].id === "torch";
+    glow(sx, sy, (holdingTorch ? 84 : 54) * zoom, holdingTorch ? "255,190,110" : "170,220,255", holdingTorch ? 0.18 : 0.16);
   }
   if (S.boss && !S.bossDead) {
     const sx = S.boss.x * zoom - cx * zoom, sy = S.boss.y * zoom - cy * zoom;
-    const r = 110 * zoom;
-    const g = ctx.createRadialGradient(sx, sy, 4, sx, sy, r);
-    g.addColorStop(0, "rgba(190,110,255,.30)");
-    g.addColorStop(0.5, "rgba(150,70,220,.10)");
-    g.addColorStop(1, "rgba(120,40,180,0)");
+    glow(sx, sy, 150 * zoom, "190,110,255", 0.25);
+  }
+  bloomCtx.restore();
+
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.95;
+  ctx.drawImage(bloomCanvas, 0, 0, bw, bh, 0, 0, cw, ch);
+  ctx.globalAlpha = 1;
+  // crisp cores keep the source of each light sharp
+  for (const l of w.lights.values()) {
+    const sx = (l.x + 0.5) * TS * zoom - cx * zoom;
+    const sy = (l.y + 0.5) * TS * zoom - cy * zoom;
+    if (sx < -40 || sy < -40 || sx > cw + 40 || sy > ch + 40) continue;
+    if (l.r > 6) continue;
+    const r = l.r * TS * zoom * 0.42;
+    const rgb = l._rgb ? l._rgb.join(",") : hexToRgb(l.c);
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+    g.addColorStop(0, `rgba(${rgb},.22)`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill();
   }
@@ -1325,7 +1733,13 @@ function refreshHud() {
   const dayNum = Math.floor(S.time / DAY_LEN) + 1;
   $("clockLabel").textContent = `Day ${dayNum} · ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 
-  if (S.boss && !S.bossDead) {
+  const hpFill = $("hpFill"), hpChip = $("hpChip");
+  if (hpFill) hpFill.style.width = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100)) + "%";
+  if (hpChip) hpChip.style.width = Math.max(0, Math.min(100, ((p.hpChip || p.hp) / p.maxHp) * 100)) + "%";
+
+  const bossUp = !!(S.boss && !S.bossDead);
+  $("hintBar").classList.toggle("hidden", bossUp && S.touch);
+  if (bossUp) {
     $("bossFill").style.width = Math.max(0, (S.boss.hp / S.boss.maxHp) * 100) + "%";
     $("bossBar").classList.remove("hidden");
   } else if (S.bossDead) {
@@ -1393,7 +1807,8 @@ function closePanel() {
 function slotHTML(stack, attr) {
   if (!stack || !ITEMS[stack.id]) return `<button class="slot2 empty" ${attr} aria-label="Empty"></button>`;
   const it = ITEMS[stack.id];
-  return `<button class="slot2" ${attr} title="${it.name}">` +
+  const desc = it.desc || (it.kind === "block" ? "Placeable block." : it.kind === "tool" ? "Tool." : "Material.");
+  return `<button class="slot2" ${attr} title="${it.name} — ${desc}" data-name="${it.name}" data-desc="${desc}">` +
     `<img src="${S.art.urls[stack.id] || ""}" alt="${it.name}">` +
     `<b>${stack.n > 1 ? stack.n : ""}</b></button>`;
 }
@@ -1414,12 +1829,16 @@ function renderPanel() {
   }
   if (S.panel === "inv") {
     host.innerHTML = `<p class="panel-note">Click a stack to pick it up. Click again to put it down or merge. Tap a hotbar slot twice to drink or use.</p>
-      <div class="grid">${S.player.inv.map((s, i) => slotHTML(s, `data-inv="${i}"`)).join("")}</div>`;
+      <div class="panelActions"><button class="filterBtn" data-act="craft" type="button">🔨 Craft</button></div>
+      <div class="grid">${S.player.inv.map((s, i) => slotHTML(s, `data-inv="${i}"`)).join("")}</div>
+      <div class="panel-tip" id="panelTip">Hover or tap an item to see it.</div>`;
     bindPanelClicks();
     return;
   }
   if (S.panel === "craft") {
-    const rows = RECIPES.map((r, i) => {
+    const ready = RECIPES.filter(canCraft).length;
+    const list = RECIPES.map((r, i) => ({ r, i })).filter(({ r }) => !S.craftFilter || canCraft(r));
+    const rows = list.map(({ r, i }) => {
       const ok = canCraft(r);
       const need = Object.keys(r.need).map((id) => {
         const have = countItem(id);
@@ -1432,8 +1851,12 @@ function renderPanel() {
         <button class="craftBtn" data-craft="${i}" ${ok ? "" : "disabled"}>Craft</button>
       </div>`;
     }).join("");
-    host.innerHTML = `<p class="panel-note">Craft at a workbench, furnace or anvil when the recipe asks for one. Place the station near you.</p>
-      <div class="craftList">${rows}</div>`;
+    host.innerHTML = `<div class="craftTop">
+        <p class="panel-note">${ready} of ${RECIPES.length} recipes ready. Stations must be near you.</p>
+        <div class="panelActions"><button class="filterBtn" data-filter="1" type="button">${S.craftFilter ? "Show all" : "Craftable only"}</button><button class="filterBtn" data-act="inv" type="button">🎒 Pack</button></div>
+      </div>
+      <div class="craftList">${rows || `<p class="panel-note">Nothing craftable yet. Gather materials or place a station.</p>`}</div>
+      <div class="panel-tip" id="panelTip">Craft at a workbench, furnace or anvil when the recipe asks for one.</div>`;
     bindPanelClicks();
     return;
   }
@@ -1443,7 +1866,8 @@ function renderPanel() {
     host.innerHTML = `<div class="chestWrap">
       <div class="col"><h3>Chest</h3><div class="grid small">${arr.map((s, i) => slotHTML(s, `data-chest="${i}"`)).join("")}</div></div>
       <div class="col"><h3>Your pack</h3><div class="grid small">${S.player.inv.map((s, i) => slotHTML(s, `data-inv="${i}"`)).join("")}</div></div>
-    </div><p class="panel-note">Click items to move them. The chest keeps its contents when you leave.</p>`;
+    </div><p class="panel-note">Click items to move them. The chest keeps its contents when you leave.</p>
+    <div class="panel-tip" id="panelTip">Hover or tap an item to see it.</div>`;
     bindPanelClicks();
   }
 }
@@ -1459,12 +1883,26 @@ function bindPanelClicks() {
   host.querySelectorAll("[data-craft]").forEach((el) => {
     el.onclick = () => craftRecipe(+el.dataset.craft);
   });
+  host.querySelectorAll("[data-filter]").forEach((el) => {
+    el.onclick = () => { S.craftFilter = !S.craftFilter; renderPanel(); };
+  });
+  host.querySelectorAll("[data-inv],[data-chest]").forEach((el) => {
+    const show = () => {
+      const tip = $("panelTip"); if (!tip) return;
+      const name = el.dataset.name;
+      tip.textContent = name ? `${name} — ${el.dataset.desc || ""}` : "Empty slot";
+    };
+    el.addEventListener("mouseenter", show);
+    el.addEventListener("focus", show);
+  });
   host.querySelectorAll("[data-act]").forEach((el) => {
     el.onclick = () => {
       const a = el.dataset.act;
       if (a === "resume") closePanel();
       if (a === "save") { saveGame(); toast("World saved."); }
       if (a === "help") openPanel("help");
+      if (a === "craft") openPanel("craft");
+      if (a === "inv") openPanel("inv");
       if (a === "quit") { saveGame(); location.reload(); }
     };
   });
@@ -1602,7 +2040,26 @@ function toast(text) {
 }
 
 /* ---------------- start ---------------- */
-window.__deepstone = { S, startGame, newGameWith, saveGame, loadGame, spawnBoss, makeMob, hurt, respawn, openChest };
+window.__deepstone = {
+  S, startGame, newGameWith, saveGame, loadGame, spawnBoss, makeMob, hurt, respawn, openChest, openPanel, closePanel,
+  give(id, n = 1) { return addItem(id, n); },
+  teleport(tx, ty) {
+    const p = S.player; if (!p) return;
+    p.x = (tx + 0.5) * TS; p.y = ty * TS - 14; p.vx = 0; p.vy = 0; p.invuln = 1.5;
+    S.cam.x = clamp(p.x - viewW() / 2, 0, W * TS - viewW());
+    S.cam.y = clamp(p.y - viewH() * 0.55, 0, H * TS - viewH());
+  },
+  setTime(t) { S.time = t; },
+  setHp(n) { const p = S.player; if (!p) return; p.hp = clamp(n, 0, p.maxHp); p.hpChip = p.hp; },
+  setBossHp(n) { if (S.boss) S.boss.hp = clamp(n, 0, S.boss.maxHp); },
+  craft(id) {
+    const i = RECIPES.findIndex((r) => r.out === id);
+    if (i < 0) return false;
+    if (!canCraft(RECIPES[i])) return false;
+    craftRecipe(i); return true;
+  },
+  tileAt(tx, ty) { return S.world ? S.world.get(tx, ty) : -1; }
+};
 addEventListener("DOMContentLoaded", () => setTimeout(boot, 40));
 // boot as soon as the module runs if the DOM is already ready
 if (document.readyState !== "loading") setTimeout(boot, 40);

@@ -1,5 +1,5 @@
 /* Deepstone — all art is drawn in code: tiles, item icons, creatures and sky. */
-import { T, TILES, ITEMS, TS } from "./data.js";
+import { T, TILES, ITEMS, TS } from "./data.js?v=5";
 
 const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -458,24 +458,67 @@ export function buildArt() {
         ctx.globalAlpha = 1;
       }
 
+      // aurora on deep nights
+      if (night > 0.12) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let b = 0; b < 2; b++) {
+          const g = ctx.createLinearGradient(0, h * 0.08, 0, h * 0.52);
+          g.addColorStop(0, `rgba(${b ? 120 : 80},${b ? 255 : 200},${b ? 200 : 255},${(0.18 * night).toFixed(3)})`);
+          g.addColorStop(0.5, `rgba(${b ? 160 : 60},${b ? 200 : 255},${b ? 255 : 210},${(0.11 * night).toFixed(3)})`);
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(0, h * 0.55);
+          for (let x = 0; x <= w; x += 24) {
+            const y = h * 0.3 + Math.sin(x * 0.006 + time * 0.35 + b * 1.7) * h * 0.07 + b * h * 0.055;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(w, h * 0.55); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // sun or moon
       const isDay = dayT < 0.6;
       const p = isDay ? dayT / 0.6 : (dayT - 0.6) / 0.4;
       const px = w * (0.07 + 0.86 * p);
       const py = h * (0.74 - Math.sin(p * Math.PI) * 0.58);
       if (isDay) {
-        const glow = ctx.createRadialGradient(px, py, 4, px, py, 90);
-        glow.addColorStop(0, "rgba(255,232,160,.75)");
-        glow.addColorStop(0.35, "rgba(255,190,90,.20)");
+        const glow = ctx.createRadialGradient(px, py, 4, px, py, 68);
+        glow.addColorStop(0, "rgba(255,232,160,.42)");
+        glow.addColorStop(0.35, "rgba(255,190,90,.12)");
         glow.addColorStop(1, "rgba(255,170,70,0)");
-        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(px, py, 90, 0, 7); ctx.fill();
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(px, py, 68, 0, 7); ctx.fill();
         ctx.fillStyle = "#fff2c2"; ctx.beginPath(); ctx.arc(px, py, 17, 0, 7); ctx.fill();
       } else {
-        ctx.fillStyle = "rgba(220,235,255,.10)"; ctx.beginPath(); ctx.arc(px, py, 46, 0, 7); ctx.fill();
+        const mg = ctx.createRadialGradient(px, py, 2, px, py, 58);
+        mg.addColorStop(0, "rgba(215,232,255,.22)");
+        mg.addColorStop(0.5, "rgba(170,200,240,.07)");
+        mg.addColorStop(1, "rgba(150,180,220,0)");
+        ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(px, py, 58, 0, 7); ctx.fill();
         ctx.fillStyle = "#dfe9f7"; ctx.beginPath(); ctx.arc(px, py, 14, 0, 7); ctx.fill();
         ctx.fillStyle = "#c3d2e6";
         ctx.beginPath(); ctx.arc(px - 4, py - 2, 3, 0, 7); ctx.fill();
         ctx.beginPath(); ctx.arc(px + 5, py + 4, 2, 0, 7); ctx.fill();
+      }
+
+      // soft sun rays
+      if (isDay && dayT > 0.06 && dayT < 0.54) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.translate(px, py);
+        ctx.rotate(time * 0.02);
+        for (let i = 0; i < 5; i++) {
+          ctx.rotate(1.256);
+          const g = ctx.createLinearGradient(0, 0, 0, -h * 0.7);
+          g.addColorStop(0, "rgba(255,235,170,.035)");
+          g.addColorStop(0.5, "rgba(255,210,130,.014)");
+          g.addColorStop(1, "rgba(255,190,100,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(5, 0); ctx.lineTo(26, -h * 0.7); ctx.lineTo(-26, -h * 0.7); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
       }
 
       // sunset / sunrise glow
@@ -502,6 +545,21 @@ export function buildArt() {
       }
       ctx.globalAlpha = 1;
 
+      // high, slow clouds add depth
+      const r2 = mulberry(777);
+      for (let i = 0; i < 5; i++) {
+        const bx = r2() * (w + 500), by = 20 + r2() * 120, sz = 0.5 + r2() * 0.7;
+        const x = ((bx + time * 10 - camX * 0.12) % (w + 500) + w + 500) % (w + 500) - 250;
+        ctx.globalAlpha = 0.05 + dl * 0.1;
+        ctx.fillStyle = "#eaf4fa";
+        ctx.beginPath();
+        ctx.ellipse(x, by, 70 * sz, 16 * sz, 0, 0, 7);
+        ctx.ellipse(x + 40 * sz, by - 9 * sz, 40 * sz, 13 * sz, 0, 0, 7);
+        ctx.ellipse(x - 46 * sz, by + 4 * sz, 36 * sz, 11 * sz, 0, 0, 7);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
       // parallax hills
       const hill = (base, amp, speed, col, seed) => {
         ctx.beginPath(); ctx.moveTo(0, h);
@@ -512,10 +570,23 @@ export function buildArt() {
         }
         ctx.lineTo(w, h); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
       };
-      const far = mixC("#0d1826", "#3d6f7a", dl);
-      const near = mixC("#0a1320", "#2a565a", dl);
-      hill(h * 0.68, h * 0.17, 0.10, far, 2.1);
-      hill(h * 0.76, h * 0.11, 0.22, near, 5.4);
+      const far = mixC("#0b1624", "#3d6f7a", dl);
+      const midHill = mixC("#0a1420", "#356a6e", dl);
+      const near = mixC("#08121c", "#2a565a", dl);
+      const fore = mixC("#060e16", "#1f4448", dl);
+      hill(h * 0.64, h * 0.2, 0.055, far, 2.1);
+      hill(h * 0.7, h * 0.16, 0.12, midHill, 4.2);
+      hill(h * 0.77, h * 0.11, 0.23, near, 5.4);
+      hill(h * 0.84, h * 0.075, 0.38, fore, 7.1);
+
+      // distant tree line, one more layer of depth
+      ctx.fillStyle = mixC("#050d12", "#183c3e", dl);
+      for (let x = -30; x < w + 30; x += 26) {
+        const wx = (x + camX * 0.32) * 0.01;
+        const by = h * 0.84 + Math.sin(wx) * h * 0.015;
+        const th = 14 + (Math.sin(wx * 2.7) * 0.5 + 0.5) * 24;
+        ctx.beginPath(); ctx.moveTo(x, by + 3); ctx.lineTo(x + 7, by - th); ctx.lineTo(x + 14, by + 3); ctx.closePath(); ctx.fill();
+      }
 
       // low haze
       const haze = ctx.createLinearGradient(0, h * 0.55, 0, h * 0.8);
@@ -550,9 +621,19 @@ export function buildArt() {
       ctx.save();
       ctx.translate(Math.round(x), Math.round(y));
       ctx.scale(face, 1);
+      if (p.invuln > 0 && Math.floor(p.invuln * 18) % 2 === 0) ctx.globalAlpha = 0.55;
 
       ctx.fillStyle = "rgba(0,0,0,.28)";
       ctx.beginPath(); ctx.ellipse(0, 14.5, 7.5, 2.6, 0, 0, 7); ctx.fill();
+
+      // scarf and pack give the walker a silhouette
+      const speed = Math.abs(p.vx);
+      const flap = Math.sin(t * 9) * 2 + Math.min(7, speed * 0.035);
+      ctx.strokeStyle = "#c9753f"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-4, -4.6); ctx.quadraticCurveTo(-10 - flap, -6 + Math.sin(t * 7) * 2, -15 - flap, -1 + Math.sin(t * 8) * 3); ctx.stroke();
+      ctx.strokeStyle = "#f0a76a"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-4.4, -4.8); ctx.quadraticCurveTo(-9 - flap, -6.2 + Math.sin(t * 7) * 2, -13 - flap, -2 + Math.sin(t * 8) * 3); ctx.stroke();
+      ctx.fillStyle = "#4a3320"; rr(ctx, -7.6, -4, 3.4, 7.5, 1.6); ctx.fill();
+      ctx.fillStyle = "#6b4a2c"; rr(ctx, -7.2, -3, 1.2, 6, 0.6); ctx.fill();
 
       const lift = moving ? Math.abs(ph) * 2 : 0;
       ctx.fillStyle = "#243f47";
@@ -568,6 +649,8 @@ export function buildArt() {
       rr(ctx, -5.6, -5.2, 11.2, 11.4, 3.2); ctx.fill();
       ctx.fillStyle = "rgba(255,255,255,.14)";
       rr(ctx, -4.4, -4.4, 2.4, 8.6, 1.2); ctx.fill();
+      ctx.fillStyle = "#5a3a22"; ctx.fillRect(-5.4, 1.2, 10.8, 1.6);
+      ctx.fillStyle = "#d9a94e"; ctx.fillRect(-0.8, 1.1, 1.8, 1.8);
 
       ctx.fillStyle = "#d9814e";
       rr(ctx, -3, -5.6, 7.4, 2.2, 1); ctx.fill();
@@ -581,6 +664,8 @@ export function buildArt() {
       ctx.fillStyle = "#2f6b60";
       ctx.beginPath(); ctx.arc(0.4, -10.2, 5.1, Math.PI * 0.92, Math.PI * 2.05); ctx.fill();
       ctx.fillRect(-4.7, -10.4, 2.6, 5.4);
+      ctx.strokeStyle = "rgba(180,240,220,.35)"; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.arc(0.4, -10.2, 5.1, Math.PI * 0.92, Math.PI * 2.05); ctx.stroke();
       // eye
       ctx.fillStyle = "#1a2329";
       ctx.beginPath(); ctx.arc(2.7, -9.2, 0.9, 0, 7); ctx.fill();
@@ -607,6 +692,12 @@ export function buildArt() {
           ctx.drawImage(cv, -5, -12, 13, 13);
           ctx.restore();
         }
+      }
+      if (stack && stack.id === "torch") {
+        const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, 16);
+        g.addColorStop(0, "rgba(255,210,130,.45)");
+        g.addColorStop(1, "rgba(255,140,40,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, 16, 0, 7); ctx.fill();
       }
       if (p.hurtT > 0) {
         ctx.globalAlpha = 0.45 * Math.min(1, p.hurtT * 5);
@@ -761,6 +852,51 @@ export function buildArt() {
       ctx.shadowColor = "rgba(160,255,220,.55)"; ctx.shadowBlur = 6;
       ctx.drawImage(cv, -8, -8, 16, 16);
       ctx.shadowBlur = 0;
+      ctx.restore();
+    },
+
+    torchFlame(ctx, x, y, t, seed = 0) {
+      const f = 0.75 + Math.sin(t * 11 + seed) * 0.25;
+      const px = x + 8, py = y + 5;
+      const g = ctx.createRadialGradient(px, py, 0, px, py, 13);
+      g.addColorStop(0, `rgba(255,226,150,${(0.45 * f).toFixed(3)})`);
+      g.addColorStop(0.45, `rgba(255,150,60,${(0.16 * f).toFixed(3)})`);
+      g.addColorStop(1, "rgba(255,120,30,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 13, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(255,155,60,${(0.85 * f).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(px, py - 1, 2.4, 3.8 + f, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(255,246,210,${(0.9 * f).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(px, py, 1.1, 2.2 + f * 0.5, 0, 0, 7); ctx.fill();
+    },
+
+    crystalSpark(ctx, x, y, t, seed = 0) {
+      const a = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.1 + seed));
+      ctx.save(); ctx.translate(x + 8, y + 8);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.strokeStyle = `rgba(150,245,255,${(0.55 * a).toFixed(3)})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-6 * a, 0); ctx.lineTo(6 * a, 0); ctx.moveTo(0, -6 * a); ctx.lineTo(0, 6 * a); ctx.stroke();
+      ctx.fillStyle = `rgba(220,255,255,${(0.8 * a).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(0, 0, 1.5, 0, 7); ctx.fill();
+      ctx.restore();
+    },
+
+    furnaceGlow(ctx, x, y, t, seed = 0) {
+      const f = 0.7 + Math.sin(t * 9 + seed) * 0.3;
+      const g = ctx.createRadialGradient(x + 8, y + 12, 0, x + 8, y + 12, 12);
+      g.addColorStop(0, `rgba(255,170,80,${(0.4 * f).toFixed(3)})`);
+      g.addColorStop(1, "rgba(255,100,30,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + 8, y + 12, 12, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(255,190,90,${(0.8 * f).toFixed(3)})`;
+      ctx.fillRect(x + 5, y + 11, 6, 4);
+    },
+
+    sealPulse(ctx, x, y, t) {
+      const a = 0.45 + 0.35 * Math.sin(t * 2.4);
+      ctx.save(); ctx.translate(x + 8, y + 8);
+      ctx.strokeStyle = `rgba(200,130,255,${a.toFixed(3)})`; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, 7 + Math.sin(t * 2.4) * 1.2, 0, 7); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,240,255,${(a * 0.8).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, 7); ctx.stroke();
       ctx.restore();
     }
   };

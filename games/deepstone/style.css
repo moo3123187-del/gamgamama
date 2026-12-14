@@ -10,8 +10,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#070b12;color:#e7eef7;
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;font-size:14px}
-#hudLeft{position:absolute;left:14px;top:12px;display:flex;flex-direction:column;gap:4px}
+#hudLeft{position:absolute;left:12px;top:10px;display:flex;flex-direction:column;gap:4px;
+  padding:8px 10px 7px;border-radius:12px;background:linear-gradient(180deg,rgba(9,17,27,.72),rgba(6,12,20,.58));
+  border:1px solid rgba(159,230,208,.16);box-shadow:0 6px 18px rgba(0,0,0,.32);backdrop-filter:blur(5px)}
 #hearts{display:flex;gap:2px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+#hpTrack{position:relative;width:132px;height:5px;border-radius:4px;overflow:hidden;background:rgba(0,0,0,.55);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.7)}
+#hpChip,#hpFill{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:4px;transition:width .22s ease-out}
+#hpChip{background:linear-gradient(90deg,rgba(255,208,120,.75),rgba(255,150,90,.65))}
+#hpFill{background:linear-gradient(90deg,#ff5f7a,#ffb07a);box-shadow:0 0 8px rgba(255,95,122,.35)}
 .heart{width:20px;height:18px;position:relative}
 .heart svg{width:20px;height:18px;display:block}
 #stats{display:flex;gap:10px;font-size:12px;letter-spacing:.4px;color:#cfe0ee;
@@ -44,6 +51,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#070b12;color:#e7eef7;
 #bossBar span{font-size:13px;letter-spacing:2px;text-transform:uppercase}
 #bossBar div{height:10px;margin-top:5px;border-radius:6px;background:rgba(0,0,0,.65);
   border:1px solid rgba(255,160,120,.4);overflow:hidden}
+#bossBar div{position:relative}
+#bossBar div::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(10,6,4,.45) 22px 24px)}
 #bossFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff7a4d,#ffc36b);transition:width .15s}
 #toastStack{position:absolute;left:50%;top:64px;transform:translateX(-50%);display:flex;flex-direction:column;
   gap:6px;align-items:center;width:min(92vw,460px)}
@@ -56,6 +66,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#070b12;color:#e7eef7;
 #hurtFlash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(100% 80% at 50% 50%,transparent 45%,rgba(190,30,20,.55));
   opacity:0;transition:opacity .18s}
 #hurtFlash.on{opacity:1}
+#lowHealth{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .4s;
+  background:radial-gradient(100% 85% at 50% 50%,transparent 48%,rgba(180,20,30,.42) 100%)}
+body.lowhp #lowHealth{opacity:1;animation:lowPulse 1.5s ease-in-out infinite}
+@keyframes lowPulse{0%,100%{opacity:.45}50%{opacity:.85}}
 
 /* ---------- touch ---------- */
 #touch{position:fixed;inset:0;z-index:6;pointer-events:none}
@@ -87,6 +101,8 @@ h1{margin:0;font-size:clamp(30px,10vw,62px);letter-spacing:clamp(1px,1.1vw,5px);
   -webkit-background-clip:text;background-clip:text;color:transparent;
   text-shadow:0 10px 40px rgba(80,220,180,.18)}
 h1 span{color:transparent;background:linear-gradient(180deg,#ffe7ac,#e8a94a);-webkit-background-clip:text;background-clip:text}
+h1{background-size:200% 100%;animation:logoShine 7s ease-in-out infinite}
+@keyframes logoShine{0%,100%{background-position:0% 0}50%{background-position:100% 0}}
 .tagline{margin:12px auto 6px;color:#bcd0de;max-width:40ch;line-height:1.45;font-size:15px}
 .menu{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:18px 0 12px}
 .btn{border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(20,34,50,.8);
@@ -132,6 +148,14 @@ h1 span{color:transparent;background:linear-gradient(180deg,#ffe7ac,#e8a94a);-we
 .slot2.empty{cursor:default;opacity:.6}
 .panel-note{color:#9db2c4;font-size:12px;line-height:1.5;margin:4px 0 12px}
 .craftList{display:flex;flex-direction:column;gap:6px}
+.craftTop{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.panelActions{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.filterBtn{padding:6px 10px;font-size:11px;border-radius:8px;border:1px solid rgba(159,230,208,.3);
+  background:rgba(30,60,52,.5);color:#d8fff1;cursor:pointer;font-family:inherit}
+.filterBtn:hover{background:rgba(40,90,74,.65)}
+.filterBtn:active{transform:translateY(1px)}
+.panel-tip{margin-top:12px;padding-top:8px;border-top:1px solid rgba(255,255,255,.06);
+  font-size:12px;color:#9fb6c8;line-height:1.45;min-height:18px}
 .craftRow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;
   border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.025)}
 .craftRow.ok{border-color:rgba(159,230,208,.28);background:rgba(80,220,180,.05)}
@@ -183,4 +207,59 @@ h1 span{color:transparent;background:linear-gradient(180deg,#ffe7ac,#e8a94a);-we
 }
 @media (orientation:portrait) and (max-height:520px){
   #rotateNote{display:block;top:4px;bottom:auto}
+}
+
+/* ---------- narrow phones: controls above the hotbar, full-width panels ---------- */
+@media (max-width:520px){
+  #hudLeft{left:8px;top:8px;padding:6px 8px 5px;border-radius:10px;gap:3px}
+  #hearts{gap:1px}
+  .heart,.heart svg{width:15px;height:14px}
+  #hpTrack{width:104px;height:4px}
+  #stats{font-size:10px;gap:7px}
+  #hudRight{right:6px;top:6px;gap:4px}
+  #mapWrap{padding:3px;border-radius:7px}
+  #minimap{width:84px;height:52px}
+  .round{width:30px;height:30px;font-size:14px}
+  #stick{left:14px;bottom:74px;width:112px;height:112px}
+  #knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  #touchBtns{right:12px;bottom:66px;gap:6px}
+  .touchbtn{width:50px;height:50px;font-size:17px}
+  .touchbtn.big{width:64px;height:64px;font-size:22px}
+  #hotbar{bottom:6px;gap:2px;padding:4px;border-radius:9px}
+  .slot{width:34px;height:34px;border-radius:6px}
+  .slot img{width:26px;height:26px}
+  .slot b{font-size:10px}
+  .slot i{font-size:8px}
+  #hintBar{top:80px;bottom:auto;left:8px;transform:none;max-width:64vw;white-space:normal;line-height:1.35;
+    font-size:10.5px;text-align:left;padding:4px 10px}
+  #toastStack{top:150px;width:92vw}
+  #bossBar{top:80px;width:72vw}
+  #bossBar span{font-size:10px;letter-spacing:1px}
+  #panelLayer{padding:0}
+  #panelHost{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;border-left:0;border-right:0}
+  #panelHead{padding:10px 12px}
+  #panelHead h2{font-size:16px}
+  #panelClose{width:38px;height:38px;font-size:15px}
+  #panelBody{padding:10px 10px 16px}
+  .grid,.grid.small{grid-template-columns:repeat(5,1fr);gap:5px}
+  .slot2{border-radius:6px}
+  .craftRow{flex-wrap:wrap;gap:7px;padding:8px}
+  .craftInfo{flex:1 1 calc(100% - 44px);min-width:0}
+  .craftInfo b{font-size:12.5px}
+  .craftInfo span{font-size:10.5px;line-height:1.5}
+  .craftBtn{width:100%;margin-top:2px;padding:8px}
+  .chestWrap{gap:12px}
+  .chestWrap .col{min-width:100%}
+  .title-panel{padding:18px 14px 16px}
+  #seedRow{flex-wrap:wrap}
+  .menu{gap:8px;margin:14px 0 10px}
+  .btn{padding:10px 12px;font-size:13.5px;min-width:96px}
+  .tagline{font-size:13.5px}
+}
+@media (max-width:370px){
+  .slot{width:31px;height:31px}
+  .touchbtn{width:46px;height:46px}
+  .touchbtn.big{width:60px;height:60px}
+  #stick{width:104px;height:104px}
+  #hpTrack{width:96px}
 }

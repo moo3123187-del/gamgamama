@@ -207,8 +207,14 @@ body.touch #ammoBox small { display: none; }
   #bossWrap { top: 78px; }
 }
 @media (max-width: 640px) {
-  #topLeft { width: 38vw; }
-  #topCenter { width: 42vw; }
+  #topLeft { width: 26vw; }
+  #topCenter { width: 38vw; }
+  #topLeft .lbl, #topCenter .lbl { font-size: 10px; }
+  .bar.dash { height: 10px; }
+  .bar.dash span { font-size: 7px; letter-spacing: .16em; }
+  #topRight #score { font-size: 22px; }
   #ammoBox { bottom: 18px; right: 16px; }
+  body.touch #ammoBox { top: 140px; bottom: auto; right: 14px; }
+  body.touch #hint { display: none; }
   .keys { grid-template-columns: 1fr 1fr; }
 }
