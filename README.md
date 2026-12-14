@@ -1,13 +1,14 @@
 # Unblocked Arcade
 
-A static site with a games hub and **841 browser games**. No framework, no build step,
+A static site with a games hub and **845 browser games**. No framework, no build step,
 no ads, no trackers, no accounts.
 
 822 of the games are imported from nineteen MIT-licensed collections and are credited in
-[`CREDITS.md`](CREDITS.md). The other nineteen — the sixteen restaurant games (Pizza Papa, Sundae Station, Burger Baron,
+[`CREDITS.md`](CREDITS.md). The other 23 — the sixteen restaurant games (Pizza Papa, Sundae Station, Burger Baron,
 Dog House, Cupcake Corner, Donut Dash, Cheese Please, Taco Truck, Baker's Dozen, Pancake Palace,
 Scoop Shop, Mocha Bar, Wing King, The Cluckery, Sushi Sprint, Paleteria), plus Poly Circuit,
-Canyon Flip and Terrafall — were written for this site and use no third-party code or art.
+Canyon Flip, Terrafall, Deepstone, Skyward Ascent, Neon Ridge and Stonewatch — were written for
+this site. They use no third-party art. The three 3D games use the local three.js engine (MIT).
 
 ## Layout
 

@@ -3,6 +3,10 @@
    icons and colours are only for the hub cards.
    Most games are third-party open source; see CREDITS.md. */
 var GAMES = [
+  { slug:"deepstone", title:"Deepstone", cat:"Strategy", icon:"⛏️", tint:"#e8c06a,#2c5d54", desc:"Dig, build, craft and fight through a living world of caves and ore. Survive the night, wake the Stone Warden and take the deep.", controls:"WASD / mouse / touch", tags:"sandbox, mining, crafting, survival, adventure, 2d, bosses, lighting, original" },
+  { slug:"skyward-ascent", title:"Skyward Ascent", cat:"Arcade", icon:"⛰️", tint:"#6fe6ff,#1b3a5c", desc:"Climb a sky of floating islands with a double jump. Collect eight shards and reach the beacon in this 3D platformer.", controls:"WASD / mouse / touch", tags:"3d, platformer, climbing, jump, shards, mobile" },
+  { slug:"neon-ridge", title:"Neon Ridge", cat:"Arcade", icon:"🏍️", tint:"#2ff3ff,#ff2d95", desc:"Ride a hover bike down a neon ridge. Dodge, jump, grab energy and chase your best distance in 3D.", controls:"A/D / Space / swipe", tags:"3d, endless runner, synthwave, hoverbike, speed, mobile" },
+  { slug:"stonewatch", title:"Stonewatch", cat:"Arcade", icon:"🗿", tint:"#65e7ff,#0b2233", desc:"Hold the rune beacon against waves of stone drones in a torch-lit arena. First-person 3D shooter with a boss and touch controls.", controls:"WASD / mouse / touch", tags:"3d, fps, shooter, wave defense, first person, boss, mobile" },
   { slug:"terrafall", title:"Terrafall", cat:"Strategy", icon:"⛏️", tint:"#e8b84a,#2f5d46", desc:"Dig, build, craft and fight through a hand-made world. Play alone, or host a world and invite a friend with a 5-letter code. No server needed.", controls:"WASD / mouse / touch", tags:"sandbox, mining, crafting, survival, adventure, multiplayer, co-op, 2d, bosses" },
   { slug:"2048", title:"2048", cat:"Puzzle", icon:"🔢", tint:"#f0a35e,#b45309", desc:"Slide tiles and merge equal numbers to reach 2048.", controls:"Arrows / swipe" },
   { slug:"tic-tac-toe", title:"Tic-Tac-Toe", cat:"Strategy", icon:"⭕", tint:"#60a5fa,#1e40af", desc:"Three in a row against the computer.", controls:"Click / tap" },

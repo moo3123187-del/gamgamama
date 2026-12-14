@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0218">
+<meta name="description" content="Neon Ridge — ride a hover bike down a neon ridge at night. Dodge blocks, jump barriers, collect energy and chase your best distance.">
+<title>Neon Ridge</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%230b0218'/%3E%3Cpath%20d='M8%2048%20L24%2018%20L36%2038%20L45%2024%20L56%2048'%20fill='none'%20stroke='%232ff3ff'%20stroke-width='4'%20stroke-linejoin='round'/%3E%3Ccircle%20cx='24'%20cy='18'%20r='4'%20fill='%23ff2d95'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<canvas id="c" aria-label="Neon Ridge game world"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="panel top-left">
+    <div class="stat"><small>DISTANCE</small><b><span id="dist">0</span> m</b></div>
+    <div class="stat"><small>SCORE</small><b id="score">0</b></div>
+  </div>
+  <div class="panel top-right">
+    <div class="stat"><small>SPEED</small><b><span id="speed">0</span> km/h</b></div>
+    <div class="icons">
+      <button id="muteBtn" type="button" title="Mute sound" aria-label="Mute sound">🔊</button>
+      <button id="pauseBtn" type="button" title="Pause" aria-label="Pause">⏸</button>
+    </div>
+  </div>
+  <div id="energyWrap" aria-label="Energy">
+    <i id="energy"></i>
+    <span id="shieldTag" class="hidden">SHIELD</span>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<div id="touch" class="hidden">
+  <div class="steer">
+    <button id="leftBtn" type="button" aria-label="Steer left">◀</button>
+    <button id="rightBtn" type="button" aria-label="Steer right">▶</button>
+  </div>
+  <button id="jumpBtn" type="button" aria-label="Jump">▲<small>JUMP</small></button>
+</div>
+
+<div id="menu" class="screen">
+  <button id="menuMute" class="corner-sound" type="button" title="Mute sound" aria-label="Mute sound">🔊</button>
+  <div class="box">
+    <p class="kicker">ENDLESS HOVER RUN</p>
+    <h1>NEON <b>RIDGE</b></h1>
+    <p class="tag">Ride the ridge. Dodge the dark. Do not stop.</p>
+    <button id="startBtn" class="go" type="button">Ride</button>
+    <p class="keys"><b>A</b> / <b>D</b> or <b>←</b> <b>→</b> steer &nbsp;·&nbsp; <b>Space</b> jump<br>Swipe on a phone. Collect orbs to charge a shield.</p>
+    <p class="bestline">BEST <span id="menuBest">0</span> m</p>
+  </div>
+</div>
+
+<div id="over" class="screen hidden">
+  <div class="box">
+    <p class="kicker">RUN OVER</p>
+    <h2 id="overTitle">WRECKED</h2>
+    <p class="big"><span id="finalDist">0</span> m</p>
+    <p class="tag">Score <b id="finalScore">0</b> &nbsp;·&nbsp; Best <b id="bestScore">0</b></p>
+    <button id="againBtn" class="go" type="button">Ride again</button>
+    <p class="keys">Press <b>Enter</b> to restart</p>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="box">
+    <h2>PAUSED</h2>
+    <button id="resumeBtn" class="go" type="button">Resume</button>
+    <p class="keys">Press <b>P</b> or <b>Esc</b></p>
+  </div>
+</div>
+
+<noscript><div class="screen"><div class="box"><h2>Neon Ridge needs JavaScript.</h2></div></div></noscript>
+
+<script src="../assets/three.min.js"></script>
+<script src="game.js?v=6"></script>
+</body>
+</html>

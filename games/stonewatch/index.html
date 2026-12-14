@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070a12">
+<meta name="description" content="Stonewatch — hold the rune beacon against waves of stone drones in a torch-lit arena. A first-person 3D wave shooter for mouse, keyboard and touch.">
+<title>Stonewatch</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23070a12'/%3E%3Cpath d='M50 14 82 50 50 86 18 50Z' fill='none' stroke='%2365e7ff' stroke-width='7'/%3E%3Ccircle cx='50' cy='50' r='9' fill='%23ffb054'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Stonewatch arena"></canvas>
+
+<div id="ui">
+  <div id="hud" class="hidden">
+    <div id="topLeft">
+      <div class="lbl">VITALITY <b id="hpTxt">100</b></div>
+      <div class="bar hp"><i id="hpFill"></i></div>
+      <div class="bar dash"><i id="dashFill"></i><span>DASH</span></div>
+      <div id="rapidTag" class="hidden">RAPID <b id="rapidTxt">10</b></div>
+    </div>
+
+    <div id="topCenter">
+      <div class="lbl center">BEACON <b id="beaconTxt">100</b></div>
+      <div class="bar beacon"><i id="beaconFill"></i></div>
+      <div id="waveLabel">WAVE 1</div>
+    </div>
+
+    <div id="topRight">
+      <div class="lbl right">SCORE</div>
+      <div id="score">0</div>
+      <div id="bestLabel">BEST 0</div>
+    </div>
+
+    <div id="bossWrap" class="hidden">
+      <span>STONE BRUTE</span>
+      <div class="bar boss"><i id="bossFill"></i></div>
+    </div>
+
+    <div id="ammoBox">
+      <span id="ammo">12</span><em>/12</em>
+      <div id="reloadBar"><i></i></div>
+      <small>RUNE CASTER</small>
+    </div>
+
+    <div id="crosshair" aria-hidden="true"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><u></u></div>
+    <div id="hitmarker" aria-hidden="true">✕</div>
+    <div id="waveBanner" aria-live="polite"></div>
+    <div id="dmgLayer" aria-hidden="true"></div>
+    <div id="hint">Click the arena to aim · Esc pauses</div>
+    <div id="flash"></div>
+  </div>
+
+  <div id="touch" class="hidden">
+    <div id="stickZone"><div id="stickBase"><i id="stickKnob"></i></div></div>
+    <div id="lookZone"></div>
+    <div id="touchBtns">
+      <button id="btnReload" type="button" aria-label="Reload">↻</button>
+      <button id="btnDash" type="button" aria-label="Dash">»</button>
+      <button id="btnFire" type="button" aria-label="Fire">FIRE</button>
+    </div>
+  </div>
+
+  <section id="menu" class="screen">
+    <div class="panel">
+      <div class="rune">◇</div>
+      <h1>STONE<span>WATCH</span></h1>
+      <p class="tag">One beacon. One long night. Do not let the dark take it.</p>
+      <button id="startBtn" class="btn gold" type="button">Enter the Watch</button>
+      <div class="keys">
+        <div><kbd>WASD</kbd> move</div>
+        <div><kbd>Mouse</kbd> aim</div>
+        <div><kbd>Click</kbd> fire</div>
+        <div><kbd>R</kbd> reload</div>
+        <div><kbd>Shift</kbd> dash</div>
+        <div><kbd>Esc</kbd> pause</div>
+      </div>
+      <p class="foot">Best score: <b id="menuBest">0</b> · Touch controls appear on phones and tablets.</p>
+    </div>
+  </section>
+
+  <section id="pause" class="screen hidden">
+    <div class="panel small">
+      <h2>Paused</h2>
+      <p class="tag">The drones are waiting.</p>
+      <button id="resumeBtn" class="btn gold" type="button">Back to the watch</button>
+      <button id="pauseRestart" class="btn" type="button">Restart run</button>
+    </div>
+  </section>
+
+  <section id="over" class="screen hidden">
+    <div class="panel small">
+      <h2 class="red">The Watch Falls</h2>
+      <p class="tag" id="overWhy">The dark poured in.</p>
+      <div class="finalScore"><span>SCORE</span><b id="overScore">0</b></div>
+      <p class="foot">Best: <b id="overBest">0</b> · Wave reached: <b id="overWave">1</b></p>
+      <button id="overRestart" class="btn gold" type="button">Hold again</button>
+    </div>
+  </section>
+
+  <section id="win" class="screen hidden">
+    <div class="panel small">
+      <div class="rune small">✦</div>
+      <h2 class="gold">The Watch Holds</h2>
+      <p class="tag">The brute is rubble. Dawn climbs over the wall.</p>
+      <div class="finalScore"><span>SCORE</span><b id="winScore">0</b></div>
+      <p class="foot">Best: <b id="winBest">0</b></p>
+      <button id="winRestart" class="btn gold" type="button">Hold another night</button>
+    </div>
+  </section>
+</div>
+
+<script src="../assets/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

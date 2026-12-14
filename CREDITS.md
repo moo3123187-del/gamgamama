@@ -49,6 +49,16 @@ four bosses, five NPCs and optional shared worlds. All of its code, tile art, ch
 sound are made in the browser with canvas and Web Audio. It uses no third-party game files,
 names or artwork. Its optional room server (`games/terrafall/server/`) uses only Node built-ins.
 
+**Deepstone** (`games/deepstone/`) is an original 2D sandbox written for this arcade: a generated
+world, tile lighting, crafting, creatures and a boss. All of its code, tile art, characters and
+sound are made in the browser with canvas and Web Audio. It uses no third-party game files,
+names or artwork.
+
+**Skyward Ascent** (`games/skyward-ascent/`), **Neon Ridge** (`games/neon-ridge/`) and
+**Stonewatch** (`games/stonewatch/`) are original 3D games written for this arcade. They use the
+local three.js engine in `games/assets/three.min.js` (MIT licence, see `licenses/`). All models,
+textures, levels and sounds are made in code. They use no third-party art, names or game files.
+
 ## Fonts
 
 The restaurant games and Terrafall load two fonts from `games/fonts/`, both under the

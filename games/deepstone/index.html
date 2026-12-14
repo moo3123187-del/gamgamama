@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b12">
+<meta name="color-scheme" content="dark">
+<title>Deepstone</title>
+<meta name="description" content="Deepstone — dig, build, craft and fight through a living world of caves, ore and old stone. Survive the night, wake the Warden and take the deep.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%8F%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<canvas id="game" aria-label="Deepstone world"></canvas>
+<div id="vignette"></div>
+
+<div id="hud" class="hidden">
+  <div id="hudLeft">
+    <div id="hearts" aria-label="Health"></div>
+    <div id="stats">
+      <span id="depthLabel">Surface</span>
+      <span id="clockLabel">Day 1 · 06:00</span>
+    </div>
+  </div>
+
+  <div id="hudRight">
+    <div id="mapWrap"><canvas id="minimap" width="128" height="80"></canvas><i id="mapMarker"></i></div>
+    <div id="topBtns">
+      <button id="btnSound" class="round" type="button" title="Sound" aria-label="Sound">🔊</button>
+      <button id="btnMenu" class="round" type="button" title="Menu" aria-label="Menu">☰</button>
+    </div>
+  </div>
+
+  <div id="bossBar" class="hidden">
+    <span id="bossName">The Stone Warden</span>
+    <div><i id="bossFill"></i></div>
+  </div>
+
+  <div id="hotbar" role="toolbar" aria-label="Hotbar"></div>
+  <div id="toastStack"></div>
+  <div id="hintBar"></div>
+  <div id="hurtFlash"></div>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="stick"><i id="knob"></i></div>
+  <div id="touchBtns">
+    <button id="btnJump" class="touchbtn" type="button" aria-label="Jump">↑</button>
+    <button id="btnUse" class="touchbtn big" type="button" aria-label="Use item">⚒</button>
+    <button id="btnInv" class="touchbtn" type="button" aria-label="Inventory">🎒</button>
+    <button id="btnCraft" class="touchbtn" type="button" aria-label="Craft">🔨</button>
+  </div>
+</div>
+
+<div id="panelLayer" class="hidden">
+  <div id="panelBackdrop"></div>
+  <div id="panelHost" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+    <div id="panelHead">
+      <h2 id="panelTitle">Inventory</h2>
+      <button id="panelClose" type="button" aria-label="Close">✕</button>
+    </div>
+    <div id="panelBody"></div>
+  </div>
+  <div id="heldStack" class="hidden"></div>
+</div>
+
+<section id="titleScreen" class="screen">
+  <div class="title-panel">
+    <p class="eyebrow">AN ORIGINAL SANDBOX</p>
+    <h1>DEEP<span>STONE</span></h1>
+    <p class="tagline">The world goes down. Dig it. Build it. Survive what sleeps below.</p>
+    <div class="menu">
+      <button id="btnContinue" class="btn gold hidden" type="button">Continue</button>
+      <button id="btnNew" class="btn gold" type="button">New world</button>
+      <button id="btnHow" class="btn" type="button">How to play</button>
+    </div>
+    <label id="seedRow" for="seedInput">World seed <input id="seedInput" type="text" maxlength="12" placeholder="random" autocomplete="off" inputmode="text"></label>
+    <p id="titleStatus" class="small">Generating land…</p>
+    <p class="small dim">All code, art and sound are original. Not a copy of any other game.</p>
+  </div>
+</section>
+
+<section id="loadScreen" class="screen hidden">
+  <div class="loadpanel">
+    <div class="spinner"></div>
+    <h2 id="loadTitle">Shaping the land…</h2>
+    <p id="loadText">Carving caves and hiding ore.</p>
+  </div>
+</section>
+
+<section id="deadScreen" class="screen hidden">
+  <div class="loadpanel">
+    <h2>You fell.</h2>
+    <p id="deadText">The dark lets you go.</p>
+    <button id="btnRespawn" class="btn gold" type="button">Wake at camp</button>
+  </div>
+</section>
+
+<section id="winScreen" class="screen hidden">
+  <div class="loadpanel">
+    <span class="star">✦</span>
+    <h2>The Warden sleeps.</h2>
+    <p>Its stone heart is quiet. The deep is yours to keep.</p>
+    <p class="small dim">Your world stays open. Build, dig, and go deeper.</p>
+    <button id="btnKeep" class="btn gold" type="button">Keep playing</button>
+  </div>
+</section>
+
+<div id="rotateNote">Deepstone plays best in landscape.</div>
+
+<script type="module" src="js/game.js?v=2"></script>
+</body>
+</html>

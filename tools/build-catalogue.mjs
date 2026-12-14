@@ -77,7 +77,7 @@ fs.writeFileSync(listPath, page);
 // Hub page numbers.
 const hubPath = 'index.html';
 let hub = fs.readFileSync(hubPath, 'utf8');
-const made = 19;
+const made = 23;
 hub = hub
   .replace(/\d+ free browser games/, `${total} free browser games`)
   .replace(/content="\d+ browser games/, `content="${total} browser games`)

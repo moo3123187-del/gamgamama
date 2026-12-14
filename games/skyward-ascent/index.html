@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#12243a">
+<meta name="description" content="Skyward Ascent — a 3D platform climb. Leap a spiral of floating islands, gather eight sky shards and wake the beacon at the top.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛰️</text></svg>">
+<title>Skyward Ascent</title>
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <div id="topLeft">
+    <div id="brand">SKYWARD <b>ASCENT</b></div>
+    <div id="objective">Gather the eight sky shards</div>
+  </div>
+  <div id="shardBar" aria-label="Shards collected"></div>
+  <div id="topRight">
+    <div id="timer">0:00.0</div>
+    <div id="best">Best —</div>
+  </div>
+  <div id="toast" class="hidden"></div>
+  <div id="hint">Drag to look &middot; WASD move &middot; Space jump &middot; Space again in air</div>
+  <button id="muteBtn" type="button" aria-label="Mute sound" title="Mute sound">🔊</button>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="stick"><div id="stickKnob"></div></div>
+  <button id="jumpBtn" type="button" aria-label="Jump">↑</button>
+  <span id="lookHint">Drag to look</span>
+</div>
+
+<div id="fade"></div>
+
+<section id="start" class="overlay">
+  <div class="panel">
+    <div class="kicker">A CLIMB IN THE CLOUDS</div>
+    <h1>SKYWARD<br><span>ASCENT</span></h1>
+    <p class="lede">Eight shards hum on the floating islands. Wake the beacon at the top of the spire.</p>
+    <div class="keys">
+      <span><b>WASD</b> move</span>
+      <span><b>Space</b> jump &times;2</span>
+      <span><b>Drag</b> look</span>
+      <span><b>Wheel</b> zoom</span>
+      <span><b>R</b> back to checkpoint</span>
+    </div>
+    <button id="startBtn" class="btn" type="button">Start the climb</button>
+    <p class="foot">Original game. All geometry, colour and sound is made in code.</p>
+  </div>
+</section>
+
+<section id="win" class="overlay hidden">
+  <div class="panel">
+    <div class="kicker">THE BEACON BURNS</div>
+    <h1>SUMMIT<br><span>REACHED</span></h1>
+    <p class="lede">You climbed the whole spire and woke the light.</p>
+    <div class="score">
+      <div><span>Time</span><b id="winTime">0:00.0</b></div>
+      <div><span>Shards</span><b id="winShards">8 / 8</b></div>
+      <div><span>Best</span><b id="winBest">—</b></div>
+    </div>
+    <button id="againBtn" class="btn" type="button">Climb again</button>
+  </div>
+</section>
+
+<script src="../assets/three.min.js"></script>
+<script src="js/fx.js?v=7"></script>
+<script src="js/level.js?v=7"></script>
+<script src="js/game.js?v=7"></script>
+</body>
+</html>
