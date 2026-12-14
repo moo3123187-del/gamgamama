@@ -174,7 +174,19 @@ export class UI {
     }
   }
 
-  markHotbar() { this.hotbarKey = ""; }
+  markHotbar() { this.hotbarKey = ""; this.syncActBtn(); }
+
+  /* the touch action button says what it will do next */
+  syncActBtn() {
+    const b = $("btnAct");
+    if (!b) return;
+    const p = this.game.local;
+    const s = p && p.selectedItem;
+    const it = s ? ITEMS[s.id] : null;
+    const hook = !!(it && it.kind === "hook");
+    b.textContent = hook ? "🪝" : "✋";
+    b.setAttribute("aria-label", hook ? "Throw the hook" : "Use, talk or open");
+  }
 
   refreshHotbar() {
     const p = this.game.local;
@@ -279,7 +291,7 @@ export class UI {
       const s = p.selectedItem;
       if (s) {
         const it = ITEMS[s.id];
-        if (it.kind === "hook") hint = "Right click to throw the hook · " + it.name;
+        if (it.kind === "hook") hint = (this.game.isTouch ? "Tap 🪝 to throw the hook" : "Right click to throw the hook") + " · " + it.name;
         else if (it.kind === "pick" || it.kind === "axe") hint = "Hold left click to mine · " + it.name;
         else if (it.kind === "sword" || it.kind === "bow" || it.kind === "staff" || it.kind === "throw") hint = "Left click to attack · " + it.name;
         else if (it.kind === "block" || it.kind === "furniture" || it.kind === "wall") hint = "Left click to place · " + it.name;
@@ -686,6 +698,7 @@ export class UI {
     else s.n = left;
     p.updateHeld();
     this.markHotbar();
+    this.game.net.sendChest(key, items);
     this.renderPanel();
     this.game.audio.sfx("pickup");
   }
@@ -700,6 +713,7 @@ export class UI {
       p.inv[index] = null;
       p.updateHeld();
       this.markHotbar();
+      this.game.net.sendChest(key, items);
       this.renderPanel();
       this.game.audio.sfx("place");
     }
@@ -715,6 +729,7 @@ export class UI {
     }
     this.game.local.updateHeld();
     this.markHotbar();
+    this.game.net.sendChest(this.panelData.key, items);
     this.renderPanel();
     this.game.audio.sfx("pickup");
   }

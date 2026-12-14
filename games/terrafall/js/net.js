@@ -25,27 +25,62 @@ export function makeCode() {
    service only swaps the connection details; the world data goes straight
    between the players, so there is no server to run and no localhost. */
 const DIRECT_ID = "terrafall-d1-";
-const PEER_CDN = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
+/* Several places host the helper. A school or work network that blocks one
+   CDN still lets the game start. The last copy ships with the game itself,
+   so the site alone is enough. */
+const PEER_SOURCES = [
+  "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+  "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js",
+  "vendor/peerjs.min.js",
+];
 let peerLibPromise = null;
 
 function loadPeerLib() {
   if (typeof window !== "undefined" && window.Peer) return Promise.resolve(window.Peer);
   if (peerLibPromise) return peerLibPromise;
   peerLibPromise = new Promise((resolve, reject) => {
+    let next = 0;
     let done = false;
-    const fail = (msg) => {
+    const finish = (err) => {
       if (done) return;
       done = true;
-      peerLibPromise = null;
-      reject(new Error(msg));
+      if (err) { peerLibPromise = null; reject(err); return; }
+      resolve(window.Peer);
     };
-    const s = document.createElement("script");
-    s.src = PEER_CDN;
-    s.async = true;
-    s.onload = () => (window.Peer ? (done = true, resolve(window.Peer)) : fail("The direct-play helper did not load. Use a room server instead."));
-    s.onerror = () => fail("The direct-play helper did not load. Check the internet connection, or use a room server.");
-    document.head.appendChild(s);
-    setTimeout(() => { if (!done) fail("The direct-play helper is slow. Try again."); }, 20000);
+    const tryNext = () => {
+      if (done) return;
+      if (next >= PEER_SOURCES.length) {
+        finish(new Error("The direct-play helper did not load. Check the internet connection, or use a room server."));
+        return;
+      }
+      let src = PEER_SOURCES[next++];
+      if (!/^https?:/i.test(src)) { try { src = new URL(src, document.baseURI).href; } catch (e) {} }
+      const s = document.createElement("script");
+      let over = false;
+      const timer = setTimeout(() => {
+        if (over) return;
+        over = true;
+        try { s.remove(); } catch (e) {}
+        tryNext();
+      }, 5000);
+      s.src = src;
+      s.async = true;
+      s.onload = () => {
+        clearTimeout(timer);
+        if (window.Peer) finish();
+        else if (!over) { over = true; tryNext(); }
+      };
+      s.onerror = () => {
+        clearTimeout(timer);
+        if (over) return;
+        over = true;
+        try { s.remove(); } catch (e) {}
+        tryNext();
+      };
+      document.head.appendChild(s);
+    };
+    tryNext();
   });
   return peerLibPromise;
 }
@@ -170,6 +205,8 @@ export class Net {
       this.updateRemote(d.id, d.name, d);
     } else if (d.t === "tile") {
       this.game.applyNetTile(d.x, d.y, d.tile, d.wall);
+    } else if (d.t === "chest") {
+      this.game.setNetChest(d.key, d.items);
     } else if (d.t === "chat" && d.id !== this.id) {
       this.game.ui.addChat(d.name, d.text);
     } else if (d.t === "time") {
@@ -313,6 +350,7 @@ export class Net {
         }));
       } catch (e) {}
       this.sendDirectTiles(conn);
+      this.sendDirectChests(conn);
       this.broadcastDirect({ t: "join", player: p }, id);
       g.ui.addChat("…", p.name + " joined the world.", true);
       g.toast(p.name + " joined the room.", "good");
@@ -329,6 +367,14 @@ export class Net {
     const list = this.game.world ? this.game.world.editList() : [];
     for (let i = 0; i < list.length; i += 300) {
       try { conn.send(JSON.stringify({ t: "tiles", list: list.slice(i, i + 300) })); } catch (e) { return; }
+    }
+  }
+
+  /* every chest and what is in it, so a guest does not open an empty box */
+  sendDirectChests(conn) {
+    const list = this.game.world ? this.game.world.saveChests() : [];
+    for (let i = 0; i < list.length; i += 25) {
+      try { conn.send(JSON.stringify({ t: "chests", list: list.slice(i, i + 25) })); } catch (e) { return; }
     }
   }
 
@@ -433,6 +479,15 @@ export class Net {
 
     if (d.t === "tiles") {
       for (const e of d.list || []) g.applyNetTile(e[0], e[1], e[2], e[3]);
+      return;
+    }
+    if (d.t === "chests") {
+      if (!host) for (const row of d.list || []) if (Array.isArray(row)) g.setNetChest(row[0], row[1]);
+      return;
+    }
+    if (d.t === "chest") {
+      g.setNetChest(d.key, d.items);
+      if (host) this.broadcastDirect(d, conn.peer);
       return;
     }
     if (d.t === "tile") {
@@ -626,6 +681,8 @@ export class Net {
       this.updateRemote(d.id, d.name, d);
     } else if (d.t === "tile") {
       this.game.applyNetTile(d.x, d.y, d.tile, d.wall);
+    } else if (d.t === "chest") {
+      this.game.setNetChest(d.key, d.items);
     } else if (d.t === "chat") {
       this.game.ui.addChat(d.name, d.text);
     } else if (d.t === "time") {
@@ -687,6 +744,13 @@ export class Net {
     if (!this.connected) return;
     if (this.mode === "local") this.logLocalTile(x, y, tile, wall);
     this.send({ t: "tile", x, y, tile, wall });
+  }
+
+  /* one chest changed: tell the others so every player sees the same box */
+  sendChest(key, items) {
+    if (!this.connected || typeof key !== "string" || !Array.isArray(items)) return;
+    const clean = items.map((s) => (s && s.n > 0 ? { id: s.id, n: s.n } : null));
+    this.send({ t: "chest", key, items: clean });
   }
 
   tick(dt) {

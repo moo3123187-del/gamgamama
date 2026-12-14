@@ -318,6 +318,15 @@ class Game {
     this.lightTimer = 0;
   }
 
+  /* another player changed a chest: keep the same contents here */
+  setNetChest(key, items) {
+    if (!this.world || typeof key !== "string" || !Array.isArray(items)) return;
+    const clean = [];
+    for (const s of items) if (s && typeof s.id === "string" && s.n > 0) clean.push({ id: s.id, n: Math.floor(s.n) });
+    this.world.chests.set(key, clean);
+    if (this.ui.panelKind === "chest" && this.ui.panelData && this.ui.panelData.key === key) this.ui.renderPanel();
+  }
+
   onNetReset() {
     if (!this.world) return;
     this.releaseHook();
@@ -430,8 +439,16 @@ class Game {
     stick.addEventListener("pointercancel", end);
     $("btnJump").addEventListener("pointerdown", (e) => { e.preventDefault(); this.touchJump = true; this.jumpQueued = true; });
     $("btnJump").addEventListener("pointerup", () => { this.touchJump = false; });
-    $("btnUse").addEventListener("pointerdown", (e) => { e.preventDefault(); this.touchUse = true; this.touchAim = true; });
+    $("btnUse").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      this.touchAim = true;
+      const held = this.heldItem();
+      if (held && held.kind === "hook") { this.updateAim(); this.fireHook(); return; }
+      this.touchUse = true;
+    });
     $("btnUse").addEventListener("pointerup", () => { this.touchUse = false; });
+    const act = $("btnAct");
+    if (act) act.addEventListener("pointerdown", (e) => { e.preventDefault(); this.actButton(); });
     $("btnInv").addEventListener("click", () => this.ui.openInventory());
     $("btnCraft").addEventListener("click", () => this.ui.openCraft());
     $("btnMap").addEventListener("click", () => this.ui.openMap());
@@ -460,10 +477,42 @@ class Game {
     return input;
   }
 
+  heldItem() {
+    const s = this.local && this.local.selectedItem;
+    return s ? ITEMS[s.id] : null;
+  }
+
+  /* one touch button for the hook and for doors, chests and people */
+  actButton() {
+    if (this.screen !== "play" || this.paused || this.chatting || this.ui.panelKind) return;
+    const held = this.heldItem();
+    if (held && held.kind === "hook") {
+      this.touchAim = true;
+      this.updateAim();
+      this.fireHook();
+      return;
+    }
+    this.interact();
+  }
+
   updateAim() {
     if (!this.local) return;
     if (this.isTouch && this.touchAim) {
       const p = this.local;
+      const held = this.heldItem();
+      if (held && held.kind === "hook") {
+        /* the hook goes where the stick points, or straight ahead */
+        const tilt = Math.hypot(this.touchX, this.touchY);
+        let dx = tilt > 0.3 ? this.touchX : p.facing;
+        let dy = tilt > 0.3 ? this.touchY : -0.35;
+        const len = Math.hypot(dx, dy) || 1;
+        dx /= len; dy /= len;
+        const far = (held.reach || 26) * 0.7 * 16;
+        this.aim = { x: p.x + p.w / 2 + dx * far, y: p.y + p.h / 2 + dy * far };
+        this.mouse.x = this.aim.x;
+        this.mouse.y = this.aim.y;
+        return;
+      }
       const e = this.nearestEnemy(p.x + p.w / 2, p.y + p.h / 2, 300);
       if (e) {
         this.aim = { x: e.x + e.w / 2, y: e.y + e.h / 2 };

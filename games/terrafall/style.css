@@ -855,6 +855,20 @@ code {
 }
 #btnUse { width: 64px !important; height: 64px !important; }
 #btnInv, #btnCraft, #btnMap { width: 44px !important; height: 44px !important; font-size: 15px !important; }
+#btnAct {
+  position: absolute;
+  right: 100px;
+  bottom: 100px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1px solid rgba(220, 200, 150, 0.3);
+  background: rgba(10, 14, 18, 0.55);
+  color: #eee4cc;
+  font-size: 22px;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
 
 #rotateNote { display: none; }
 
@@ -931,6 +945,7 @@ code {
   #touchBtns button { width: 44px; height: 44px; font-size: 17px; }
   #btnUse { width: 52px !important; height: 52px !important; }
   #btnInv, #btnCraft, #btnMap { width: 36px !important; height: 36px !important; font-size: 13px !important; }
+  #btnAct { right: 78px; bottom: 68px; width: 46px; height: 46px; font-size: 17px; }
   #stick { bottom: 64px; width: 96px; height: 96px; }
 }
 @media (pointer: coarse) {
