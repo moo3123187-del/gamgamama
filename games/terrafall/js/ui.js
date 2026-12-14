@@ -449,7 +449,9 @@ export class UI {
     else if (kind === "pause") html = this.panelPause();
     this.dom.panelHost.innerHTML = html;
     this.dom.panelHost.scrollTop = scroll;
-    this.dom.panelHost.className = "panel " + kind;
+    /* keep the panel's own class out of the way: .dialogue and .map are
+       layout classes for the inner content, not for the scroll container */
+    this.dom.panelHost.className = "panel-host panel-" + kind;
   }
 
   panelShell(title, sub, body, extraClass = "") {
