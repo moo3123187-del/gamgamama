@@ -3,7 +3,7 @@
    icons and colours are only for the hub cards.
    Most games are third-party open source; see CREDITS.md. */
 var GAMES = [
-  { slug:"terrafall", title:"Terrafall", cat:"Strategy", icon:"⛏️", tint:"#e8b84a,#2f5d46", desc:"Dig, build, craft and fight through a hand-made world. Play alone or share a server with a friend.", controls:"WASD / mouse / touch", tags:"sandbox, mining, crafting, survival, adventure, multiplayer, co-op, 2d, bosses" },
+  { slug:"terrafall", title:"Terrafall", cat:"Strategy", icon:"⛏️", tint:"#e8b84a,#2f5d46", desc:"Dig, build, craft and fight through a hand-made world. Play alone, or host a world and invite a friend with a 5-letter code. No server needed.", controls:"WASD / mouse / touch", tags:"sandbox, mining, crafting, survival, adventure, multiplayer, co-op, 2d, bosses" },
   { slug:"2048", title:"2048", cat:"Puzzle", icon:"🔢", tint:"#f0a35e,#b45309", desc:"Slide tiles and merge equal numbers to reach 2048.", controls:"Arrows / swipe" },
   { slug:"tic-tac-toe", title:"Tic-Tac-Toe", cat:"Strategy", icon:"⭕", tint:"#60a5fa,#1e40af", desc:"Three in a row against the computer.", controls:"Click / tap" },
   { slug:"brick-burst", title:"Brick Burst", cat:"Arcade", icon:"🧨", tint:"#6ee7ff,#0e7490", desc:"Bounce the ball and clear every brick.", controls:"Mouse / arrows" },

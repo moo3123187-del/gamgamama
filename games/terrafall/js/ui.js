@@ -279,7 +279,8 @@ export class UI {
       const s = p.selectedItem;
       if (s) {
         const it = ITEMS[s.id];
-        if (it.kind === "pick" || it.kind === "axe") hint = "Hold left click to mine · " + it.name;
+        if (it.kind === "hook") hint = "Right click to throw the hook · " + it.name;
+        else if (it.kind === "pick" || it.kind === "axe") hint = "Hold left click to mine · " + it.name;
         else if (it.kind === "sword" || it.kind === "bow" || it.kind === "staff" || it.kind === "throw") hint = "Left click to attack · " + it.name;
         else if (it.kind === "block" || it.kind === "furniture" || it.kind === "wall") hint = "Left click to place · " + it.name;
         else hint = it.name;
@@ -358,7 +359,7 @@ export class UI {
     if (!el) return;
     if (n && n.connected) {
       el.classList.remove("hidden");
-      el.textContent = (n.mode === "local" ? "Co-op " : "Online ") + n.code + (n.owner ? " ★" : "");
+      el.textContent = (n.mode === "local" ? "Co-op " : n.mode === "direct" ? "Direct " : "Online ") + n.code + (n.owner ? " ★" : "");
       el.title = "Click to open the server panel";
     } else {
       el.classList.add("hidden");
@@ -868,54 +869,62 @@ export class UI {
         `<div class="player-row"><span>${escapeHTML(pl.name)}${pl.owner ? " ★" : ""}${pl.id === n.id ? " (you)" : ""}</span>
         ${n.owner && pl.id !== n.id ? `<button class="btn tiny" data-act="kick" data-id="${pl.id}">Remove</button>` : ""}</div>`).join("");
       body = `
-        <div class="mp-status"><span class="live"></span>${n.mode === "local" ? "Same-device co-op" : "Online server"} · room <b>${escapeHTML(n.code)}</b></div>
+        <div class="mp-status"><span class="live"></span>${n.mode === "local" ? "Same-device co-op" : n.mode === "direct" ? "Direct play" : "Online server"} · room <b>${escapeHTML(n.code)}</b></div>
         <div class="mp-code"><b>${escapeHTML(n.code)}</b><button class="btn small" type="button" data-act="copycode">Copy room code</button></div>
+        ${n.mode === "direct" ? `<div class="field-row"><input id="inviteLink" readonly value="${escapeHTML(n.inviteLink())}"><button class="btn small gold" type="button" data-act="copylink">Copy link</button></div>
+        <p class="small muted">Send the code or the link to your friends. The link opens a window that joins for them.</p>` : ""}
         <h3>Owners</h3><div class="owners">${owners}</div>
-        <p class="small muted">Two owners can run this room. Both can invite the other, remove players and reset the world.</p>
+        <p class="small muted">${n.mode === "direct" ? "The host keeps the world and can reset it." : "Two owners can run this room. Both can invite the other, remove players and reset the world."}</p>
         <h3>Players (${n.players.size})</h3><div class="players">${players}</div>
         <div class="mp-actions">
-          <button class="btn small gold" type="button" data-act="invite">Co-owner invite code</button>
+          ${n.mode === "direct" ? "" : `<button class="btn small gold" type="button" data-act="invite">Co-owner invite code</button>`}
           ${n.owner ? '<button class="btn small danger" type="button" data-act="reset">Reset world</button>' : ""}
           <button class="btn small" type="button" data-act="leave">Leave room</button>
         </div>
-        ${!n.owner ? `<h3>Become a co-owner</h3><p class="small">Ask the owner for an invite code. You will reconnect with your new key.</p>
+        ${!n.owner && n.mode !== "direct" ? `<h3>Become a co-owner</h3><p class="small">Ask the owner for an invite code. You will reconnect with your new key.</p>
           <div class="field-row"><input id="claimInput" maxlength="6" placeholder="INVITE"><button class="btn small" type="button" data-act="claim">Claim</button></div>` : ""}
         ${this.claimCode ? `<div class="invite-box">Share this code with your second owner:<b>${escapeHTML(this.claimCode)}</b><span>It works once, for 15 minutes. Their account name should be their player name.</span></div>` : ""}
         <div class="mp-links"><button class="btn small ghost" type="button" data-act="refresh">Refresh</button><span class="panel-error">${escapeHTML(this.panelError || "")}</span></div>`;
       return this.panelShell("Shared world", "You are " + (n.owner ? "an owner" : "a guest") + " in room " + escapeHTML(n.code), body);
     }
     const server = this.game.settings.server || this.defaultServer();
+    const name = this.game.playerName || "Wanderer";
     body = `
-      <p class="lead">Share one world with a friend. The world, the map and every block you change stay saved on the room server.</p>
+      <p class="lead">Host one world, then give your friends the code. They join from any phone or computer. No server and no setup.</p>
       <div class="mp-block">
-        <h3>1. Two tabs, one device</h3>
-        <p class="small">No server needed. Open this page in a second tab on the same browser. Blocks, chat and time stay in sync.</p>
-        <div class="field-row"><input id="localJoinCode" maxlength="5" placeholder="ROOM (optional)"><button class="btn small" type="button" data-act="localjoin">Host / join local room</button></div>
-        <p class="small muted">Leave the box empty to host a new local room. Give its 5-letter code to the second tab. The code shows in the corner of the game.</p>
+        <h3>1. Your name</h3>
+        <div class="field-row"><label for="playerName">Name</label><input id="playerName" maxlength="16" value="${escapeHTML(name)}" autocomplete="off"></div>
       </div>
       <div class="mp-block">
-        <h3>2. Own online server</h3>
-        <p class="small">Start the little Node server that comes with Terrafall, then connect here. The same server also opens the arcade.</p>
-        <ol class="mp-steps">
-          <li>On the host computer: <code>node games/terrafall/server/server.mjs</code></li>
-          <li>Open <code>http://localhost:8787/games/terrafall/</code></li>
-          <li>On the internet, set <code>PORT</code> and use <code>https</code> so the socket is <code>wss</code>.</li>
-        </ol>
-        <div class="field-row"><label>Server</label><input id="serverUrl" value="${escapeHTML(server)}" placeholder="http://localhost:8787"></div>
-        <div class="field-row"><label>Room name</label><input id="roomName" maxlength="24" placeholder="The quiet valley"></div>
-        <div class="field-row"><label>World seed</label><input id="mpSeed" inputmode="numeric" maxlength="9" placeholder="random"></div>
-        <div class="field-row"><label>Your name</label><input id="playerName" maxlength="16" value="${escapeHTML(this.game.playerName || "Wanderer")}"></div>
-        <div class="sheet-actions">
-          <button class="btn gold" type="button" data-act="create">Create room</button>
-          <button class="btn" type="button" data-act="join">Join with code</button>
-        </div>
-        <div class="field-row"><input id="joinCode" maxlength="5" placeholder="ROOM CODE"><button class="btn small" type="button" data-act="join">Join</button></div>
-        <div class="field-row"><input id="claimCode" maxlength="6" placeholder="CO-OWNER INVITE"><button class="btn small" type="button" data-act="claimpre">Become co-owner</button></div>
-        <p class="small muted">A room has two owner slots. The creator owns it; the second owner joins with an invite code. Owners keep the room and can reset it.</p>
+        <h3>2. Host a world</h3>
+        <p class="small">The world you have open is shared as it is. From the title screen, the host starts a new world.</p>
+        <div class="sheet-actions"><button class="btn gold" type="button" data-act="hostdirect">Host a world</button></div>
+        <p class="small muted">Keep this page open. The room closes when the host leaves.</p>
+      </div>
+      <div class="mp-block">
+        <h3>3. Join a friend</h3>
+        <div class="field-row"><input id="joinCode" maxlength="5" placeholder="5-LETTER CODE" autocomplete="off"><button class="btn gold" type="button" data-act="joindirect">Join</button></div>
+        <p class="small muted">A friend's invite link fills in the code for you.</p>
       </div>
       <div class="panel-error">${escapeHTML(this.panelError || "")}</div>
-      <p class="small muted">Multiplayer needs the room server for online play. Local co-op works on this page now.</p>`;
-    return this.panelShell("Play with a friend", "Two players share a world. The host can hand co-ownership to the second player.", body);
+      <details class="mp-more">
+        <summary>Play in two tabs on this device</summary>
+        <p class="small">No internet needed. Open this page in a second tab.</p>
+        <div class="field-row"><input id="localJoinCode" maxlength="5" placeholder="ROOM (optional)"><button class="btn small" type="button" data-act="localjoin">Host / join</button></div>
+      </details>
+      <details class="mp-more">
+        <summary>Own room server (advanced)</summary>
+        <p class="small">Run the small Node server that comes with Terrafall, then connect here.</p>
+        <div class="field-row"><label>Server</label><input id="serverUrl" value="${escapeHTML(server)}" placeholder="https://your-server"></div>
+        <div class="field-row"><label>Room name</label><input id="roomName" maxlength="24" placeholder="The quiet valley"></div>
+        <div class="field-row"><label>World seed</label><input id="mpSeed" inputmode="numeric" maxlength="9" placeholder="random"></div>
+        <div class="sheet-actions">
+          <button class="btn" type="button" data-act="create">Create room</button>
+          <button class="btn" type="button" data-act="join">Join with code</button>
+        </div>
+        <div class="field-row"><input id="claimCode" maxlength="6" placeholder="CO-OWNER INVITE"><button class="btn small" type="button" data-act="claimpre">Become co-owner</button></div>
+      </details>`;
+    return this.panelShell("Play with a friend", "No server and no setup. The host keeps the world.", body);
   }
 
   defaultServer() {
@@ -937,6 +946,20 @@ export class UI {
     this.game.saveSettings();
     try {
       this.panelError = "";
+      if (kind === "hostdirect") {
+        this.setPanelBusy("Opening your room…");
+        await n.hostDirect(name);
+        this.closePanel();
+        return;
+      }
+      if (kind === "joindirect") {
+        const code = ($v("joinCode") || "").toUpperCase().trim();
+        if (code.length < 4) { this.panelError = "Type the room code."; this.renderPanel(); return; }
+        this.setPanelBusy("Knocking on the room…");
+        await n.joinDirect(code, name);
+        this.closePanel();
+        return;
+      }
       if (kind === "localjoin") {
         let code = ($v("localJoinCode") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
         n.startLocal(code, name);
@@ -1020,7 +1043,7 @@ export class UI {
         <li>The Ember Fortress waits below the camp. The Dawn Altar is in the lowest room of the Sunken Archive.</li>
         <li>Iron picks cut silver and gold. Aether picks cut sunsteel.</li>
         <li>Life crystals raise health. Find them in caves.</li>
-        <li>Two players: open <b>Play with a friend</b>. Same-device co-op needs no server.</li>
+        <li>Friends: open <b>Play with a friend</b>, host a world, then share the 5-letter code or the invite link. No server is needed.</li>
       </ul>
       <p class="small muted">All art and sound are made in your browser. No third-party game files are used.</p>
       <div class="sheet-actions"><button class="btn" type="button" data-act="close">Back</button></div>`);
@@ -1139,8 +1162,10 @@ export class UI {
       this.game.leaveMultiplayer();
       return;
     }
-    if (act === "refresh") { this.game.ui.roomInfo?.(); this.renderPanel(); return; }
+    if (act === "refresh") { this.renderPanel(); return; }
+    if (act === "copylink") { this.copyText(this.game.net.inviteLink(), "Invite link copied. Send it to your friend."); return; }
     if (act === "localjoin") { this.onlineAction("localjoin"); return; }
+    if (act === "hostdirect" || act === "joindirect") { this.onlineAction(act); return; }
     if (act === "create" || act === "join" || act === "claimpre" || act === "claim") {
       this.onlineAction(act);
       return;
@@ -1166,6 +1191,30 @@ export class UI {
       if (ji && code) ji.value = code.toUpperCase();
     } catch (e) {}
   }
+  /* an invite link opens this page with ?join=CODE&mode=direct */
+  maybeInvite() {
+    let code = "";
+    let direct = false;
+    try {
+      const q = new URLSearchParams(location.search);
+      code = (q.get("join") || q.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+      direct = q.get("mode") === "direct";
+    } catch (e) { return; }
+    if (!direct || code.length < 4) return;
+    this.toast("Joining room " + code + "…");
+    this.game.net.joinDirect(code, this.game.playerName || "Wanderer").then(() => {
+      this.closePanel();
+    }).catch((err) => {
+      this.game.net.stop();
+      this.game.ui.showTitle(!!this.game.savedGame());
+      this.openServer();
+      this.panelError = (err && err.message) || "Could not join the room.";
+      this.renderPanel();
+      const j = $("joinCode");
+      if (j) j.value = code;
+    });
+  }
+
   openHelp() { this.openPanel("help"); }
   openPause() { this.openPanel("pause"); }
 

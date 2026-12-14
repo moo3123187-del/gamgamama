@@ -1,6 +1,11 @@
 # Terrafall server
 
-This small Node server does two jobs:
+You do not need this server to play with a friend. In the game, open
+**Play with a friend**, host a world, and share the 5-letter code. The two
+browsers connect to each other.
+
+Run this server only if you want a fixed shared world that stays online, or a
+private arcade on your own network. It does two jobs:
 
 1. It serves the whole arcade site, so you can play Terrafall at
    `http://localhost:8787/games/terrafall/`.

@@ -213,6 +213,8 @@ item({ id: "ember_pick", name: "Ember Pickaxe", kind: "pick", power: 100, use: 0
 item({ id: "dawn_pick", name: "Dawn Pickaxe", kind: "pick", power: 130, use: 0.16, c1: "#ffe6a0", c2: "#b08a40", c3: "#fff8e0", desc: "The last pick you will need." });
 item({ id: "copper_axe", name: "Copper Axe", kind: "axe", power: 36, use: 0.24, c1: "#c08454", c2: "#8a552e", c3: "#eab47c", desc: "Chops trees." });
 item({ id: "iron_axe", name: "Iron Axe", kind: "axe", power: 58, use: 0.22, c1: "#aeb6bf", c2: "#7b848e", c3: "#e2e8ef" });
+/* A hook that pulls you to stone. Right click to throw it, right click again to let go. */
+item({ id: "trail_hook", name: "Trail Hook", kind: "hook", reach: 26, use: 0.35, stack: 1, rarity: 2, c1: "#b98b52", c2: "#7a5a2c", c3: "#e8c88a", desc: "Right click to throw the hook. It pulls you up to the rock." });
 item({ id: "wood_hammer", name: "Wood Hammer", kind: "hammer", power: 30, use: 0.24, c1: "#9c7044", c2: "#654323", c3: "#c99c67", desc: "Removes walls." });
 
 /* melee */
@@ -353,6 +355,7 @@ export const RECIPES = [
   R("swift_tonic", 1, { glow_mushroom: 2, fiber: 4 }, "workbench"),
   R("iron_pick", 1, { iron_bar: 8, wood: 3 }, "anvil"),
   R("iron_axe", 1, { iron_bar: 7, wood: 3 }, "anvil"),
+  R("trail_hook", 1, { iron_bar: 6, fiber: 12, silk: 4 }, "anvil"),
   R("iron_broadsword", 1, { iron_bar: 8, wood: 2 }, "anvil"),
   R("iron_helm", 1, { iron_bar: 5 }, "anvil"),
   R("iron_plate", 1, { iron_bar: 9 }, "anvil"),

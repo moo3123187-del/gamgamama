@@ -8,7 +8,7 @@ import {
   Player, Enemy, Boss, Projectile, Drop, NpcActor, REACH, moveX, moveY,
 } from "./entities.js";
 import {
-  drawPlayer, drawNPC, drawEnemy, drawBoss, drawProjectile, drawTile, glow,
+  drawPlayer, drawNPC, drawEnemy, drawBoss, drawProjectile, drawTile, glow, TS,
   itemIcon, iconURLs, tileset, mapColor, makeBackdrop, drawCloud, shade,
 } from "./art.js";
 import { UI } from "./ui.js";
@@ -95,6 +95,7 @@ class Game {
     this.isTouch = isTouchDevice();
     this.biomeId = 0;
     this.mining = null;
+    this.hook = { active: false, attached: false, x: 0, y: 0, tx: 0, ty: 0 };
     this.debugNoSpawn = false;
 
     this.resize();
@@ -109,6 +110,7 @@ class Game {
     $("touch").classList.add("hidden");
     this.audio.music("menu");
     window.__terrafall = this;
+    this.ui.maybeInvite();
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -211,6 +213,8 @@ class Game {
   enterWorld(world, player, fromSave = false, shared = false) {
     this.world = world;
     this.worldSeed = world.seed;
+    this.hook.active = false;
+    this.hook.attached = false;
     this.local = player || Player.starter(world.spawn.x, world.spawn.y, this.playerName, world.seed);
     this.local.isLocal = true;
     if (!fromSave && !shared) {
@@ -277,6 +281,7 @@ class Game {
       this.explored = new Set();
       this.markExplored(true);
       this.multiplayer = true;
+      this.sharedHostSave = false;
       this.enterWorld(world, p, false, true);
       this.multiplayer = true;
       this.home = { x: world.spawn.x, y: world.spawn.y };
@@ -315,6 +320,7 @@ class Game {
 
   onNetReset() {
     if (!this.world) return;
+    this.releaseHook();
     const seed = this.world.seed;
     this.world = new World(seed).generate();
     if (this.local) {
@@ -342,7 +348,12 @@ class Game {
       this.mouse.sy = e.clientY;
       this.updateAim();
       this.useHeld = true;
-      if (e.button === 2) { this.interact(); this.useHeld = false; }
+      if (e.button === 2) {
+        const held = this.local && this.local.selectedItem ? ITEMS[this.local.selectedItem.id] : null;
+        if (held && held.kind === "hook") this.fireHook();
+        else this.interact();
+        this.useHeld = false;
+      }
       this.canvas.focus && this.canvas.focus();
     });
     window.addEventListener("mouseup", () => { this.useHeld = false; });
@@ -502,6 +513,7 @@ class Game {
     const input = this.readInput();
     this.net.tick(dt);
     this.local.update(this, dt, input);
+    this.updateHook(dt);
     for (const e of this.enemies) e.update(this, dt);
     this.enemies = this.enemies.filter((e) => !e.dead);
     if (this.activeBoss && this.activeBoss.dead) this.activeBoss = null;
@@ -1128,7 +1140,9 @@ class Game {
   }
 
   saveGame() {
-    if (!this.local || !this.world || this.multiplayer) return false;
+    if (!this.local || !this.world) return false;
+    /* a guest never owns the world; a host who shares their own world keeps saving it */
+    if (this.multiplayer && !this.sharedHostSave) return false;
     const p = this.local;
     const data = {
       v: 1, seed: this.world.seed, time: this.dayTime,
@@ -1161,8 +1175,17 @@ class Game {
   }
 
   leaveMultiplayer() {
+    const hostKeepsWorld = !!this.sharedHostSave && this.net.mode === "direct";
     this.net.stop();
     this.multiplayer = false;
+    this.sharedHostSave = false;
+    if (hostKeepsWorld && this.world && this.local) {
+      this.ui.closePanel();
+      this.ui.updateNetBadge();
+      this.toast("Room closed. You are on your own again.", "info");
+      this.saveGame();
+      return;
+    }
     this.world = null;
     this.local = null;
     this.npcs = [];
@@ -1348,6 +1371,90 @@ class Game {
   toast(msg, kind) { this.ui.toast(msg, kind); }
 
   /* ================= render ================= */
+  /* ================= trail hook ================= */
+  fireHook() {
+    const p = this.local;
+    if (!p || !this.world || p.dead) return;
+    const stack = p.selectedItem;
+    const it = stack ? ITEMS[stack.id] : null;
+    if (!it || it.kind !== "hook") return;
+    if (this.hook.active) { this.releaseHook(); return; }
+    const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+    let dx = this.aim.x - cx, dy = this.aim.y - cy;
+    const d = Math.hypot(dx, dy) || 1;
+    dx /= d;
+    dy /= d;
+    const max = (it.reach || 26) * TS;
+    let hit = null;
+    for (let s = 10; s <= max; s += 4) {
+      const x = cx + dx * s, y = cy + dy * s;
+      if (this.world.solidRaw(Math.floor(x / TS), Math.floor(y / TS))) { hit = { x, y }; break; }
+    }
+    if (!hit) { this.ui.toast("The hook finds nothing to hold."); return; }
+    this.hook.active = true;
+    this.hook.attached = false;
+    this.hook.x = cx;
+    this.hook.y = cy;
+    this.hook.tx = hit.x;
+    this.hook.ty = hit.y;
+    this.audio.sfx("swing");
+  }
+
+  releaseHook() {
+    if (this.hook.active) this.audio.sfx("click");
+    this.hook.active = false;
+    this.hook.attached = false;
+    this.hook.x = 0;
+    this.hook.y = 0;
+  }
+
+  updateHook(dt) {
+    const h = this.hook, p = this.local;
+    if (!h.active || !p || !this.world) return;
+    if (p.dead) { this.releaseHook(); return; }
+    if (!h.attached) {
+      const dx = h.tx - h.x, dy = h.ty - h.y;
+      const d = Math.hypot(dx, dy);
+      const step = 950 * dt;
+      if (d <= step) { h.x = h.tx; h.y = h.ty; h.attached = true; }
+      else { h.x += (dx / d) * step; h.y += (dy / d) * step; }
+      return;
+    }
+    const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+    const dx = h.x - cx, dy = h.y - cy;
+    const d = Math.hypot(dx, dy);
+    if (d < 26) { this.releaseHook(); return; }
+    const sp = 330;
+    p.vx = (dx / d) * sp;
+    p.vy = (dy / d) * sp;
+    p.onGround = false;
+    if (Math.random() < dt * 10) this.burst(h.x, h.y, "#c8b898", 1, 20, 0.25);
+  }
+
+  drawHook(g) {
+    const p = this.local, h = this.hook;
+    if (!h.active || !p) return;
+    const cx = p.x + p.w / 2, cy = p.y + p.h * 0.35;
+    const mx = (cx + h.x) / 2 + Math.sin(this.time * 7) * 1.4;
+    const my = (cy + h.y) / 2 + Math.cos(this.time * 6) * 1.4;
+    g.save();
+    g.strokeStyle = "#d8c9a0";
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.quadraticCurveTo(mx, my, h.x, h.y);
+    g.stroke();
+    g.fillStyle = "#cfc0a0";
+    g.beginPath();
+    g.arc(h.x, h.y, 3.2, 0, 7);
+    g.fill();
+    g.fillStyle = "#8a7a54";
+    g.beginPath();
+    g.arc(h.x, h.y, 1.6, 0, 7);
+    g.fill();
+    g.restore();
+  }
+
   render() {
     const g = this.ctx;
     const cw = this.canvas.width, ch = this.canvas.height;
@@ -1404,6 +1511,7 @@ class Game {
       drawPlayer(g, rp, this.time);
     }
     this.local.draw(g, this.time);
+    this.drawHook(g);
     if (this.mine) this.drawCracks(g);
     this.drawCursor(g);
     this.drawParticles(g, true);

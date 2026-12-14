@@ -788,6 +788,12 @@ code {
 .invite-box { margin-top: 14px; padding: 12px 14px; border-radius: 5px; border: 1px solid rgba(232, 184, 90, 0.4); background: rgba(232, 184, 90, 0.08); font-size: 10px; color: #c8baa0; display: flex; flex-direction: column; gap: 3px; }
 .invite-box b { font-size: 24px; letter-spacing: 4px; color: var(--gold-hi); }
 .mp-links { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.mp-more { margin: 10px 0; padding: 10px 14px; border: 1px dashed rgba(210, 190, 140, 0.18); border-radius: 6px; }
+.mp-more summary { cursor: pointer; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #cfc3a4; }
+.mp-more summary:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+.mp-more[open] summary { margin-bottom: 8px; }
+.mp-more p { margin: 6px 0; }
+.field-row input[readonly] { color: #b8ac92; }
 
 /* help / pause */
 .help-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
