@@ -1,6 +1,6 @@
 # Credits and licences
 
-822 of the 840 games in this arcade were not written for this site. They are imported, mostly
+822 of the 841 games in this arcade were not written for this site. They are imported, mostly
 unchanged, from nineteen open-source collections. All of them use the MIT licence, which allows
 copying, changing and re-publishing as long as the copyright notice is kept. One game also uses the
 Twemoji font, which is CC-BY 4.0. Full licence texts are in [`licenses/`](licenses).
@@ -43,9 +43,15 @@ the styling in `games/lib/papa-kitchen.css`, and the same four-station shift: bu
 game. The recipes and shop layouts are original; the engine only imitates the general
 "take an order and cook it" genre.
 
+**Poly Circuit**, **Canyon Flip** and **Terrafall** are also original games written for this
+arcade. Terrafall (`games/terrafall/`) is a sandbox adventure with a generated world, crafting,
+four bosses, five NPCs and optional shared worlds. All of its code, tile art, characters and
+sound are made in the browser with canvas and Web Audio. It uses no third-party game files,
+names or artwork. Its optional room server (`games/terrafall/server/`) uses only Node built-ins.
+
 ## Fonts
 
-The restaurant games load two fonts from `games/fonts/`, both under the
+The restaurant games and Terrafall load two fonts from `games/fonts/`, both under the
 [SIL Open Font License 1.1](https://openfontlicense.org):
 
 - **Baloo 2** by Ek Type, for menus and headings.

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1018">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%8F%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<title>Terrafall</title>
+<meta name="description" content="Terrafall — a hand-built sandbox world of dirt, fire and old magic. Dig, build, fight bosses and play with a friend.">
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+<main id="game-root">
+  <canvas id="game" aria-label="Terrafall game world"></canvas>
+
+  <div id="hud" class="hidden" aria-live="polite">
+    <div id="hudLeft">
+      <div id="hearts" aria-label="Health"></div>
+      <div id="manaBar"><i id="manaFill"></i></div>
+      <div id="buffs"></div>
+    </div>
+
+    <div id="minimapWrap">
+      <canvas id="minimap" width="192" height="112"></canvas>
+      <span id="depthLabel">Surface</span>
+    </div>
+
+    <div id="questCard">
+      <span id="questChapter"></span>
+      <b id="questTitle">The Gloop in the Woods</b>
+      <i id="questStep">Talk to Wren at the camp.</i>
+    </div>
+
+    <div id="bossBar" class="hidden">
+      <span id="bossName">Boss</span>
+      <div><i id="bossFill"></i></div>
+    </div>
+
+    <div id="hotbar" role="toolbar" aria-label="Hotbar"></div>
+    <div id="coins"><span>🪙</span><b id="coinCount">0</b></div>
+    <div id="netBadge" class="hidden"></div>
+    <div id="chatLog"></div>
+    <div id="toastStack"></div>
+    <div id="hintBar"></div>
+    <div id="hardcore" class="hidden"></div>
+  </div>
+
+  <div id="touch" class="hidden">
+    <div id="stick"><i id="knob"></i></div>
+    <div id="touchBtns">
+      <button id="btnJump" type="button" aria-label="Jump">↑</button>
+      <button id="btnUse" type="button" aria-label="Use item">⚔</button>
+      <button id="btnInv" type="button" aria-label="Inventory">🎒</button>
+      <button id="btnCraft" type="button" aria-label="Crafting">🔨</button>
+      <button id="btnMap" type="button" aria-label="Map">🗺</button>
+    </div>
+  </div>
+
+  <div id="screenLayer">
+    <section id="title" class="screen">
+      <div class="title-inner">
+        <div class="title-mark"><img id="titleMark" alt="" width="48" height="36"></div>
+        <h1>TERRA<span>FALL</span></h1>
+        <p class="tagline">A world of dirt, fire and old magic.</p>
+        <div class="title-menu">
+          <button id="btnContinue" class="btn gold hidden" type="button">Continue world</button>
+          <button id="btnNew" class="btn gold" type="button">New world</button>
+          <button id="btnMulti" class="btn" type="button">Play with a friend</button>
+          <button id="btnHow" class="btn" type="button">How to play</button>
+        </div>
+        <div class="seed-row">
+          <label for="seedInput">World seed</label>
+          <input id="seedInput" type="text" inputmode="numeric" maxlength="9" placeholder="random" autocomplete="off">
+        </div>
+        <p id="titleStatus" class="title-status"></p>
+        <p class="title-foot">An original game for this arcade. No third-party game files, names or art are used.</p>
+      </div>
+      <button id="soundBtn" class="sound-btn" type="button" aria-label="Sound">🔊</button>
+    </section>
+
+    <section id="loading" class="screen hidden">
+      <div class="loading-box">
+        <div class="spinner"></div>
+        <h2 id="loadingTitle">Shaping the land…</h2>
+        <p id="loadingText">Carving caves and hiding treasure.</p>
+      </div>
+    </section>
+
+    <section id="death" class="screen hidden">
+      <div class="death-box">
+        <h2>You fell.</h2>
+        <p id="deathText">The world is quiet for a moment.</p>
+        <button id="btnRespawn" class="btn gold" type="button">Wake up at camp</button>
+      </div>
+    </section>
+
+    <section id="ending" class="screen hidden">
+      <div class="ending-box">
+        <span class="ending-star">✦</span>
+        <h2>The First Root sleeps</h2>
+        <p>The Ember King is ash. The First Root is quiet. The dawn comes back to Terrafall, from the Ashlands to the Glade.</p>
+        <p class="ending-small">Your world stays open. Keep digging, keep building, or bring a friend to see it.</p>
+        <button id="btnEndingClose" class="btn gold" type="button">Keep playing</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="panelLayer" class="hidden">
+    <div id="panelBackdrop"></div>
+    <div id="panelHost" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div id="chatWrap" class="hidden">
+    <span id="chatWho">Say</span>
+    <input id="chatInput" type="text" maxlength="120" autocomplete="off" aria-label="Chat message">
+    <em>Enter sends · Esc closes</em>
+  </div>
+
+  <div id="tooltip" class="hidden"></div>
+  <div id="rotateNote">Terrafall works best in landscape.</div>
+</div>
+
+<script type="module" src="js/game.js?v=4"></script>
+</body>
+</html>
