@@ -1,5 +1,5 @@
 /* Deepstone — world generation, tiles, light sources and saving. */
-import { TS, WORLD_W as W, WORLD_H as H, T, TILES } from "./data.js?v=5";
+import { TS, WORLD_W as W, WORLD_H as H, T, TILES } from "./data.js?v=6";
 
 export function hashString(s) {
   let h = 2166136261 >>> 0;

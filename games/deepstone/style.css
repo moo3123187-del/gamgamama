@@ -55,13 +55,21 @@ html,body{margin:0;height:100%;overflow:hidden;background:#070b12;color:#e7eef7;
 #bossBar div::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(10,6,4,.45) 22px 24px)}
 #bossFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff7a4d,#ffc36b);transition:width .15s}
+.bossTick{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(8,6,12,.72);z-index:2}
+#bossBar.p2 #bossFill{background:linear-gradient(90deg,#a95dff,#ff9a6b)}
+#bossBar.p3 #bossFill{background:linear-gradient(90deg,#ff3d6e,#ffb347)}
+#bossBar.p3 span{color:#ffc0cf}
 #toastStack{position:absolute;left:50%;top:64px;transform:translateX(-50%);display:flex;flex-direction:column;
   gap:6px;align-items:center;width:min(92vw,460px)}
 .toast{background:rgba(8,15,24,.9);border:1px solid rgba(243,208,138,.3);color:#ffe9bc;
   padding:7px 14px;border-radius:20px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.4);
   animation:toastIn .25s ease-out}
 @keyframes toastIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-#hintBar{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font-size:12px;color:#b9cddd;
+#itemName{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);font-size:12.5px;letter-spacing:.3px;
+  color:#ffe9bc;text-shadow:0 2px 3px #000;background:rgba(6,12,20,.55);padding:3px 10px;border-radius:10px;
+  pointer-events:none;white-space:nowrap}
+#itemName:empty{display:none}
+#hintBar{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);font-size:12px;color:#b9cddd;
   background:rgba(6,12,20,.6);padding:5px 12px;border-radius:14px;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 #hurtFlash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(100% 80% at 50% 50%,transparent 45%,rgba(190,30,20,.55));
   opacity:0;transition:opacity .18s}
@@ -187,6 +195,7 @@ h1{background-size:200% 100%;animation:logoShine 7s ease-in-out infinite}
   .slot i{font-size:8px}
   #hotbar{gap:2px;padding:4px;bottom:6px}
   #hintBar{bottom:auto;top:52px;font-size:10px;max-width:64vw;padding:4px 10px}
+  #itemName{bottom:52px;font-size:11px;padding:2px 8px}
   #toastStack{top:84px}
   .grid{grid-template-columns:repeat(7,1fr);gap:4px}
   .grid.small{grid-template-columns:repeat(6,1fr)}
@@ -230,6 +239,7 @@ h1{background-size:200% 100%;animation:logoShine 7s ease-in-out infinite}
   .slot img{width:26px;height:26px}
   .slot b{font-size:10px}
   .slot i{font-size:8px}
+  #itemName{bottom:50px;font-size:11px;padding:2px 8px}
   #hintBar{top:80px;bottom:auto;left:8px;transform:none;max-width:64vw;white-space:normal;line-height:1.35;
     font-size:10.5px;text-align:left;padding:4px 10px}
   #toastStack{top:150px;width:92vw}

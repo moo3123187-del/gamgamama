@@ -60,6 +60,8 @@ const pick = (c) => ({ k: "tool", type: "pick", c });
 const axe = (c) => ({ k: "tool", type: "axe", c });
 const sword = (c) => ({ k: "tool", type: "sword", c });
 const gem = (c, shape = "orb") => ({ k: "gem", c, shape });
+const bow = (c) => ({ k: "bow", c });
+const arrowIcon = (c) => ({ k: "arrow", c });
 
 export const ITEMS = {
   dirt: { name: "Dirt", tile: T.DIRT, stack: 999, icon: block(T.DIRT) },
@@ -78,6 +80,7 @@ export const ITEMS = {
   anvil: { name: "Anvil", tile: T.ANVIL, stack: 99, icon: block(T.ANVIL) },
   chest: { name: "Chest", tile: T.CHEST, stack: 99, icon: block(T.CHEST) },
   ladder: { name: "Ladder", tile: T.LADDER, stack: 999, icon: block(T.LADDER) },
+  arrow: { name: "Arrow", stack: 999, icon: arrowIcon("#e0d6b4"), desc: "Ammo for bows. Sometimes recovered from walls." },
 
   gel: { name: "Gel", stack: 999, icon: gem("#7fe2c4", "gel") },
   copperOre: { name: "Copper Ore", stack: 999, icon: gem("#d08a4e", "ore") },
@@ -109,6 +112,10 @@ export const ITEMS = {
   swordCrystal: { name: "Crystal Sword", kind: "sword", tier: 6, dmg: 38, stack: 1, icon: sword("#6fe6ff") },
   swordWarden: { name: "Warden Blade", kind: "sword", tier: 7, dmg: 52, stack: 1, icon: sword("#c07cff"), desc: "Cut from the Warden's heart." },
 
+  bowWood: { name: "Wood Bow", kind: "bow", tier: 2, dmg: 11, stack: 1, icon: bow("#a4794a"), desc: "Fires arrows where you aim." },
+  bowIron: { name: "Iron Bow", kind: "bow", tier: 3, dmg: 19, stack: 1, icon: bow("#cdd7e2"), desc: "Faster, harder shots." },
+  bowCrystal: { name: "Crystal Bow", kind: "bow", tier: 4, dmg: 30, stack: 1, icon: bow("#6fe6ff"), desc: "A crystal bow. Fast, sharp arrows." },
+
   potion: { name: "Healing Draught", kind: "potion", heal: 50, stack: 30, icon: { k: "potion", c: "#ff5f7e" }, desc: "Restores 50 health." },
   heart: { name: "Heart Crystal", kind: "heart", stack: 10, icon: gem("#ff5f8a", "heart"), desc: "Raises max health by 20." }
 };
@@ -124,6 +131,8 @@ for (const id in ITEMS) {
 export const RECIPES = [
   { out: "planks", n: 4, need: { wood: 1 }, station: null },
   { out: "torch", n: 4, need: { wood: 1, gel: 1 }, station: null },
+  { out: "arrow", n: 5, need: { wood: 1, stone: 1 }, station: null },
+  { out: "bowWood", n: 1, need: { planks: 6, gel: 2 }, station: null },
   { out: "ladder", n: 3, need: { wood: 2 }, station: null },
   { out: "brick", n: 2, need: { stone: 2 }, station: null },
   { out: "bench", n: 1, need: { wood: 10 }, station: null },
@@ -148,6 +157,8 @@ export const RECIPES = [
   { out: "pickGold", n: 1, need: { goldBar: 12, wood: 5 }, station: "anvil" },
   { out: "swordCrystal", n: 1, need: { crystal: 10, goldBar: 6 }, station: "anvil" },
   { out: "pickCrystal", n: 1, need: { crystal: 8, goldBar: 8 }, station: "anvil" },
+  { out: "bowIron", n: 1, need: { ironBar: 8, planks: 4 }, station: "anvil" },
+  { out: "bowCrystal", n: 1, need: { crystal: 10, goldBar: 6 }, station: "anvil" },
   { out: "swordWarden", n: 1, need: { wardenCore: 1, crystal: 12 }, station: "anvil" }
 ];
 
@@ -155,11 +166,11 @@ export const RECIPES = [
 export const LOOT = {
   shallow: [
     { id: "torch", n: 8, c: 1 }, { id: "potion", n: 1, c: 0.45 }, { id: "copperOre", n: 6, c: 0.8 },
-    { id: "gel", n: 4, c: 0.7 }, { id: "planks", n: 12, c: 0.5 }, { id: "heart", n: 1, c: 0.06 }
+    { id: "gel", n: 4, c: 0.7 }, { id: "planks", n: 12, c: 0.5 }, { id: "arrow", n: 10, c: 0.5 }, { id: "heart", n: 1, c: 0.06 }
   ],
   mid: [
     { id: "torch", n: 10, c: 1 }, { id: "ironOre", n: 7, c: 0.8 }, { id: "goldOre", n: 3, c: 0.45 },
-    { id: "potion", n: 2, c: 0.6 }, { id: "heart", n: 1, c: 0.16 }, { id: "mushroom", n: 3, c: 0.5 }
+    { id: "potion", n: 2, c: 0.6 }, { id: "heart", n: 1, c: 0.16 }, { id: "mushroom", n: 3, c: 0.5 }, { id: "arrow", n: 12, c: 0.45 }
   ],
   deep: [
     { id: "goldOre", n: 8, c: 0.85 }, { id: "crystal", n: 5, c: 0.75 }, { id: "potion", n: 3, c: 0.7 },

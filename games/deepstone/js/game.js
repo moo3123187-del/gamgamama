@@ -1,7 +1,7 @@
 /* Deepstone — main game: loop, player, creatures, world actions, HUD and UI. */
-import { TS, WORLD_W, WORLD_H, T, TILES, ITEMS, RECIPES, LOOT, START_ITEMS, SAVE_KEY, DAY_LEN } from "./data.js?v=5";
-import { World } from "./world.js?v=5";
-import { buildArt } from "./art.js?v=5";
+import { TS, WORLD_W, WORLD_H, T, TILES, ITEMS, RECIPES, LOOT, START_ITEMS, SAVE_KEY, DAY_LEN } from "./data.js?v=6";
+import { World } from "./world.js?v=6";
+import { buildArt } from "./art.js?v=6";
 
 const W = WORLD_W, H = WORLD_H;
 const GRAV = 1150, MOVE = 152, JUMP = 432, REACH = 6 * TS;
@@ -69,7 +69,7 @@ function detectTouch() {
   document.body.classList.toggle("touch", S.touch);
   document.body.classList.toggle("desktop", !S.touch);
   $("hintBar").textContent = S.touch
-    ? "Left stick moves. Hold ⚒ to dig or place. 🎒 pack · 🔨 craft · ↑ jump."
+    ? "Left stick moves. Hold ⚒ to dig, place or shoot. Tap a chest to open. 🎒 pack · 🔨 craft · ↑ jump."
     : "A / D move · Space jump · Left click dig or swing · Right click place · E bag · C craft";
 }
 
@@ -121,6 +121,8 @@ function sfx(name) {
   else if (name === "win") { tone(523, 0.16, "sine", 0.06, 660); setTimeout(() => tone(784, 0.22, "sine", 0.06, 990), 150); }
   else if (name === "deny") { tone(160, 0.12, "square", 0.04, 120); }
   else if (name === "chest") { tone(300, 0.1, "triangle", 0.05, 420); }
+  else if (name === "bow") { tone(300, 0.09, "triangle", 0.05, 520); noise(0.05, 0.035, 2200); }
+  else if (name === "slam") { tone(85, 0.28, "sine", 0.09, 38); noise(0.24, 0.08, 260); }
 }
 
 /* ---------------- player & state ---------------- */
@@ -296,6 +298,16 @@ function bindInput() {
   canvas.addEventListener("pointerdown", (e) => {
     ensureAudio();
     if (S.mode !== "play") return;
+    if (S.touch && e.button === 0 && !S.panel && S.player) {
+      // On a touch screen, tap a nearby chest to open it.
+      const wx = S.cam.x + e.clientX / S.zoom, wy = S.cam.y + e.clientY / S.zoom;
+      const tx = txOf(wx), ty = tyOf(wy);
+      if (S.world.get(tx, ty) === T.CHEST && Math.hypot((tx + 0.5) * TS - S.player.x, (ty + 0.5) * TS - S.player.y) < REACH) {
+        S.touchUse = false;
+        openChest(tx, ty);
+        return;
+      }
+    }
     if (e.button === 0) S.mouse.down = true;
     if (e.button === 2) rightAction();
   });
@@ -410,6 +422,11 @@ function refreshHotbar() {
     } else {
       img.removeAttribute("src"); img.style.visibility = "hidden"; b.textContent = ""; el.title = "Empty";
     }
+  }
+  const nameEl = $("itemName");
+  if (nameEl) {
+    const h = S.player.inv[S.player.sel];
+    nameEl.textContent = h && ITEMS[h.id] ? ITEMS[h.id].name : "";
   }
 }
 
@@ -613,15 +630,8 @@ function handleActions(dt) {
   const reach = Math.hypot(S.aim.x - p.x, S.aim.y - p.y) <= REACH;
 
   if (!use) { S.mine = null; return; }
-  if (S.touch) {
-    const c = nearestChest();
-    if (c && Math.hypot((c.x + 0.5) * TS - p.x, (c.y + 0.5) * TS - p.y) < 58) {
-      S.touchUse = false;
-      openChest(c.x, c.y);
-      return;
-    }
-  }
   if (item && item.kind === "sword") { S.mine = null; attackSword(item); return; }
+  if (item && item.kind === "bow") { S.mine = null; fireBow(item); return; }
   if (item && (item.kind === "potion" || item.kind === "heart")) { S.mine = null; return; }
   if (item && item.kind === "block") {
     if (S.touch && S.world.get(ttx, tty) === T.AIR) { S.mine = null; tryPlace(ttx, tty); return; }
@@ -754,6 +764,41 @@ function attackSword(item) {
   if (!hitAny) burst(S.aim.x, S.aim.y, "#a9c9d8", 2, 40, 0.2);
 }
 
+function fireBow(item) {
+  const p = S.player;
+  if (p.atkCd > 0) return;
+  if (countItem("arrow") <= 0) {
+    if (!S.warnT || S.time - S.warnT > 1.4) {
+      S.warnT = S.time;
+      toast("No arrows. Craft some from wood and stone.");
+      sfx("deny");
+    }
+    return;
+  }
+  const cd = item.tier >= 4 ? 0.42 : item.tier >= 3 ? 0.52 : 0.62;
+  p.atkCd = cd; p.swing = 1;
+  consumeItem("arrow", 1);
+  const a = Math.atan2(S.aim.y - (p.y - 4), S.aim.x - p.x);
+  const speed = item.tier >= 4 ? 500 : 440;
+  shoot(p.x + Math.cos(a) * 10, p.y - 4 + Math.sin(a) * 10, Math.cos(a) * speed, Math.sin(a) * speed, item.dmg, "arrow", "player");
+  S.rings.push({ x: p.x + Math.cos(a) * 16, y: p.y - 4 + Math.sin(a) * 16, r: 3, max: 14, life: 0.2, color: "#ffe2a8" });
+}
+
+function hitMobByShot(m, s) {
+  const crit = Math.random() < 0.08;
+  const dmg = Math.max(1, Math.round(s.dmg * (0.9 + Math.random() * 0.2) * (crit ? 1.6 : 1)));
+  m.hp -= dmg; m.hitT = 0.18;
+  const dir = sign(s.vx || 1);
+  m.vx += dir * (crit ? 140 : 90); m.vy -= 45;
+  addNum(m.x, m.y - m.h / 2 - 4, String(dmg), crit ? "#ffe08a" : "#ffffff");
+  burst(m.x, m.y, "#ffd2a8", crit ? 9 : 5, 90, 0.35, "spark");
+  S.rings.push({ x: m.x, y: m.y, r: 4, max: crit ? 28 : 20, life: 0.28, color: crit ? "#ffe08a" : "#ffd2a8" });
+  S.hitStop = Math.max(S.hitStop, crit ? 0.05 : 0.03);
+  S.shake = Math.max(S.shake, crit ? 4 : 2);
+  sfx("hit");
+  if (m.hp <= 0) killMob(m);
+}
+
 function useItem() {
   const p = S.player, st = heldStack();
   if (!st) return;
@@ -798,7 +843,7 @@ function makeMob(type, x, y) {
   if (type === "bat") Object.assign(base, { w: 14, h: 12, hp: 18, maxHp: 18, dmg: 6, speed: 66 });
   if (type === "shade") Object.assign(base, { w: 15, h: 26, hp: 55, maxHp: 55, dmg: 10, speed: 64 });
   if (type === "skeleton") Object.assign(base, { w: 15, h: 26, hp: 48, maxHp: 48, dmg: 11, speed: 42 });
-  if (type === "warden") Object.assign(base, { w: 54, h: 52, hp: 1500, maxHp: 1500, dmg: 18, speed: 44, boss: true });
+  if (type === "warden") Object.assign(base, { w: 54, h: 52, hp: 1500, maxHp: 1500, dmg: 18, speed: 44, boss: true, phase: 1, volley: 0 });
   return base;
 }
 
@@ -808,9 +853,14 @@ function updateMobs(dt) {
     if (m.dead) continue;
     m.hitT = Math.max(0, m.hitT - dt);
     m.touchCd = Math.max(0, m.touchCd - dt);
+    if (m.type === "warden") checkWardenPhase(m);
     const dx = p.x - m.x, dy = p.y - m.y;
     const dist = Math.hypot(dx, dy);
-    if (dist > 70 * TS) { m.dead = true; m.gone = true; continue; }
+    if (dist > 70 * TS) {
+      // The Warden waits in its chamber. Weak mobs are culled when far away.
+      if (m.boss) { m.vx = 0; continue; }
+      m.dead = true; m.gone = true; continue;
+    }
 
     if (m.type === "bat") {
       m.vx += clamp((dx / (dist || 1)) * 140 - m.vx, -300 * dt, 300 * dt);
@@ -851,14 +901,33 @@ function updateMobs(dt) {
         m.vx = sign(dx) * m.speed;
         m.jumpT -= dt;
         if (m.jumpT <= 0 && m.onGround) {
-          m.jumpT = 2.6;
-          m.vy = -430; m.vx = sign(dx) * 110;
+          m.jumpT = m.phase === 3 ? 2.0 : m.phase === 2 ? 2.6 : 3.2;
+          m.vy = m.phase === 3 ? -480 : -430;
+          m.vx = sign(dx) * (m.phase === 3 ? 160 : m.phase === 2 ? 140 : 110);
+          m.slam = m.phase >= 2;
         }
         m.shootT -= dt;
         if (m.shootT <= 0) {
-          m.shootT = 2.4;
+          const ox = m.x, oy = m.y - 14;
           const a = Math.atan2(dy - 20, dx);
-          for (const off of [-0.26, 0, 0.26]) shoot(m.x, m.y - 14, Math.cos(a + off) * 220, Math.sin(a + off) * 220, 12, "rock");
+          if (m.phase === 1) {
+            m.shootT = 2.5;
+            for (const off of [-0.26, 0, 0.26]) shoot(ox, oy, Math.cos(a + off) * 220, Math.sin(a + off) * 220, 12, "rock");
+          } else if (m.phase === 2) {
+            m.shootT = 2.2;
+            for (const off of [-0.42, -0.21, 0, 0.21, 0.42]) shoot(ox, oy, Math.cos(a + off) * 230, Math.sin(a + off) * 230, 12, "rock");
+          } else {
+            m.shootT = 1.7;
+            m.volley = (m.volley || 0) + 1;
+            if (m.volley % 2 === 0) {
+              for (let i = 0; i < 9; i++) {
+                const ang = (i / 9) * Math.PI * 2 + S.time;
+                shoot(ox, oy, Math.cos(ang) * 190, Math.sin(ang) * 190, 11, "rock");
+              }
+            } else {
+              for (const off of [-0.36, -0.18, 0, 0.18, 0.36]) shoot(ox, oy, Math.cos(a + off) * 250, Math.sin(a + off) * 250, 12, "rock");
+            }
+          }
           sfx("hit");
         }
       }
@@ -866,8 +935,10 @@ function updateMobs(dt) {
       const beforeX = m.x;
       moveBodyX(m, m.vx * dt, true);
       if (Math.abs(m.x - beforeX) < 0.1 && m.vx !== 0) m.blockedX = true;
+      const falling = m.vy;
       m.onGround = false;
       moveBodyY(m, m.vy * dt);
+      if (m.type === "warden" && m.slam && m.onGround && falling > 120) { m.slam = false; wardenSlam(m); }
     }
     // contact
     if (!m.gone) {
@@ -883,6 +954,53 @@ function updateMobs(dt) {
   S.mobs = S.mobs.filter((m) => !m.dead);
 }
 
+function checkWardenPhase(m) {
+  const ratio = m.hp / m.maxHp;
+  const want = ratio <= 0.33 ? 3 : ratio <= 0.66 ? 2 : 1;
+  if (want <= (m.phase || 1)) return;
+  m.phase = want;
+  m.speed = want === 3 ? 68 : 56;
+  m.shootT = Math.min(m.shootT, 0.9);
+  S.shake = Math.max(S.shake, want === 3 ? 10 : 8);
+  S.rings.push({ x: m.x, y: m.y, r: 10, max: 90, life: 0.28, color: "#c98cff" });
+  burst(m.x, m.y, want === 3 ? "#ff7a9a" : "#c98cff", 26, 150, 0.7, "spark");
+  sfx("boss");
+  const bar = $("bossBar");
+  bar.classList.remove("p2", "p3");
+  bar.classList.add(want === 3 ? "p3" : "p2");
+  $("bossName").textContent = want === 3 ? "The Stone Warden Rages" : "The Stone Warden Wakes";
+  if (want === 2) {
+    toast("The Warden wakes. It calls the dark.");
+    spawnAdds(m, "shade", 2);
+  } else {
+    toast("The Warden rages. End it!");
+    spawnAdds(m, "bat", 2);
+  }
+}
+
+function spawnAdds(m, type, n) {
+  for (let i = 0; i < n; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = m.x + side * (44 + i * 12);
+    const y = m.y - (type === "bat" ? 34 : 24);
+    S.mobs.push(makeMob(type, x, y));
+    burst(x, y, "#b47cff", 10, 80, 0.5, "spark");
+  }
+}
+
+function wardenSlam(m) {
+  const y = m.y + m.h / 2 - 8;
+  S.shake = Math.max(S.shake, 8);
+  S.rings.push({ x: m.x, y: m.y + m.h / 2 - 2, r: 8, max: 54, life: 0.28, color: "#d8a8ff" });
+  burst(m.x, m.y + m.h / 2 - 2, "#c9b8a8", 16, 120, 0.5, "dust");
+  sfx("slam");
+  const speed = m.phase === 3 ? 250 : 220;
+  const dmg = m.phase === 3 ? 15 : 13;
+  for (const dir of [-1, 1]) {
+    S.shots.push({ x: m.x + dir * 20, y, vx: dir * speed, vy: 0, dmg, type: "shock", life: 1.6, r: 7, owner: "enemy" });
+  }
+}
+
 function killMob(m) {
   m.dead = true; m.hitT = 0.2;
   burst(m.x, m.y, "#ffd2a8", 14, 110, 0.55);
@@ -890,6 +1008,7 @@ function killMob(m) {
   if (m.type === "warden") {
     S.bossDead = true;
     S.boss = null;
+    $("bossBar").classList.remove("p2", "p3");
     $("bossBar").classList.add("hidden");
     spawnDrop("wardenCore", 1, m.x, m.y);
     spawnDrop("heart", 2, m.x - 14, m.y);
@@ -911,7 +1030,7 @@ function killMob(m) {
     crawler: [["gel", 1, 0.7], ["copperOre", 1, 0.3]],
     bat: [["gel", 1, 0.5]],
     shade: [["potion", 1, 0.12], ["goldOre", 1, 0.08]],
-    skeleton: [["ironOre", 1, 0.5], ["goldOre", 1, 0.1]]
+    skeleton: [["ironOre", 1, 0.5], ["goldOre", 1, 0.1], ["arrow", 4, 0.45]]
   }[m.type] || [];
   for (const [id, n, c] of rolls) if (Math.random() < c) spawnDrop(id, n, m.x + (Math.random() - 0.5) * 10, m.y);
 }
@@ -920,34 +1039,58 @@ function spawnBoss() {
   const room = S.world.bossRoom;
   const m = makeMob("warden", (room.x + 0.5) * TS, (room.y + 5) * TS);
   S.mobs.push(m); S.boss = m;
-  $("bossBar").classList.remove("hidden");
+  const bar = $("bossBar");
+  bar.classList.remove("p2", "p3", "hidden");
   $("bossFill").style.width = "100%";
   $("bossName").textContent = "The Stone Warden";
 }
 
-function shoot(x, y, vx, vy, dmg, type) {
-  S.shots.push({ x, y, vx, vy, dmg, type, life: 4, r: type === "rock" ? 5 : 3 });
-  sfx("place");
+function shoot(x, y, vx, vy, dmg, type, owner = "enemy") {
+  S.shots.push({
+    x, y, vx, vy, dmg, type, owner,
+    life: type === "arrow" ? 1.3 : 4,
+    r: type === "rock" ? 5 : type === "shock" ? 7 : 3
+  });
+  if (type === "arrow") sfx("bow"); else sfx("place");
 }
 function updateShots(dt) {
   const p = S.player;
   for (const s of S.shots) {
     s.life -= dt;
-    s.x += s.vx * dt; s.y += s.vy * dt;
-    if (s.type === "rock") s.vy += 300 * dt;
-    if (s.life <= 0) { s.dead = true; continue; }
-    if (S.world.solid(txOf(s.x), tyOf(s.y))) {
-      s.dead = true; burst(s.x, s.y, "#b9a08a", 6, 60, 0.3); continue;
+    const grav = s.type === "rock" ? 300 : s.type === "arrow" ? 220 : 0;
+    const steps = s.owner === "player" ? 3 : 1;
+    for (let k = 0; k < steps && !s.dead; k++) {
+      const h = dt / steps;
+      s.vy += grav * h;
+      s.x += s.vx * h; s.y += s.vy * h;
+      if (S.world.solid(txOf(s.x), tyOf(s.y))) {
+        s.dead = true;
+        if (s.type === "arrow" && Math.random() < 0.35) spawnDrop("arrow", 1, s.x - s.vx * 0.02, s.y);
+        burst(s.x, s.y, s.type === "shock" ? "#c98cff" : "#b9a08a", s.type === "arrow" ? 2 : 6, 60, 0.3);
+        break;
+      }
+      if (s.owner === "player") {
+        for (const m of S.mobs) {
+          if (m.dead) continue;
+          const mb = bodyBox(m);
+          if (s.x > mb.l && s.x < mb.r && s.y > mb.t && s.y < mb.b) {
+            hitMobByShot(m, s); s.dead = true; break;
+          }
+        }
+        continue;
+      }
+      const pb = bodyBox(p);
+      if (s.x > pb.l && s.x < pb.r && s.y > pb.t && s.y < pb.b) {
+        s.dead = true; hurt(s.dmg);
+      }
     }
-    const pb = bodyBox(p);
-    if (s.x > pb.l && s.x < pb.r && s.y > pb.t && s.y < pb.b) {
-      s.dead = true; hurt(s.dmg);
-    }
+    if (s.life <= 0) s.dead = true;
   }
   S.shots = S.shots.filter((s) => !s.dead);
 }
 
 function spawnTick(dt) {
+  if (S.boss && !S.bossDead) return;
   S.spawnT -= dt;
   if (S.spawnT > 0) return;
   S.spawnT = 1.8;
@@ -1334,7 +1477,11 @@ function draw() {
   if (S.mode !== "title") {
     drawDrops();
     drawMobs();
-    if (S.player) { S.art.player(ctx, S.player, S.time); if (S.player.swing > 0) drawSlash(); }
+    if (S.player) {
+      S.art.player(ctx, S.player, S.time);
+      const hi = heldItem();
+      if (S.player.swing > 0 && hi && hi.kind === "sword") drawSlash();
+    }
     drawShots();
     drawAmbient(true);
     drawParticles();
@@ -1484,6 +1631,26 @@ function drawShots() {
     if (s.type === "rock") {
       ctx.fillStyle = "#8a7a70"; ctx.beginPath(); ctx.arc(0, 0, s.r, 0, 7); ctx.fill();
       ctx.fillStyle = "rgba(255,170,120,.35)"; ctx.beginPath(); ctx.arc(-1, -1, s.r * 0.6, 0, 7); ctx.fill();
+    } else if (s.type === "arrow") {
+      ctx.rotate(Math.atan2(s.vy, s.vx));
+      ctx.strokeStyle = "rgba(255,226,168,.35)"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-4, 0); ctx.stroke();
+      ctx.strokeStyle = "#c9a66b"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(8, 0); ctx.stroke();
+      ctx.fillStyle = "#eef3f6";
+      ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(6, -2.6); ctx.lineTo(6, 2.6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#8fd8c8";
+      ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-13, -2.6); ctx.lineTo(-11, 0); ctx.lineTo(-13, 2.6); ctx.closePath(); ctx.fill();
+    } else if (s.type === "shock") {
+      const ph = Math.sin(S.time * 26) * 2;
+      const g = ctx.createLinearGradient(-10, 0, 10, 0);
+      g.addColorStop(0, "rgba(201,140,255,0)");
+      g.addColorStop(0.5, "rgba(225,180,255,.85)");
+      g.addColorStop(1, "rgba(201,140,255,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(0, 0, 14, 9 + ph * 0.5, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = "rgba(255,240,255,.9)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 2, 8, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
     } else {
       ctx.fillStyle = "#efe6d2"; ctx.fillRect(-1, -1, 3, 6);
     }
@@ -1738,7 +1905,7 @@ function refreshHud() {
   if (hpChip) hpChip.style.width = Math.max(0, Math.min(100, ((p.hpChip || p.hp) / p.maxHp) * 100)) + "%";
 
   const bossUp = !!(S.boss && !S.bossDead);
-  $("hintBar").classList.toggle("hidden", bossUp && S.touch);
+  $("hintBar").classList.toggle("hidden", bossUp);
   if (bossUp) {
     $("bossFill").style.width = Math.max(0, (S.boss.hp / S.boss.maxHp) * 100) + "%";
     $("bossBar").classList.remove("hidden");
@@ -1807,7 +1974,8 @@ function closePanel() {
 function slotHTML(stack, attr) {
   if (!stack || !ITEMS[stack.id]) return `<button class="slot2 empty" ${attr} aria-label="Empty"></button>`;
   const it = ITEMS[stack.id];
-  const desc = it.desc || (it.kind === "block" ? "Placeable block." : it.kind === "tool" ? "Tool." : "Material.");
+  const isTool = it.kind === "pick" || it.kind === "axe" || it.kind === "sword" || it.kind === "bow";
+  const desc = it.desc || (it.kind === "block" ? "Placeable block." : isTool ? "Tool." : "Material.");
   return `<button class="slot2" ${attr} title="${it.name} — ${desc}" data-name="${it.name}" data-desc="${desc}">` +
     `<img src="${S.art.urls[stack.id] || ""}" alt="${it.name}">` +
     `<b>${stack.n > 1 ? stack.n : ""}</b></button>`;
@@ -1829,7 +1997,7 @@ function renderPanel() {
   }
   if (S.panel === "inv") {
     host.innerHTML = `<p class="panel-note">Click a stack to pick it up. Click again to put it down or merge. Tap a hotbar slot twice to drink or use.</p>
-      <div class="panelActions"><button class="filterBtn" data-act="craft" type="button">🔨 Craft</button></div>
+      <div class="panelActions"><button class="filterBtn" data-act="craft" type="button">🔨 Craft</button><button class="filterBtn" data-act="sort" type="button">Sort pack</button></div>
       <div class="grid">${S.player.inv.map((s, i) => slotHTML(s, `data-inv="${i}"`)).join("")}</div>
       <div class="panel-tip" id="panelTip">Hover or tap an item to see it.</div>`;
     bindPanelClicks();
@@ -1863,10 +2031,11 @@ function renderPanel() {
   if (S.panel === "chest") {
     const key = S.chestKey;
     const arr = ensureChest(key);
-    host.innerHTML = `<div class="chestWrap">
+    host.innerHTML = `<div class="panelActions"><button class="filterBtn" data-act="store" type="button">Store pack</button><button class="filterBtn" data-act="take" type="button">Take all</button></div>
+    <div class="chestWrap">
       <div class="col"><h3>Chest</h3><div class="grid small">${arr.map((s, i) => slotHTML(s, `data-chest="${i}"`)).join("")}</div></div>
       <div class="col"><h3>Your pack</h3><div class="grid small">${S.player.inv.map((s, i) => slotHTML(s, `data-inv="${i}"`)).join("")}</div></div>
-    </div><p class="panel-note">Click items to move them. The chest keeps its contents when you leave.</p>
+    </div><p class="panel-note">Click items to move them. Shift-click moves a stack at once. Store pack fills the chest from pack slots 11-30. The chest keeps its contents when you leave.</p>
     <div class="panel-tip" id="panelTip">Hover or tap an item to see it.</div>`;
     bindPanelClicks();
   }
@@ -1875,10 +2044,10 @@ function renderPanel() {
 function bindPanelClicks() {
   const host = $("panelBody");
   host.querySelectorAll("[data-inv]").forEach((el) => {
-    el.onclick = (e) => { clickSlot("inv", +el.dataset.inv); updateHeldPosition(e.clientX, e.clientY); };
+    el.onclick = (e) => { clickSlot("inv", +el.dataset.inv, e.shiftKey); updateHeldPosition(e.clientX, e.clientY); };
   });
   host.querySelectorAll("[data-chest]").forEach((el) => {
-    el.onclick = (e) => { clickSlot("chest", +el.dataset.chest); updateHeldPosition(e.clientX, e.clientY); };
+    el.onclick = (e) => { clickSlot("chest", +el.dataset.chest, e.shiftKey); updateHeldPosition(e.clientX, e.clientY); };
   });
   host.querySelectorAll("[data-craft]").forEach((el) => {
     el.onclick = () => craftRecipe(+el.dataset.craft);
@@ -1903,14 +2072,28 @@ function bindPanelClicks() {
       if (a === "help") openPanel("help");
       if (a === "craft") openPanel("craft");
       if (a === "inv") openPanel("inv");
+      if (a === "sort") { sortPack(); renderPanel(); refreshHotbar(); }
+      if (a === "store") { storePackToChest(); renderPanel(); refreshHotbar(); }
+      if (a === "take") { takeAllFromChest(); renderPanel(); refreshHotbar(); }
       if (a === "quit") { saveGame(); location.reload(); }
     };
   });
 }
 
-function clickSlot(where, i) {
+function clickSlot(where, i, shift) {
   if (!S.player) return;
   const arr = where === "inv" ? S.player.inv : ensureChest(S.chestKey);
+  if (shift && S.panel === "chest" && S.chestKey && !S.held && arr[i]) {
+    if (where === "inv") {
+      const left = putInto(ensureChest(S.chestKey), arr[i].id, arr[i].n);
+      if (left <= 0) arr[i] = null; else arr[i].n = left;
+    } else {
+      const left = addItemTo(S.player.inv, arr[i].id, arr[i].n);
+      if (left <= 0) arr[i] = null; else arr[i].n = left;
+    }
+    renderPanel(); refreshHotbar(); sfx("place");
+    return;
+  }
   const cur = arr[i];
   if (!S.held) {
     if (cur) { S.held = cur; arr[i] = null; }
@@ -1951,7 +2134,7 @@ function ensureChest(key, tx, ty) {
   if (Array.isArray(arr)) return arr;
   arr = new Array(20).fill(null);
   if (S.world.campChest && key === S.world.campChest.x + "," + S.world.campChest.y) {
-    const kit = [{ id: "torch", n: 12 }, { id: "potion", n: 2 }, { id: "copperOre", n: 8 }, { id: "planks", n: 24 }, { id: "ladder", n: 12 }];
+    const kit = [{ id: "torch", n: 12 }, { id: "potion", n: 2 }, { id: "copperOre", n: 8 }, { id: "planks", n: 24 }, { id: "ladder", n: 12 }, { id: "arrow", n: 12 }];
     kit.forEach((s, i) => { arr[i] = s; });
   } else {
     const depth = (ty || 0) - S.world.surface[clamp(tx || 0, 0, W - 1)];
@@ -1969,6 +2152,72 @@ function ensureChest(key, tx, ty) {
   }
   S.world.chests.set(key, arr);
   return arr;
+}
+
+function putInto(arr, id, n) {
+  if (!ITEMS[id] || n <= 0) return n;
+  const max = ITEMS[id].stack || 999;
+  for (let i = 0; i < arr.length && n > 0; i++) {
+    const s = arr[i];
+    if (s && s.id === id && s.n < max) { const t = Math.min(max - s.n, n); s.n += t; n -= t; }
+  }
+  for (let i = 0; i < arr.length && n > 0; i++) {
+    if (!arr[i]) { const t = Math.min(max, n); arr[i] = { id, n: t }; n -= t; }
+  }
+  return n;
+}
+
+function sortPack() {
+  const p = S.player, inv = p.inv;
+  const totals = new Map();
+  for (const s of inv) if (s && ITEMS[s.id]) totals.set(s.id, (totals.get(s.id) || 0) + s.n);
+  const toolTypes = { pick: 0, axe: 1, sword: 2, bow: 3 };
+  const kinds = { potion: 10, heart: 11, block: 12, mat: 13 };
+  const rank = (id) => {
+    const it = ITEMS[id];
+    if (toolTypes[it.kind] !== undefined) return toolTypes[it.kind] * 1000 + (it.tier || 0) * 10;
+    const k = kinds[it.kind] === undefined ? 14 : kinds[it.kind];
+    return 10000 + k * 1000;
+  };
+  const ids = [...totals.keys()].sort((a, b) => rank(a) - rank(b) || ITEMS[a].name.localeCompare(ITEMS[b].name));
+  const out = new Array(30).fill(null);
+  for (const id of ids) {
+    const max = ITEMS[id].stack || 999;
+    let n = totals.get(id);
+    for (let i = 0; i < out.length && n > 0; i++) {
+      if (out[i]) continue;
+      const t = Math.min(max, n); out[i] = { id, n: t }; n -= t;
+    }
+  }
+  p.inv = out;
+}
+
+function storePackToChest() {
+  if (!S.chestKey) return;
+  const arr = ensureChest(S.chestKey), inv = S.player.inv;
+  let moved = 0;
+  for (let i = 10; i < inv.length; i++) {
+    const s = inv[i]; if (!s) continue;
+    const left = putInto(arr, s.id, s.n);
+    if (left < s.n) moved += s.n - left;
+    if (left <= 0) inv[i] = null; else s.n = left;
+  }
+  toast(moved ? `Stored ${moved} items.` : "Nothing to store. Hotbar items stay with you.");
+  sfx("place");
+}
+
+function takeAllFromChest() {
+  if (!S.chestKey) return;
+  const arr = ensureChest(S.chestKey), inv = S.player.inv;
+  let moved = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const s = arr[i]; if (!s) continue;
+    const left = addItemTo(inv, s.id, s.n);
+    if (left < s.n) moved += s.n - left;
+    if (left <= 0) arr[i] = null; else s.n = left;
+  }
+  toast(moved ? `Took ${moved} items.` : "Your pack is full.");
+  sfx("pickup");
 }
 
 function nearestChest() {
@@ -2021,8 +2270,9 @@ function helpHTML() {
     <div class="craftRow ok"><div class="craftInfo"><b>Dig and build</b><span>Left click digs or swings. Right click places a block. On a phone, hold ⚒ with a pick to dig, or with a block to place.</span></div></div>
     <div class="craftRow ok"><div class="craftInfo"><b>Bag and crafting</b><span>E opens the pack. C opens crafting. 1-0 pick a hotbar slot. Click a hotbar slot twice to use a potion.</span></div></div>
     <div class="craftRow ok"><div class="craftInfo"><b>Light and night</b><span>Night brings shades. Place torches so you can see. Ore needs a strong enough pick: stone, then copper, iron, gold, crystal.</span></div></div>
-    <div class="craftRow ok"><div class="craftInfo"><b>Chests</b><span>Right click a chest or press E near one. Chests keep what you put in them, and they follow your saved world.</span></div></div>
-    <div class="craftRow ok"><div class="craftInfo"><b>The deep</b><span>Break the Warden Seal at the bottom of the middle shaft. Take its core to an anvil for the best blade.</span></div></div>
+    <div class="craftRow ok"><div class="craftInfo"><b>Chests</b><span>Right click a chest or press E near one. On a phone, tap a chest to open it. Store pack and Take all move many items at once. Chests keep what you put in them, and they follow your saved world.</span></div></div>
+    <div class="craftRow ok"><div class="craftInfo"><b>Bows</b><span>Craft a Wood Bow from planks and gel, then arrows from wood and stone. Hold the bow and use it to shoot where you aim. Arrows stick in walls and often drop from skeletons.</span></div></div>
+    <div class="craftRow ok"><div class="craftInfo"><b>The deep</b><span>Break the Warden Seal at the bottom of the middle shaft. The Warden has three phases: it wakes at two-thirds health, then rages at one-third with ground slams and help from the dark. Take its core to an anvil for the best blade.</span></div></div>
   </div>`;
 }
 
