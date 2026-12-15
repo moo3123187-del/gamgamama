@@ -68,6 +68,9 @@ The licences allow re-publishing, so long as the copyright notice stays. That is
    `{ slug:"my-game", title:"My Game", cat:"Arcade", icon:"🕹️", tint:"#6ee7ff,#0e7490", desc:"One line about it.", controls:"Arrows" }`
    `cat` must be one of: Arcade, Puzzle, Strategy, Sports, Cards, Word, Cooking, Casual.
    Optional `tags` add extra search words, for example `tags:"papa, pizzeria, chef"`.
+4. Run `node tools/build-catalogue.mjs`. It rebuilds `games/index.html` and updates the counts in
+   `index.html`. It also sets the `?v=` cache version on `js/games-data.js` from a hash of the
+   file. Do not edit that version by hand.
 
 ## Run it locally
 

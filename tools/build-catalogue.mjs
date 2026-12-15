@@ -1,5 +1,6 @@
 // Merges tools/imported.json into js/games-data.js and rebuilds the static
 // games/index.html list (all sections, counts and the search total).
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const dataPath = 'js/games-data.js';
@@ -74,18 +75,27 @@ page = page
   .replace(/var total=\d+;/, `var total=${total};`);
 fs.writeFileSync(listPath, page);
 
-// Hub page numbers.
+// The script cache version comes from the data file itself, so every rebuild
+// that changes the list also changes the URL. Never hardcode it.
+const dataVersion = crypto.createHash('sha256').update(fs.readFileSync(dataPath)).digest('hex').slice(0, 8);
+
+// Hub page numbers and script version.
 const hubPath = 'index.html';
 let hub = fs.readFileSync(hubPath, 'utf8');
 const made = 23;
+let versioned = 0;
 hub = hub
   .replace(/\d+ free browser games/, `${total} free browser games`)
   .replace(/content="\d+ browser games/, `content="${total} browser games`)
-  .replace(/games-data\.js\?v=\d+/g, `games-data.js?v=${total}`)
   .replace(/<p>\d+ browser games: \d+ open-source picks/, `<p>${total} browser games: ${total - made} open-source picks`)
   .replace(/id="statGames">\d+</, `id="statGames">${total}<`)
-  .replace(/all \d+ games/g, `all ${total} games`);
+  .replace(/all \d+ games/g, `all ${total} games`)
+  .replace(/((?:href|src)="[^"]*games-data\.js)(?:\?v=[^"]*)?"/g, (m, tag) => {
+    versioned++;
+    return `${tag}?v=${dataVersion}"`;
+  });
+if (!versioned) throw new Error('games-data.js script tag not found in index.html');
 fs.writeFileSync(hubPath, hub);
 
-console.log(`catalogue: ${total} games`);
+console.log(`catalogue: ${total} games (games-data.js?v=${dataVersion})`);
 for (const cat of CATS) console.log(` ${cat}: ${(sections[cat] || []).length}`);
