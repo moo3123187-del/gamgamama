@@ -38,6 +38,7 @@ SELECT = {
     "skitter": "lod1", "plodder": "lod1", "needlebeak": "full", "gulp_eel": "full",
     "tideray": "lod1", "lumen_hunter": "lod1", "brinejaw": "lod1", "warden": "lod1",
     "ridge_stalker": "full",
+    "glowmoth": "full", "bloom_drifter": "lod1", "conduit_eel": "lod1",
     # forge machines
     "drill_t1": "full", "drill_t2": "lod1", "floodlight": "full",
     "arc_smelter_t2": "lod1", "arc_smelter_t3": "lod1", "bioreactor_t1": "lod1",

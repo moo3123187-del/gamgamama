@@ -527,9 +527,10 @@
     place("needle_t2", -57.0, -35.0, 115, 1.1, { y: -0.9, rz: 0.04, collides: 0 });
     place("plunge_t3", 53.0, 24.0, 165, 0.9, { y: -1.6 });
     // NPC spots are kept for game.js
+    var ST = window.TLStory;
     world.npcSpots = [
-      { name: "Captain Vesna Orlov", model: "orlov", x: -29.4, z: 27.4, yaw: 140, lines: ["The Lantern is holding. Keep the forge warm.", "Every machine in the ring buys us another minute."] },
-      { name: "Dov Hallan", model: "dov", x: -30.8, z: 35.0, yaw: 120, lines: ["I hear the Warden on the radio. Low and long.", "Tide comes in fast tonight. Watch the west shallows."] }
+      { name: ST.npcs.orlov.name, model: "orlov", x: -29.4, z: 27.4, yaw: 140, lines: ST.npcs.orlov.lines },
+      { name: ST.npcs.dov.name, model: "dov", x: -30.8, z: 35.0, yaw: 120, lines: ST.npcs.dov.lines }
     ];
     // ---- far islets ----
     function isletProp(name, ix, iz, yawDeg, scale, dy) {

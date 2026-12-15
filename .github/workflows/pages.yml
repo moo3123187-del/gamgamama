@@ -22,6 +22,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Fill player account config
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_ANON_KEY" ]; then
+            {
+              echo "/* Filled at deploy time from repository secrets. */"
+              echo "window.TL_CLOUD = { url: \"$SUPABASE_URL\", key: \"$SUPABASE_ANON_KEY\" };"
+            } > games/tidelock-forge/js/cloud-config.js
+          fi
       - uses: actions/configure-pages@v5
         with:
           enablement: true

@@ -3,7 +3,9 @@
 (function () {
   "use strict";
   var THREE = window.THREE, ML = window.TLModels, FX = window.TLFX, WD = window.TLWorld;
-  var TAU = Math.PI * 2;
+  var ST = window.TLStory, RG = window.TLRigs;
+  var TAU = Math.PI * 2, SWING_T = 0.42;
+  function sstep(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
   var DECK_Y = WD.DECK_Y, PAD_TOP = WD.PAD_TOP, LANTERN_R = 6.9, SOLID_R = 8.5, ISLAND_MAX = 54.5;
 
   /* ---------------------------------------------------------------- helpers */
@@ -43,7 +45,16 @@
     pause: $("pause"), resumeBtn: $("resumeBtn"), pauseForgeBtn: $("pauseForgeBtn"), pauseHowBtn: $("pauseHowBtn"), pauseRestartBtn: $("pauseRestartBtn"), pauseQuitBtn: $("pauseQuitBtn"),
     forge: $("forge"), forgeSalvage: $("forgeSalvage"), forgeClose: $("forgeClose"), forgeGrid: $("forgeGrid"),
     over: $("over"), overTitle: $("overTitle"), overWhy: $("overWhy"), overNight: $("overNight"), overScrap: $("overScrap"), overBuilt: $("overBuilt"), overRetry: $("overRetry"), overTitleBtn: $("overTitleBtn"),
-    win: $("win"), winTime: $("winTime"), winScrap: $("winScrap"), winBuilt: $("winBuilt"), winBest: $("winBest"), winAgain: $("winAgain"), winTitleBtn: $("winTitleBtn")
+    win: $("win"), winTime: $("winTime"), winScrap: $("winScrap"), winBuilt: $("winBuilt"), winBest: $("winBest"), winAgain: $("winAgain"), winTitleBtn: $("winTitleBtn"),
+    winKicker: $("winKicker"), winTitle: $("winTitle"), winTag: $("winTag"),
+    radio: $("radio"), radioTxt: $("radioTxt"),
+    intro: $("intro"), introKicker: $("introKicker"), introTitle: $("introTitle"), introText: $("introText"), introStep: $("introStep"), introDots: $("introDots"), introNext: $("introNext"), introSkip: $("introSkip"),
+    ending: $("ending"), endingKicker: $("endingKicker"), endingTitle: $("endingTitle"), endingText: $("endingText"), endingStep: $("endingStep"), endingDots: $("endingDots"), endingNext: $("endingNext"), endingSkip: $("endingSkip"),
+    account: $("account"), acctStrip: $("acctStrip"), acctOpen: $("acctOpen"), acctLabel: $("acctLabel"), acctDot: $("acctDot"),
+    acctKicker: $("acctKicker"), acctTitle: $("acctTitle"), acctTag: $("acctTag"), acctForm: $("acctForm"), acctDone: $("acctDone"),
+    acctTabIn: $("acctTabIn"), acctTabUp: $("acctTabUp"), acctUser: $("acctUser"), acctPass: $("acctPass"), acctMsg: $("acctMsg"),
+    acctBack: $("acctBack"), acctSubmit: $("acctSubmit"), acctClose: $("acctClose"), acctOut: $("acctOut"), acctName: $("acctName"), acctSub: $("acctSub"),
+    acctBestNight: $("acctBestNight"), acctBestTime: $("acctBestTime"), acctRun: $("acctRun"), acctSync: $("acctSync"), continueBtn: $("continueBtn")
   };
 
   /* ---------------------------------------------------------------- data */
@@ -99,20 +110,23 @@
   var hudCache = { l: -1, h: -1, p: -1, d: -1, b: -1 };
   var keys = {}, stick = { x: 0, y: 0, id: null }, input = { lmb: false, touchAtk: false };
   var cam = { yaw: 0, pitch: 0.4, dist: 28, tx: 0, ty: DECK_Y + 5.6, tz: 11.5, orbit: 0.7 };
-  var boss = null, bossG = null, bossMesh = null, bossMat = null;
+  var boss = null, bossG = null, bossMesh = null, bossMat = null, bossRig = null;
+  var fauna = [], radioT = 0, radioQ = [], sextantFlash = 0;
+  var story = { slide: 0, beat: 0, autoT: 0 };
   var state = {
     mode: "loading", overlay: null, phase: "prep", night: 1, prepT: 0, salvage: 0, totalSalvage: 0, kills: 0,
     builtCount: 0, time: 0, lantern: 100, bossStarted: false, bossDead: false, queue: [], spawnT: 0,
-    runId: 0, best: null, cleared: false, howReturn: "title", hintT: 0, hasBattery: false
+    runId: 0, best: null, cleared: false, howReturn: "title", hintT: 0, hasBattery: false, lowWarned: false
   };
 
   var player = {
     x: 0, y: DECK_Y, z: 11.5, vy: 0, yaw: 0, hp: 100, maxHp: 100, r: 1.25, grounded: true,
     mvx: 0, mvz: 0, kx: 0, kz: 0, lx: 0, lz: 0, walkT: 0, moving: 0,
     hurtT: 0, regenT: 0, dead: false, attackCd: 0, comboT: 0, combo: 0, swingT: -1, swingDur: 0.24, swingCombo: 1,
-    pulseCd: 0, pulseAnim: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDz: 1, stepT: 0, seed: 0
+    pulseCd: 0, pulseAnim: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDz: 1, stepT: 0, seed: 0,
+    inF: 0, inS: 0, leanF: 0, leanS: 0, dashLean: 0
   };
-  var pGroup, pMesh, pMat, cutterPivot, sextant, sextantMat, sextantX = 0, sextantY = 0, sextantZ = 0, sextantInit = false;
+  var pGroup, pMesh, pMat, cutterPivot, sextant, sextantMat, sextantX = 0, sextantY = 0, sextantZ = 0, sextantInit = false, pRig = null;
 
   var dummy = new THREE.Object3D(), zeroM = new THREE.Matrix4().makeScale(0, 0, 0), pickupMesh;
 
@@ -130,9 +144,17 @@
   function saveBest(dawn) {
     var cur = state.best, held = state.night - 1;
     var cand = { dawn: !!dawn, night: dawn ? 6 : held, time: Math.round(state.time), scrap: state.totalSalvage, built: state.builtCount };
-    var better = !cur || (cand.dawn && !cur.dawn) || (cand.dawn === !!cur.dawn && (cand.night > cur.night || (cand.night === cur.night && cand.scrap > cur.scrap)));
-    if (better) { state.best = cand; try { localStorage.setItem("tidelock.best", JSON.stringify(cand)); } catch (e) {} return true; }
-    return false;
+    var better = isBetterBest(cand, cur);
+    if (better) { state.best = cand; try { localStorage.setItem("tidelock.best", JSON.stringify(cand)); } catch (e) {} }
+    cloudPushResult();
+    return better;
+  }
+  function isBetterBest(cand, cur) {
+    if (!cand) return false;
+    if (!cur) return true;
+    if (cand.dawn && !cur.dawn) return true;
+    if (!!cand.dawn !== !!cur.dawn) return false;
+    return (cand.night | 0) > (cur.night | 0) || ((cand.night | 0) === (cur.night | 0) && (cand.scrap | 0) > (cur.scrap | 0));
   }
 
   /* ---------------------------------------------------------------- HUD messages */
@@ -185,18 +207,31 @@
       cyan: FX.glowTexture("rgba(190,246,255,0.95)", "rgba(80,200,255,0.2)"),
       red: FX.glowTexture("rgba(255,210,190,0.95)", "rgba(255,90,70,0.22)")
     };
-    // Ines
+    // Ines — articulated rig: torso, head, arms, legs; the cutter rides the right arm
     pGroup = new THREE.Group();
-    pMesh = ML.mesh("ines", { ownMat: true, glow: 0.45 });
-    pMat = pMesh.material;
-    pGroup.add(pMesh);
-    cutterPivot = new THREE.Group();
-    cutterPivot.position.set(1.02, 2.95, -0.35);
-    var cutter = ML.mesh("cutter", { ownMat: true, glow: 2.0 });
-    cutter.scale.setScalar(0.95);
-    cutter.rotation.set(-1.15, 0, 0.18);
-    cutterPivot.add(cutter);
-    pGroup.add(cutterPivot);
+    pMat = ML.makeMaterial({ glow: 0.52, roughness: 0.72, metalness: 0.16 });
+    pRig = RG.ines(pMat);
+    if (pRig) {
+      pMesh = pRig.parts.body;
+      pGroup.add(pRig.root);
+      cutterPivot = new THREE.Group();
+      cutterPivot.position.set(0, -1.5, -0.35);
+      var cutter = ML.mesh("cutter", { ownMat: true, glow: 2.0 });
+      cutter.scale.setScalar(0.95);
+      cutter.rotation.set(-1.15, 0, 0.18);
+      cutterPivot.add(cutter);
+      if (pRig.parts.armR) pRig.parts.armR.add(cutterPivot); else pRig.root.add(cutterPivot);
+    } else {
+      pMesh = ML.mesh("ines", { mat: pMat });
+      pGroup.add(pMesh);
+      cutterPivot = new THREE.Group();
+      cutterPivot.position.set(1.02, 2.95, -0.35);
+      var cutter2 = ML.mesh("cutter", { ownMat: true, glow: 2.0 });
+      cutter2.scale.setScalar(0.95);
+      cutter2.rotation.set(-1.15, 0, 0.18);
+      cutterPivot.add(cutter2);
+      pGroup.add(cutterPivot);
+    }
     pGroup.position.set(player.x, player.y, player.z);
     scene.add(pGroup);
     // SEXTANT drone
@@ -210,17 +245,21 @@
       var sp = world.npcSpots[i];
       var gy = groundY(sp.x, sp.z);
       var g = new THREE.Group();
-      var m = ML.mesh(sp.model, { ownMat: true, glow: 0.6 });
-      g.add(m);
+      var m = ML.makeMaterial({ glow: 0.6, roughness: 0.74, metalness: 0.16 });
+      var nrig = RG.npc(sp.model, m);
+      var nmesh = null;
+      if (nrig) { g.add(nrig.root); nmesh = nrig.root; }
+      else { nmesh = ML.mesh(sp.model, { mat: m }); g.add(nmesh); }
       g.position.set(sp.x, gy, sp.z);
       g.rotation.y = sp.yaw * Math.PI / 180;
       scene.add(g);
-      npcs.push({ spot: sp, group: g, mesh: m, x: sp.x, z: sp.z, y: gy, yaw: sp.yaw * Math.PI / 180, line: -1, t: i * 1.7, shown: false });
+      npcs.push({ spot: sp, group: g, mesh: nmesh, rig: nrig, x: sp.x, z: sp.z, y: gy, yaw: sp.yaw * Math.PI / 180, line: -1, t: i * 1.7, shown: false });
     }
     // the Warden (hidden until night 6)
     bossG = new THREE.Group();
     bossMat = ML.makeMaterial({ glow: 3.1, roughness: 0.62, metalness: 0.22 });
-    bossMesh = new THREE.Mesh(ML.geoms.warden, bossMat);
+    bossRig = RG.warden(bossMat);
+    bossMesh = bossRig ? bossRig.root : new THREE.Mesh(ML.geoms.warden, bossMat);
     bossMesh.castShadow = true; bossMesh.receiveShadow = true;
     bossMesh.scale.setScalar(0.34);
     bossMesh.position.z = 160 * 0.34 / 2 - 2.6;
@@ -237,6 +276,7 @@
     scene.add(pickupMesh);
     pickups.length = 0;
     for (var q = 0; q < 72; q++) pickups.push({ on: false, idx: q, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, val: 1, kind: "enemy", t: 0, seed: 0, settled: true });
+    buildFauna();
   }
 
   /* ---------------------------------------------------------------- player actions */
@@ -281,7 +321,7 @@
     trauma = Math.min(1, trauma + 0.42); fovKick = Math.max(fovKick, 3.2);
     post.u.uFlash.value = Math.max(post.u.uFlash.value, 0.1);
     for (i = 0; i < enemies.length; i++) {
-      e = enemies[i]; if (e.dead) continue;
+      e = enemies[i]; if (e.dead || e.dying) continue;
       if (dist2(e.x, e.z, P.x, P.z) - e.r <= rad) { n++; damageEnemy(e, 20, { stun: 1.9, kb: 8, fromX: P.x, fromZ: P.z }); }
     }
     for (i = 0; i < shots.length; i++) {
@@ -299,7 +339,7 @@
     var fx0 = -Math.sin(P.yaw), fz0 = -Math.cos(P.yaw);
     var best = null, bestScore = 1e9, i, e;
     for (i = 0; i < enemies.length; i++) {
-      e = enemies[i]; if (e.dead) continue;
+      e = enemies[i]; if (e.dead || e.dying) continue;
       var dx = e.x - P.x, dz = e.z - P.z, d = Math.sqrt(dx * dx + dz * dz) - e.r * 0.6;
       if (d > 9.2) continue;
       var sc = d - (dx * fx0 + dz * fz0) / (d + 3) * 2.2;
@@ -326,7 +366,7 @@
     sfx("slash", combo === 3 ? 1 : 0.78, combo === 3 ? 0.8 : 0.95 + combo * 0.07);
     var hits = 0, bossHit = false, cosArc = 0.27;
     for (i = 0; i < enemies.length; i++) {
-      e = enemies[i]; if (e.dead) continue;
+      e = enemies[i]; if (e.dead || e.dying) continue;
       var ex = e.x - P.x, ez = e.z - P.z, ed = Math.sqrt(ex * ex + ez * ez);
       if (ed - e.r > range + 0.4) continue;
       if (ed > 3.4 && (ex * fxN + ez * fzN) / (ed || 1) < cosArc) continue;
@@ -376,6 +416,7 @@
     trauma = Math.min(1, trauma + 0.16);
     sfx("orbHit", 0.5, 0.7);
     if (state.lantern <= 0) endGame("lantern");
+    else if (state.lantern < 30 && !state.lowWarned) { state.lowWarned = true; sextantSay("lowLantern", null, 0.15); }
   }
 
   /* ---------------------------------------------------------------- player update */
@@ -399,6 +440,16 @@
     var dx = -Math.sin(cy) * iz + Math.cos(cy) * ix;
     var dz = -Math.cos(cy) * iz - Math.sin(cy) * ix;
     var speed = 16.5 * (P.grounded ? 1 : 0.86);
+    var dl = Math.sqrt(dx * dx + dz * dz), inF = 0, inS = 0;
+    if (P.dashT > 0) inF = 1;
+    else if (dl > 0.02 && il > 0.12) {
+      inF = (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / dl;
+      inS = (dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw)) / dl;
+    }
+    P.inF = inF; P.inS = inS;
+    P.leanF = damp(P.leanF, inF, 10, dt);
+    P.leanS = damp(P.leanS, inS, 10, dt);
+    P.dashLean = damp(P.dashLean, P.dashT > 0 ? 1 : 0, 14, dt);
     if (P.dashT > 0) {
       P.dashT -= dt;
       P.mvx = P.dashDx * 34; P.mvz = P.dashDz * 34;
@@ -442,38 +493,104 @@
     }
     P.moving = damp(P.moving, moving ? 1 : 0, 12, dt);
     P.walkT += dt * (0.55 + P.moving * 0.9 + (P.dashT > 0 ? 1.2 : 0));
-    if (P.swingT >= 0) { P.swingT += dt; if (P.swingT >= 0.26) P.swingT = -1; }
+    if (P.swingT >= 0) { P.swingT += dt; if (P.swingT >= SWING_T) P.swingT = -1; }
     posePlayer(dt);
   }
-  function posePlayer(dt) {
-    var P = player;
-    var bob = P.grounded ? Math.abs(Math.sin(P.walkT * 9.5)) * 0.22 * P.moving : 0;
-    pGroup.position.set(P.x, P.y + bob, P.z);
-    pGroup.rotation.y = P.yaw;
-    var lean = P.moving * 0.09 + (P.dashT > 0 ? 0.32 : 0);
-    if (!P.grounded) lean = P.vy > 0 ? -0.06 : 0.12;
-    pMesh.rotation.x = damp(pMesh.rotation.x, lean, 14, dt);
-    pMesh.rotation.z = Math.sin(P.walkT * 9.5) * 0.035 * P.moving;
-    pMesh.rotation.y = Math.sin(P.walkT * 4.75) * 0.08 * P.moving;
-    var sw = P.swingT >= 0 ? clamp(P.swingT / 0.24, 0, 1) : -1;
-    if (sw >= 0) {
-      if (P.swingCombo === 3) {
-        cutterPivot.rotation.set(-1.15 - Math.sin(sw * Math.PI) * 1.15, 0.1, 0.18);
-      } else {
-        var dirS = P.swingCombo === 2 ? -1 : 1;
-        cutterPivot.rotation.set(-1.15 - Math.sin(sw * Math.PI) * 0.35, dirS * (1.15 - 2.3 * sw), 0.18 + Math.sin(sw * Math.PI) * 0.4);
-      }
-    } else {
-      cutterPivot.rotation.x = damp(cutterPivot.rotation.x, -1.15 + P.moving * 0.12, 14, dt);
-      cutterPivot.rotation.y = damp(cutterPivot.rotation.y, 0, 14, dt);
-      cutterPivot.rotation.z = damp(cutterPivot.rotation.z, 0.18, 14, dt);
-    }
-    if (P.pulseAnim > 0) { var k = Math.sin((P.pulseAnim / 0.35) * Math.PI); pMesh.scale.set(1 + k * 0.08, 1 - k * 0.06, 1 + k * 0.08); }
-    else pMesh.scale.set(1, 1, 1);
+  /* combo poses: deltas from the idle stance (by=body yaw, bx=body pitch, rx=root pitch, ar*=right arm, al*=left arm, hx=head pitch, c*=cutter, y=body drop) */
+  var COMBO_POSE = [
+    { ant: { by: -0.50, bx: 0.06, rx: 0.03, arx: 0.35, arz: 0.78, alx: -0.30, alz: -0.25, hx: 0.02, cx: -0.35, cy: 0.35, cz: 0.35, y: 0.0 },
+      hit: { by: 0.52, bx: -0.16, rx: -0.07, arx: 1.28, arz: -0.30, alx: -0.55, alz: -0.45, hx: -0.08, cx: -0.45, cy: -1.05, cz: -0.25, y: -0.05 },
+      fol: { by: 0.72, bx: -0.20, rx: -0.08, arx: 0.92, arz: -0.62, alx: -0.35, alz: -0.35, hx: -0.10, cx: -0.25, cy: -1.50, cz: 0.10, y: -0.06 } },
+    { ant: { by: 0.55, bx: 0.04, rx: 0.02, arx: 0.45, arz: -0.62, alx: 0.25, alz: -0.35, hx: 0.02, cx: -0.40, cy: 1.00, cz: 0.30, y: 0.0 },
+      hit: { by: -0.55, bx: -0.15, rx: -0.07, arx: 1.18, arz: 0.72, alx: -0.35, alz: -0.30, hx: -0.08, cx: -0.50, cy: 1.20, cz: 0.05, y: -0.05 },
+      fol: { by: -0.78, bx: -0.18, rx: -0.08, arx: 0.78, arz: 0.92, alx: -0.25, alz: -0.25, hx: -0.10, cx: -0.25, cy: 1.50, cz: 0.20, y: -0.06 } },
+    { ant: { by: 0.10, bx: 0.22, rx: 0.12, arx: -2.50, arz: 0.24, alx: -2.20, alz: -0.26, hx: 0.20, cx: -1.25, cy: 0, cz: -0.12, y: 0.12 },
+      hit: { by: -0.05, bx: -0.34, rx: -0.17, arx: 0.88, arz: 0.08, alx: 0.70, alz: -0.05, hx: -0.18, cx: 0.55, cy: 0, cz: 0.10, y: -0.24 },
+      fol: { by: -0.08, bx: -0.44, rx: -0.22, arx: 1.22, arz: 0.12, alx: 0.98, alz: -0.02, hx: -0.24, cx: 0.35, cy: 0, cz: 0.05, y: -0.34 } }
+  ];
 
-    // SEXTANT hovers behind-left of the view
-    var cy = cam.yaw;
-    var ox = -3.3, oz = 3.6, oy = 6.3 + Math.sin(time * 2.1) * 0.4;
+  function posePlayer(dt) {
+    var P = player, R = pRig, K = R ? R.parts : null;
+    var moving = clamp(P.moving, 0, 1);
+    var gait = moving * (P.grounded ? 1 : 0.35);
+    var ph = P.walkT * 9.5;
+    var breath = Math.sin(time * 1.9);
+    /* swing weights across anticipation, strike, follow-through and recovery */
+    var s = P.swingT >= 0 ? clamp(P.swingT / SWING_T, 0, 1) : -1;
+    var wA = 0, wH = 0, wF = 0;
+    if (s >= 0) {
+      if (s < 0.16) wA = sstep(s / 0.16);
+      else if (s < 0.50) { var w1 = sstep((s - 0.16) / 0.34); wA = 1 - w1; wH = w1; }
+      else if (s < 0.76) { var w2 = sstep((s - 0.50) / 0.26); wH = 1 - w2; wF = w2; }
+      else wF = 1 - sstep((s - 0.76) / 0.24);
+    }
+    var CP = (s >= 0 && P.swingCombo >= 1 && P.swingCombo <= 3) ? COMBO_POSE[P.swingCombo - 1] : null;
+    var dBy = 0, dBx = 0, dRx = 0, dArx = 0, dArz = 0, dAlx = 0, dAlz = 0, dHx = 0, dCx = 0, dCy = 0, dCz = 0, dY = 0;
+    if (CP) {
+      var phases = [CP.ant, CP.hit, CP.fol], ws = [wA, wH, wF];
+      for (var wi = 0; wi < 3; wi++) {
+        var w = ws[wi]; if (w <= 0) continue;
+        var pp = phases[wi];
+        dBy += pp.by * w; dBx += pp.bx * w; dRx += pp.rx * w; dArx += pp.arx * w; dArz += pp.arz * w; dAlx += pp.alx * w; dAlz += pp.alz * w;
+        dHx += pp.hx * w; dCx += pp.cx * w; dCy += pp.cy * w; dCz += pp.cz * w; dY += pp.y * w;
+      }
+    }
+    var bob = P.grounded ? Math.abs(Math.sin(ph)) * 0.2 * moving : 0;
+    pGroup.position.set(P.x, P.y + bob + dY, P.z);
+    pGroup.rotation.y = P.yaw;
+    if (!R || !K || !K.legL) {
+      /* fallback when a rig is not available */
+      if (R) { R.root.rotation.x = -(0.09 * moving + 0.32 * P.dashLean) + dRx; R.root.rotation.z = -0.12 * P.leanS; }
+      poseSextant(dt);
+      return;
+    }
+    var airX = P.grounded ? 0 : (P.vy > 0 ? -0.06 : 0.12);
+    R.root.rotation.x = -(0.12 * P.leanF * (0.35 + 0.65 * gait) + 0.26 * P.dashLean) + airX + dRx;
+    R.root.rotation.z = -0.15 * P.leanS * (0.3 + 0.7 * gait);
+    R.root.rotation.y = 0;
+    R.root.position.set(0, 0, 0);
+    var pk = P.pulseAnim > 0 ? Math.sin((P.pulseAnim / 0.35) * Math.PI) : 0;
+    R.root.scale.set(1 + pk * 0.07, 1 - pk * 0.05, 1 + pk * 0.07);
+
+    /* legs: alternating hip swing, airborne tuck */
+    if (P.grounded) {
+      var stride = 0.72 * gait;
+      K.legL.rotation.x = Math.sin(ph) * stride;
+      K.legR.rotation.x = -Math.sin(ph) * stride;
+      K.legL.rotation.z = 0.02; K.legR.rotation.z = -0.02;
+    } else {
+      K.legL.rotation.x = 0.42; K.legR.rotation.x = -0.22;
+    }
+    /* arms: counter-swing, the cutter arm swings less; idle drift while standing */
+    var armL = -Math.sin(ph) * 0.55 * gait - 0.05 + Math.sin(time * 1.9 + 0.5) * 0.03 * (1 - gait);
+    var armR = Math.sin(ph) * 0.34 * gait + Math.sin(time * 1.9 + 0.9) * 0.02 * (1 - gait);
+    K.armL.rotation.x = armL + dAlx;
+    K.armL.rotation.z = -0.05 - 0.02 * breath + dAlz;
+    K.armR.rotation.x = armR + dArx;
+    K.armR.rotation.z = 0.07 + dArz;
+    /* torso: weight shift over the stance leg, twist, breathing, combo twist and lean */
+    K.body.rotation.y = Math.sin(ph) * 0.08 * gait + dBy;
+    K.body.rotation.x = -(0.07 * P.leanF * gait + 0.04 * P.leanF + 0.04 * P.dashLean) + dBx;
+    K.body.rotation.z = -0.06 * P.leanS * gait;
+    K.body.position.x = K.body.userData.rx + Math.sin(ph) * 0.05 * gait;
+    K.body.position.y = K.body.userData.ry + Math.abs(Math.cos(ph)) * -0.035 * gait + breath * 0.004;
+    K.body.position.z = K.body.userData.rz;
+    K.body.scale.set(1, 1 + 0.018 * breath * (1 - gait * 0.6), 1);
+    if (K.head) {
+      K.head.rotation.y = Math.sin(time * 0.7 + 1.3) * 0.14 * (1 - gait * 0.7) + Math.sin(ph * 0.5) * 0.03 * gait;
+      K.head.rotation.x = Math.sin(time * 1.1) * 0.025 - 0.03 * gait + 0.05 * P.leanF + dHx;
+      K.head.rotation.z = -K.body.rotation.z * 0.5;
+    }
+    /* cutter: held ready, swings through the combo pose */
+    var swW = wA + wH + wF;
+    cutterPivot.rotation.x = -1.15 + (P.moving * 0.10 - 0.04) * (1 - swW) + dCx;
+    cutterPivot.rotation.y = dCy;
+    cutterPivot.rotation.z = 0.18 + dCz;
+    poseSextant(dt);
+  }
+  function poseSextant(dt) {
+    var P = player, cy = cam.yaw;
+    var ox = -3.3, oz = 3.6, oy = 6.3 + Math.sin(time * 2.1) * 0.4 + (radioT > 0 ? Math.sin(time * 9.5) * 0.09 : 0);
     var wx = P.x + ox * Math.cos(cy) + oz * Math.sin(cy);
     var wz = P.z - ox * Math.sin(cy) + oz * Math.cos(cy);
     var wy = P.y + oy;
@@ -481,7 +598,8 @@
     sextantX = damp(sextantX, wx, 6, dt); sextantY = damp(sextantY, wy, 6, dt); sextantZ = damp(sextantZ, wz, 6, dt);
     sextant.position.set(sextantX, sextantY, sextantZ);
     sextant.rotation.y += dt * 0.9;
-    sextant.rotation.x = Math.sin(time * 1.7) * 0.12;
+    sextant.rotation.x = Math.sin(time * 1.7) * 0.12 + (radioT > 0 ? Math.sin(time * 6.3) * 0.05 : 0);
+    ML.setGlow(sextantMat, 1.4 + sextantFlash * 2.6);
   }
 
   /* ---------------------------------------------------------------- enemies */
@@ -490,12 +608,24 @@
     var pool = pools[kind] || (pools[kind] = []);
     for (var i = 0; i < pool.length; i++) if (!pool[i].visible) { pool[i].visible = true; return pool[i]; }
     var g = new THREE.Group();
-    var inner = ML.mesh(d.model, { ownMat: true, glow: d.glow || 3.0 });
+    var inner = new THREE.Group();
+    var mat = ML.makeMaterial({ glow: d.glow || 3.0 });
+    var rig = RG.enemy(d.rig || kind, mat);
+    if (rig) {
+      inner.add(rig.root);
+      inner.userData.rig = rig;
+    } else {
+      var mesh = new THREE.Mesh(ML.geoms[d.model], mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      inner.add(mesh);
+    }
     inner.scale.setScalar(d.scale);
-    if (d.zoff) inner.position.z = d.zoff;
+    inner.position.z = d.zoff || 0;
     g.add(inner);
-    g.userData.mat = inner.material;
+    g.userData.mat = mat;
     g.userData.inner = inner;
+    g.userData.rig = rig;
+    g.userData.baseZ = d.zoff || 0;
     scene.add(g);
     pool.push(g);
     return g;
@@ -510,12 +640,13 @@
       hp: hp, maxHp: hp, r: d.r, t: rand(0, 10), seed: Math.random() * 10, state: "move", stateT: 0,
       atkCd: rand(0.2, 0.7), atkT: 0, chargeCd: rand(0.9, 2.2), stunT: 0, slowT: 0, burnT: 0, burnAcc: 0, burnDps: 4.5,
       flash: 0, kx: 0, kz: 0, walk: 0, target: d.face === "player" ? "player" : "lantern", retarget: rand(0, 0.4),
-      dead: false, spawnT: 0, cdx: 0, cdz: 0, chargeHit: false, strafeDir: Math.random() < 0.5 ? 1 : -1
+      dead: false, dying: false, staggerT: 0, spawnT: 0, cdx: 0, cdz: 0, chargeHit: false, strafeDir: Math.random() < 0.5 ? 1 : -1
     };
     e.yaw = e.faceYaw = (d.face === "player" ? Math.atan2(-(player.x - x), -(player.z - z)) : Math.atan2(x, z)) + rand(-0.3, 0.3);
     g.position.set(x, e.y, z); g.rotation.set(0, e.yaw, 0); g.scale.setScalar(0.3);
-    g.userData.inner.position.y = 0;
+    g.userData.inner.position.set(0, 0, g.userData.baseZ);
     g.userData.inner.rotation.set(0, 0, 0);
+    if (g.userData.rig) g.userData.rig.reset();
     ML.setFlash(e.mat, 0);
     enemies.push(e);
     if (!quiet) ring({ x: x, z: z, y: e.y + 0.15, r0: 0.5, r1: 3.4, life: 0.5, color: 0xffb060, opacity: 0.5 });
@@ -544,7 +675,7 @@
   }
   function damageEnemy(e, amt, o) {
     o = o || {};
-    if (!e || e.dead) return;
+    if (!e || e.dead || e.dying) return;
     amt = Math.max(1, Math.round(amt));
     e.hp -= amt; e.flash = 1;
     if (o.stun) {
@@ -560,34 +691,84 @@
     if (o.burn) { e.burnT = Math.max(e.burnT, o.burn); e.burnDps = o.burnDps || 4.5; }
     if (o.popup !== false) pop(e.x + rand(-0.5, 0.5), e.y + e.def.top + 0.5, e.z, String(amt), o.crit ? "crit" : (o.cls || "dmg"), { dx: rand(-0.4, 0.4) });
     sparks(e.x, e.y + e.def.top * 0.5, e.z, o.crit ? 0xffd27a : 0xfff0d0, o.crit ? 9 : 5, !!o.crit);
-    if (e.hp <= 0) killEnemy(e);
+    if (e.hp <= 0) {
+      /* short stagger/recoil before the death burst gives hits weight */
+      e.hp = 0; e.dying = true; e.staggerT = 0.28; e.atkT = 0; e.state = "move"; e.stunT = 0;
+      var dxr = e.x - (o.fromX != null ? o.fromX : player.x), dzr = e.z - (o.fromZ != null ? o.fromZ : player.z), lr = Math.sqrt(dxr * dxr + dzr * dzr) || 1;
+      var rkb = e.kind === "plodder" ? 4.5 : 9;
+      e.kx += dxr / lr * rkb; e.kz += dzr / lr * rkb;
+      if (o.kbx != null) { e.kx += o.kbx * 0.3; e.kz += o.kbz * 0.3; }
+    }
   }
   function poseEnemy(e, dt) {
-    var d = e.def, g = e.obj, inner = g.userData.inner;
+    var d = e.def, g = e.obj, inner = g.userData.inner, rig = g.userData.rig;
     var gy = groundY(e.x, e.z);
     if (d.fly) e.y = damp(e.y, gy + d.fly + Math.sin(e.t * 2.2 + e.seed) * 0.55, 6, dt);
     else e.y = gy;
     var stunned = e.stunT > 0;
-    var bobY = d.fly ? Math.sin(e.t * 3.1 + e.seed) * 0.35 : Math.abs(Math.sin(e.t * (e.kind === "skitter" ? 12 : e.kind === "plodder" ? 5 : 8) + e.seed)) * (d.bob || 0) * e.walk;
+    var stag = e.dying ? clamp(1 - e.staggerT / 0.28, 0, 1) : 0;
+    var bobRate = e.kind === "skitter" ? 12 : e.kind === "plodder" ? 5 : 8;
+    var bobY = d.fly ? Math.sin(e.t * 3.1 + e.seed) * 0.35 : Math.abs(Math.sin(e.t * bobRate + e.seed)) * (d.bob || 0) * e.walk;
     var lunge = e.atkT > 0 ? Math.sin((e.atkT / 0.36) * Math.PI) : 0;
     var fx0 = -Math.sin(e.yaw), fz0 = -Math.cos(e.yaw);
-    g.position.set(e.x + fx0 * lunge * 1.6, e.y + bobY + lunge * 0.25, e.z + fz0 * lunge * 1.6);
+    var stagHop = e.dying ? Math.sin(stag * Math.PI) : 0;
+    g.position.set(e.x + fx0 * (lunge * 1.6 - stag * 1.3), e.y + bobY + lunge * 0.25 + stagHop * 0.55, e.z + fz0 * (lunge * 1.6 - stag * 1.3));
     var sk = Math.min(1, e.spawnT / 0.32); sk = 0.25 + 0.75 * (sk * sk * (3 - 2 * sk));
-    g.scale.setScalar(sk);
-    var yaw = e.yaw;
+    g.scale.setScalar(sk * (e.dying ? 1 - stag * 0.22 : 1));
+    var yaw = e.yaw + (e.dying ? Math.sin(stag * 8.5 + e.seed) * 0.25 * stag : 0);
     if (d.serpent) yaw += Math.sin(e.t * 5.2 + e.seed) * d.serpent;
     if (stunned) yaw += Math.sin(e.t * 38) * 0.05;
     g.rotation.set(0, yaw, 0);
-    inner.rotation.x = (d.fly ? 0.16 : 0.05) * e.walk + (e.state === "charge" ? 0.12 : 0);
-    inner.rotation.z = stunned ? Math.sin(e.t * 34 + e.seed) * 0.09 : Math.sin(e.t * (d.fly ? 5 : 9) + e.seed) * 0.05;
-    ML.setFlash(e.mat, e.flash * 1.5 + (stunned ? 0.2 + 0.16 * Math.sin(e.t * 20) : 0));
+
+    var wind = 0, chg = 0;
+    if (e.state === "windup") wind = clamp(1 - e.stateT / ((d.charge && d.charge.windup) || 0.5), 0, 1);
+    else if (e.state === "charge") chg = 1;
+    var baseRX = (d.fly ? 0.16 : 0.05) * e.walk + (d.charge ? chg * 0.08 : 0);
+    var baseRZ = stunned ? Math.sin(e.t * 34 + e.seed) * 0.09 : Math.sin(e.t * (d.fly ? 5 : 9) + e.seed) * 0.035 * (0.4 + 0.6 * e.walk);
+    var extraY = 0;
+    if (e.kind === "needlebeak") {
+      /* dive pulse: wing flap pitches the body and dips it toward its target */
+      var dp = Math.max(0, Math.sin(e.t * 1.9 + e.seed) - 0.45) / 0.55;
+      baseRX += dp * 0.55 + lunge * 0.28; extraY -= dp * 0.7;
+    } else if (e.kind === "brinejaw") {
+      baseRX += -0.10 * wind + 0.05 * lunge;
+    } else if (e.kind === "ridge_stalker") {
+      /* crouch low before the pounce */
+      extraY -= 0.85 * wind + 0.22 * (e.state === "recover" ? 1 : 0);
+      baseRX += -0.10 * wind;
+    } else if (e.kind === "tideray" || e.kind === "lumen_hunter") {
+      baseRX += 0.08 * lunge; extraY += lunge * 0.25;
+    }
+    if (stunned) baseRX += 0.08;
+    if (e.dying) {
+      baseRX += 0.5 * Math.sin(stag * Math.PI) - 0.14 * stag;
+      baseRZ += Math.sin(stag * 9.5 + e.seed) * 0.26 * stag;
+      extraY += stagHop * 0.65;
+    }
+    if (rig) {
+      rig.pose(e, dt, time, player);
+      inner.position.set(0, extraY + (rig.offY || 0), g.userData.baseZ + (rig.offZ || 0));
+      inner.rotation.set(baseRX + (rig.poseRX || 0), 0, baseRZ);
+    } else {
+      inner.position.set(0, extraY, g.userData.baseZ);
+      inner.rotation.set(baseRX, 0, baseRZ);
+    }
+    ML.setFlash(e.mat, e.flash * 1.5 + (stunned ? 0.2 + 0.16 * Math.sin(e.t * 20) : 0) + (e.dying ? 0.35 + 0.25 * Math.sin(stag * 18) : 0));
   }
   function updateEnemies(dt) {
     var n = enemies.length, i, e, d;
     for (i = 0; i < n; i++) {
       e = enemies[i]; if (e.dead) continue;
       d = e.def;
-      e.t += dt; e.atkCd -= dt; e.chargeCd -= dt; e.spawnT += dt;
+      e.t += dt;
+      if (e.dying) {
+        e.staggerT -= dt; e.flash = Math.max(0, e.flash - dt * 6);
+        e.x += e.kx * dt; e.z += e.kz * dt; e.kx = damp(e.kx, 0, 8, dt); e.kz = damp(e.kz, 0, 8, dt);
+        e.walk = damp(e.walk, 0, 9, dt);
+        if (e.staggerT <= 0) { killEnemy(e); continue; }
+        poseEnemy(e, dt); continue;
+      }
+      e.atkCd -= dt; e.chargeCd -= dt; e.spawnT += dt;
       e.flash = Math.max(0, e.flash - dt * 6);
       e.atkT = Math.max(0, e.atkT - dt);
       e.slowT = Math.max(0, e.slowT - dt);
@@ -692,9 +873,9 @@
       poseEnemy(e, dt);
     }
     for (i = 0; i < n; i++) {
-      e = enemies[i]; if (e.dead || e.state === "charge") continue;
+      e = enemies[i]; if (e.dead || e.dying || e.state === "charge") continue;
       for (var j = i + 1; j < n; j++) {
-        var b = enemies[j]; if (b.dead || b.state === "charge") continue;
+        var b = enemies[j]; if (b.dead || b.dying || b.state === "charge") continue;
         var ddx = b.x - e.x, ddz = b.z - e.z, rr = e.r + b.r;
         var dd = ddx * ddx + ddz * ddz;
         if (dd < rr * rr && dd > 1e-4) {
@@ -717,7 +898,10 @@
       tx: sx, tz: sz, ty: 0, launchA: 0, strikeX: sx, strikeZ: sz, strikeY: 0, hitDone: false,
       waveT: 0, waveI: 0, waveN: 2, surgeHit: false, flash: 0, dead: false, expT: 0, summoned: false, retA: -Math.PI / 2
     };
+    if (bossRig) bossRig.reset();
     ML.setFlash(bossMat, 0);
+    bossMesh.position.set(0, 0, 160 * 0.34 / 2 - 2.6);
+    bossMesh.rotation.set(0, 0, 0);
     D.bossWrap.classList.remove("p2", "p3");
     D.bossSub.textContent = "Phase I";
     D.bossWrap.classList.remove("hidden");
@@ -803,6 +987,7 @@
     disc({ x: b.x, z: b.z, y: ry, r: 12, life: 1.3, color: 0xff5a4a, opacity: 0.35, pulse: true });
     bossSummon(2, b.x, b.z);
     post.u.uFlash.value = Math.max(post.u.uFlash.value, 0.18);
+    sextantSay(n === 2 ? "phase2" : "phase3", null, 0.9);
   }
   function damageBoss(amt, o) {
     o = o || {};
@@ -822,6 +1007,7 @@
     banner("THE WARDEN", "FALLS", "The tide loses its grip", false);
     sfx("roar", 1, 0.7); trauma = Math.min(1, trauma + 0.8);
     D.bossSub.textContent = "Slain";
+    sextantSay("bossDown", null, 0.3);
   }
   function updateBoss(dt) {
     if (!boss) return;
@@ -926,14 +1112,15 @@
         sfx("slam"); sfx("roar", 0.9, 0.6);
         bossG.visible = false; boss = null; state.bossDead = true; state.kills++;
         D.bossWrap.classList.add("hidden");
-        for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) killEnemy(enemies[i]);
-        waveCleared();
+        for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) { enemies[i].dying = false; killEnemy(enemies[i], { noDrop: true }); }
+        startEnding();
         return;
       }
     }
     if (!boss) return;
     bossG.position.set(b.x, b.y + Math.sin(b.t * 1.8) * 0.25, b.z);
     bossG.rotation.set(Math.sin(b.t * 2.3) * 0.03, b.yaw, Math.sin(b.t * 1.9) * 0.04);
+    if (bossRig) RG.wardenPose(bossRig, b, time);
     ML.setFlash(bossMat, b.flash * 1.4 + (b.state === "surge" ? 0.25 + 0.2 * Math.sin(b.t * 26) : 0) + (b.state === "dying" ? 0.3 + 0.25 * Math.sin(b.t * 30) : 0) + (b.state === "tele" ? 0.12 + 0.1 * Math.sin(b.t * 20) : 0));
   }
 
@@ -1072,7 +1259,7 @@
   function nearestTo(x, z, maxR, strongest) {
     var best = null, bv = strongest ? -1 : 1e9;
     for (var i = 0; i < enemies.length; i++) {
-      var e = enemies[i]; if (e.dead) continue;
+      var e = enemies[i]; if (e.dead || e.dying) continue;
       var d = dist2(e.x, e.z, x, z) - e.r;
       if (d > maxR) continue;
       if (strongest ? e.hp > bv : d < bv) { bv = strongest ? e.hp : d; best = e; }
@@ -1203,17 +1390,23 @@
     fx.slashes.pool.forEach(function (it) { it.on = false; it.pivot.visible = false; });
     fx.bolts.pool.forEach(function (it) { it.on = false; it.line.visible = false; });
     D.toast.innerHTML = ""; D.speech.classList.add("hidden");
+    D.radio.classList.add("hidden"); D.radio.classList.remove("show");
+    radioT = 0; radioQ.length = 0; sextantFlash = 0;
+    if (pRig) pRig.reset();
     hitstop = 0; trauma = 0; fovKick = 0;
   }
   function resetRun() {
     state.runId++;
     clearRun();
     state.phase = "prep"; state.night = 1; state.prepT = WAVES[0].prep; state.salvage = 14; state.totalSalvage = 0; state.kills = 0;
-    state.builtCount = 0; state.time = 0; state.lantern = 100; state.bossStarted = false; state.bossDead = false; state.queue = []; state.spawnT = 0; state.cleared = false;
+    state.builtCount = 0; state.time = 0; state.lantern = 100; state.bossStarted = false; state.bossDead = false; state.queue = []; state.spawnT = 0; state.cleared = false; state.lowWarned = false;
     var P = player;
     P.x = 0; P.z = 11.5; P.y = DECK_Y; P.vy = 0; P.yaw = 0; P.hp = P.maxHp; P.dead = false; P.grounded = true;
     P.mvx = P.mvz = P.kx = P.kz = P.lx = P.lz = 0; P.hurtT = 0; P.regenT = 0; P.attackCd = 0; P.comboT = 0; P.combo = 0; P.swingT = -1; P.pulseCd = 0; P.pulseAnim = 0; P.dashT = 0; P.dashCd = 0; P.moving = 0;
-    ML.setFlash(pMat, 0); pMesh.scale.set(1, 1, 1);
+    P.inF = P.inS = P.leanF = P.leanS = P.dashLean = 0;
+    ML.setFlash(pMat, 0);
+    if (pRig) { pRig.reset(); pRig.root.position.set(0, 0, 0); pRig.root.rotation.set(0, 0, 0); pRig.root.scale.set(1, 1, 1); } else pMesh.scale.set(1, 1, 1);
+    resetFauna();
     cam.yaw = 0; cam.pitch = 0.4; cam.dist = 28; cam.tx = P.x; cam.ty = P.y + 5.6; cam.tz = P.z; cam.orbit = 0.7;
     hudCache.l = hudCache.h = hudCache.p = hudCache.d = hudCache.b = -1;
     D.hurt.className = ""; D.banner.classList.remove("show");
@@ -1225,19 +1418,184 @@
     spawnCaches();
     posePlayer(0.016);
   }
-  function startGame() {
+
+  /* ---------------------------------------------------------------- player accounts (optional cloud save) */
+  var acct = null, acctTab = "in", acctBusy = false, acctInited = false, runSaveT = 0, quietBuild = false;
+
+  function cloudConfigured() { return !!(acct && acct.configured); }
+  function cloudUser() { return acct && acct.user ? acct.user : null; }
+  function accountIsOpen() { return !!(D.account && !D.account.classList.contains("hidden")); }
+  function cloudPushResult() {
+    if (!cloudUser()) return;
+    var best = state.best;
+    acct.updateSave(function (s) { if (isBetterBest(best, s.best)) s.best = best; s.run = null; return s; });
+  }
+  function runSnapshot() {
+    var built = {}, k, m;
+    for (k in state.built) { m = state.built[k]; if (m) built[k] = m.lvl || 1; }
+    return {
+      v: 1, night: state.night, salvage: state.salvage, totalSalvage: state.totalSalvage, kills: state.kills,
+      builtCount: state.builtCount, built: built, hasBattery: !!state.hasBattery,
+      lantern: Math.max(1, Math.round(state.lantern)), hp: Math.max(1, Math.round(player.hp)), time: Math.round(state.time)
+    };
+  }
+  function scheduleRunSave() {
+    if (!cloudUser() || state.mode !== "playing" || player.dead) return;
+    if (state.phase !== "prep" && state.phase !== "wave") return;
+    if (runSaveT) clearTimeout(runSaveT);
+    runSaveT = setTimeout(function () {
+      runSaveT = 0;
+      if (!cloudUser() || state.mode !== "playing" || player.dead) return;
+      var snap = runSnapshot();
+      acct.updateSave(function (s) { s.run = snap; return s; }).then(function () {
+        refreshAcctUI(); if (accountIsOpen()) renderAccount();
+      });
+    }, 450);
+  }
+  function restoreRun(run) {
+    if (!run || !(run.night >= 1 && run.night <= 6)) return false;
+    startGame(false);
+    var P = player, k, i, lvl;
+    state.night = Math.max(1, Math.min(6, run.night | 0));
+    state.salvage = Math.max(0, run.salvage | 0); state.totalSalvage = Math.max(0, run.totalSalvage | 0); state.kills = Math.max(0, run.kills | 0);
+    state.lantern = clamp(run.lantern || 100, 1, 100); state.time = Math.max(0, +run.time || 0);
+    P.hp = clamp(run.hp || P.maxHp, 1, P.maxHp);
+    state.built = {}; state.builtCount = 0; state.hasBattery = false; quietBuild = true;
+    if (run.built) {
+      for (k in run.built) {
+        i = +k; lvl = run.built[k] | 0;
+        if (isNaN(i) || i < 0 || i >= MACHINES.length || lvl < 1) continue;
+        buildMachine(i, true);
+        if (lvl >= 2) buildMachine(i, true);
+      }
+    }
+    quietBuild = false;
+    radioQ.length = 0; radioT = 0; D.radio.classList.remove("show"); D.radio.classList.add("hidden");
+    state.phase = "prep"; state.queue = [];
+    startPrep(false);
+    scheduleRunSave();
+    return true;
+  }
+  function refreshAcctUI() {
+    if (!D.acctLabel) return;
+    var u = cloudUser(), run = u && acct.save && acct.save.run;
+    if (u) { D.acctDot.textContent = "☁"; D.acctLabel.textContent = "Playing as " + u.username; D.acctStrip.classList.add("on"); }
+    else { D.acctDot.textContent = "○"; D.acctLabel.textContent = "Sign in · play anywhere"; D.acctStrip.classList.remove("on"); }
+    var canCont = !!(run && run.night >= 1 && run.night <= 6 && state.mode === "title");
+    if (D.continueBtn) {
+      D.continueBtn.classList.toggle("hidden", !canCont);
+      if (canCont) D.continueBtn.textContent = "Continue watch · Night " + (run.night | 0);
+    }
+    if (D.acctSync) D.acctSync.textContent = u ? ("☁ Cloud save on · " + u.username) : "";
+  }
+  function applyAcctTab() {
+    D.acctTabIn.classList.toggle("on", acctTab === "in");
+    D.acctTabUp.classList.toggle("on", acctTab === "up");
+    D.acctSubmit.textContent = acctTab === "in" ? "Sign in" : "Create account";
+    D.acctTitle.textContent = acctTab === "in" ? "Welcome back, keeper" : "Make your keeper account";
+    D.acctTag.textContent = acctTab === "in" ? "Sign in with the username and password you chose. Your best watch and saved run come with you." : "Choose a username and password. Your best watch and saved run follow you to any device.";
+    D.acctPass.setAttribute("autocomplete", acctTab === "in" ? "current-password" : "new-password");
+  }
+  function renderAccount() {
+    if (!D.account) return;
+    D.acctMsg.classList.remove("ok", "err");
+    if (!cloudConfigured()) {
+      D.acctForm.classList.remove("hidden"); D.acctDone.classList.add("hidden");
+      D.acctKicker.textContent = "PLAYER ACCOUNT"; D.acctTitle.textContent = "Accounts are not switched on yet";
+      D.acctTag.textContent = "This copy has no cloud key. The site owner must add SUPABASE_URL and SUPABASE_ANON_KEY, then username accounts turn on.";
+      D.acctUser.disabled = true; D.acctPass.disabled = true; D.acctSubmit.disabled = true; D.acctSubmit.textContent = "Unavailable";
+      D.acctMsg.textContent = "";
+      return;
+    }
+    D.acctUser.disabled = false; D.acctPass.disabled = false;
+    if (cloudUser()) {
+      D.acctForm.classList.add("hidden"); D.acctDone.classList.remove("hidden");
+      D.acctKicker.textContent = "PLAYER ACCOUNT"; D.acctTitle.textContent = "Cloud save is on";
+      D.acctTag.textContent = "Your best watch and saved run follow this username to any device.";
+      D.acctName.textContent = acct.user.username;
+      D.acctSub.textContent = acct.lastError ? ("Sync issue: " + acct.lastError) : "Signed in · progress syncs automatically";
+      var b = (acct.save && acct.save.best) || state.best, run = acct.save && acct.save.run;
+      D.acctBestNight.textContent = b ? (b.dawn ? "6 / 6 · dawn" : (b.night | 0) + " / 6") : "None yet";
+      D.acctBestTime.textContent = b && b.dawn ? fmtTime(b.time) : "—";
+      D.acctRun.textContent = run && run.night ? "Night " + (run.night | 0) : "None";
+    } else {
+      D.acctForm.classList.remove("hidden"); D.acctDone.classList.add("hidden");
+      D.acctSubmit.disabled = acctBusy;
+      applyAcctTab();
+    }
+  }
+  function openAccount() {
+    if (!D.account || state.mode !== "title") return;
+    hideScreens(); D.account.classList.remove("hidden");
+    document.body.classList.remove("playing"); syncTouchUI();
+    acctTab = "in"; acctBusy = false; D.acctPass.value = ""; D.acctMsg.classList.remove("ok", "err"); D.acctMsg.textContent = "";
+    renderAccount(); sfx("click");
+  }
+  function closeAccount() {
+    if (!accountIsOpen()) return;
+    D.account.classList.add("hidden");
+    if (D.acctUser) D.acctUser.blur();
+    if (D.acctPass) D.acctPass.blur();
+    if (state.mode === "title") showOnly("title");
+    sfx("click");
+  }
+  function acctSetTab(t) {
+    if (acctBusy) return;
+    acctTab = t === "up" ? "up" : "in";
+    D.acctMsg.classList.remove("ok", "err"); D.acctMsg.textContent = "";
+    renderAccount(); sfx("click");
+  }
+  function acctSubmit() {
+    if (!cloudConfigured() || acctBusy || !acct) return;
+    var name = D.acctUser.value, pass = D.acctPass.value, up = acctTab === "up";
+    acctBusy = true; D.acctSubmit.disabled = true; D.acctMsg.classList.remove("err", "ok");
+    D.acctMsg.textContent = up ? "Creating your account…" : "Signing in…";
+    var p = up ? acct.signUp(name, pass) : acct.signIn(name, pass);
+    p.then(function () {
+      acctBusy = false; D.acctPass.value = ""; D.acctMsg.classList.remove("err", "ok"); D.acctMsg.textContent = "";
+      refreshAcctUI(); renderAccount(); sfx("click");
+    }, function (err) {
+      acctBusy = false; D.acctMsg.textContent = (err && err.message) || "Account request failed. Try again."; D.acctMsg.classList.add("err"); D.acctSubmit.disabled = false;
+    });
+  }
+  function acctSignOut() {
+    if (!acct) return;
+    acctBusy = false;
+    acct.signOut().then(function () { D.acctMsg.classList.remove("err", "ok"); D.acctMsg.textContent = ""; refreshAcctUI(); renderAccount(); });
+  }
+  function acctOnChange() {
+    var u = cloudUser();
+    if (u && acct) {
+      var cb = acct.save && acct.save.best;
+      if (isBetterBest(cb, state.best)) {
+        state.best = cb; try { localStorage.setItem("tidelock.best", JSON.stringify(cb)); } catch (e) {}
+      } else if (isBetterBest(state.best, cb)) {
+        acct.updateSave(function (s) { if (isBetterBest(state.best, s.best)) s.best = state.best; return s; });
+      }
+    }
+    refreshBest(); refreshAcctUI();
+    if (accountIsOpen()) renderAccount();
+  }
+  function initAccount() {
+    if (acctInited || !window.TLAccount) return;
+    acctInited = true; acct = window.TLAccount;
+    acct.init(acctOnChange).then(function () { refreshAcctUI(); if (accountIsOpen()) renderAccount(); });
+    refreshAcctUI();
+  }
+  function startGame(showIntro) {
     audio.unlock();
-    var ids = ["title", "over", "win", "pause", "forge", "how"];
-    for (var i = 0; i < ids.length; i++) D[ids[i]].classList.add("hidden");
+    story.slide = 0; story.beat = 0; story.autoT = 0;
+    hideScreens();
     state.overlay = null;
     resetRun();
     state.mode = "playing";
     document.body.classList.add("playing");
     D.hud.classList.remove("hidden");
     D.hud.classList.remove("bossUp");
-    startPrep(true);
     syncTouchUI();
     sfx("click");
+    if (showIntro === true) openIntro();
+    else startPrep(true);
   }
   function startPrep(first) {
     state.phase = "prep";
@@ -1245,6 +1603,8 @@
     state.prepT = w.prep;
     world.setTime("dusk"); audio.setMusic("prep");
     banner(first ? "NIGHT 1 OF 6 · PREPARE" : "NIGHT " + state.night + " · PREPARE", w.title, "Gather scrap on the beach · Press B to open the Forge");
+    sextantSay("prep", state.night - 1, first ? 1.3 : 0.6);
+    scheduleRunSave();
   }
   function buildQueue(w) {
     var q = [];
@@ -1265,8 +1625,8 @@
     var w = WAVES[state.night - 1];
     world.setTime("night");
     sfx("horn", 0.85);
-    if (w.boss) { banner("NIGHT 6", w.title, w.sub, true); audio.setMusic("boss"); spawnBoss(); }
-    else { state.queue = buildQueue(w); banner("NIGHT " + state.night, w.title, w.sub, false); audio.setMusic("night"); }
+    if (w.boss) { banner("NIGHT 6", w.title, w.sub, true); audio.setMusic("boss"); spawnBoss(); sextantSay("boss", null, 0.7); }
+    else { state.queue = buildQueue(w); banner("NIGHT " + state.night, w.title, w.sub, false); audio.setMusic("night"); sextantSay("wave", null, 0.5); }
     post.u.uFlash.value = Math.max(post.u.uFlash.value, 0.08);
     return true;
   }
@@ -1292,22 +1652,146 @@
     state.prepT = WAVES[state.night - 1].prep;
     banner("NIGHT " + (state.night - 1) + " CLEARED", "Tide falls back", "+" + bonus + " scrap · Lantern mended · Press B to open the Forge");
     spawnCaches();
+    sextantSay("cleared", state.night - 2);
+    sextantSay("prep", state.night - 1, 3.6);
+    scheduleRunSave();
   }
-  function win() {
-    state.mode = "won"; state.overlay = null; state.phase = "prep";
+  /* ---------------------------------------------------------------- story, SEXTANT radio and ending */
+  function sextantLine(key, arg) {
+    var L = ST.sextant.lines;
+    if (key === "prep" || key === "cleared") { var arr = L[key]; return arr ? arr[clamp(arg | 0, 0, arr.length - 1)] : ""; }
+    return L[key] || "";
+  }
+  function sextantShow(text) {
+    if (!text) return;
+    D.radioTxt.textContent = text;
+    D.radio.classList.remove("hidden");
+    D.radio.classList.add("show");
+    radioT = 3.4 + Math.min(4.6, text.length * 0.038);
+    sextantFlash = 1;
+    sfx("radio", 0.7);
+  }
+  function sextantSay(key, arg, delay) {
+    var text = sextantLine(key, arg);
+    if (!text) return;
+    var d = delay || 0;
+    if (radioT <= 0 && d <= 0 && !radioQ.length) { sextantShow(text); return; }
+    if (radioQ.length >= 4) radioQ.shift();
+    radioQ.push({ k: key, a: arg, t: d + (radioQ.length ? 2.8 : 0) });
+  }
+  function updateRadio(dt) {
+    sextantFlash = Math.max(0, sextantFlash - dt * 1.6);
+    if (radioT > 0) {
+      radioT -= dt;
+      if (radioT <= 0) {
+        D.radio.classList.remove("show");
+        setTimeout(function () { if (radioT <= 0) D.radio.classList.add("hidden"); }, 280);
+      }
+    }
+    if (!radioQ.length) return;
+    for (var i = 0; i < radioQ.length; i++) {
+      radioQ[i].t -= dt;
+      if (radioQ[i].t <= 0) {
+        var q = radioQ.splice(i, 1)[0];
+        sextantShow(sextantLine(q.k, q.a));
+        break;
+      }
+    }
+  }
+  function renderIntroSlide() {
+    var slides = ST.intro.slides, s = slides[Math.min(story.slide, slides.length - 1)];
+    D.introKicker.textContent = s.kicker;
+    D.introTitle.textContent = s.title;
+    D.introText.textContent = s.text;
+    D.introStep.textContent = (story.slide + 1) + " / " + slides.length;
+    var dots = "";
+    for (var i = 0; i < slides.length; i++) dots += "<i" + (i === story.slide ? " class=\"on\"" : "") + "></i>";
+    D.introDots.innerHTML = dots;
+    D.introNext.textContent = story.slide >= slides.length - 1 ? "Begin the watch" : "Next";
+    story.autoT = 0;
+  }
+  function openIntro() {
+    story.slide = 0; state.overlay = "intro";
+    hideScreens();
+    D.intro.classList.remove("hidden");
+    D.hud.classList.add("hidden");
     document.body.classList.remove("playing");
-    D.hud.classList.add("hidden"); D.pause.classList.add("hidden"); D.forge.classList.add("hidden"); D.how.classList.add("hidden");
     syncTouchUI();
-    world.setTime("dawn"); audio.setMusic("won"); sfx("victory");
+    renderIntroSlide();
+    sfx("story", 0.8);
+  }
+  function nextIntro() {
+    if (state.overlay !== "intro") return;
+    if (story.slide < ST.intro.slides.length - 1) { story.slide++; renderIntroSlide(); sfx("click"); }
+    else closeIntro();
+  }
+  function closeIntro() {
+    if (state.overlay !== "intro") return;
+    state.overlay = null; keys = {};
+    hideScreens();
+    state.mode = "playing";
+    document.body.classList.add("playing");
+    D.hud.classList.remove("hidden"); D.hud.classList.remove("bossUp");
+    syncTouchUI();
+    sfx("click");
+    sextantSay("start");
+    startPrep(true);
+  }
+  function startEnding() {
+    if (state.mode === "ending" || state.mode === "won") return;
+    state.mode = "ending"; state.overlay = null; state.phase = "prep"; state.night = 7;
+    document.body.classList.remove("playing");
+    D.hud.classList.add("hidden"); D.pause.classList.add("hidden"); D.forge.classList.add("hidden"); D.how.classList.add("hidden"); D.over.classList.add("hidden"); D.win.classList.add("hidden"); D.intro.classList.add("hidden");
+    D.banner.classList.remove("show"); D.touch.classList.add("hidden");
+    D.radio.classList.add("hidden"); D.radio.classList.remove("show"); radioT = 0; radioQ.length = 0;
+    input.lmb = false; input.touchAtk = false; keys = {};
+    for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) { enemies[i].dying = false; killEnemy(enemies[i], { noDrop: true }); }
+    for (i = 0; i < shots.length; i++) if (shots[i].on) { burstShot(shots[i]); deactivateShot(shots[i]); }
+    var P = player; P.swingT = -1; P.moving = 0; P.mvx = P.mvz = P.kx = P.kz = P.lx = P.lz = 0; P.leanF = P.leanS = P.dashLean = 0;
+    world.setTime("dawn"); audio.setMusic("won"); sfx("ending", 0.9);
+    story.beat = 0;
+    showOnly("ending");
+    renderEndingBeat();
+    syncTouchUI();
+    cam.orbit = 0.4;
+  }
+  function renderEndingBeat() {
+    var beats = ST.ending.beats, b = beats[Math.min(story.beat, beats.length - 1)];
+    D.endingKicker.textContent = b.who;
+    D.endingTitle.textContent = b.title;
+    D.endingText.textContent = b.text;
+    D.endingStep.textContent = (story.beat + 1) + " / " + beats.length;
+    var dots = "";
+    for (var i = 0; i < beats.length; i++) dots += "<i" + (i === story.beat ? " class=\"on\"" : "") + "></i>";
+    D.endingDots.innerHTML = dots;
+    D.endingNext.textContent = story.beat >= beats.length - 1 ? "See results" : "Continue";
+    story.autoT = 0;
+  }
+  function advanceEnding() {
+    if (state.mode !== "ending") return;
+    if (story.beat < ST.ending.beats.length - 1) { story.beat++; renderEndingBeat(); sfx("click"); }
+    else showResults();
+  }
+  function showResults() {
+    if (state.mode === "won") return;
+    state.mode = "won"; state.overlay = null; state.phase = "prep";
+    hideScreens();
+    document.body.classList.remove("playing");
+    D.hud.classList.add("hidden");
+    syncTouchUI();
+    audio.setMusic("won"); sfx("victory");
     var isBest = saveBest(true);
+    if (D.winKicker) D.winKicker.textContent = ST.win.kicker;
+    if (D.winTitle) D.winTitle.textContent = ST.win.title;
+    if (D.winTag) D.winTag.textContent = ST.win.tag;
     D.winTime.textContent = fmtTime(state.time);
     D.winScrap.textContent = String(state.totalSalvage);
     D.winBuilt.textContent = String(state.builtCount);
     D.winBest.textContent = isBest ? "New best watch — dawn held in " + fmtTime(state.time) + "!" : "Dawn held. Best watch kept.";
-    input.lmb = false; input.touchAtk = false; player.swingT = -1; cam.orbit = 0.4;
-    var rid = state.runId;
-    setTimeout(function () { if (state.mode === "won" && state.runId === rid) D.win.classList.remove("hidden"); }, 700);
+    input.lmb = false; input.touchAtk = false; player.swingT = -1;
+    showOnly("win");
   }
+  function win() { startEnding(); }
   function endGame(reason) {
     if (state.mode !== "playing") return;
     state.mode = "over"; state.overlay = null;
@@ -1317,8 +1801,10 @@
     audio.setMusic("lost"); sfx("defeat");
     saveBest(false);
     var held = state.night - 1;
-    D.overTitle.textContent = reason === "lantern" ? "The Lantern went dark" : "Ines has fallen";
-    D.overWhy.textContent = reason === "lantern" ? "The tide overran the ring on night " + state.night + ". The Warden still waits." : "Without its keeper the Lantern gutters out on night " + state.night + ".";
+    radioQ.length = 0;
+    D.overTitle.textContent = reason === "lantern" ? ST.lose.lanternTitle : ST.lose.inesTitle;
+    D.overWhy.textContent = (reason === "lantern" ? ST.lose.lanternWhy : ST.lose.inesWhy) + state.night + ".";
+    if (radioT <= 0) { radioT = 0; sextantShow(ST.sextant.lines.lose); }
     D.overNight.textContent = held + " / 6";
     D.overScrap.textContent = String(state.totalSalvage);
     D.overBuilt.textContent = String(state.builtCount);
@@ -1333,11 +1819,14 @@
     state.runId++;
     state.mode = "title"; state.overlay = null;
     clearRun();
-    var P = player; P.dead = false; P.swingT = -1; P.hurtT = 0; P.hp = P.maxHp; P.mvx = P.mvz = P.kx = P.kz = P.lx = P.lz = 0; P.moving = 0;
+    var P = player; P.dead = false; P.swingT = -1; P.hurtT = 0; P.hp = P.maxHp; P.mvx = P.mvz = P.kx = P.kz = P.lx = P.lz = 0; P.moving = 0; P.leanF = P.leanS = P.dashLean = 0;
     P.x = 0; P.z = 11.5; P.y = DECK_Y; P.yaw = 0; P.grounded = true; P.vy = 0;
     cam.orbit = 0.7; cam.yaw = 0; cam.pitch = 0.4; cam.dist = 28; cam.tx = 0; cam.ty = DECK_Y + 5.6; cam.tz = 11.5;
-    ML.setFlash(pMat, 0); pMesh.scale.set(1, 1, 1);
-    var ids = ["over", "win", "pause", "forge", "how"];
+    ML.setFlash(pMat, 0);
+    if (pRig) { pRig.reset(); pRig.root.position.set(0, 0, 0); pRig.root.rotation.set(0, 0, 0); pRig.root.scale.set(1, 1, 1); } else pMesh.scale.set(1, 1, 1);
+    story.autoT = 0;
+    resetFauna();
+    var ids = ["over", "win", "pause", "forge", "how", "intro", "ending", "account"];
     for (var i = 0; i < ids.length; i++) D[ids[i]].classList.add("hidden");
     D.title.classList.remove("hidden");
     D.hud.classList.add("hidden"); D.hud.classList.remove("bossUp");
@@ -1348,6 +1837,7 @@
     audio.setMusic("title");
     input.lmb = false; input.touchAtk = false; keys = {}; hitstop = 0; trauma = 0; fovKick = 0;
     post.u.uFlash.value = 0; post.u.uHurt.value = 0; post.u.uFade.value = 0;
+    refreshAcctUI();
     syncTouchUI();
   }
 
@@ -1361,7 +1851,7 @@
       cx = Math.cos(a) * 66; cz = Math.sin(a) * 66; cy = 23 + Math.sin(time * 0.12) * 2.5;
       camera.position.x = damp(camera.position.x, cx, 3, dt); camera.position.y = damp(camera.position.y, cy, 3, dt); camera.position.z = damp(camera.position.z, cz, 3, dt);
       camLook.set(0, 10.5, 0); camera.lookAt(camLook);
-    } else if (state.mode === "won") {
+    } else if (state.mode === "won" || state.mode === "ending") {
       cam.orbit += dt * 0.11;
       var a2 = cam.orbit + 2.2;
       cx = Math.cos(a2) * 46; cz = Math.sin(a2) * 46; cy = 19 + Math.sin(time * 0.2) * 1.5;
@@ -1403,10 +1893,20 @@
       var n = npcs[i];
       n.t += dt;
       var d = dist2(P.x, P.z, n.x, n.z);
-      n.group.position.y = n.y + Math.sin(n.t * 1.6 + i) * 0.04;
+      var br = Math.sin(n.t * 1.5 + i * 1.7);
+      n.group.position.y = n.y + Math.abs(br) * 0.02;
       if (d < 11 && d > 0.01) n.yaw = dampAngle(n.yaw, Math.atan2(-(P.x - n.x), -(P.z - n.z)), 4, dt);
       else n.yaw = dampAngle(n.yaw, n.spot.yaw * Math.PI / 180, 2, dt);
       n.group.rotation.y = n.yaw;
+      if (n.rig && n.rig.parts && n.rig.parts.body) {
+        var N = n.rig.parts, att = d < 11 ? 1 : 0.45;
+        N.body.rotation.x = br * 0.018 + (d < 11 ? 0.03 : 0);
+        N.body.rotation.z = Math.sin(n.t * 0.8 + i) * 0.015;
+        N.body.scale.y = 1 + br * 0.012;
+        if (N.head) { N.head.rotation.y = Math.sin(n.t * 0.55 + i * 2.1) * 0.2 * att; N.head.rotation.x = Math.sin(n.t * 0.9 + i) * 0.04; }
+        if (N.armL) N.armL.rotation.x = Math.sin(n.t * 1.1 + i) * 0.06;
+        if (N.armR) N.armR.rotation.x = -Math.sin(n.t * 1.1 + i) * 0.06;
+      }
       if (state.mode === "playing" && !state.overlay && d < nd) { nd = d; near = n; }
     }
     if (near) {
@@ -1415,6 +1915,163 @@
       if (speechCur !== s) { speechCur = s; D.speechName.textContent = near.spot.name; D.speechTxt.textContent = near.spot.lines[li]; }
       D.speech.classList.remove("hidden");
     } else if (speechCur !== "") { speechCur = ""; D.speech.classList.add("hidden"); }
+  }
+
+  /* ---------------------------------------------------------------- ambient fauna (harmless) */
+  function buildFauna() {
+    fauna.length = 0;
+    var matM = ML.makeMaterial({ glow: 3.2, roughness: 0.6, metalness: 0.05 });
+    var matB = ML.makeMaterial({ glow: 2.8, roughness: 0.66, metalness: 0.1 });
+    var matE = ML.makeMaterial({ glow: 3.0, roughness: 0.5, metalness: 0.15 });
+    var i, g, f, m, r;
+    for (i = 0; i < 5; i++) {
+      g = new THREE.Group(); m = ML.mesh("glowmoth", { mat: matM, cast: false, receive: false }); m.scale.setScalar(1.15); g.add(m); g.visible = false; scene.add(g);
+      f = { kind: "moth", g: g, mesh: m, rig: null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0, wanderT: 0, reactT: 0, cueT: rand(2, 7), t: rand(0, 10), seed: rand(0, 10), angOff: (i - 2) * 0.36, active: false, waitT: 0, yaw: 0, despawnR: 100, hearR: 26, reactR: 11, cue: "faunaMoth" };
+      fauna.push(f);
+    }
+    for (i = 0; i < 2; i++) {
+      m = null; g = new THREE.Group(); r = RG.faunaBloom(matB);
+      if (r) { r.root.scale.setScalar(0.42); g.add(r.root); } else { m = ML.mesh("bloom_drifter", { mat: matB, cast: false, receive: false }); m.scale.setScalar(0.42); g.add(m); }
+      g.visible = false; scene.add(g);
+      f = { kind: "bloom", g: g, mesh: m, rig: r, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, reactT: 0, cueT: rand(3, 9), t: rand(0, 10), seed: rand(0, 10), angOff: i === 0 ? -1.05 : 1.15, active: false, waitT: 0, yaw: rand(0, TAU), despawnR: 130, hearR: 34, reactR: 16, cue: "faunaBloom" };
+      fauna.push(f);
+    }
+    for (i = 0; i < 2; i++) {
+      m = null; g = new THREE.Group(); r = RG.faunaConduit(matE);
+      if (r) { r.root.scale.setScalar(0.06); g.add(r.root); } else { m = ML.mesh("conduit_eel", { mat: matE, cast: false, receive: false }); m.scale.setScalar(0.06); g.add(m); }
+      g.visible = false; scene.add(g);
+      f = { kind: "eel", g: g, mesh: m, rig: r, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, reactT: 0, cueT: rand(2, 8), t: rand(0, 10), seed: rand(0, 10), angOff: i === 0 ? -0.55 : 0.62, active: false, waitT: 0, yaw: 0, despawnR: 108, hearR: 24, reactR: 10, cue: "faunaEel", ang: 0, rad: 64, swimR: 64, dir: i === 0 ? 1 : -1, speedMul: 1 };
+      fauna.push(f);
+    }
+  }
+  function placeFauna(f, nearAngle) {
+    var a = nearAngle + f.angOff + rand(-0.22, 0.22);
+    if (f.kind === "moth") {
+      /* hover around the forge ring on the far side of the player so they stay in view */
+      var am = nearAngle + Math.PI + f.angOff + rand(-0.16, 0.16);
+      var r = rand(17.5, 25);
+      f.hx = Math.cos(am) * r; f.hz = Math.sin(am) * r;
+      f.hy = groundY(f.hx, f.hz) + rand(2.6, 5.4);
+      f.x = f.hx + rand(-2, 2); f.z = f.hz + rand(-2, 2); f.y = f.hy + rand(-0.4, 0.9);
+      f.tx = f.hx; f.ty = f.hy; f.tz = f.hz; f.wanderT = rand(0.4, 1.8);
+      f.vx = f.vy = f.vz = 0;
+    } else if (f.kind === "bloom") {
+      var r2 = WD.islandRadius(a) + rand(5, 18);
+      f.hx = Math.cos(a) * r2; f.hz = Math.sin(a) * r2;
+      f.hy = rand(6.5, 11.5);
+      f.x = f.hx; f.z = f.hz; f.y = f.hy;
+      f.vx = f.vy = f.vz = 0; f.yaw = rand(0, TAU);
+    } else {
+      f.rad = Math.max(58, WD.islandRadius(a) + rand(7, 17));
+      f.swimR = f.rad; f.ang = a;
+      f.x = Math.cos(a) * f.rad; f.z = Math.sin(a) * f.rad; f.hy = -0.42; f.y = f.hy;
+      f.vx = f.vz = 0; f.speedMul = 1;
+      f.yaw = Math.atan2(-(-Math.sin(a) * f.dir), -(Math.cos(a) * f.dir));
+    }
+    f.t = rand(0, 10); f.reactT = 0;
+    if (f.rig) f.rig.reset();
+    f.g.scale.set(1, 1, 1);
+    f.g.rotation.set(0, f.yaw || 0, 0);
+    f.g.position.set(f.x, f.y, f.z);
+    f.g.visible = true; f.active = true;
+  }
+  function resetFauna() {
+    if (!fauna.length) return;
+    var pa = Math.atan2(player.z, player.x);
+    for (var i = 0; i < fauna.length; i++) {
+      var f = fauna[i];
+      f.waitT = 0; f.active = false; f.g.visible = false;
+      f.cueT = rand(2.5, 8);
+      placeFauna(f, pa);
+    }
+  }
+  function updateFauna(dt) {
+    if (!dt || !fauna.length) return;
+    var P = player;
+    for (var i = 0; i < fauna.length; i++) {
+      var f = fauna[i];
+      if (!f.active) {
+        f.waitT -= dt;
+        if (f.waitT <= 0) placeFauna(f, Math.atan2(P.z, P.x));
+        continue;
+      }
+      f.t += dt;
+      if (f.reactT > 0) f.reactT -= dt;
+      var dx = f.x - P.x, dz = f.z - P.z, d2 = dx * dx + dz * dz, d = Math.sqrt(d2) || 1;
+      if (d2 > f.despawnR * f.despawnR) { f.active = false; f.g.visible = false; f.waitT = rand(2.5, 6); continue; }
+      f.cueT -= dt;
+      if (f.cueT <= 0) {
+        if (d < f.hearR) { sfx(f.cue, 0.5, f.kind === "moth" ? rand(0.94, 1.08) : 1); f.cueT = rand(7, 14); }
+        else f.cueT = 1.6;
+      }
+      if (d < f.reactR && f.reactT <= 0) {
+        var ux = dx / d, uz = dz / d;
+        f.reactT = f.kind === "moth" ? 1.2 : f.kind === "bloom" ? 1.5 : 0.9;
+        if (f.kind === "moth") {
+          f.vx += ux * rand(5, 8) + Math.sin(f.t * 5 + f.seed) * 2; f.vz += uz * rand(5, 8) + Math.cos(f.t * 4 + f.seed) * 2; f.vy += rand(2.6, 4.2);
+          f.tx = f.hx + ux * 7; f.tz = f.hz + uz * 7; f.ty = f.hy + 2.4; f.wanderT = 2.2;
+        } else if (f.kind === "bloom") {
+          f.vx += ux * 2.2; f.vz += uz * 2.2; f.vy += 1.4;
+        } else {
+          f.speedMul = 3.4; f.swimR = clamp(f.swimR + 6, 54, 86);
+        }
+        f.cueT = Math.min(f.cueT, 0.12 + rand(0, 0.1));
+      }
+      if (f.kind === "moth") {
+        f.wanderT -= dt;
+        if (f.wanderT <= 0) {
+          f.wanderT = rand(1.6, 4.2);
+          var wa = rand(0, TAU), wr = rand(2, 8);
+          f.tx = f.hx + Math.cos(wa) * wr; f.tz = f.hz + Math.sin(wa) * wr; f.ty = f.hy + rand(-1.0, 1.8);
+        }
+        var mk = f.reactT > 0 ? 1.2 : 2.4;
+        f.vx += ((f.tx - f.x) * mk - f.vx * 1.5) * dt;
+        f.vz += ((f.tz - f.z) * mk - f.vz * 1.5) * dt;
+        f.vy += ((f.ty - f.y) * mk * 1.5 - f.vy * 2.0) * dt - 0.6 * dt;
+        f.x += (f.vx + Math.sin(f.t * 3.1 + f.seed) * 0.9) * dt;
+        f.z += (f.vz + Math.cos(f.t * 2.7 + f.seed) * 0.9) * dt;
+        f.y += f.vy * dt;
+        var floorY = groundY(f.x, f.z) + 1.4;
+        if (f.y < floorY) { f.y = floorY; if (f.vy < 0) f.vy = 0; }
+        var sp = Math.sqrt(f.vx * f.vx + f.vz * f.vz);
+        if (sp > 0.4) f.yaw = dampAngle(f.yaw, Math.atan2(-f.vx, -f.vz), 6, dt);
+        f.g.position.set(f.x, f.y + Math.sin(f.t * 3.3 + f.seed) * 0.28, f.z);
+        f.g.rotation.set(0, f.yaw, Math.sin(f.t * 7 + f.seed) * 0.12);
+        f.mesh.scale.setScalar(1.15 * (1 + 0.07 * Math.sin(f.t * 9 + f.seed)));
+      } else if (f.kind === "bloom") {
+        var bk = f.reactT > 0 ? 1.8 : 0.8;
+        f.vx += ((f.hx - f.x) * bk - f.vx * 1.1) * dt;
+        f.vz += ((f.hz - f.z) * bk - f.vz * 1.1) * dt;
+        f.vy += ((f.hy + Math.sin(f.t * 0.9 + f.seed) * 0.9) - f.y) * 1.2 * dt - f.vy * 1.3 * dt;
+        f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt;
+        if (f.y < 4.2) f.y = 4.2;
+        f.g.position.set(f.x, f.y, f.z);
+        f.g.rotation.y = f.yaw + f.t * 0.06;
+        var pulse = 1 + 0.045 * Math.sin(f.t * 2.2 + f.seed) + (f.reactT > 0 ? 0.16 * Math.sin(clamp(f.reactT / 1.5, 0, 1) * Math.PI) : 0);
+        f.g.scale.set(pulse, 2 - pulse, pulse);
+        if (f.rig && f.rig.parts) {
+          var B = f.rig.parts;
+          if (B.bell) { B.bell.rotation.x = Math.sin(f.t * 1.1 + f.seed) * 0.07; B.bell.rotation.z = Math.sin(f.t * 0.85 + f.seed * 2) * 0.07; }
+          if (B.tentacles) { B.tentacles.rotation.x = Math.sin(f.t * 1.7 + f.seed) * 0.15 + (f.reactT > 0 ? 0.2 : 0); B.tentacles.rotation.z = Math.cos(f.t * 1.3 + f.seed) * 0.11; }
+        }
+      } else {
+        if (f.reactT > 0) f.speedMul = damp(f.speedMul, 1, 1.1, dt);
+        f.swimR = damp(f.swimR, f.rad, 0.45, dt);
+        f.ang += 0.052 * f.speedMul * f.dir * dt;
+        var ox = f.x, oz = f.z;
+        f.x = damp(f.x, Math.cos(f.ang) * f.swimR, 2.6, dt); f.z = damp(f.z, Math.sin(f.ang) * f.swimR, 2.6, dt);
+        f.y = f.hy + Math.sin(f.t * 1.3 + f.seed) * 0.16;
+        var ttx = -Math.sin(f.ang) * f.dir, ttz = Math.cos(f.ang) * f.dir;
+        f.yaw = dampAngle(f.yaw, Math.atan2(-ttx, -ttz), 3.5, dt);
+        f.g.position.set(f.x, f.y, f.z);
+        f.g.rotation.set(0, f.yaw, 0);
+        if (f.rig && f.rig.parts) {
+          var spd = clamp(f.speedMul, 1, 4), EP = f.rig.parts, amp = 0.06 + 0.045 * spd;
+          var wph = f.t * (2.1 + 0.7 * spd) + f.seed;
+          for (var k = 0; k < 5; k++) { var sl = EP["s" + k]; if (sl) sl.rotation.y = Math.sin(wph - k * 0.95) * amp; }
+        }
+      }
+    }
   }
 
   /* ---------------------------------------------------------------- HUD */
@@ -1489,7 +2146,7 @@
     cls(D.touch, "hidden", !show);
     cls(document.body, "touch", IS_TOUCH);
   }
-  var SCREENS = ["title", "how", "pause", "forge", "over", "win"];
+  var SCREENS = ["title", "how", "pause", "forge", "over", "win", "intro", "ending", "account"];
   function showOnly(which) {
     for (var i = 0; i < SCREENS.length; i++) D[SCREENS[i]].classList.toggle("hidden", SCREENS[i] !== which);
   }
@@ -1518,6 +2175,7 @@
     if (ov === "how" && state.howReturn === "title") { showOnly("title"); return; }
     hideScreens();
     if (state.mode === "playing") { document.body.classList.add("playing"); sfx("click"); }
+    if ((ov === "forge" || ov === "pause") && state.mode === "playing") scheduleRunSave();
     syncTouchUI();
   }
   function renderForge() {
@@ -1552,19 +2210,22 @@
       if (!free) state.salvage -= def.cost;
       state.built[i] = makeMachine(i, 1); state.builtCount++;
       if (def.id === "battery") state.hasBattery = true;
-      pop(T.x, T.top + 9.5, T.z, def.name + " online", "info", { life: 1.4 });
+      if (state.builtCount === 1 && !quietBuild) sextantSay("builtFirst", null, 0.6);
+      if (!quietBuild) pop(T.x, T.top + 9.5, T.z, def.name + " online", "info", { life: 1.4 });
     } else if (lvl === 1 && def.upModel) {
       if (!free && state.salvage < def.upCost) { sfx("deny"); return false; }
       if (!free) state.salvage -= def.upCost;
       b.lvl = 2; b.t = 0.3; setMachineMesh(b, 2);
       pop(T.x, T.top + 11, T.z, def.name + " Mk II", "info", { life: 1.4 });
     } else { sfx("deny"); return false; }
-    ring({ x: T.x, z: T.z, y: T.top + 0.2, r0: 1, r1: 10, life: 0.55, color: 0xffd27a, opacity: 0.9 });
-    ring({ x: T.x, z: T.z, y: T.top + 0.25, r0: 0.6, r1: 7, life: 0.4, color: 0xffffff, opacity: 0.7, delay: 0.05 });
-    pillar({ x: T.x, y: T.top + 0.5, z: T.z, rBottom: 4.2, h: 24, life: 0.55, color: 0xffc27a, opacity: 0.85 });
-    fx.pA.burst(T.x, T.top + 4, T.z, 18, { color: 0xffd27a, color2: 0x6ee7ff, size: 0.9, speed: 11, life: 0.5, gravity: 3, up: 0.8 });
-    fx.pN.burst(T.x, T.top + 1, T.z, 10, { color: 0xd9c7a3, size: 1.4, speed: 7, life: 0.6, gravity: 2, up: 0.6, alpha: 0.5 });
-    sfx("build"); trauma = Math.min(1, trauma + 0.22); fovKick = Math.max(fovKick, 1.6);
+    if (!quietBuild) {
+      ring({ x: T.x, z: T.z, y: T.top + 0.2, r0: 1, r1: 10, life: 0.55, color: 0xffd27a, opacity: 0.9 });
+      ring({ x: T.x, z: T.z, y: T.top + 0.25, r0: 0.6, r1: 7, life: 0.4, color: 0xffffff, opacity: 0.7, delay: 0.05 });
+      pillar({ x: T.x, y: T.top + 0.5, z: T.z, rBottom: 4.2, h: 24, life: 0.55, color: 0xffc27a, opacity: 0.85 });
+      fx.pA.burst(T.x, T.top + 4, T.z, 18, { color: 0xffd27a, color2: 0x6ee7ff, size: 0.9, speed: 11, life: 0.5, gravity: 3, up: 0.8 });
+      fx.pN.burst(T.x, T.top + 1, T.z, 10, { color: 0xd9c7a3, size: 1.4, speed: 7, life: 0.6, gravity: 2, up: 0.6, alpha: 0.5 });
+      sfx("build"); trauma = Math.min(1, trauma + 0.22); fovKick = Math.max(fovKick, 1.6);
+    }
     bumpSalvage();
     if (state.overlay === "forge") renderForge();
     return true;
@@ -1602,19 +2263,32 @@
   function setupInput() {
     window.addEventListener("keydown", function (e) {
       var c = e.code;
+      var tg = e.target && e.target.tagName;
+      if (tg === "INPUT" || tg === "TEXTAREA" || tg === "SELECT") { if (c === "Escape") e.target.blur(); return; }
       if (e.repeat) { if (c === "Space" || c.indexOf("Arrow") === 0) e.preventDefault(); return; }
       if (c === "Space" || c.indexOf("Arrow") === 0) e.preventDefault();
       keys[c] = true;
       if (state.mode === "loading") return;
       if (c === "KeyM") { toggleMute(); return; }
+      if (accountIsOpen()) { if (c === "Escape") closeAccount(); return; }
+      if (state.mode === "ending") {
+        if (c === "Escape") showResults();
+        else if (c === "Enter" || c === "Space") advanceEnding();
+        return;
+      }
       if (state.overlay) {
+        if (state.overlay === "intro") {
+          if (c === "Escape") closeIntro();
+          else if (c === "Enter" || c === "Space") nextIntro();
+          return;
+        }
         if (c === "Escape" || c === "KeyP" || c === "KeyB") closeOverlay();
         else if (c === "Enter" && state.overlay !== "forge") closeOverlay();
         return;
       }
-      if (state.mode === "title") { if (c === "Enter") startGame(); return; }
-      if (state.mode === "over") { if (c === "Enter" || c === "KeyR") startGame(); else if (c === "Escape") goTitle(); return; }
-      if (state.mode === "won") { if (c === "Enter") startGame(); else if (c === "Escape") goTitle(); return; }
+      if (state.mode === "title") { if (c === "Enter") startGame(true); return; }
+      if (state.mode === "over") { if (c === "Enter" || c === "KeyR") startGame(false); else if (c === "Escape") goTitle(); return; }
+      if (state.mode === "won") { if (c === "Enter") startGame(false); else if (c === "Escape") goTitle(); return; }
       if (state.mode !== "playing") return;
       if (c === "Escape" || c === "KeyP") openPause();
       else if (c === "KeyB") openForge();
@@ -1684,7 +2358,7 @@
       var el = D[id]; if (!el) return;
       el.addEventListener("click", function (e) { e.preventDefault(); audio.unlock(); fn(e); });
     }
-    on("startBtn", startGame);
+    on("startBtn", function () { startGame(true); });
     on("howBtn", function () { openHow("title"); });
     on("howClose", closeOverlay);
     on("titleMute", toggleMute);
@@ -1695,19 +2369,38 @@
     on("resumeBtn", closeOverlay);
     on("pauseForgeBtn", function () { openForge(); });
     on("pauseHowBtn", function () { openHow("pause"); });
-    on("pauseRestartBtn", startGame);
+    on("pauseRestartBtn", function () { startGame(false); });
     on("pauseQuitBtn", goTitle);
     on("forgeClose", closeOverlay);
-    on("overRetry", startGame);
+    on("overRetry", function () { startGame(false); });
     on("overTitleBtn", goTitle);
-    on("winAgain", startGame);
+    on("winAgain", function () { startGame(false); });
     on("winTitleBtn", goTitle);
+    on("introNext", nextIntro);
+    on("introSkip", closeIntro);
+    on("endingNext", advanceEnding);
+    on("endingSkip", showResults);
+    on("acctOpen", openAccount);
+    on("acctBack", closeAccount);
+    on("acctClose", closeAccount);
+    on("acctTabIn", function () { acctSetTab("in"); });
+    on("acctTabUp", function () { acctSetTab("up"); });
+    on("acctSubmit", acctSubmit);
+    on("acctOut", acctSignOut);
+    on("continueBtn", function () {
+      if (state.mode !== "title" || !cloudUser() || !acct.save || !acct.save.run) return;
+      if (restoreRun(acct.save.run)) refreshAcctUI();
+    });
+    if (D.acctUser) D.acctUser.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); acctSubmit(); } });
+    if (D.acctPass) D.acctPass.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); acctSubmit(); } });
+    if (D.acctUser) D.acctUser.addEventListener("input", function () { D.acctMsg.classList.remove("err"); D.acctMsg.textContent = ""; });
     D.forgeGrid.addEventListener("click", function (e) {
       var t = e.target;
       while (t && t !== D.forgeGrid && !(t.getAttribute && t.getAttribute("data-build") !== null)) t = t.parentNode;
       if (!t || t === D.forgeGrid) return;
       if (state.overlay === "forge" && !t.disabled) buildMachine(+t.getAttribute("data-build"), false);
     });
+    initAccount();
   }
 
   /* ---------------------------------------------------------------- frame loop */
@@ -1766,6 +2459,9 @@
   }
   function frame(now) {
     requestAnimationFrame(frame);
+    tick(now);
+  }
+  function tick(now) {
     if (!lastT) lastT = now;
     var raw = (now - lastT) / 1000; lastT = now;
     if (raw > 0.1) raw = 0.1; if (raw < 0.0005) raw = 0.0005;
@@ -1782,6 +2478,11 @@
     post.u.uFlash.value = Math.max(0, post.u.uFlash.value - raw * 1.9);
     post.u.uHurt.value = Math.max(0, post.u.uHurt.value - raw * 1.5);
     if (state.mode === "title") { player.moving = 0; posePlayer(raw); updateNPCs(raw); }
+    if (state.mode === "ending") { story.autoT += raw; if (story.autoT > 4.6) advanceEnding(); }
+    else if (state.overlay === "intro") { story.autoT += raw; if (story.autoT > 6.5) nextIntro(); }
+    if (state.mode === "playing") updateRadio(raw);
+    if (simOn || state.mode === "title" || state.mode === "won" || state.mode === "ending") updateFauna(simOn ? dt : raw);
+    if (state.mode === "ending" || state.mode === "won") { player.moving = damp(player.moving, 0, 6, raw); posePlayer(raw); }
     updateCamera(raw);
     if (pdt > 0) {
       fx.pA.update(pdt); fx.pN.update(pdt); fx.decals.update(pdt); fx.slashes.update(pdt); fx.bolts.update(pdt);
@@ -1815,6 +2516,17 @@
     applyMuteUI();
     post.render(raw);
   }
+  /* Runs the real frame loop without the browser rAF gate and reports the frame cost. */
+  function benchFrame(n, step) {
+    n = clamp(n | 0, 1, 900); step = step || 16.667;
+    var gl = renderer.getContext();
+    gl.finish();
+    var t = lastT || performance.now(), t0 = performance.now(), i;
+    for (i = 0; i < n; i++) { t += step; tick(t); gl.finish(); }
+    var ms = (performance.now() - t0) / n;
+    lastT = 0; fpsT = 0; fpsN = 0;
+    return { frames: n, avgMs: Math.round(ms * 100) / 100, fps: Math.round(1000 / ms) };
+  }
 
   /* ---------------------------------------------------------------- debug hook */
   function debugHook() {
@@ -1824,13 +2536,18 @@
       get shots() { return shots; }, get pickups() { return pickups; }, get npcs() { return npcs; },
       get camera() { return camera; }, get renderer() { return renderer; }, get post() { return post; }, get audio() { return audio; }, get fx() { return fx; },
       get time() { return time; }, get now() { return state.time; }, get fps() { return fpsAvg; }, get qTier() { return qTier; }, get hitstop() { return hitstop; },
+      get fauna() { return fauna; }, get rigs() { return { player: pRig, boss: bossRig, npcs: npcs }; },
+      get radio() { return { t: +radioT.toFixed(2), queued: radioQ.length, q: radioQ.map(function (q) { return q.k; }), text: D.radioTxt.textContent, shown: D.radio.classList.contains("show") }; },
+      get story() { return { slide: story.slide, beat: story.beat, autoT: story.autoT }; },
+      showResults: showResults, startEnding: startEnding, openIntro: openIntro, closeIntro: closeIntro, nextIntro: nextIntro, advanceEnding: advanceEnding, sextantSay: sextantSay, updateFauna: updateFauna,
       startGame: startGame, goTitle: goTitle, startWave: startWave, callTide: callTide, spawnEnemy: spawnEnemy, spawnBoss: spawnBoss,
       buildMachine: buildMachine, damageEnemy: damageEnemy, damageBoss: damageBoss, damageLantern: damageLantern, hurtPlayer: hurtPlayer,
       killEnemy: killEnemy, openForge: openForge, openPause: openPause, closeOverlay: closeOverlay, win: win, endGame: endGame,
       doAttack: doAttack, doPulse: doPulse, doDash: doDash, doJump: doJump, addSalvage: addSalvage, teleportPlayer: teleportPlayer,
-      waveCleared: waveCleared, spawnPickup: spawnPickup,
+      waveCleared: waveCleared, spawnPickup: spawnPickup, posePlayer: posePlayer, poseEnemy: poseEnemy, setQuality: setQuality,
+      toggleMute: toggleMute, benchFrame: benchFrame,
+      get account() { return window.TLAccount || null; }, openAccount: openAccount, closeAccount: closeAccount, acctSubmit: acctSubmit, acctSetTab: acctSetTab, restoreRun: restoreRun, scheduleRunSave: scheduleRunSave, refreshAcctUI: refreshAcctUI,
       get adaptive() { return !adaptiveOff; }, set adaptive(v) { adaptiveOff = !v; },
-      setQuality: setQuality,
       _upd: { player: updatePlayer, machines: updateMachines, enemies: updateEnemies, boss: updateBoss, shots: updateShots, pickups: updatePickups, wave: updateWave, hud: updateHUD, npc: updateNPCs },
       damageAll: function (n) { for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) damageEnemy(enemies[i], n, {}); }
     };

@@ -747,6 +747,32 @@
         [220, 196, 164.8, 110].forEach(function (f, i) { t({ type: "sawtooth", f0: f, dur: 1.1, vol: 0.18 * vol, when: i * 0.22, lp: 700 }); });
         n({ type: "lowpass", f0: 500, f1: 90, dur: 1.6, vol: 0.3 * vol });
         break;
+      case "radio":
+        t({ type: "sine", f0: 880 * pitch, dur: 0.07, vol: 0.09 * vol });
+        t({ type: "sine", f0: 1320 * pitch, dur: 0.09, vol: 0.08 * vol, when: 0.085 });
+        n({ type: "highpass", f0: 2400, dur: 0.08, vol: 0.05 * vol, when: 0.02 });
+        break;
+      case "story":
+        t({ type: "triangle", f0: 392 * pitch, dur: 0.45, vol: 0.16 * vol, lp: 1800, attack: 0.03 });
+        t({ type: "sine", f0: 587.33 * pitch, dur: 0.7, vol: 0.12 * vol, when: 0.12, attack: 0.05 });
+        break;
+      case "ending":
+        [261.63, 329.63, 392, 523.25, 659.25].forEach(function (f, i) { t({ type: "triangle", f0: f, dur: 2.2, vol: 0.13 * vol, when: i * 0.06, attack: 0.15, lp: 2400 }); });
+        n({ type: "highpass", f0: 3600, f1: 6400, dur: 2.4, vol: 0.1 * vol, attack: 0.4 });
+        break;
+      case "faunaMoth":
+        t({ type: "sine", f0: 1760 * pitch, f1: 2350 * pitch, dur: 0.12, vol: 0.07 * vol });
+        t({ type: "sine", f0: 2350 * pitch, f1: 1980 * pitch, dur: 0.1, vol: 0.055 * vol, when: 0.11 });
+        break;
+      case "faunaBloom":
+        t({ type: "sine", f0: 196 * pitch, f1: 147 * pitch, dur: 1.1, vol: 0.14 * vol, attack: 0.2, lp: 600 });
+        t({ type: "triangle", f0: 392 * pitch, dur: 0.8, vol: 0.045 * vol, attack: 0.18, when: 0.08 });
+        break;
+      case "faunaEel":
+        t({ type: "sine", f0: 620 * pitch, f1: 980 * pitch, dur: 0.09, vol: 0.07 * vol });
+        n({ type: "bandpass", f0: 1400, f1: 600, dur: 0.16, vol: 0.08 * vol, q: 2.2, when: 0.03 });
+        t({ type: "sine", f0: 740 * pitch, f1: 560 * pitch, dur: 0.14, vol: 0.05 * vol, when: 0.1 });
+        break;
     }
   };
   Audio.prototype.setMusic = function (mode, intensity) {
