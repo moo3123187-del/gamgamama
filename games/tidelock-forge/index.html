@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#081320">
+<meta name="description" content="Tidelock Forge — hold the Lantern until dawn. Fight tide creatures, forge machines around the ring and face the Warden Leviathan in a 3D action builder for mouse, keyboard and touch.">
+<title>Tidelock Forge</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23081320'/%3E%3Ccircle cx='50' cy='44' r='17' fill='%23ffc46b'/%3E%3Crect x='44' y='56' width='12' height='30' rx='5' fill='%232c3a4a'/%3E%3Ccircle cx='50' cy='44' r='26' fill='none' stroke='%236ee7ff' stroke-width='4' stroke-dasharray='8 9'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+<canvas id="game" aria-label="Tidelock Forge atoll"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="hudTL">
+    <div id="brand">TIDELOCK <b>FORGE</b></div>
+    <div id="phaseLine"><span id="nightTxt">NIGHT 1 / 6</span><i></i><span id="phaseTxt">Prepare</span></div>
+    <div id="prepLine">
+      <span id="prepTxt">First tide in 0:28</span>
+      <button id="callBtn" type="button" title="Call the next tide early (F)">Call tide <kbd>F</kbd></button>
+    </div>
+  </div>
+
+  <div id="hudTC">
+    <div class="barRow lanternRow">
+      <span class="lbl">LANTERN</span>
+      <div class="bar lantern"><i id="lanternFill"></i></div>
+      <b id="lanternTxt">100</b>
+    </div>
+    <div id="bossWrap" class="hidden">
+      <div id="bossHead"><span id="bossName">THE WARDEN LEVIATHAN</span><em id="bossSub">Phase I</em></div>
+      <div class="bar boss"><i id="bossFill"></i><em class="tick" style="left:33.33%"></em><em class="tick" style="left:66.66%"></em></div>
+    </div>
+  </div>
+
+  <div id="hudTR">
+    <div id="salvageBox"><span class="gear">⚙</span><b id="salvageTxt">0</b><small>SCRAP</small></div>
+    <div id="topBtns">
+      <button id="forgeBtn" class="round" type="button" title="Open the Forge (B)" aria-label="Open the Forge">🔨</button>
+      <button id="muteBtn" class="round" type="button" title="Sound" aria-label="Mute sound">🔊</button>
+      <button id="pauseBtn" class="round" type="button" title="Pause (Esc)" aria-label="Pause">☰</button>
+    </div>
+  </div>
+
+  <div id="hudBL">
+    <div class="barRow hpRow">
+      <span class="lbl">INES</span>
+      <div class="bar hp"><i id="hpFill"></i></div>
+      <b id="hpTxt">100</b>
+    </div>
+    <div id="chips">
+      <div class="chip" id="chipPulse"><i id="pulseFill"></i><span>PULSE <kbd>K</kbd></span></div>
+      <div class="chip" id="chipDash"><i id="dashFill"></i><span>DASH <kbd>Shift</kbd></span></div>
+    </div>
+  </div>
+
+  <div id="banner" aria-live="polite"><em id="bannerTop"></em><b id="bannerMain"></b><span id="bannerSub"></span></div>
+  <div id="toast" aria-live="polite"></div>
+  <div id="speech" class="hidden"><b id="speechName"></b><span id="speechTxt"></span></div>
+  <div id="dmgLayer" aria-hidden="true"></div>
+  <div id="hurt" aria-hidden="true"></div>
+  <div id="hintBar">Drag to look · WASD move · LMB attack · K pulse · Shift dash · B forge</div>
+</div>
+
+<div id="touch" class="hidden" aria-hidden="true">
+  <div id="stickZone"><div id="stickBase"><i id="stickKnob"></i></div></div>
+  <div id="touchBtns">
+    <button id="tForge" class="tb small" type="button" aria-label="Open the Forge">🔨</button>
+    <button id="tPulse" class="tb" type="button" aria-label="Stun pulse">⚡</button>
+    <button id="tDash" class="tb" type="button" aria-label="Dash">»</button>
+    <button id="tJump" class="tb" type="button" aria-label="Jump">↑</button>
+    <button id="tAtk" class="tb big" type="button" aria-label="Attack">⚔</button>
+  </div>
+</div>
+
+<div id="loader">
+  <div class="loadBox">
+    <div class="loadMark" aria-hidden="true">
+      <svg viewBox="0 0 100 100" width="72" height="72"><circle cx="50" cy="44" r="16" fill="#ffc46b"/><rect x="44" y="56" width="12" height="30" rx="5" fill="#3a4b5e"/><circle cx="50" cy="44" r="27" fill="none" stroke="#6ee7ff" stroke-width="4" stroke-dasharray="8 9" class="spin"/></svg>
+    </div>
+    <h1>TIDELOCK <b>FORGE</b></h1>
+    <div class="loadTrack"><i id="loadBar"></i></div>
+    <p id="loadTxt">Waking the forge…</p>
+  </div>
+</div>
+
+<section id="title" class="screen hidden">
+  <div class="titleWrap">
+    <div class="titlePanel">
+      <p class="kicker">A TIDAL DEFENSE</p>
+      <h1>TIDELOCK<br><span>FORGE</span></h1>
+      <p class="tagline">The tide brings monsters. The forge answers. Hold the Lantern until dawn.</p>
+      <div class="titleBtns">
+        <button id="startBtn" class="btn primary" type="button">Begin the watch</button>
+        <button id="howBtn" class="btn ghost" type="button">How to play</button>
+      </div>
+      <p class="bestLine" id="bestLine">No watch held yet.</p>
+      <p class="titleFoot">Original game · 3D models, sound and code bundled locally</p>
+    </div>
+    <button id="titleMute" class="iconBtn" type="button" title="Sound" aria-label="Mute sound">🔊</button>
+  </div>
+</section>
+
+<section id="how" class="screen hidden">
+  <div class="panel wide">
+    <p class="kicker">FIELD MANUAL</p>
+    <h2>How to play</h2>
+    <div class="howGrid">
+      <div class="howCol">
+        <h3>The watch</h3>
+        <p>Six tides come before dawn. Tide creatures crawl from the surf to break the <b>Lantern</b> at the centre of the ring. Keep it lit.</p>
+        <p>Between tides, gather glowing <b>scrap</b> on the beach and spend it at the <b>Forge</b>.</p>
+        <h3>On the ring</h3>
+        <p>Eight forge machines can be built around the Lantern. Four of them have a <b>Mk II</b> upgrade.</p>
+        <p>Loop: strike, pulse, gather, build. The Forge pauses the tide while you choose.</p>
+      </div>
+      <div class="howCol">
+        <h3>Controls</h3>
+        <ul class="keysList">
+          <li><kbd>W A S D</kbd><span>Move</span></li>
+          <li><kbd>Mouse drag</kbd><span>Look around (right button or left)</span></li>
+          <li><kbd>Q</kbd> <kbd>E</kbd><span>Turn the camera</span></li>
+          <li><kbd>Wheel</kbd><span>Zoom</span></li>
+          <li><kbd>Left click</kbd> / <kbd>J</kbd><span>Cutlass combo (hold to chain)</span></li>
+          <li><kbd>K</kbd> / <kbd>Right click</kbd><span>Stun Pulse</span></li>
+          <li><kbd>Space</kbd><span>Jump</span></li>
+          <li><kbd>Shift</kbd><span>Dash (brief invulnerability)</span></li>
+          <li><kbd>B</kbd><span>Open the Forge</span></li>
+          <li><kbd>F</kbd><span>Call the tide early for bonus scrap</span></li>
+          <li><kbd>Esc</kbd> / <kbd>P</kbd><span>Pause</span></li>
+        </ul>
+        <p class="smallNote">On a phone: left stick moves, drag the view to look, buttons attack, jump, dash, pulse and open the Forge.</p>
+      </div>
+      <div class="howCol">
+        <h3>The tide</h3>
+        <ul class="tips">
+          <li><b>Skitters</b> are fast and fragile. A third cutlass hit knocks them back.</li>
+          <li><b>Needlebeaks</b> dive at you, not the Lantern.</li>
+          <li><b>Gulp Eels</b> are long and quick. <b>Brinejaws</b> charge in a straight line: dash or step aside.</li>
+          <li><b>Tiderays</b> and <b>Lumen Hunters</b> fire glowing orbs. Your pulse erases them.</li>
+          <li><b>Ridge Stalkers</b> pounce from close range. <b>Plodders</b> hit the Lantern hard.</li>
+          <li>Tide 6: the <b>Warden Leviathan</b>. Dodge the orange ring, then strike its head while it is beached.</li>
+        </ul>
+        <h3>Forge tips</h3>
+        <ul class="tips">
+          <li><b>Surface Drill</b> pays for everything. Build it first.</li>
+          <li><b>Floodlight</b> slows everything near it. <b>Bioreactor</b> heals you and the Lantern.</li>
+          <li><b>Arc Smelter</b> and <b>Solar Array</b> shoot for you. <b>Ember Reactor</b> burns packs.</li>
+        </ul>
+      </div>
+    </div>
+    <button id="howClose" class="btn primary" type="button">Got it</button>
+  </div>
+</section>
+
+<section id="pause" class="screen hidden">
+  <div class="panel">
+    <p class="kicker">PAUSED</p>
+    <h2>The tide waits</h2>
+    <p class="tag">Take a breath. The Lantern holds while you rest.</p>
+    <div class="btnCol">
+      <button id="resumeBtn" class="btn primary" type="button">Back to the watch</button>
+      <button id="pauseForgeBtn" class="btn ghost" type="button">Open the Forge <kbd>B</kbd></button>
+      <button id="pauseHowBtn" class="btn ghost" type="button">How to play</button>
+      <button id="pauseRestartBtn" class="btn ghost" type="button">Restart run</button>
+      <button id="pauseQuitBtn" class="btn ghost" type="button">Quit to title</button>
+    </div>
+  </div>
+</section>
+
+<section id="forge" class="screen hidden">
+  <div class="panel forge">
+    <div class="forgeHead">
+      <div>
+        <p class="kicker">THE FORGE</p>
+        <h2>Build the ring</h2>
+      </div>
+      <div class="forgeScrap"><span class="gear">⚙</span><b id="forgeSalvage">0</b><small>SCRAP</small></div>
+      <button id="forgeClose" class="iconBtn small" type="button" aria-label="Close the Forge">✕</button>
+    </div>
+    <p class="tag">Spend scrap on the machines around the Lantern. The tide is paused while you choose.</p>
+    <div id="forgeGrid"></div>
+    <p class="forgeFoot">Press <kbd>B</kbd> or <kbd>Esc</kbd> to return to the watch.</p>
+  </div>
+</section>
+
+<section id="over" class="screen hidden">
+  <div class="panel">
+    <p class="kicker red">THE LANTERN FALLS</p>
+    <h2 id="overTitle">The tide takes the forge</h2>
+    <p class="tag" id="overWhy">The Lantern went dark.</p>
+    <div class="stats">
+      <div><span>Nights held</span><b id="overNight">0 / 6</b></div>
+      <div><span>Scrap gathered</span><b id="overScrap">0</b></div>
+      <div><span>Machines built</span><b id="overBuilt">0</b></div>
+    </div>
+    <div class="btnRow">
+      <button id="overRetry" class="btn primary" type="button">Try again</button>
+      <button id="overTitleBtn" class="btn ghost" type="button">Back to title</button>
+    </div>
+  </div>
+</section>
+
+<section id="win" class="screen hidden">
+  <div class="panel">
+    <p class="kicker gold">DAWN BREAKS</p>
+    <h2>The Lantern holds</h2>
+    <p class="tag">The Warden sinks beneath the tide. Six nights, and the forge is still burning.</p>
+    <div class="stats">
+      <div><span>Time</span><b id="winTime">0:00</b></div>
+      <div><span>Scrap gathered</span><b id="winScrap">0</b></div>
+      <div><span>Machines built</span><b id="winBuilt">0</b></div>
+    </div>
+    <p class="bestLine" id="winBest"></p>
+    <div class="btnRow">
+      <button id="winAgain" class="btn primary" type="button">Hold another night</button>
+      <button id="winTitleBtn" class="btn ghost" type="button">Back to title</button>
+    </div>
+  </div>
+</section>
+
+<script src="../assets/three.min.js"></script>
+<script src="js/models.js?v=2"></script>
+<script src="js/fx.js?v=2"></script>
+<script src="js/world.js?v=4"></script>
+<script src="js/game.js?v=8"></script>
+</body>
+</html>

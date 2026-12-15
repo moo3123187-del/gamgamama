@@ -7,8 +7,10 @@ no ads, no trackers, no accounts.
 [`CREDITS.md`](CREDITS.md). The other 23 — the sixteen restaurant games (Pizza Papa, Sundae Station, Burger Baron,
 Dog House, Cupcake Corner, Donut Dash, Cheese Please, Taco Truck, Baker's Dozen, Pancake Palace,
 Scoop Shop, Mocha Bar, Wing King, The Cluckery, Sushi Sprint, Paleteria), plus Poly Circuit,
-Canyon Flip, Terrafall, Deepstone, Skyward Ascent, Neon Ridge and Stonewatch — were written for
-this site. They use no third-party art. The three 3D games use the local three.js engine (MIT).
+Canyon Flip, Deepstone, Skyward Ascent, Neon Ridge, Stonewatch and Tidelock Forge — were written
+for this site. They use no third-party art. The four 3D games use the local three.js engine (MIT).
+Tidelock Forge builds its 3D models from the Tidelock Forge model kit supplied with the project
+(`files.zip`); its code, shaders, UI and sound are original.
 
 ## Layout
 

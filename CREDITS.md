@@ -43,11 +43,7 @@ the styling in `games/lib/papa-kitchen.css`, and the same four-station shift: bu
 game. The recipes and shop layouts are original; the engine only imitates the general
 "take an order and cook it" genre.
 
-**Poly Circuit**, **Canyon Flip** and **Terrafall** are also original games written for this
-arcade. Terrafall (`games/terrafall/`) is a sandbox adventure with a generated world, crafting,
-four bosses, five NPCs and optional shared worlds. All of its code, tile art, characters and
-sound are made in the browser with canvas and Web Audio. It uses no third-party game files,
-names or artwork. Its optional room server (`games/terrafall/server/`) uses only Node built-ins.
+**Poly Circuit** and **Canyon Flip** are also original games written for this arcade.
 
 **Deepstone** (`games/deepstone/`) is an original 2D sandbox written for this arcade: a generated
 world, tile lighting, crafting, creatures and a boss. All of its code, tile art, characters and
@@ -59,9 +55,17 @@ names or artwork.
 local three.js engine in `games/assets/three.min.js` (MIT licence, see `licenses/`). All models,
 textures, levels and sounds are made in code. They use no third-party art, names or game files.
 
+**Tidelock Forge** (`games/tidelock-forge/`) is an original 3D action builder written for this
+arcade. Ines Calder and her SEXTANT drone hold the Lantern on a tidal atoll across six nights,
+build forge machines around the ring and face the Warden Leviathan. It uses the same local
+three.js engine (`games/assets/three.min.js`). Its 3D models are packed from the Tidelock Forge
+model kit supplied with the project (`files.zip`) into one compact binary file
+(`games/tidelock-forge/models/tidelock.bin`). The game code, shaders, post-processing, UI,
+particle effects, card art crops and synthesized Web Audio sound are original.
+
 ## Fonts
 
-The restaurant games and Terrafall load two fonts from `games/fonts/`, both under the
+The restaurant games load two fonts from `games/fonts/`, both under the
 [SIL Open Font License 1.1](https://openfontlicense.org):
 
 - **Baloo 2** by Ek Type, for menus and headings.
