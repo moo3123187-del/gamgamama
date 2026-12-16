@@ -14,8 +14,8 @@ Forge model kit supplied with the project (`files.zip`); its wildlife (eel, stal
 tideray, bloom drifter, glowmoth swarms, reef fish schools and the Warden) is built at runtime as
 multi-part lofted meshes with PBR materials and skinned in the vertex shader. Its code, UI and
 sound are original. Progress and best times save in browser cookies, with a localStorage mirror.
-During play the game measures its own
-frame rate and steps rendering down through four quality tiers (pixels, shadows, bloom,
+During play the game measures its own frame rate and steps rendering down through four quality
+tiers (pixels, shadows, bloom,
 particles, view distance) if it stays below 30 fps; steps are sticky, have a cooldown, and
 never change gameplay. The pause menu has an optional FPS and tier readout. Add
 `?quality=high`, `medium`, `low` or `min` to start at a chosen tier (the guard only steps down
