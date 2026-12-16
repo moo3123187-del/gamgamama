@@ -592,18 +592,23 @@
       this.nbuf = c.createBuffer(1, len, c.sampleRate);
       var d = this.nbuf.getChannelData(0);
       for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      // surf ambience: filtered noise with slow swell
+      // underwater ambience: deep pressure rumble with a slow swell
       var src = c.createBufferSource(); src.buffer = this.nbuf; src.loop = true;
-      var lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520; lp.Q.value = 0.4;
-      var hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 110;
-      var g = c.createGain(); g.gain.value = 0.34;
-      var lfo = c.createOscillator(); lfo.frequency.value = 0.11;
-      var lg = c.createGain(); lg.gain.value = 0.17;
+      var lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 190; lp.Q.value = 0.6;
+      var hp = c.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 24;
+      var g = c.createGain(); g.gain.value = 0.46;
+      var lfo = c.createOscillator(); lfo.frequency.value = 0.09;
+      var lg = c.createGain(); lg.gain.value = 0.16;
       lfo.connect(lg); lg.connect(g.gain);
-      var lfo2 = c.createOscillator(); lfo2.frequency.value = 0.07;
-      var lg2 = c.createGain(); lg2.gain.value = 190; lfo2.connect(lg2); lg2.connect(lp.frequency);
+      var lfo2 = c.createOscillator(); lfo2.frequency.value = 0.055;
+      var lg2 = c.createGain(); lg2.gain.value = 70; lfo2.connect(lg2); lg2.connect(lp.frequency);
       src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(this.amb);
-      src.start(); lfo.start(); lfo2.start();
+      // a thin layer of cold water hiss
+      var hiss = c.createBufferSource(); hiss.buffer = this.nbuf; hiss.loop = true;
+      var hbp = c.createBiquadFilter(); hbp.type = "bandpass"; hbp.frequency.value = 780; hbp.Q.value = 0.35;
+      var hg = c.createGain(); hg.gain.value = 0.022;
+      hiss.connect(hbp); hbp.connect(hg); hg.connect(this.amb);
+      src.start(); lfo.start(); lfo2.start(); hiss.start();
       this.ok = true;
       this.setMusic(this.mode);
     } catch (e) { this.ok = false; }
@@ -773,25 +778,64 @@
         n({ type: "bandpass", f0: 1400, f1: 600, dur: 0.16, vol: 0.08 * vol, q: 2.2, when: 0.03 });
         t({ type: "sine", f0: 740 * pitch, f1: 560 * pitch, dur: 0.14, vol: 0.05 * vol, when: 0.1 });
         break;
+      case "collect":
+        t({ type: "sine", f0: 659 * pitch, dur: 0.09, vol: 0.16 * vol });
+        t({ type: "triangle", f0: 988 * pitch, dur: 0.12, vol: 0.13 * vol, when: 0.07 });
+        n({ type: "highpass", f0: 3400, dur: 0.08, vol: 0.06 * vol });
+        break;
+      case "scantick":
+        t({ type: "sine", f0: 1480 * pitch, f1: 1760 * pitch, dur: 0.07, vol: 0.06 * vol });
+        break;
+      case "scandone":
+        [659.25, 880, 1318.5].forEach(function (f, i) { t({ type: "triangle", f0: f * pitch, dur: 0.34, vol: 0.13 * vol, when: i * 0.075 }); });
+        n({ type: "highpass", f0: 4200, f1: 7000, dur: 0.35, vol: 0.06 * vol, attack: 0.08 });
+        break;
+      case "craft":
+        n({ type: "bandpass", f0: 620, f1: 300, dur: 0.18, vol: 0.24 * vol, q: 2.4 });
+        t({ type: "sawtooth", f0: 120, f1: 70, dur: 0.16, vol: 0.16 * vol, lp: 520 });
+        [392, 587.33, 880].forEach(function (f, i) { t({ type: "triangle", f0: f, dur: 0.38, vol: 0.13 * vol, when: 0.2 + i * 0.085 }); });
+        break;
+      case "bubble":
+        t({ type: "sine", f0: 340 * pitch, f1: 860 * pitch, dur: 0.075, vol: 0.045 * vol, attack: 0.012 });
+        break;
+      case "alert":
+        t({ type: "sine", f0: 118, f1: 72, dur: 0.6, vol: 0.32 * vol, attack: 0.03 });
+        t({ type: "sine", f0: 660, f1: 620, dur: 0.32, vol: 0.08 * vol, when: 0.12 });
+        n({ type: "lowpass", f0: 380, f1: 140, dur: 0.5, vol: 0.2 * vol });
+        break;
+      case "bite":
+        n({ type: "lowpass", f0: 1500, f1: 240, dur: 0.2, vol: 0.48 * vol });
+        t({ type: "sawtooth", f0: 190 * pitch, f1: 64, dur: 0.22, vol: 0.28 * vol, lp: 700 });
+        break;
+      case "o2warn":
+        t({ type: "square", f0: 820, dur: 0.09, vol: 0.075 * vol, lp: 1600 });
+        t({ type: "square", f0: 820, dur: 0.09, vol: 0.075 * vol, lp: 1600, when: 0.16 });
+        break;
+      case "beacon":
+        [130.81, 196, 261.63, 329.63, 392, 523.25, 659.25].forEach(function (f, i) { t({ type: i < 2 ? "sawtooth" : "triangle", f0: f, dur: 2.8, vol: 0.12 * vol, when: i * 0.08, attack: 0.18, lp: 2200 }); });
+        n({ type: "bandpass", f0: 400, f1: 2400, dur: 1.6, vol: 0.18 * vol, q: 0.6, attack: 0.4 });
+        break;
+      case "splash":
+        n({ type: "bandpass", f0: 800, f1: 220, dur: 0.36, vol: 0.25 * vol, q: 0.7 });
+        break;
     }
   };
   Audio.prototype.setMusic = function (mode, intensity) {
     if (this.mode === mode && intensity == null) return;
     this.mode = mode;
     if (intensity != null) this.intensity = intensity;
-    if (mode === "title") { this.bpm = 70; }
-    else if (mode === "prep") { this.bpm = 88; }
-    else if (mode === "night") { this.bpm = 104; }
-    else if (mode === "boss") { this.bpm = 118; }
-    else { this.bpm = 100; }
+    if (mode === "title") this.bpm = 58;
+    else if (mode === "explore") this.bpm = 66;
+    else if (mode === "danger") this.bpm = 86;
+    else this.bpm = 70;
     this.step = 0; this.chord = 0;
     this.nextT = this.ok ? this.ctx.currentTime + 0.08 : 0;
   };
-  var CHORDS = [
-    { root: 38, notes: [50, 53, 57, 60] },   // Dm7
-    { root: 34, notes: [46, 50, 53, 57] },   // Bb
-    { root: 41, notes: [53, 57, 60, 64] },   // Fmaj7
-    { root: 36, notes: [48, 52, 55, 59] }    // Cmaj7
+  var ACHORDS = [
+    { root: 38, notes: [50, 57, 62, 65, 69] },   // Dm9 colour
+    { root: 34, notes: [46, 53, 58, 62, 65] },   // Bbmaj7
+    { root: 41, notes: [53, 60, 65, 69, 72] },   // Fmaj9
+    { root: 36, notes: [48, 55, 60, 64, 67] }    // Cmaj9
   ];
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   Audio.prototype.update = function (dt) {
@@ -801,60 +845,44 @@
     if (this.nextT < now - 0.5) this.nextT = now + 0.05;
     var stepDur = 60 / this.bpm / 4;
     var guard = 0;
-    while (this.nextT < now + 0.24 && guard++ < 16) {
+    while (this.nextT < now + 0.26 && guard++ < 16) {
       var s = this.step % 16, bar = Math.floor(this.step / 16);
-      var ch = CHORDS[bar % 4];
+      var ch = ACHORDS[bar % 4];
       var when = this.nextT - now;
       var mode = this.mode;
       var dest = this.music;
-      // ---- pad (start of each bar)
+      // slow breathing pad at the start of each bar
       if (s === 0) {
-        var padVol = mode === "title" ? 0.085 : (mode === "boss" ? 0.11 : 0.10);
-        for (var p = 0; p < 2; p++) {
-          var f = mtof(ch.notes[p] + (p === 1 && mode === "boss" ? 12 : 0));
-          this.tone({ type: "sawtooth", f0: f * 0.997, dur: stepDur * 16 * 1.05, vol: padVol, attack: 0.5, lp: mode === "boss" ? 900 : 700, q: 1.2, when: when, dest: dest });
-          this.tone({ type: "triangle", f0: f * 1.004, dur: stepDur * 16 * 1.05, vol: padVol * 0.8, attack: 0.55, when: when, dest: dest });
+        var padVol = mode === "title" ? 0.09 : mode === "danger" ? 0.105 : 0.085;
+        for (var p = 0; p < 3; p++) {
+          var f = mtof(ch.notes[p] - (p === 0 ? 12 : 0));
+          this.tone({ type: p === 0 ? "sine" : "triangle", f0: f * 0.998, dur: stepDur * 16 * 1.12, vol: padVol * (p === 0 ? 0.9 : 0.62), attack: 0.85, lp: mode === "danger" ? 780 : 1100, q: 0.9, when: when, dest: dest });
         }
-        // soft shimmer bell at bar start
-        this.tone({ type: "sine", f0: mtof(ch.notes[3] + 12), dur: 1.6, vol: mode === "night" || mode === "boss" ? 0.05 : 0.07, attack: 0.02, when: when, dest: dest });
-      }
-      // ---- bass
-      if (mode === "prep" || mode === "night" || mode === "boss") {
-        var bassHit = mode === "prep" ? (s === 0 || s === 8) : mode === "night" ? (s % 2 === 0) : (s % 2 === 0 || s === 7 || s === 15);
-        if (bassHit) {
-          var oct = (s === 6 || s === 14) ? 12 : 0;
-          this.tone({ type: "sawtooth", f0: mtof(ch.root + oct), dur: stepDur * (mode === "prep" ? 5 : 1.8), vol: mode === "prep" ? 0.16 : 0.2, attack: 0.008, lp: 320, q: 1.4, when: when, dest: dest });
-          this.tone({ type: "sine", f0: mtof(ch.root + oct), dur: stepDur * 2.0, vol: 0.2, attack: 0.01, when: when, dest: dest });
+        // distant whale-like glide
+        var wf = mtof(ch.notes[3] + 12);
+        this.tone({ type: "sine", f0: wf, f1: wf * (mode === "danger" ? 0.84 : 1.06), dur: 2.6, vol: 0.055, attack: 0.35, when: when + stepDur * 2, dest: dest });
+        if (mode === "danger") {
+          this.tone({ type: "sine", f0: mtof(ch.root), dur: stepDur * 6, vol: 0.2, attack: 0.02, when: when, dest: dest });
+          this.noise({ type: "lowpass", f0: 190, dur: 0.35, vol: 0.1, when: when, dest: dest });
         }
       }
-      // ---- arp / pluck
-      var arpOn = (mode === "prep" && s % 4 === 0) || (mode === "title" && s % 8 === 4) || ((mode === "night" || mode === "boss") && s % 2 === 0);
+      // sparse glassy notes
+      var arpOn = (mode === "title" && (s === 4 || s === 12)) || (mode === "explore" && (s === 2 || s === 10)) || (mode === "danger" && (s === 2 || s === 6 || s === 10 || s === 14));
       if (arpOn) {
-        var pat = [0, 2, 1, 3, 2, 1, 3, 2];
-        var idx = pat[(s / 2 | 0) % pat.length];
-        var note = ch.notes[idx] + 12;
-        this.tone({ type: mode === "title" ? "sine" : "triangle", f0: mtof(note), dur: mode === "title" ? 0.9 : 0.22, vol: mode === "title" ? 0.07 : 0.085, attack: 0.004, lp: 2400, when: when, dest: dest });
-        if (mode === "boss") this.tone({ type: "square", f0: mtof(note + 12), dur: 0.1, vol: 0.035, lp: 2200, when: when, dest: dest });
+        var pat = [2, 4, 3, 1, 4, 2, 3, 0];
+        var note = ch.notes[pat[(s / 2 | 0) % pat.length]] + 12;
+        this.tone({ type: "sine", f0: mtof(note), dur: mode === "danger" ? 0.38 : 1.15, vol: mode === "danger" ? 0.06 : 0.075, attack: 0.012, lp: 2600, when: when, dest: dest });
+        this.tone({ type: "triangle", f0: mtof(note - 12), dur: 0.75, vol: 0.035, attack: 0.02, when: when + 0.06, dest: dest });
       }
-      // ---- drums
-      if (mode === "night" || mode === "boss") {
-        if (s % 4 === 0) { // kick
-          this.tone({ type: "sine", f0: 120, f1: 42, dur: 0.2, vol: 0.34, attack: 0.002, when: when, dest: dest });
+      // danger pulse: low heartbeat and soft swell, no busy drums
+      if (mode === "danger") {
+        if (s === 0 || s === 8) {
+          this.tone({ type: "sine", f0: 96, f1: 44, dur: 0.34, vol: 0.28, attack: 0.006, when: when, dest: dest });
+          this.tone({ type: "sine", f0: 84, f1: 40, dur: 0.28, vol: 0.16, attack: 0.006, when: when + stepDur * 1.5, dest: dest });
         }
-        if (s % 4 === 2) { // hat
-          this.noise({ type: "highpass", f0: 6500, dur: 0.045, vol: 0.09, when: when, dest: dest });
-        }
-        if (mode === "boss" && (s === 4 || s === 12)) { // snare
-          this.noise({ type: "bandpass", f0: 1700, dur: 0.13, vol: 0.17, q: 0.6, when: when, dest: dest });
-        }
-        if (mode === "boss" && (s === 6 || s === 14)) { // tom
-          this.tone({ type: "sine", f0: 180, f1: 70, dur: 0.2, vol: 0.26, when: when, dest: dest });
-        }
-        if (mode === "night" && (s === 4 || s === 12)) {
-          this.noise({ type: "bandpass", f0: 1500, dur: 0.08, vol: 0.07, q: 0.7, when: when, dest: dest });
-        }
-      } else if (mode === "prep" && s % 4 === 2) {
-        this.noise({ type: "highpass", f0: 7000, dur: 0.04, vol: 0.04, when: when, dest: dest });
+        if (s === 4 || s === 12) this.noise({ type: "highpass", f0: 4200, dur: 0.12, vol: 0.035, when: when, dest: dest });
+      } else if (mode === "explore" && s === 8) {
+        this.noise({ type: "bandpass", f0: 260, dur: 0.9, vol: 0.05, q: 0.5, attack: 0.3, when: when, dest: dest });
       }
       this.nextT += stepDur;
       this.step++;

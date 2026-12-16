@@ -55,13 +55,14 @@ names or artwork.
 local three.js engine in `games/assets/three.min.js` (MIT licence, see `licenses/`). All models,
 textures, levels and sounds are made in code. They use no third-party art, names or game files.
 
-**Tidelock Forge** (`games/tidelock-forge/`) is an original 3D action builder written for this
-arcade. Ines Calder and her SEXTANT drone hold the Lantern on a tidal atoll across six nights,
-build forge machines around the ring and face the Warden Leviathan. It uses the same local
-three.js engine (`games/assets/three.min.js`). Its 3D models are packed from the Tidelock Forge
-model kit supplied with the project (`files.zip`) into one compact binary file
+**Tidelock Forge** (`games/tidelock-forge/`) is an original first-person underwater survival
+game written for this arcade. You wake in a drop pod on a drowned atoll, gather salvage, quartz
+and kelp, craft dive gear at the fabricator, scan reef creatures, and recover three drive cores
+from sunken wrecks to light the rescue beacon. It uses the same local three.js engine
+(`games/assets/three.min.js`). Its 3D models are packed from the Tidelock Forge model kit
+supplied with the project (`files.zip`) into one compact binary file
 (`games/tidelock-forge/models/tidelock.bin`). The game code, shaders, post-processing, UI,
-particle effects, card art crops and synthesized Web Audio sound are original.
+particle effects and synthesized Web Audio sound are original.
 
 ## Fonts
 

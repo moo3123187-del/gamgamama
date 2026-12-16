@@ -1,24 +1,31 @@
-/* Tidelock Forge — game logic: Ines, the tide creatures, forge machines, the Warden,
-   waves, HUD, input, camera and flow. Built on models.js, fx.js and world.js. */
+/* Tidelock Forge — deep-sea survival game logic.
+   First-person diving, oxygen, salvage, fabricator gear, creature scanning,
+   predators, three wreck cores and the rescue beacon. Built on models.js,
+   fx.js, world.js and rigs.js. */
 (function () {
   "use strict";
   var THREE = window.THREE, ML = window.TLModels, FX = window.TLFX, WD = window.TLWorld;
   var ST = window.TLStory, RG = window.TLRigs;
-  var TAU = Math.PI * 2, SWING_T = 0.42;
-  function sstep(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
-  var DECK_Y = WD.DECK_Y, PAD_TOP = WD.PAD_TOP, LANTERN_R = 6.9, SOLID_R = 8.5, ISLAND_MAX = 54.5;
+  var TAU = Math.PI * 2;
+  var SAVE_KEY = "tidelock.survival.run", BEST_KEY = "tidelock.survival.best";
 
   /* ---------------------------------------------------------------- helpers */
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
   function damp(a, b, l, dt) { return a + (b - a) * (1 - Math.exp(-l * dt)); }
   function rand(a, b) { return a + Math.random() * (b - a); }
+  function dist3(ax, ay, az, bx, by, bz) { var dx = ax - bx, dy = ay - by, dz = az - bz; return Math.sqrt(dx * dx + dy * dy + dz * dz); }
   function dist2(ax, az, bx, bz) { var dx = ax - bx, dz = az - bz; return Math.sqrt(dx * dx + dz * dz); }
   function angDiff(a, b) { var d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
   function dampAngle(a, b, l, dt) { return a + angDiff(a, b) * (1 - Math.exp(-l * dt)); }
   function fmtTime(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
   function $(id) { return document.getElementById(id); }
-  function txt(el, v) { if (el.__t !== v) { el.__t = v; el.textContent = v; } }
-  function cls(el, name, on) { on = !!on; var k = "__c_" + name; if (el[k] !== on) { el[k] = on; el.classList.toggle(name, on); } }
+  function txt(el, v) { if (el && el.__t !== v) { el.__t = v; el.textContent = v; } }
+  function cls(el, name, on) { if (!el) return; on = !!on; var k = "__c_" + name; if (el[k] !== on) { el[k] = on; el.classList.toggle(name, on); } }
+  function rng(seed) { var s = (seed >>> 0) || 1; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  function rgb(hex) { var c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
+  function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
   var QS = new URLSearchParams(location.search);
   var touchQ = QS.get("touch");
   var IS_TOUCH = touchQ === "1" ? true : touchQ === "0" ? false :
@@ -27,2585 +34,1969 @@
   /* ---------------------------------------------------------------- DOM */
   var D = {
     canvas: $("game"), hud: $("hud"), touch: $("touch"),
-    hudTL: $("hudTL"), brand: $("brand"), phaseLine: $("phaseLine"), nightTxt: $("nightTxt"), phaseTxt: $("phaseTxt"),
-    prepLine: $("prepLine"), prepTxt: $("prepTxt"), callBtn: $("callBtn"),
-    hudTC: $("hudTC"), lanternFill: $("lanternFill"), lanternTxt: $("lanternTxt"), lanternBar: document.querySelector(".bar.lantern"),
-    bossWrap: $("bossWrap"), bossName: $("bossName"), bossSub: $("bossSub"), bossFill: $("bossFill"),
-    salvageBox: $("salvageBox"), salvageTxt: $("salvageTxt"), forgeBtn: $("forgeBtn"), muteBtn: $("muteBtn"), pauseBtn: $("pauseBtn"),
+    hudTL: $("hudTL"), zoneTxt: $("zoneTxt"), depthTxt: $("depthTxt"), coreCount: $("coreCount"), corePips: $("corePips"), objTxt: $("objTxt"),
+    gearTank: $("gearTank"), gearFins: $("gearFins"), gearSeaglide: $("gearSeaglide"), gearProd: $("gearProd"),
+    o2Wrap: $("o2Wrap"), o2Fill: $("o2Fill"), o2Txt: $("o2Txt"), airState: $("airState"),
+    compass: $("compass"), compassTrack: $("compassTrack"), compassPins: $("compassPins"),
+    scrapTxt: $("scrapTxt"), quartzTxt: $("quartzTxt"), kelpTxt: $("kelpTxt"),
+    resScrap: $("scrapTxt").parentNode, resQuartz: $("quartzTxt").parentNode, resKelp: $("kelpTxt").parentNode,
+    logBtn: $("logBtn"), muteBtn: $("muteBtn"), pauseBtn: $("pauseBtn"),
     hpFill: $("hpFill"), hpTxt: $("hpTxt"), hpBar: document.querySelector(".bar.hp"),
-    chipPulse: $("chipPulse"), pulseFill: $("pulseFill"), chipDash: $("chipDash"), dashFill: $("dashFill"),
+    stFill: $("stFill"), stTxt: $("stTxt"), barStamina: document.querySelector(".bar.stamina"),
+    chipBoost: $("chipBoost"), chipProd: $("chipProd"), prodFill: $("prodFill"),
+    crosshair: $("crosshair"), scanArc: $("scanArc"), scanLabel: $("scanLabel"),
+    prompt: $("prompt"), promptTxt: $("promptTxt"), promptKbd: document.querySelector("#prompt kbd"),
+    waypoint: $("waypoint"), wpTxt: $("wpTxt"), wpDist: $("wpDist"),
     banner: $("banner"), bannerTop: $("bannerTop"), bannerMain: $("bannerMain"), bannerSub: $("bannerSub"),
-    toast: $("toast"), speech: $("speech"), speechName: $("speechName"), speechTxt: $("speechTxt"),
-    dmgLayer: $("dmgLayer"), hurt: $("hurt"), hintBar: $("hintBar"),
+    radio: $("radio"), radioTxt: $("radioTxt"), toast: $("toast"), dmgLayer: $("dmgLayer"), hurt: $("hurt"), o2vig: $("o2vig"), hintBar: $("hintBar"),
     stickZone: $("stickZone"), stickBase: $("stickBase"), stickKnob: $("stickKnob"),
-    tForge: $("tForge"), tPulse: $("tPulse"), tDash: $("tDash"), tJump: $("tJump"), tAtk: $("tAtk"),
+    tUp: $("tUp"), tDown: $("tDown"), tBoost: $("tBoost"), tProd: $("tProd"), tUse: $("tUse"), tScan: $("tScan"), tKnife: $("tKnife"),
     loader: $("loader"), loadBar: $("loadBar"), loadTxt: $("loadTxt"),
-    title: $("title"), startBtn: $("startBtn"), howBtn: $("howBtn"), bestLine: $("bestLine"), titleMute: $("titleMute"),
+    title: $("title"), startBtn: $("startBtn"), continueBtn: $("continueBtn"), howBtn: $("howBtn"), bestLine: $("bestLine"), titleMute: $("titleMute"),
     how: $("how"), howClose: $("howClose"),
-    pause: $("pause"), resumeBtn: $("resumeBtn"), pauseForgeBtn: $("pauseForgeBtn"), pauseHowBtn: $("pauseHowBtn"), pauseRestartBtn: $("pauseRestartBtn"), pauseQuitBtn: $("pauseQuitBtn"),
-    forge: $("forge"), forgeSalvage: $("forgeSalvage"), forgeClose: $("forgeClose"), forgeGrid: $("forgeGrid"),
-    over: $("over"), overTitle: $("overTitle"), overWhy: $("overWhy"), overNight: $("overNight"), overScrap: $("overScrap"), overBuilt: $("overBuilt"), overRetry: $("overRetry"), overTitleBtn: $("overTitleBtn"),
-    win: $("win"), winTime: $("winTime"), winScrap: $("winScrap"), winBuilt: $("winBuilt"), winBest: $("winBest"), winAgain: $("winAgain"), winTitleBtn: $("winTitleBtn"),
-    winKicker: $("winKicker"), winTitle: $("winTitle"), winTag: $("winTag"),
-    radio: $("radio"), radioTxt: $("radioTxt"),
-    intro: $("intro"), introKicker: $("introKicker"), introTitle: $("introTitle"), introText: $("introText"), introStep: $("introStep"), introDots: $("introDots"), introNext: $("introNext"), introSkip: $("introSkip"),
-    ending: $("ending"), endingKicker: $("endingKicker"), endingTitle: $("endingTitle"), endingText: $("endingText"), endingStep: $("endingStep"), endingDots: $("endingDots"), endingNext: $("endingNext"), endingSkip: $("endingSkip"),
-    account: $("account"), acctStrip: $("acctStrip"), acctOpen: $("acctOpen"), acctLabel: $("acctLabel"), acctDot: $("acctDot"),
-    acctKicker: $("acctKicker"), acctTitle: $("acctTitle"), acctTag: $("acctTag"), acctForm: $("acctForm"), acctDone: $("acctDone"),
-    acctTabIn: $("acctTabIn"), acctTabUp: $("acctTabUp"), acctUser: $("acctUser"), acctPass: $("acctPass"), acctMsg: $("acctMsg"),
-    acctBack: $("acctBack"), acctSubmit: $("acctSubmit"), acctClose: $("acctClose"), acctOut: $("acctOut"), acctName: $("acctName"), acctSub: $("acctSub"),
-    acctBestNight: $("acctBestNight"), acctBestTime: $("acctBestTime"), acctRun: $("acctRun"), acctSync: $("acctSync"), continueBtn: $("continueBtn")
+    intro: $("intro"), introKicker: $("introKicker"), introTitle: $("introTitle"), introText: $("introText"),
+    introStep: $("introStep"), introDots: $("introDots"), introNext: $("introNext"), introSkip: $("introSkip"),
+    ending: $("ending"), endingKicker: $("endingKicker"), endingTitle: $("endingTitle"), endingText: $("endingText"),
+    endingStep: $("endingStep"), endingDots: $("endingDots"), endingNext: $("endingNext"), endingSkip: $("endingSkip"),
+    pause: $("pause"), resumeBtn: $("resumeBtn"), pauseHowBtn: $("pauseHowBtn"), pauseRestartBtn: $("pauseRestartBtn"), pauseQuitBtn: $("pauseQuitBtn"),
+    fab: $("fab"), fabScrap: $("fabScrap"), fabQuartz: $("fabQuartz"), fabKelp: $("fabKelp"), fabGrid: $("fabGrid"), fabClose: $("fabClose"),
+    log: $("log"), logTabObj: $("logTabObj"), logTabDossier: $("logTabDossier"), logBody: $("logBody"), logClose: $("logClose"),
+    results: $("results"), resKicker: $("resKicker"), resTitle: $("resTitle"), resTag: $("resTag"),
+    resTime: $("resTime"), resCores: $("resCores"), resScans: $("resScans"), resRepelled: $("resRepelled"), resBest: $("resBest"),
+    resAgain: $("resAgain"), resTitleBtn: $("resTitleBtn")
   };
 
   /* ---------------------------------------------------------------- data */
-  var ENEMIES = {
-    skitter: { name: "Skitter", model: "skitter", scale: 2.1, r: 1.1, hp: 24, speed: 8.6, dmg: 4, atkCd: 1.0, range: 2.6, salvage: 1, aggro: 7, face: "lantern", bob: 0.35, top: 2.0, fx: 0xffb86b, snd: "hit", sndV: 0.2, sndP: 1.6 },
-    needlebeak: { name: "Needlebeak", model: "needlebeak", scale: 1.5, r: 1.6, hp: 30, speed: 11.8, dmg: 7, atkCd: 0.95, range: 2.8, salvage: 1, face: "player", fly: 3.6, bob: 0.5, top: 3.4, fx: 0xffd27a, glow: 3.4, snd: "slash", sndV: 0.2, sndP: 1.35 },
-    gulp_eel: { name: "Gulp Eel", model: "gulp_eel", scale: 0.52, zoff: 5.5, r: 1.7, hp: 52, speed: 7.4, dmg: 9, atkCd: 1.05, range: 3.2, salvage: 2, aggro: 8, face: "lantern", bob: 0, top: 3.0, fx: 0x7fe7c8, glow: 3.4, snd: "orbHit", sndV: 0.26, sndP: 0.75, serpent: 0.2 },
-    plodder: { name: "Plodder", model: "plodder", scale: 1.15, r: 2.8, hp: 150, speed: 3.9, dmg: 15, atkCd: 1.5, range: 4.0, salvage: 4, aggro: 6, face: "lantern", bob: 0.3, top: 5.2, fx: 0xa8d46a, snd: "hitHeavy", sndV: 0.42, sndP: 0.6 },
-    tideray: { name: "Tideray", model: "tideray", scale: 1.25, r: 2.9, hp: 64, speed: 6.6, fly: 5.0, face: "player", bob: 0.5, top: 4.2, salvage: 3, fx: 0x6ee7ff, glow: 3.6, ranged: { cd: 2.9, keep: 15, range: 21, speed: 15, dmg: 9, r: 0.85 }, shot: "tideray", asndV: 0.45, asndP: 0.8 },
-    lumen_hunter: { name: "Lumen Hunter", model: "lumen_hunter", scale: 0.58, r: 2.0, hp: 58, speed: 6.9, fly: 2.6, face: "player", bob: 0.45, top: 4.0, salvage: 3, fx: 0xb993ff, glow: 3.8, ranged: { cd: 2.4, keep: 15, range: 22, speed: 17, dmg: 10, r: 0.75 }, shot: "lumen", asndV: 0.45, asndP: 1.25 },
-    brinejaw: { name: "Brinejaw", model: "brinejaw", scale: 0.56, zoff: 4.2, r: 3.1, hp: 230, speed: 5.4, face: "player", bob: 0.25, top: 5.6, salvage: 6, fx: 0x6fe0ff, glow: 3.2, charge: { range: 20, min: 7, speed: 23, cd: 4.4, windup: 0.75, dmg: 20, dur: 0.85 }, snd: "slam", sndV: 0.35, sndP: 0.7 },
-    ridge_stalker: { name: "Ridge Stalker", model: "ridge_stalker", scale: 0.78, r: 1.9, hp: 92, speed: 10.2, face: "player", bob: 0.35, top: 4.4, salvage: 4, fx: 0xff9a5a, glow: 3.2, charge: { range: 10, min: 4, speed: 25, cd: 2.8, windup: 0.42, dmg: 15, dur: 0.34 }, snd: "slash", sndV: 0.3, sndP: 0.9 }
+  var ICONS = {
+    tank: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="15" y="12" width="18" height="28" rx="8"/><path d="M24 12V7M20 7h8M15 21h18M27 27c2 2 2 5 0 7"/></svg>',
+    fins: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 9c5 5 7 13 6 29-7-4-11-12-12-21 2-3 4-6 6-8z"/><path d="M31 9c6 3 9 7 11 12-1 8-4 14-10 17 0-12 1-21-1-29z"/><path d="M18 25l-4-1M30 25l5-1"/></svg>',
+    seaglide: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 27c0-6 5-10 12-10h8c7 0 11 4 11 8 0 5-5 8-12 8h-7c-7 0-12-2-12-6z"/><path d="M18 17V9h8M22 9h8M12 33c5 3 12 4 20 2M7 23h7"/><circle cx="34" cy="24" r="3"/></svg>',
+    prod: '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M30 6L15 26h9l-5 16 16-22h-9z"/><path d="M9 17l4 2M39 33l-4-2M11 34l4-3"/></svg>'
   };
-
-  var MACHINES = [
-    { id: "drill", name: "Surface Drill", tag: "SCRAP", model: "drill_t1", img: "img/card-drill_t1.jpg", scale: 0.95, cost: 14,
-      desc: "Digs the beach for scrap. +1 scrap every 3.0 s.", upModel: "drill_t2", upImg: "img/card-drill_t2.jpg", upScale: 0.82, upCost: 22,
-      upDesc: "Mk II doubles the pace: +1 scrap every 1.5 s." },
-    { id: "floodlight", name: "Floodlight", tag: "SLOW", model: "floodlight", img: "img/card-floodlight.jpg", scale: 1.15, cost: 12,
-      desc: "Lights the ring. Creatures within 16 m move and strike slower." },
-    { id: "arc", name: "Arc Smelter", tag: "ZAP", model: "arc_smelter_t2", img: "img/card-arc_smelter_t2.jpg", scale: 0.64, cost: 28,
-      desc: "Zaps the nearest creature within 32 m every 3.2 s for 20 damage.", upModel: "arc_smelter_t3", upImg: "img/card-arc_smelter_t3.jpg", upScale: 0.57, upCost: 36,
-      upDesc: "Mk II: 34 damage every 2.0 s, then chains to a second creature for 18." },
-    { id: "bio", name: "Bioreactor", tag: "HEAL", model: "bioreactor_t1", img: "img/card-bioreactor_t1.jpg", scale: 0.72, cost: 20,
-      desc: "Mends Ines for 8 and the Lantern for 2 every 5 s." },
-    { id: "tidal", name: "Tidal Engine", tag: "WAVE", model: "tidal_t3", img: "img/card-tidal_t3.jpg", scale: 0.5, cost: 26,
-      desc: "Releases a wave every 5.5 s: 10 damage and a push to everything within 26 m." },
-    { id: "ember", name: "Ember Reactor", tag: "BURN", model: "ember_t4", img: "img/card-ember_t4.jpg", scale: 0.44, cost: 40,
-      desc: "Detonates every 6.5 s: 28 damage and a 3 s burn to everything within 18 m." },
-    { id: "battery", name: "Grid Battery", tag: "PULSE", model: "grid_battery_t3", img: "img/card-grid_battery_t3.jpg", scale: 0.6, cost: 18,
-      desc: "Stores charge. Stun Pulse recharges in 3.6 s and zaps creatures hitting the Lantern." },
-    { id: "solar", name: "Solar Array", tag: "BEAM", model: "solar_t1", img: "img/card-solar_t1.jpg", scale: 0.74, cost: 16,
-      desc: "Fires a sunbeam at the toughest creature within 38 m every 7 s for 36 damage." }
+  var GEAR = [
+    { id: "tank", name: "O2 Tank", stat: "+45s AIR", cost: { quartz: 2, scrap: 1 }, desc: "A second tank strapped to your back. Adds 45 seconds of air to every dive." },
+    { id: "fins", name: "Swim Fins", stat: "+28% SPEED", cost: { kelp: 2, scrap: 1 }, desc: "Light carbon fins. Swim 28% faster and turn wider arcs into quick escapes." },
+    { id: "seaglide", name: "Seaglide", stat: "FAST BOOST", cost: { scrap: 3, quartz: 2, kelp: 2 }, desc: "A hand-held thruster. Faster cruising and a much stronger boost with a bubble trail." },
+    { id: "prod", name: "Stun Prod", stat: "STUN BURST", cost: { scrap: 2, quartz: 2 }, desc: "A short electric prod. Press Q to hurt and stun every predator within 15 metres for 4 seconds." }
   ];
-
-  /* list entries: [kind, count, firstDelay, interval] */
-  var WAVES = [
-    { title: "The Shallows Stir", sub: "Skitters crawl from the surf", bonus: 10, prep: 28, list: [["skitter", 6, 0.6, 0.9]] },
-    { title: "Wings Over the Tide", sub: "Needlebeaks dive for Ines", bonus: 12, prep: 20, list: [["skitter", 6, 0.4, 0.8], ["needlebeak", 4, 3.4, 1.4]] },
-    { title: "Serpents in the Surf", sub: "Gulp eels and a plodder", bonus: 15, prep: 20, list: [["skitter", 6, 0.4, 0.7], ["gulp_eel", 3, 1.6, 2.2], ["needlebeak", 3, 4.2, 1.6], ["plodder", 1, 7.5, 1]] },
-    { title: "The Gloaming Shoal", sub: "Tiderays fire from the shallows", bonus: 18, prep: 20, list: [["skitter", 7, 0.4, 0.7], ["tideray", 2, 2.6, 4], ["gulp_eel", 3, 3, 2.5], ["needlebeak", 4, 6, 1.3], ["plodder", 1, 9, 1]] },
-    { title: "Brine and Thunder", sub: "Brinejaws charge the ring", bonus: 22, prep: 22, list: [["skitter", 8, 0.4, 0.6], ["needlebeak", 4, 2, 1.2], ["gulp_eel", 4, 3, 2], ["ridge_stalker", 2, 5.5, 2.2], ["plodder", 2, 7, 3], ["tideray", 2, 8, 3.5], ["lumen_hunter", 2, 10, 2.8], ["brinejaw", 1, 12, 1]] },
-    { title: "The Warden Wakes", sub: "Dodge the ring. Strike the head.", bonus: 0, prep: 26, boss: true, list: [] }
-  ];
-
-  var SHOT_COL = { tideray: 0xffa24a, lumen: 0xb993ff, big: 0xff5a4a };
+  var RES_LABEL = { scrap: "Scrap", quartz: "Quartz", kelp: "Kelp" };
+  var RES_ICON = { scrap: "⬢", quartz: "◈", kelp: "❧" };
+  var SPECIES = ["glowmoth", "tideray", "bloom_drifter", "gulp_eel", "reef_stalker", "brinejaw"];
+  var SPECIES_ICON = { glowmoth: "✦", tideray: "⌁", bloom_drifter: "❋", gulp_eel: "∿", reef_stalker: "◣", brinejaw: "◥" };
+  var PRED_SPECIES = { gulp_eel: true, reef_stalker: true, brinejaw: true };
+  var PROD_COOL = 4.6, KNIFE_COOL = 0.46, KNIFE_DMG = 16;
+  var ENDING_BEATS = 3;
 
   /* ---------------------------------------------------------------- runtime */
   var renderer, scene, camera, post, world, audio, fx, glows;
-  var enemies = [], shots = [], pickups = [], npcs = [], pools = {};
-  var time = 0, lastT = 0, fpsAvg = 60, lowWins = 0, qTier = 0;
-  var hitstop = 0, trauma = 0, fovKick = 0;
-  var hudCache = { l: -1, h: -1, p: -1, d: -1, b: -1 };
-  var keys = {}, stick = { x: 0, y: 0, id: null }, input = { lmb: false, touchAtk: false };
-  var cam = { yaw: 0, pitch: 0.4, dist: 28, tx: 0, ty: DECK_Y + 5.6, tz: 11.5, orbit: 0.7 };
-  var boss = null, bossG = null, bossMesh = null, bossMat = null, bossRig = null;
-  var fauna = [], radioT = 0, radioQ = [], sextantFlash = 0;
-  var story = { slide: 0, beat: 0, autoT: 0 };
+  var viewGroup, knifeTool, scannerTool, knifeArm, scanArm, scannerGlow, scanBeam, scanBeamMat, scanHitSprite, spotLight, cameraRig;
+  var nodes = [], creatures = [], ambient = [], leviathan = null;
+  var time = 0, lastT = 0, fpsAvg = 60, lowWins = 0, qTier = 0, fpsT = 0, fpsN = 0, adaptiveOff = false;
+  var keys = {}, scanHeldMouse = false, mouseDrag = null, lookDrag = null;
+  var stick = { id: null, x: 0, y: 0 };
+  var touch = { up: false, down: false, boost: false, scan: false };
+  var wasLocked = false, skipLockPause = false;
+  var radioState = { q: [], cur: null, t: 0, hideTimer: 0 };
+  var tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
+
   var state = {
-    mode: "loading", overlay: null, phase: "prep", night: 1, prepT: 0, salvage: 0, totalSalvage: 0, kills: 0,
-    builtCount: 0, time: 0, lantern: 100, bossStarted: false, bossDead: false, queue: [], spawnT: 0,
-    runId: 0, best: null, cleared: false, howReturn: "title", hintT: 0, hasBattery: false, lowWarned: false
+    mode: "loading", overlay: null, time: 0, runTime: 0, cores: 0, coreTaken: [false, false, false],
+    resources: { scrap: 0, quartz: 0, kelp: 0 }, upgrades: { tank: false, fins: false, seaglide: false, prod: false },
+    scans: {}, repelled: 0, zone: "shelf", visited: { shelf: true }, near: null, nearKey: "",
+    scanCandidate: null, scanProgress: 0, scanId: "", scanSoundT: 0, scanHitT: 0,
+    best: null, introSlide: 0, endingBeat: 0, endingT: 0, storyAuto: 0, resultsWin: false, deathCause: "drowned",
+    howReturn: "title", logTab: "obj", beaconLit: false, flagFirstRes: false, flagFirstCraft: false,
+    flagPred: false, lowO2Warned: false, danger: false, hintT: 22, prodHintT: 0, autoSaveT: 0, snowT: 0, ventT: 0, bubbleT: 0,
+    locked: false, lastRadioCore: -1, combatT: 0
   };
-
   var player = {
-    x: 0, y: DECK_Y, z: 11.5, vy: 0, yaw: 0, hp: 100, maxHp: 100, r: 1.25, grounded: true,
-    mvx: 0, mvz: 0, kx: 0, kz: 0, lx: 0, lz: 0, walkT: 0, moving: 0,
-    hurtT: 0, regenT: 0, dead: false, attackCd: 0, comboT: 0, combo: 0, swingT: -1, swingDur: 0.24, swingCombo: 1,
-    pulseCd: 0, pulseAnim: 0, dashT: 0, dashCd: 0, dashDx: 0, dashDz: 1, stepT: 0, seed: 0,
-    inF: 0, inS: 0, leanF: 0, leanS: 0, dashLean: 0
+    x: 0, y: -13.5, z: 16, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.04,
+    hp: 100, maxHp: 100, o2: 60, maxO2: 60, stamina: 100, inAir: false, airLabel: "",
+    lastHurt: -99, hurtT: 0, iframe: 0, attackT: 0, attackCd: 0, prodCd: 0,
+    bob: 0, moving: 0, speed: 0, fovKick: 0, trauma: 0, kickPitch: 0, kickYaw: 0, toolRaise: 0,
+    lampOn: true, scanning: false, boostT: 0, dead: false
   };
-  var pGroup, pMesh, pMat, cutterPivot, sextant, sextantMat, sextantX = 0, sextantY = 0, sextantZ = 0, sextantInit = false, pRig = null;
 
-  var dummy = new THREE.Object3D(), zeroM = new THREE.Matrix4().makeScale(0, 0, 0), pickupMesh;
-
-  /* ---------------------------------------------------------------- best score */
+  /* ---------------------------------------------------------------- persistence */
   function loadBest() {
-    try { var b = JSON.parse(localStorage.getItem("tidelock.best") || "null"); if (b && typeof b === "object") return b; } catch (e) {}
+    try { var b = JSON.parse(localStorage.getItem(BEST_KEY) || "null"); if (b && typeof b === "object" && b.time > 0) return b; } catch (e) {}
     return null;
   }
-  function refreshBest() {
+  function loadSave() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+      if (!s || s.v !== 2 || !Array.isArray(s.coreTaken) || s.coreTaken.length !== 3) return null;
+      return s;
+    } catch (e) { return null; }
+  }
+  function saveRun() {
+    if (state.mode !== "playing") return;
+    var sv = {
+      v: 2, coreTaken: state.coreTaken.slice(), resources: { scrap: state.resources.scrap, quartz: state.resources.quartz, kelp: state.resources.kelp },
+      upgrades: { tank: !!state.upgrades.tank, fins: !!state.upgrades.fins, seaglide: !!state.upgrades.seaglide, prod: !!state.upgrades.prod },
+      scans: JSON.parse(JSON.stringify(state.scans)), runTime: state.runTime, repelled: state.repelled,
+      nodeTaken: nodes.map(function (n) { return !!n.taken; }), visited: JSON.parse(JSON.stringify(state.visited))
+    };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); } catch (e) {}
+  }
+  function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+  function scanCount() { var n = 0; for (var i = 0; i < SPECIES.length; i++) if (state.scans[SPECIES[i]]) n++; return n; }
+  function saveBestIfBetter() {
+    var cur = state.best, cand = { time: Math.round(state.runTime * 10) / 10, scans: scanCount(), repelled: state.repelled };
+    if (!cur || cand.time < cur.time) {
+      state.best = cand;
+      try { localStorage.setItem(BEST_KEY, JSON.stringify(cand)); } catch (e) {}
+      return { improved: true, best: cand };
+    }
+    return { improved: false, best: cur };
+  }
+  function refreshTitle() {
     var b = state.best;
-    if (!b) D.bestLine.textContent = "No watch held yet.";
-    else if (b.dawn) D.bestLine.textContent = "Best watch: dawn held · " + fmtTime(b.time) + " · " + b.scrap + " scrap";
-    else D.bestLine.textContent = "Best watch: " + b.night + " / 6 nights held · " + b.scrap + " scrap";
-  }
-  function saveBest(dawn) {
-    var cur = state.best, held = state.night - 1;
-    var cand = { dawn: !!dawn, night: dawn ? 6 : held, time: Math.round(state.time), scrap: state.totalSalvage, built: state.builtCount };
-    var better = isBetterBest(cand, cur);
-    if (better) { state.best = cand; try { localStorage.setItem("tidelock.best", JSON.stringify(cand)); } catch (e) {} }
-    cloudPushResult();
-    return better;
-  }
-  function isBetterBest(cand, cur) {
-    if (!cand) return false;
-    if (!cur) return true;
-    if (cand.dawn && !cur.dawn) return true;
-    if (!!cand.dawn !== !!cur.dawn) return false;
-    return (cand.night | 0) > (cur.night | 0) || ((cand.night | 0) === (cur.night | 0) && (cand.scrap | 0) > (cur.scrap | 0));
+    txt(D.bestLine, b ? "Best rescue: " + fmtTime(b.time) + " · " + (b.scans || 0) + " / 6 species logged" : "No rescue signal yet.");
+    var sv = loadSave();
+    if (sv) {
+      var c = 0; for (var i = 0; i < 3; i++) if (sv.coreTaken[i]) c++;
+      txt(D.continueBtn, "Continue dive · " + fmtTime(sv.runTime || 0) + " · " + c + " / 3 cores");
+      D.continueBtn.classList.remove("hidden");
+    } else {
+      D.continueBtn.classList.add("hidden");
+    }
   }
 
-  /* ---------------------------------------------------------------- HUD messages */
-  function banner(top, main, sub, red) {
-    D.bannerTop.textContent = top || "";
-    D.bannerMain.textContent = main || "";
-    D.bannerSub.textContent = sub || "";
-    D.banner.classList.toggle("red", !!red);
-    D.banner.classList.remove("show");
+  /* ---------------------------------------------------------------- messages */
+  function banner(top, main, sub, kind) {
+    txt(D.bannerTop, top || ""); txt(D.bannerMain, main || ""); txt(D.bannerSub, sub || "");
+    D.banner.classList.remove("show", "red", "gold");
+    if (kind === "red") D.banner.classList.add("red");
+    if (kind === "gold") D.banner.classList.add("gold");
     void D.banner.offsetWidth;
     D.banner.classList.add("show");
   }
-  function toast(msg) {
+  function toast(msg, kind) {
     var el = document.createElement("div");
-    el.className = "toastItem";
+    el.className = "toastItem" + (kind ? " " + kind : "");
     el.textContent = msg;
     D.toast.appendChild(el);
     while (D.toast.children.length > 3) D.toast.removeChild(D.toast.firstChild);
-    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2700);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2750);
   }
-  function bumpSalvage() {
-    D.salvageBox.classList.remove("bump");
-    void D.salvageBox.offsetWidth;
-    D.salvageBox.classList.add("bump");
+  function radio(text, priority) {
+    if (!text) return;
+    if (radioState.cur && radioState.cur.text === text) return;
+    for (var i = 0; i < radioState.q.length; i++) if (radioState.q[i].text === text) return;
+    var item = { text: text, chars: 0, dur: clamp(3.4 + text.length * 0.03, 4.2, 7.8) };
+    if (priority) radioState.q.unshift(item); else radioState.q.push(item);
+    while (radioState.q.length > 4) radioState.q.pop();
   }
-  function addSalvage(n, bump) {
-    n = Math.round(n); if (!n) return;
-    state.salvage += n; state.totalSalvage += n;
-    if (bump !== false) bumpSalvage();
+  function clearRadio() {
+    radioState.q.length = 0; radioState.cur = null; radioState.t = 0;
+    if (radioState.hideTimer) { clearTimeout(radioState.hideTimer); radioState.hideTimer = 0; }
+    D.radio.classList.remove("show"); D.radio.classList.add("hidden");
+    txt(D.radioTxt, "");
   }
-
-  /* ---------------------------------------------------------------- FX shortcuts */
-  function sparks(x, y, z, col, n, fast) {
-    fx.pA.burst(x, y, z, n || 7, { color: col || 0xffd27a, color2: 0xffffff, size: 0.55, speed: fast ? 13 : 8, life: 0.32, gravity: 6, up: 0.5, drag: 2.2 });
+  function updateRadio(dt) {
+    if (!radioState.cur && radioState.q.length) {
+      radioState.cur = radioState.q.shift(); radioState.t = 0;
+      if (radioState.hideTimer) { clearTimeout(radioState.hideTimer); radioState.hideTimer = 0; }
+      D.radio.classList.remove("hidden");
+      txt(D.radioTxt, "");
+      void D.radio.offsetWidth;
+      D.radio.classList.add("show");
+      sfx("radio", 0.55);
+    }
+    if (!radioState.cur) return;
+    var cur = radioState.cur; radioState.t += dt;
+    var n = Math.min(cur.text.length, Math.floor(radioState.t * 48) + 1);
+    if (cur.chars !== n) { cur.chars = n; D.radioTxt.textContent = cur.text.slice(0, n); }
+    if (radioState.t > cur.dur + cur.text.length / 48 + 0.35) {
+      radioState.cur = null; D.radio.classList.remove("show");
+      radioState.hideTimer = setTimeout(function () { radioState.hideTimer = 0; if (!radioState.cur) D.radio.classList.add("hidden"); }, 280);
+    }
   }
-  function dust(x, y, z, n, col) {
-    fx.pN.emit(x, y + 0.2, z, { n: n || 6, color: col || 0xd9c7a3, size: 0.85, life: 0.45, spread: 2.2, up: 1.2, gravity: 1.5, grow: 1.2, jitter: 0.8, alpha: 0.4 });
+  function sfx(name, vol, pitch) { if (audio && audio.ok) audio.play(name, vol == null ? 1 : vol, pitch || 1); }
+  function bumpChip(el) { if (!el) return; el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
+  function spark(x, y, z, col, n, fast) {
+    fx.pA.burst(x, y, z, n || 7, { color: col || 0xffd27a, color2: 0xffffff, size: 0.5, speed: fast ? 13 : 8, life: 0.36, gravity: 0, up: 0.2, drag: 2.6 });
   }
-  function pop(x, y, z, text, cls_, o) { fx.popups.spawn({ x: x, y: y, z: z }, text, cls_, o || {}); }
-  function ring(o) { fx.decals.ring(o); }
-  function disc(o) { fx.decals.disc(o); }
-  function pillar(o) { fx.decals.pillar(o); }
-  function sfx(name, vol, pitch) { if (audio) audio.play(name, vol, pitch); }
-  function groundY(x, z) { return WD.groundHeight(x, z); }
-
-  /* ---------------------------------------------------------------- actors */
-  function buildActors() {
-    glows = {
-      amber: FX.glowTexture("rgba(255,236,190,0.95)", "rgba(255,170,80,0.22)"),
-      cyan: FX.glowTexture("rgba(190,246,255,0.95)", "rgba(80,200,255,0.2)"),
-      red: FX.glowTexture("rgba(255,210,190,0.95)", "rgba(255,90,70,0.22)")
-    };
-    // Ines — articulated rig: torso, head, arms, legs; the cutter rides the right arm
-    pGroup = new THREE.Group();
-    pMat = ML.makeMaterial({ glow: 0.52, roughness: 0.72, metalness: 0.16 });
-    pRig = RG.ines(pMat);
-    if (pRig) {
-      pMesh = pRig.parts.body;
-      pGroup.add(pRig.root);
-      cutterPivot = new THREE.Group();
-      cutterPivot.position.set(0, -1.5, -0.35);
-      var cutter = ML.mesh("cutter", { ownMat: true, glow: 2.0 });
-      cutter.scale.setScalar(0.95);
-      cutter.rotation.set(-1.15, 0, 0.18);
-      cutterPivot.add(cutter);
-      if (pRig.parts.armR) pRig.parts.armR.add(cutterPivot); else pRig.root.add(cutterPivot);
-    } else {
-      pMesh = ML.mesh("ines", { mat: pMat });
-      pGroup.add(pMesh);
-      cutterPivot = new THREE.Group();
-      cutterPivot.position.set(1.02, 2.95, -0.35);
-      var cutter2 = ML.mesh("cutter", { ownMat: true, glow: 2.0 });
-      cutter2.scale.setScalar(0.95);
-      cutter2.rotation.set(-1.15, 0, 0.18);
-      cutterPivot.add(cutter2);
-      pGroup.add(cutterPivot);
+  function popText(x, y, z, text, clsName, o) { fx.popups.spawn({ x: x, y: y, z: z }, text, clsName, o || {}); }
+  function bubbles(x, y, z, n, o) {
+    o = o || {};
+    for (var i = 0; i < n; i++) {
+      fx.pN.emit(x + (Math.random() - 0.5) * (o.jit || 0.35), y + (Math.random() - 0.5) * 0.2, z + (Math.random() - 0.5) * (o.jit || 0.35), {
+        n: 1, color: o.color || 0xc9f5ff, size: o.size || 0.16, life: (o.life || 1.1) * (0.75 + Math.random() * 0.5), spread: 0.22,
+        up: o.up == null ? 1.8 : o.up, gravity: -2.2, drag: 1.1, alpha: o.alpha == null ? 0.62 : o.alpha, jitter: 0.08
+      });
     }
-    pGroup.position.set(player.x, player.y, player.z);
-    scene.add(pGroup);
-    // SEXTANT drone
-    sextant = ML.mesh("sextant", { ownMat: true, glow: 1.4 });
-    sextantMat = sextant.material;
-    sextant.scale.setScalar(0.56);
-    scene.add(sextant);
-    // camp NPCs
-    npcs.length = 0;
-    for (var i = 0; i < world.npcSpots.length; i++) {
-      var sp = world.npcSpots[i];
-      var gy = groundY(sp.x, sp.z);
-      var g = new THREE.Group();
-      var m = ML.makeMaterial({ glow: 0.6, roughness: 0.74, metalness: 0.16 });
-      var nrig = RG.npc(sp.model, m);
-      var nmesh = null;
-      if (nrig) { g.add(nrig.root); nmesh = nrig.root; }
-      else { nmesh = ML.mesh(sp.model, { mat: m }); g.add(nmesh); }
-      g.position.set(sp.x, gy, sp.z);
-      g.rotation.y = sp.yaw * Math.PI / 180;
-      scene.add(g);
-      npcs.push({ spot: sp, group: g, mesh: nmesh, rig: nrig, x: sp.x, z: sp.z, y: gy, yaw: sp.yaw * Math.PI / 180, line: -1, t: i * 1.7, shown: false });
-    }
-    // the Warden (hidden until night 6)
-    bossG = new THREE.Group();
-    bossMat = ML.makeMaterial({ glow: 3.1, roughness: 0.62, metalness: 0.22 });
-    bossRig = RG.warden(bossMat);
-    bossMesh = bossRig ? bossRig.root : new THREE.Mesh(ML.geoms.warden, bossMat);
-    bossMesh.castShadow = true; bossMesh.receiveShadow = true;
-    bossMesh.scale.setScalar(0.34);
-    bossMesh.position.z = 160 * 0.34 / 2 - 2.6;
-    bossG.add(bossMesh);
-    bossG.visible = false;
-    scene.add(bossG);
-    // scrap pickups (instanced octahedra)
-    var pg = new THREE.OctahedronGeometry(0.72, 0);
-    var pm = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xff8a2c, emissiveIntensity: 2.6, roughness: 0.35, metalness: 0.35, flatShading: true });
-    pickupMesh = new THREE.InstancedMesh(pg, pm, 72);
-    pickupMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    pickupMesh.frustumCulled = false;
-    for (var k = 0; k < 72; k++) pickupMesh.setMatrixAt(k, zeroM);
-    scene.add(pickupMesh);
-    pickups.length = 0;
-    for (var q = 0; q < 72; q++) pickups.push({ on: false, idx: q, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, val: 1, kind: "enemy", t: 0, seed: 0, settled: true });
-    buildFauna();
   }
-
-  /* ---------------------------------------------------------------- player actions */
-  function pulseMax() { return state.hasBattery ? 3.6 : 6.0; }
-  function teleportPlayer(x, z) {
-    var P = player; P.x = x; P.z = z; P.y = groundY(x, z); P.vy = 0; P.grounded = true; P.kx = P.kz = P.lx = P.lz = 0;
-    cam.tx = x; cam.ty = P.y + 5.6; cam.tz = z;
-  }
-  function doJump() {
-    var P = player;
-    if (state.mode !== "playing" || state.overlay || P.dead || !P.grounded) return;
-    P.grounded = false; P.vy = 24.5;
-    sfx("jump", 0.8); dust(P.x, P.y, P.z, 5);
-  }
-  function doDash() {
-    var P = player;
-    if (state.mode !== "playing" || state.overlay || P.dead || P.dashCd > 0) return;
-    var cy = cam.yaw;
-    var ix = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0) + stick.x;
-    var iz = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - stick.y;
-    var dx, dz;
-    if (ix * ix + iz * iz > 0.04) {
-      dx = -Math.sin(cy) * iz + Math.cos(cy) * ix; dz = -Math.cos(cy) * iz - Math.sin(cy) * ix;
-      var l = Math.sqrt(dx * dx + dz * dz) || 1; dx /= l; dz /= l;
-      P.yaw = Math.atan2(-dx, -dz);
-    } else { dx = -Math.sin(P.yaw); dz = -Math.cos(P.yaw); }
-    P.dashT = 0.2; P.dashCd = 1.35; P.dashDx = dx; P.dashDz = dz; P.hurtT = Math.max(P.hurtT, 0.3);
-    P.swingT = -1; P.lx = P.lz = 0;
-    sfx("dash", 0.9); trauma = Math.min(1, trauma + 0.12); fovKick = Math.max(fovKick, 2.2);
-    fx.pA.burst(P.x, P.y + 2.4, P.z, 8, { color: 0x9fe8ff, size: 0.6, speed: 6, life: 0.3, gravity: 0 });
-  }
-  function doPulse() {
-    var P = player;
-    if (state.mode !== "playing" || state.overlay || P.dead || P.pulseCd > 0) return false;
-    P.pulseCd = pulseMax(); P.pulseAnim = 0.35;
-    var rad = 9.5, i, e, n = 0;
-    ring({ x: P.x, z: P.z, y: P.y + 0.25, r0: 1.2, r1: rad, life: 0.42, color: 0x6ee7ff, opacity: 0.95 });
-    ring({ x: P.x, z: P.z, y: P.y + 0.3, r0: 0.6, r1: rad * 0.7, life: 0.3, color: 0xffffff, opacity: 0.8, delay: 0.04 });
-    disc({ x: P.x, z: P.z, y: P.y + 0.2, r: rad * 0.9, life: 0.35, color: 0x6ee7ff, opacity: 0.3 });
-    fx.pA.burst(P.x, P.y + 3, P.z, 20, { color: 0x8fe8ff, color2: 0xffffff, size: 0.85, speed: 13, life: 0.42, gravity: 0, up: 0.4, drag: 2.4 });
-    audio.play("pulse");
-    trauma = Math.min(1, trauma + 0.42); fovKick = Math.max(fovKick, 3.2);
-    post.u.uFlash.value = Math.max(post.u.uFlash.value, 0.1);
-    for (i = 0; i < enemies.length; i++) {
-      e = enemies[i]; if (e.dead || e.dying) continue;
-      if (dist2(e.x, e.z, P.x, P.z) - e.r <= rad) { n++; damageEnemy(e, 20, { stun: 1.9, kb: 8, fromX: P.x, fromZ: P.z }); }
+  /* ---------------------------------------------------------------- salvage node meshes */
+  function GBatch() { this.p = []; this.c = []; this.g = []; this.u = []; }
+  GBatch.prototype.tri = function (a, b, c, col, glow) {
+    var pts = [a, b, c], g = glow || 0;
+    for (var i = 0; i < 3; i++) {
+      var v = pts[i];
+      this.p.push(v[0], v[1], v[2]); this.c.push(col[0], col[1], col[2]); this.g.push(g); this.u.push(0, 0);
     }
-    for (i = 0; i < shots.length; i++) {
-      var s = shots[i]; if (!s.on) continue;
-      if (dist2(s.x, s.z, P.x, P.z) <= rad + 2) { burstShot(s); deactivateShot(s); n++; }
-    }
-    if (boss && boss.canHit && dist2(boss.x, boss.z, P.x, P.z) < 13.5) { damageBoss(30, {}); n++; }
-    if (n > 0) hitstop = Math.max(hitstop, 0.05);
-    return true;
-  }
-  function doAttack() {
-    var P = player;
-    if (state.mode !== "playing" || state.overlay || P.dead || P.attackCd > 0) return 0;
-    var combo = (P.comboT > 0 && P.combo > 0) ? (P.combo % 3) + 1 : 1;
-    var fx0 = -Math.sin(P.yaw), fz0 = -Math.cos(P.yaw);
-    var best = null, bestScore = 1e9, i, e;
-    for (i = 0; i < enemies.length; i++) {
-      e = enemies[i]; if (e.dead || e.dying) continue;
-      var dx = e.x - P.x, dz = e.z - P.z, d = Math.sqrt(dx * dx + dz * dz) - e.r * 0.6;
-      if (d > 9.2) continue;
-      var sc = d - (dx * fx0 + dz * fz0) / (d + 3) * 2.2;
-      if (sc < bestScore) { bestScore = sc; best = { x: e.x, z: e.z }; }
-    }
-    if (boss && boss.canHit) {
-      var bdx = boss.x - P.x, bdz = boss.z - P.z, bd = Math.sqrt(bdx * bdx + bdz * bdz);
-      if (bd < 11) { var bs = bd - (bdx * fx0 + bdz * fz0) / (bd + 3) * 2.2 - 1.5; if (bs < bestScore) { bestScore = bs; best = { x: boss.x, z: boss.z }; } }
-    }
-    if (best) {
-      P.yaw = Math.atan2(-(best.x - P.x), -(best.z - P.z));
-      var tl = Math.hypot(best.x - P.x, best.z - P.z) || 1;
-      var lunge = tl > 4 ? 15 : 6;
-      P.lx = (best.x - P.x) / tl * lunge; P.lz = (best.z - P.z) / tl * lunge;
-    } else {
-      P.lx = -Math.sin(P.yaw) * 11; P.lz = -Math.cos(P.yaw) * 11;
-    }
-    P.combo = combo; P.comboT = 0.95;
-    P.attackCd = combo === 3 ? 0.4 : 0.28;
-    P.swingT = 0; P.swingDur = 0.24; P.swingCombo = combo;
-    var dmg = combo === 3 ? 27 : 16, range = combo === 3 ? 6.5 : 5.9;
-    var fxN = -Math.sin(P.yaw), fzN = -Math.cos(P.yaw);
-    fx.slashes.slash(P.x, P.y, P.z, P.yaw, range, combo, combo === 3 ? 0xffe2a8 : 0xfff3d6);
-    sfx("slash", combo === 3 ? 1 : 0.78, combo === 3 ? 0.8 : 0.95 + combo * 0.07);
-    var hits = 0, bossHit = false, cosArc = 0.27;
-    for (i = 0; i < enemies.length; i++) {
-      e = enemies[i]; if (e.dead || e.dying) continue;
-      var ex = e.x - P.x, ez = e.z - P.z, ed = Math.sqrt(ex * ex + ez * ez);
-      if (ed - e.r > range + 0.4) continue;
-      if (ed > 3.4 && (ex * fxN + ez * fzN) / (ed || 1) < cosArc) continue;
-      hits++;
-      damageEnemy(e, dmg, { crit: combo === 3, kbx: fxN * (combo === 3 ? 13 : 6) + ex / (ed || 1) * (combo === 3 ? 6 : 2), kbz: fzN * (combo === 3 ? 13 : 6) + ez / (ed || 1) * (combo === 3 ? 6 : 2) });
-    }
-    if (boss && boss.canHit) {
-      var bx = boss.x - P.x, bz = boss.z - P.z, bd2 = Math.sqrt(bx * bx + bz * bz);
-      if (bd2 < 9.6 + (combo === 3 ? 0.8 : 0)) {
-        hits++; bossHit = true;
-        damageBoss(dmg, { crit: combo === 3 });
-        sparks(boss.x - bx / (bd2 || 1) * 2.5, boss.y + 5.4, boss.z - bz / (bd2 || 1) * 2.5, 0xffd27a, 9, true);
-      }
-    }
-    if (hits > 0) {
-      hitstop = Math.max(hitstop, bossHit ? 0.05 : (combo === 3 ? 0.065 : 0.03));
-      trauma = Math.min(1, trauma + (combo === 3 ? 0.3 : 0.16));
-      fovKick = Math.max(fovKick, combo === 3 ? 2.8 : 1.3);
-      sfx(combo === 3 ? "hitHeavy" : "hit", combo === 3 ? 0.9 : 0.72, 0.95 + Math.random() * 0.12);
-      if (combo === 3) dust(P.x + fxN * 4, P.y, P.z + fzN * 4, 8);
-    } else {
-      trauma = Math.min(1, trauma + 0.025);
-    }
-    return hits;
-  }
-  function hurtPlayer(dmg, kx, kz) {
-    var P = player;
-    if (state.mode !== "playing" || state.overlay || P.dead || P.hurtT > 0) return false;
-    dmg = Math.max(1, Math.round(dmg));
-    P.hp = Math.max(0, P.hp - dmg); P.hurtT = 0.62; P.regenT = 0;
-    if (kx || kz) { P.kx = kx || 0; P.kz = kz || 0; }
-    pop(P.x, P.y + 6.6, P.z, "-" + dmg, "hurt");
-    fx.pA.burst(P.x, P.y + 3.2, P.z, 9, { color: 0xff6a5a, color2: 0xffd0a0, size: 0.6, speed: 8, life: 0.35, gravity: 5, up: 0.6 });
-    trauma = Math.min(1, trauma + 0.4); fovKick = Math.max(fovKick, 2);
-    post.u.uHurt.value = Math.min(1, post.u.uHurt.value + 0.65);
-    sfx("hurt", 0.9, 1);
-    ML.setFlash(pMat, 1.5);
-    if (P.hp <= 0) { P.dead = true; P.swingT = -1; endGame("ines"); }
-    return true;
-  }
-  function damageLantern(dmg) {
-    if (state.mode !== "playing" || state.lantern <= 0) return;
-    dmg = Math.max(1, Math.round(dmg));
-    state.lantern = Math.max(0, state.lantern - dmg);
-    pop(rand(-2.5, 2.5), DECK_Y + 15, rand(-2.5, 2.5), "-" + dmg, "hurt", { life: 0.8 });
-    ring({ x: 0, z: 0, y: DECK_Y + 0.4, r0: 2, r1: 11, life: 0.35, color: 0xff7a4a, opacity: 0.8 });
-    trauma = Math.min(1, trauma + 0.16);
-    sfx("orbHit", 0.5, 0.7);
-    if (state.lantern <= 0) endGame("lantern");
-    else if (state.lantern < 30 && !state.lowWarned) { state.lowWarned = true; sextantSay("lowLantern", null, 0.15); }
-  }
-
-  /* ---------------------------------------------------------------- player update */
-  function updatePlayer(dt) {
-    var P = player;
-    P.attackCd = Math.max(0, P.attackCd - dt);
-    if (P.comboT > 0) { P.comboT -= dt; if (P.comboT <= 0) P.combo = 0; }
-    P.pulseCd = Math.max(0, P.pulseCd - dt);
-    P.dashCd = Math.max(0, P.dashCd - dt);
-    P.hurtT = Math.max(0, P.hurtT - dt);
-    P.pulseAnim = Math.max(0, P.pulseAnim - dt);
-    P.regenT += dt;
-    if (P.regenT > 5 && P.hp < P.maxHp && !P.dead) P.hp = Math.min(P.maxHp, P.hp + 5.5 * dt);
-    ML.setFlash(pMat, P.hurtT > 0.44 ? (P.hurtT - 0.44) * 4 : 0);
-
-    var cy = cam.yaw;
-    var ix = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0) + stick.x;
-    var iz = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0) - stick.y;
-    var il = Math.sqrt(ix * ix + iz * iz);
-    if (il > 1) { ix /= il; iz /= il; il = 1; }
-    var dx = -Math.sin(cy) * iz + Math.cos(cy) * ix;
-    var dz = -Math.cos(cy) * iz - Math.sin(cy) * ix;
-    var speed = 16.5 * (P.grounded ? 1 : 0.86);
-    var dl = Math.sqrt(dx * dx + dz * dz), inF = 0, inS = 0;
-    if (P.dashT > 0) inF = 1;
-    else if (dl > 0.02 && il > 0.12) {
-      inF = (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / dl;
-      inS = (dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw)) / dl;
-    }
-    P.inF = inF; P.inS = inS;
-    P.leanF = damp(P.leanF, inF, 10, dt);
-    P.leanS = damp(P.leanS, inS, 10, dt);
-    P.dashLean = damp(P.dashLean, P.dashT > 0 ? 1 : 0, 14, dt);
-    if (P.dashT > 0) {
-      P.dashT -= dt;
-      P.mvx = P.dashDx * 34; P.mvz = P.dashDz * 34;
-      if (Math.random() < dt * 60) fx.pA.emit(P.x + rand(-0.4, 0.4), P.y + 2.2 + rand(0, 2), P.z + rand(-0.4, 0.4), { n: 1, color: 0x8fe6ff, color2: 0xffffff, size: 0.8, life: 0.28, spread: 0.4, up: 0.4, gravity: 0, jitter: 0.3 });
-    } else {
-      P.mvx = damp(P.mvx, dx * speed, 16, dt);
-      P.mvz = damp(P.mvz, dz * speed, 16, dt);
-    }
-    if (P.attackCd <= 0 && (input.lmb || input.touchAtk || keys.KeyJ)) doAttack();
-
-    P.x += (P.mvx + P.kx + P.lx) * dt;
-    P.z += (P.mvz + P.kz + P.lz) * dt;
-    P.kx = damp(P.kx, 0, 9, dt); P.kz = damp(P.kz, 0, 9, dt);
-    P.lx = damp(P.lx, 0, 11, dt); P.lz = damp(P.lz, 0, 11, dt);
-
-    var gy = groundY(P.x, P.z);
-    if (!P.grounded) {
-      P.vy -= 64 * dt; P.y += P.vy * dt;
-      if (P.y <= gy) {
-        P.y = gy; P.grounded = true;
-        if (P.vy < -12) { dust(P.x, P.y, P.z, 7); sfx("land", 0.5, 1); trauma = Math.min(1, trauma + 0.06); }
-        P.vy = 0;
-      }
-    } else {
-      P.y = gy;
-    }
-
-    var pr = Math.hypot(P.x, P.z);
-    if (pr > ISLAND_MAX) { P.x *= ISLAND_MAX / pr; P.z *= ISLAND_MAX / pr; }
-    if (pr < SOLID_R) { var s = SOLID_R / (pr || 1); P.x *= s; P.z *= s; }
-    for (var i = 0; i < world.colliders.length; i++) {
-      var c = world.colliders[i], ddx = P.x - c.x, ddz = P.z - c.z, rr = c.r + 0.9;
-      var d2 = ddx * ddx + ddz * ddz;
-      if (d2 < rr * rr && d2 > 1e-5) { var d = Math.sqrt(d2), k = (rr - d) / d; P.x += ddx * k; P.z += ddz * k; }
-    }
-
-    var moving = false;
-    if (P.dashT <= 0 && il > 0.12) {
-      moving = true;
-      if (P.swingT < 0) P.yaw = dampAngle(P.yaw, Math.atan2(-dx, -dz), 15, dt);
-    }
-    P.moving = damp(P.moving, moving ? 1 : 0, 12, dt);
-    P.walkT += dt * (0.55 + P.moving * 0.9 + (P.dashT > 0 ? 1.2 : 0));
-    if (P.swingT >= 0) { P.swingT += dt; if (P.swingT >= SWING_T) P.swingT = -1; }
-    posePlayer(dt);
-  }
-  /* combo poses: deltas from the idle stance (by=body yaw, bx=body pitch, rx=root pitch, ar*=right arm, al*=left arm, hx=head pitch, c*=cutter, y=body drop) */
-  var COMBO_POSE = [
-    { ant: { by: -0.50, bx: 0.06, rx: 0.03, arx: 0.35, arz: 0.78, alx: -0.30, alz: -0.25, hx: 0.02, cx: -0.35, cy: 0.35, cz: 0.35, y: 0.0 },
-      hit: { by: 0.52, bx: -0.16, rx: -0.07, arx: 1.28, arz: -0.30, alx: -0.55, alz: -0.45, hx: -0.08, cx: -0.45, cy: -1.05, cz: -0.25, y: -0.05 },
-      fol: { by: 0.72, bx: -0.20, rx: -0.08, arx: 0.92, arz: -0.62, alx: -0.35, alz: -0.35, hx: -0.10, cx: -0.25, cy: -1.50, cz: 0.10, y: -0.06 } },
-    { ant: { by: 0.55, bx: 0.04, rx: 0.02, arx: 0.45, arz: -0.62, alx: 0.25, alz: -0.35, hx: 0.02, cx: -0.40, cy: 1.00, cz: 0.30, y: 0.0 },
-      hit: { by: -0.55, bx: -0.15, rx: -0.07, arx: 1.18, arz: 0.72, alx: -0.35, alz: -0.30, hx: -0.08, cx: -0.50, cy: 1.20, cz: 0.05, y: -0.05 },
-      fol: { by: -0.78, bx: -0.18, rx: -0.08, arx: 0.78, arz: 0.92, alx: -0.25, alz: -0.25, hx: -0.10, cx: -0.25, cy: 1.50, cz: 0.20, y: -0.06 } },
-    { ant: { by: 0.10, bx: 0.22, rx: 0.12, arx: -2.50, arz: 0.24, alx: -2.20, alz: -0.26, hx: 0.20, cx: -1.25, cy: 0, cz: -0.12, y: 0.12 },
-      hit: { by: -0.05, bx: -0.34, rx: -0.17, arx: 0.88, arz: 0.08, alx: 0.70, alz: -0.05, hx: -0.18, cx: 0.55, cy: 0, cz: 0.10, y: -0.24 },
-      fol: { by: -0.08, bx: -0.44, rx: -0.22, arx: 1.22, arz: 0.12, alx: 0.98, alz: -0.02, hx: -0.24, cx: 0.35, cy: 0, cz: 0.05, y: -0.34 } }
-  ];
-
-  function posePlayer(dt) {
-    var P = player, R = pRig, K = R ? R.parts : null;
-    var moving = clamp(P.moving, 0, 1);
-    var gait = moving * (P.grounded ? 1 : 0.35);
-    var ph = P.walkT * 9.5;
-    var breath = Math.sin(time * 1.9);
-    /* swing weights across anticipation, strike, follow-through and recovery */
-    var s = P.swingT >= 0 ? clamp(P.swingT / SWING_T, 0, 1) : -1;
-    var wA = 0, wH = 0, wF = 0;
-    if (s >= 0) {
-      if (s < 0.16) wA = sstep(s / 0.16);
-      else if (s < 0.50) { var w1 = sstep((s - 0.16) / 0.34); wA = 1 - w1; wH = w1; }
-      else if (s < 0.76) { var w2 = sstep((s - 0.50) / 0.26); wH = 1 - w2; wF = w2; }
-      else wF = 1 - sstep((s - 0.76) / 0.24);
-    }
-    var CP = (s >= 0 && P.swingCombo >= 1 && P.swingCombo <= 3) ? COMBO_POSE[P.swingCombo - 1] : null;
-    var dBy = 0, dBx = 0, dRx = 0, dArx = 0, dArz = 0, dAlx = 0, dAlz = 0, dHx = 0, dCx = 0, dCy = 0, dCz = 0, dY = 0;
-    if (CP) {
-      var phases = [CP.ant, CP.hit, CP.fol], ws = [wA, wH, wF];
-      for (var wi = 0; wi < 3; wi++) {
-        var w = ws[wi]; if (w <= 0) continue;
-        var pp = phases[wi];
-        dBy += pp.by * w; dBx += pp.bx * w; dRx += pp.rx * w; dArx += pp.arx * w; dArz += pp.arz * w; dAlx += pp.alx * w; dAlz += pp.alz * w;
-        dHx += pp.hx * w; dCx += pp.cx * w; dCy += pp.cy * w; dCz += pp.cz * w; dY += pp.y * w;
-      }
-    }
-    var bob = P.grounded ? Math.abs(Math.sin(ph)) * 0.2 * moving : 0;
-    pGroup.position.set(P.x, P.y + bob + dY, P.z);
-    pGroup.rotation.y = P.yaw;
-    if (!R || !K || !K.legL) {
-      /* fallback when a rig is not available */
-      if (R) { R.root.rotation.x = -(0.09 * moving + 0.32 * P.dashLean) + dRx; R.root.rotation.z = -0.12 * P.leanS; }
-      poseSextant(dt);
-      return;
-    }
-    var airX = P.grounded ? 0 : (P.vy > 0 ? -0.06 : 0.12);
-    R.root.rotation.x = -(0.12 * P.leanF * (0.35 + 0.65 * gait) + 0.26 * P.dashLean) + airX + dRx;
-    R.root.rotation.z = -0.15 * P.leanS * (0.3 + 0.7 * gait);
-    R.root.rotation.y = 0;
-    R.root.position.set(0, 0, 0);
-    var pk = P.pulseAnim > 0 ? Math.sin((P.pulseAnim / 0.35) * Math.PI) : 0;
-    R.root.scale.set(1 + pk * 0.07, 1 - pk * 0.05, 1 + pk * 0.07);
-
-    /* legs: alternating hip swing, airborne tuck */
-    if (P.grounded) {
-      var stride = 0.72 * gait;
-      K.legL.rotation.x = Math.sin(ph) * stride;
-      K.legR.rotation.x = -Math.sin(ph) * stride;
-      K.legL.rotation.z = 0.02; K.legR.rotation.z = -0.02;
-    } else {
-      K.legL.rotation.x = 0.42; K.legR.rotation.x = -0.22;
-    }
-    /* arms: counter-swing, the cutter arm swings less; idle drift while standing */
-    var armL = -Math.sin(ph) * 0.55 * gait - 0.05 + Math.sin(time * 1.9 + 0.5) * 0.03 * (1 - gait);
-    var armR = Math.sin(ph) * 0.34 * gait + Math.sin(time * 1.9 + 0.9) * 0.02 * (1 - gait);
-    K.armL.rotation.x = armL + dAlx;
-    K.armL.rotation.z = -0.05 - 0.02 * breath + dAlz;
-    K.armR.rotation.x = armR + dArx;
-    K.armR.rotation.z = 0.07 + dArz;
-    /* torso: weight shift over the stance leg, twist, breathing, combo twist and lean */
-    K.body.rotation.y = Math.sin(ph) * 0.08 * gait + dBy;
-    K.body.rotation.x = -(0.07 * P.leanF * gait + 0.04 * P.leanF + 0.04 * P.dashLean) + dBx;
-    K.body.rotation.z = -0.06 * P.leanS * gait;
-    K.body.position.x = K.body.userData.rx + Math.sin(ph) * 0.05 * gait;
-    K.body.position.y = K.body.userData.ry + Math.abs(Math.cos(ph)) * -0.035 * gait + breath * 0.004;
-    K.body.position.z = K.body.userData.rz;
-    K.body.scale.set(1, 1 + 0.018 * breath * (1 - gait * 0.6), 1);
-    if (K.head) {
-      K.head.rotation.y = Math.sin(time * 0.7 + 1.3) * 0.14 * (1 - gait * 0.7) + Math.sin(ph * 0.5) * 0.03 * gait;
-      K.head.rotation.x = Math.sin(time * 1.1) * 0.025 - 0.03 * gait + 0.05 * P.leanF + dHx;
-      K.head.rotation.z = -K.body.rotation.z * 0.5;
-    }
-    /* cutter: held ready, swings through the combo pose */
-    var swW = wA + wH + wF;
-    cutterPivot.rotation.x = -1.15 + (P.moving * 0.10 - 0.04) * (1 - swW) + dCx;
-    cutterPivot.rotation.y = dCy;
-    cutterPivot.rotation.z = 0.18 + dCz;
-    poseSextant(dt);
-  }
-  function poseSextant(dt) {
-    var P = player, cy = cam.yaw;
-    var ox = -3.3, oz = 3.6, oy = 6.3 + Math.sin(time * 2.1) * 0.4 + (radioT > 0 ? Math.sin(time * 9.5) * 0.09 : 0);
-    var wx = P.x + ox * Math.cos(cy) + oz * Math.sin(cy);
-    var wz = P.z - ox * Math.sin(cy) + oz * Math.cos(cy);
-    var wy = P.y + oy;
-    if (!sextantInit) { sextantInit = true; sextantX = wx; sextantY = wy; sextantZ = wz; }
-    sextantX = damp(sextantX, wx, 6, dt); sextantY = damp(sextantY, wy, 6, dt); sextantZ = damp(sextantZ, wz, 6, dt);
-    sextant.position.set(sextantX, sextantY, sextantZ);
-    sextant.rotation.y += dt * 0.9;
-    sextant.rotation.x = Math.sin(time * 1.7) * 0.12 + (radioT > 0 ? Math.sin(time * 6.3) * 0.05 : 0);
-    ML.setGlow(sextantMat, 1.4 + sextantFlash * 2.6);
-  }
-
-  /* ---------------------------------------------------------------- enemies */
-  function acquireEnemyMesh(kind) {
-    var d = ENEMIES[kind];
-    var pool = pools[kind] || (pools[kind] = []);
-    for (var i = 0; i < pool.length; i++) if (!pool[i].visible) { pool[i].visible = true; return pool[i]; }
-    var g = new THREE.Group();
-    var inner = new THREE.Group();
-    var mat = ML.makeMaterial({ glow: d.glow || 3.0 });
-    var rig = RG.enemy(d.rig || kind, mat);
-    if (rig) {
-      inner.add(rig.root);
-      inner.userData.rig = rig;
-    } else {
-      var mesh = new THREE.Mesh(ML.geoms[d.model], mat);
-      mesh.castShadow = true; mesh.receiveShadow = true;
-      inner.add(mesh);
-    }
-    inner.scale.setScalar(d.scale);
-    inner.position.z = d.zoff || 0;
-    g.add(inner);
-    g.userData.mat = mat;
-    g.userData.inner = inner;
-    g.userData.rig = rig;
-    g.userData.baseZ = d.zoff || 0;
-    scene.add(g);
-    pool.push(g);
+  };
+  GBatch.prototype.quad = function (a, b, c, d, col, glow) { this.tri(a, b, c, col, glow); this.tri(a, c, d, col, glow); };
+  GBatch.prototype.geo = function () {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.p), 3));
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.c), 3));
+    g.setAttribute("aGlow", new THREE.BufferAttribute(new Float32Array(this.g), 1));
+    g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(this.u), 2));
+    g.computeVertexNormals(); g.computeBoundingSphere();
     return g;
-  }
-  function spawnEnemy(kind, x, z, quiet) {
-    var d = ENEMIES[kind]; if (!d) return null;
-    if (x == null) { var a = Math.random() * TAU; var rr = WD.islandRadius(a) - 2.4 + rand(-1, 1.4); x = Math.cos(a) * rr; z = Math.sin(a) * rr; }
-    var g = acquireEnemyMesh(kind);
-    var hp = Math.round(d.hp * (1 + 0.035 * (state.night - 1)));
-    var e = {
-      kind: kind, def: d, obj: g, mat: g.userData.mat, x: x, z: z, y: groundY(x, z), yaw: 0, faceYaw: 0,
-      hp: hp, maxHp: hp, r: d.r, t: rand(0, 10), seed: Math.random() * 10, state: "move", stateT: 0,
-      atkCd: rand(0.2, 0.7), atkT: 0, chargeCd: rand(0.9, 2.2), stunT: 0, slowT: 0, burnT: 0, burnAcc: 0, burnDps: 4.5,
-      flash: 0, kx: 0, kz: 0, walk: 0, target: d.face === "player" ? "player" : "lantern", retarget: rand(0, 0.4),
-      dead: false, dying: false, staggerT: 0, spawnT: 0, cdx: 0, cdz: 0, chargeHit: false, strafeDir: Math.random() < 0.5 ? 1 : -1
-    };
-    e.yaw = e.faceYaw = (d.face === "player" ? Math.atan2(-(player.x - x), -(player.z - z)) : Math.atan2(x, z)) + rand(-0.3, 0.3);
-    g.position.set(x, e.y, z); g.rotation.set(0, e.yaw, 0); g.scale.setScalar(0.3);
-    g.userData.inner.position.set(0, 0, g.userData.baseZ);
-    g.userData.inner.rotation.set(0, 0, 0);
-    if (g.userData.rig) g.userData.rig.reset();
-    ML.setFlash(e.mat, 0);
-    enemies.push(e);
-    if (!quiet) ring({ x: x, z: z, y: e.y + 0.15, r0: 0.5, r1: 3.4, life: 0.5, color: 0xffb060, opacity: 0.5 });
-    return e;
-  }
-  function clampEnemy(e) {
-    var r = Math.hypot(e.x, e.z);
-    if (r > 58) { e.x *= 58 / r; e.z *= 58 / r; r = 58; }
-    if (e.def.fly) return;
-    var lim = LANTERN_R + e.r * 0.35 + (e.state === "charge" ? 0.6 : 0);
-    if (r < lim) { var s = lim / (r || 1); e.x *= s; e.z *= s; }
-  }
-  function killEnemy(e, o) {
-    o = o || {};
-    if (!e || e.dead) return;
-    e.dead = true; e.obj.visible = false; state.kills++;
-    var d = e.def, y = e.y + d.top * 0.45;
-    fx.pN.burst(e.x, y, e.z, 12, { color: d.fx, color2: 0x203040, size: 1.25, speed: 9, life: 0.55, gravity: 12, up: 0.7, drag: 1.6 });
-    fx.pA.burst(e.x, y, e.z, 8, { color: d.fx, color2: 0xffffff, size: 0.7, speed: 10, life: 0.32, gravity: 4 });
-    ring({ x: e.x, z: e.z, y: groundY(e.x, e.z) + 0.18, r0: 0.6, r1: e.r * 2.6, life: 0.32, color: d.fx, opacity: 0.7 });
-    sfx("kill", 0.55, clamp(1.35 - e.r * 0.14, 0.55, 1.4));
-    if (!o.noDrop) {
-      for (var i = 0; i < d.salvage; i++) spawnPickup("enemy", e.x + rand(-1, 1), e.y + 2.5, e.z + rand(-1, 1), 1, rand(-5.5, 5.5), rand(9, 14.5), rand(-5.5, 5.5));
-    }
-    trauma = Math.min(1, trauma + 0.05);
-  }
-  function damageEnemy(e, amt, o) {
-    o = o || {};
-    if (!e || e.dead || e.dying) return;
-    amt = Math.max(1, Math.round(amt));
-    e.hp -= amt; e.flash = 1;
-    if (o.stun) {
-      e.stunT = Math.max(e.stunT, o.stun);
-      if (e.state === "charge" || e.state === "windup") { e.state = "move"; e.chargeCd = Math.max(e.chargeCd, 1.6); }
-    }
-    var km = e.kind === "plodder" ? 0.3 : e.kind === "brinejaw" ? 0.35 : 1;
-    if (o.kb) {
-      var dx = e.x - (o.fromX != null ? o.fromX : player.x), dz = e.z - (o.fromZ != null ? o.fromZ : player.z), l = Math.sqrt(dx * dx + dz * dz) || 1;
-      e.kx += dx / l * o.kb * km; e.kz += dz / l * o.kb * km;
-    }
-    if (o.kbx != null) { e.kx += o.kbx * km; e.kz += o.kbz * km; }
-    if (o.burn) { e.burnT = Math.max(e.burnT, o.burn); e.burnDps = o.burnDps || 4.5; }
-    if (o.popup !== false) pop(e.x + rand(-0.5, 0.5), e.y + e.def.top + 0.5, e.z, String(amt), o.crit ? "crit" : (o.cls || "dmg"), { dx: rand(-0.4, 0.4) });
-    sparks(e.x, e.y + e.def.top * 0.5, e.z, o.crit ? 0xffd27a : 0xfff0d0, o.crit ? 9 : 5, !!o.crit);
-    if (e.hp <= 0) {
-      /* short stagger/recoil before the death burst gives hits weight */
-      e.hp = 0; e.dying = true; e.staggerT = 0.28; e.atkT = 0; e.state = "move"; e.stunT = 0;
-      var dxr = e.x - (o.fromX != null ? o.fromX : player.x), dzr = e.z - (o.fromZ != null ? o.fromZ : player.z), lr = Math.sqrt(dxr * dxr + dzr * dzr) || 1;
-      var rkb = e.kind === "plodder" ? 4.5 : 9;
-      e.kx += dxr / lr * rkb; e.kz += dzr / lr * rkb;
-      if (o.kbx != null) { e.kx += o.kbx * 0.3; e.kz += o.kbz * 0.3; }
-    }
-  }
-  function poseEnemy(e, dt) {
-    var d = e.def, g = e.obj, inner = g.userData.inner, rig = g.userData.rig;
-    var gy = groundY(e.x, e.z);
-    if (d.fly) e.y = damp(e.y, gy + d.fly + Math.sin(e.t * 2.2 + e.seed) * 0.55, 6, dt);
-    else e.y = gy;
-    var stunned = e.stunT > 0;
-    var stag = e.dying ? clamp(1 - e.staggerT / 0.28, 0, 1) : 0;
-    var bobRate = e.kind === "skitter" ? 12 : e.kind === "plodder" ? 5 : 8;
-    var bobY = d.fly ? Math.sin(e.t * 3.1 + e.seed) * 0.35 : Math.abs(Math.sin(e.t * bobRate + e.seed)) * (d.bob || 0) * e.walk;
-    var lunge = e.atkT > 0 ? Math.sin((e.atkT / 0.36) * Math.PI) : 0;
-    var fx0 = -Math.sin(e.yaw), fz0 = -Math.cos(e.yaw);
-    var stagHop = e.dying ? Math.sin(stag * Math.PI) : 0;
-    g.position.set(e.x + fx0 * (lunge * 1.6 - stag * 1.3), e.y + bobY + lunge * 0.25 + stagHop * 0.55, e.z + fz0 * (lunge * 1.6 - stag * 1.3));
-    var sk = Math.min(1, e.spawnT / 0.32); sk = 0.25 + 0.75 * (sk * sk * (3 - 2 * sk));
-    g.scale.setScalar(sk * (e.dying ? 1 - stag * 0.22 : 1));
-    var yaw = e.yaw + (e.dying ? Math.sin(stag * 8.5 + e.seed) * 0.25 * stag : 0);
-    if (d.serpent) yaw += Math.sin(e.t * 5.2 + e.seed) * d.serpent;
-    if (stunned) yaw += Math.sin(e.t * 38) * 0.05;
-    g.rotation.set(0, yaw, 0);
+  };
 
-    var wind = 0, chg = 0;
-    if (e.state === "windup") wind = clamp(1 - e.stateT / ((d.charge && d.charge.windup) || 0.5), 0, 1);
-    else if (e.state === "charge") chg = 1;
-    var baseRX = (d.fly ? 0.16 : 0.05) * e.walk + (d.charge ? chg * 0.08 : 0);
-    var baseRZ = stunned ? Math.sin(e.t * 34 + e.seed) * 0.09 : Math.sin(e.t * (d.fly ? 5 : 9) + e.seed) * 0.035 * (0.4 + 0.6 * e.walk);
-    var extraY = 0;
-    if (e.kind === "needlebeak") {
-      /* dive pulse: wing flap pitches the body and dips it toward its target */
-      var dp = Math.max(0, Math.sin(e.t * 1.9 + e.seed) - 0.45) / 0.55;
-      baseRX += dp * 0.55 + lunge * 0.28; extraY -= dp * 0.7;
-    } else if (e.kind === "brinejaw") {
-      baseRX += -0.10 * wind + 0.05 * lunge;
-    } else if (e.kind === "ridge_stalker") {
-      /* crouch low before the pounce */
-      extraY -= 0.85 * wind + 0.22 * (e.state === "recover" ? 1 : 0);
-      baseRX += -0.10 * wind;
-    } else if (e.kind === "tideray" || e.kind === "lumen_hunter") {
-      baseRX += 0.08 * lunge; extraY += lunge * 0.25;
+  function plateGeo(b, pts, th, cTop, cSide) {
+    var top = pts, bot = pts.map(function (p) { return [p[0], p[1] - th, p[2]]; });
+    b.quad(top[0], top[1], top[2], top[3], cTop, 0);
+    b.quad(bot[3], bot[2], bot[1], bot[0], cSide, 0);
+    for (var i = 0; i < 4; i++) {
+      var j = (i + 1) % 4;
+      b.quad(top[j], top[i], bot[i], bot[j], cSide, 0);
     }
-    if (stunned) baseRX += 0.08;
-    if (e.dying) {
-      baseRX += 0.5 * Math.sin(stag * Math.PI) - 0.14 * stag;
-      baseRZ += Math.sin(stag * 9.5 + e.seed) * 0.26 * stag;
-      extraY += stagHop * 0.65;
-    }
-    if (rig) {
-      rig.pose(e, dt, time, player);
-      inner.position.set(0, extraY + (rig.offY || 0), g.userData.baseZ + (rig.offZ || 0));
-      inner.rotation.set(baseRX + (rig.poseRX || 0), 0, baseRZ);
-    } else {
-      inner.position.set(0, extraY, g.userData.baseZ);
-      inner.rotation.set(baseRX, 0, baseRZ);
-    }
-    ML.setFlash(e.mat, e.flash * 1.5 + (stunned ? 0.2 + 0.16 * Math.sin(e.t * 20) : 0) + (e.dying ? 0.35 + 0.25 * Math.sin(stag * 18) : 0));
   }
-  function updateEnemies(dt) {
-    var n = enemies.length, i, e, d;
-    for (i = 0; i < n; i++) {
-      e = enemies[i]; if (e.dead) continue;
-      d = e.def;
-      e.t += dt;
-      if (e.dying) {
-        e.staggerT -= dt; e.flash = Math.max(0, e.flash - dt * 6);
-        e.x += e.kx * dt; e.z += e.kz * dt; e.kx = damp(e.kx, 0, 8, dt); e.kz = damp(e.kz, 0, 8, dt);
-        e.walk = damp(e.walk, 0, 9, dt);
-        if (e.staggerT <= 0) { killEnemy(e); continue; }
-        poseEnemy(e, dt); continue;
+  function rodGeo(b, p0, p1, r, col, col2) {
+    var dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+    var len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    var ax = [dx / len, dy / len, dz / len];
+    var ux = Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    var t1 = [ax[1] * ux[2] - ax[2] * ux[1], ax[2] * ux[0] - ax[0] * ux[2], ax[0] * ux[1] - ax[1] * ux[0]];
+    var l1 = Math.sqrt(t1[0] * t1[0] + t1[1] * t1[1] + t1[2] * t1[2]) || 1; t1 = [t1[0] / l1, t1[1] / l1, t1[2] / l1];
+    var t2 = [ax[1] * t1[2] - ax[2] * t1[1], ax[2] * t1[0] - ax[0] * t1[2], ax[0] * t1[1] - ax[1] * t1[0]];
+    var sides = 5, r0 = [], r1 = [];
+    for (var i = 0; i < sides; i++) {
+      var a = i / sides * TAU, cs = Math.cos(a) * r, sn = Math.sin(a) * r;
+      r0.push([p0[0] + t1[0] * cs + t2[0] * sn, p0[1] + t1[1] * cs + t2[1] * sn, p0[2] + t1[2] * cs + t2[2] * sn]);
+      r1.push([p1[0] + t1[0] * cs + t2[0] * sn, p1[1] + t1[1] * cs + t2[1] * sn, p1[2] + t1[2] * cs + t2[2] * sn]);
+    }
+    for (var k = 0; k < sides; k++) {
+      var n = (k + 1) % sides;
+      b.quad(r0[k], r0[n], r1[n], r1[k], k % 2 ? col : (col2 || col), 0);
+    }
+  }
+  function addBoxGeo(b, x0, y0, z0, x1, y1, z1, cTop, cSide) {
+    var p000 = [x0, y0, z0], p001 = [x0, y0, z1], p010 = [x0, y1, z0], p011 = [x0, y1, z1];
+    var p100 = [x1, y0, z0], p101 = [x1, y0, z1], p110 = [x1, y1, z0], p111 = [x1, y1, z1];
+    b.quad(p010, p110, p111, p011, cTop, 0);
+    b.quad(p000, p001, p101, p100, cSide, 0);
+    b.quad(p001, p011, p111, p101, cSide, 0);
+    b.quad(p000, p100, p110, p010, cSide, 0);
+    b.quad(p000, p010, p011, p001, cSide, 0);
+    b.quad(p100, p101, p111, p110, cSide, 0);
+  }
+  function makeScrapGeo() {
+    var b = new GBatch();
+    var hull = rgb(0x7f8fa0), dark = rgb(0x334250), rust = rgb(0xb4603a), gold = rgb(0xd8a04a);
+    plateGeo(b, [[-0.72, 0.26, -0.42], [0.46, 0.48, -0.56], [0.74, 0.34, 0.34], [-0.30, 0.10, 0.56]], 0.09, hull, dark);
+    plateGeo(b, [[-0.34, 0.62, -0.22], [0.42, 0.74, -0.10], [0.26, 0.58, 0.42], [-0.42, 0.46, 0.22]], 0.07, rust, dark);
+    plateGeo(b, [[0.42, 0.16, 0.18], [0.88, 0.34, 0.06], [0.72, 0.10, 0.52], [0.36, 0.02, 0.44]], 0.08, gold, rust);
+    rodGeo(b, [-0.62, 0.16, -0.30], [0.52, 0.96, -0.44], 0.055, hull, dark);
+    rodGeo(b, [-0.50, 0.08, 0.36], [0.34, 0.26, 0.78], 0.045, rust, dark);
+    rodGeo(b, [0.08, 0.2, -0.66], [0.24, 0.82, 0.12], 0.042, hull, dark);
+    var g = b.geo(); return g;
+  }
+  function addCrystalGeo(b, ox, oz, h, rad, tiltX, tiltZ, yaw, cBase, cMid, cTop) {
+    var seg = 6, i, s;
+    function P(px, py, pz) { return [ox + px, py, oz + pz]; }
+    var base = P(Math.sin(tiltZ) * 0.1, 0, Math.sin(tiltX) * 0.1);
+    var top = P(Math.sin(tiltZ) * h, h, Math.sin(tiltX) * h);
+    var rings = [[0.38, 0.80, cBase], [0.70, 1.0, cMid], [0.86, 0.46, cMid]];
+    var prev = null;
+    for (var r = 0; r < rings.length; r++) {
+      var ring = [];
+      for (s = 0; s < seg; s++) {
+        var a = s / seg * TAU + yaw;
+        ring.push([ox + Math.cos(a) * rad * rings[r][1] + Math.sin(tiltZ) * h * rings[r][0], h * rings[r][0], oz + Math.sin(a) * rad * rings[r][1] + Math.sin(tiltX) * h * rings[r][0]]);
       }
-      e.atkCd -= dt; e.chargeCd -= dt; e.spawnT += dt;
-      e.flash = Math.max(0, e.flash - dt * 6);
-      e.atkT = Math.max(0, e.atkT - dt);
-      e.slowT = Math.max(0, e.slowT - dt);
-      if (e.burnT > 0) {
-        e.burnT -= dt; e.burnAcc += dt;
-        if (e.burnAcc >= 0.45) { e.burnAcc = 0; damageEnemy(e, e.burnDps * 0.45, { popup: false }); if (e.dead) continue; }
-        if (Math.random() < dt * 16) fx.pN.emit(e.x + rand(-0.9, 0.9), e.y + 1.0 + rand(0, d.top), e.z + rand(-0.9, 0.9), { n: 1, color: 0xff7a2c, color2: 0xffd24a, size: 0.7, life: 0.45, spread: 0.5, up: 2.4, gravity: -2, jitter: 0.3, drag: 1 });
+      if (!prev) {
+        for (s = 0; s < seg; s++) b.tri(base, ring[(s + 1) % seg], ring[s], rings[r][2], 0.55);
+      } else {
+        for (s = 0; s < seg; s++) {
+          var a0 = prev[s], a1 = prev[(s + 1) % seg], b0 = ring[s], b1 = ring[(s + 1) % seg];
+          b.tri(a0, a1, b1, rings[r][2], 0.95); b.tri(a0, b1, b0, rings[r][2], 0.95);
+        }
       }
-      if (e.stunT > 0) {
-        e.stunT -= dt;
-        e.x += e.kx * dt; e.z += e.kz * dt; e.kx = damp(e.kx, 0, 7, dt); e.kz = damp(e.kz, 0, 7, dt);
-        clampEnemy(e);
-        poseEnemy(e, dt);
-        if (Math.random() < dt * 7) fx.pA.emit(e.x + rand(-1, 1), e.y + d.top * 0.6 + rand(-0.6, 0.8), e.z + rand(-1, 1), { n: 1, color: 0x8fe8ff, size: 0.5, life: 0.25, spread: 1.5, up: 1, gravity: 0, jitter: 0.2 });
+      prev = ring;
+    }
+    for (s = 0; s < seg; s++) b.tri(top, prev[s], prev[(s + 1) % seg], cTop, 1);
+  }
+  function makeQuartzGeo() {
+    var b = new GBatch();
+    var cb = rgb(0x2a9fc0), cm = rgb(0x86e8f8), ct = rgb(0xe8fdff);
+    addCrystalGeo(b, 0, 0, 2.0, 0.36, 0.04, 0.03, 0.2, cb, cm, ct);
+    addCrystalGeo(b, 0.46, 0.18, 1.2, 0.22, 0.28, 0.30, 1.0, cb, cm, ct);
+    addCrystalGeo(b, -0.40, 0.24, 1.05, 0.20, -0.25, -0.3, 2.0, cb, cm, ct);
+    addCrystalGeo(b, -0.10, -0.42, 0.95, 0.18, 0.3, -0.2, 0.7, cb, cm, ct);
+    addCrystalGeo(b, 0.24, -0.34, 0.8, 0.15, -0.28, 0.24, 1.6, cb, cm, ct);
+    return b.geo();
+  }
+  function addPodGeo(b, ox, oz, h, rad, cA, cB, seed) {
+    var seg = 7, rings = 5, prev = null;
+    for (var j = 0; j <= rings; j++) {
+      var t = j / rings, ring = [];
+      var rr = rad * Math.pow(Math.sin(Math.max(0.02, t) * Math.PI), 0.72) * (0.78 + 0.22 * Math.sin(t * 3 + seed));
+      var cx = ox + Math.sin(seed + t * 2.2) * 0.16 * h * t, cy = h * t, cz = oz + Math.cos(seed * 1.4 + t * 2.0) * 0.16 * h * t;
+      for (var s = 0; s < seg; s++) {
+        var a = s / seg * TAU;
+        ring.push([cx + Math.cos(a) * rr, cy, cz + Math.sin(a) * rr]);
+      }
+      if (prev) {
+        var c0 = mixc(cA, cB, (j - 1) / rings), c1 = mixc(cA, cB, j / rings);
+        for (var q = 0; q < seg; q++) {
+          var n = (q + 1) % seg;
+          b.tri(prev[q], prev[n], ring[n], c0, 0.55); b.tri(prev[q], ring[n], ring[q], c1, 0.85);
+        }
+      }
+      prev = ring;
+    }
+  }
+  function makeKelpGeo() {
+    var b = new GBatch();
+    var cA = rgb(0x4f6426), cB = rgb(0xd9b54e), cL = rgb(0x7e9a3e), cT = rgb(0xf2d37a);
+    addPodGeo(b, 0, 0, 1.45, 0.34, cA, cB, 0.5);
+    addPodGeo(b, 0.42, 0.22, 1.1, 0.25, cA, cB, 2.1);
+    addPodGeo(b, -0.38, 0.26, 0.95, 0.22, cA, cB, 4.0);
+    for (var l = 0; l < 3; l++) {
+      var a = l * 2.2 + 0.4, len = 1.15, ox = Math.cos(a) * 0.15, oz = Math.sin(a) * 0.15;
+      var dx = Math.cos(a) * len, dz = Math.sin(a) * len, wx = -Math.sin(a) * 0.14, wz = Math.cos(a) * 0.14;
+      b.quad([ox - wx, 0.12, oz - wz], [ox + wx, 0.12, oz + wz], [ox + dx + wx * 0.2, 0.46 + len * 0.34, oz + dz + wz * 0.2], [ox + dx - wx * 0.2, 0.46 + len * 0.34, oz + dz - wz * 0.2], cL, 0.25);
+      b.quad([ox + dx - wx * 0.2, 0.46 + len * 0.34, oz + dz - wz * 0.2], [ox + dx + wx * 0.2, 0.46 + len * 0.34, oz + dz + wz * 0.2], [ox + dx * 1.2 + wx * 0.1, 0.52 + len * 0.52, oz + dz * 1.2 + wz * 0.1], [ox + dx * 1.2 - wx * 0.1, 0.52 + len * 0.52, oz + dz * 1.2 - wz * 0.1], cT, 0.5);
+    }
+    return b.geo();
+  }
+
+  function initNodes() {
+    var geos = { scrap: makeScrapGeo(), quartz: makeQuartzGeo(), kelp: makeKelpGeo() };
+    var mats = {
+      scrap: ML.makeMaterial({ glow: 1.5, roughness: 0.46, metalness: 0.66, flatShading: true }),
+      quartz: ML.makeMaterial({ glow: 2.6, roughness: 0.26, metalness: 0.08, flatShading: true }),
+      kelp: ML.makeMaterial({ glow: 1.7, roughness: 0.72, metalness: 0.02, flatShading: true })
+    };
+    for (var k in mats) mats[k].side = THREE.DoubleSide;
+    var tex = FX.glowTexture("rgba(255,255,255,0.9)", "rgba(255,255,255,0.12)");
+    var smats = {
+      scrap: new THREE.SpriteMaterial({ map: tex, color: 0xffc27a, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+      quartz: new THREE.SpriteMaterial({ map: tex, color: 0x8fefff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+      kelp: new THREE.SpriteMaterial({ map: tex, color: 0xa9ef7d, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
+    };
+    var scales = { scrap: 1.25, quartz: 1.1, kelp: 1.35 };
+    var labels = { scrap: "Metal Salvage", quartz: "Quartz Cluster", kelp: "Kelp Pod" };
+    var r = rng(8841), used = [];
+    nodes.length = 0;
+    function nearSite(x, z) {
+      if (Math.hypot(x, z) < 11) return true;
+      if (Math.hypot(x - world.fab.x, z - world.fab.z) < 8) return true;
+      if (Math.hypot(x - world.beacon.x, z - world.beacon.z) < 8) return true;
+      for (var i = 0; i < world.cores.length; i++) if (Math.hypot(x - world.cores[i].x, z - world.cores[i].z) < 8.5) return true;
+      return false;
+    }
+    function addNode(res, x, z) {
+      var y = WD.floorY(x, z) + (res === "kelp" ? 0.32 : 0.42);
+      var g = new THREE.Group();
+      var mesh = new THREE.Mesh(geos[res], mats[res]);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      mesh.scale.setScalar(scales[res] * (0.9 + r() * 0.22));
+      mesh.rotation.y = r() * TAU;
+      g.add(mesh);
+      var sp = new THREE.Sprite(smats[res]); sp.scale.setScalar(res === "quartz" ? 4.2 : 3.2); sp.position.y = 0.7; g.add(sp);
+      g.position.set(x, y, z); scene.add(g);
+      var node = { res: res, label: labels[res], amount: res === "kelp" ? 2 : (r() < 0.5 ? 2 : 1), x: x, z: z, baseY: y, group: g, mesh: mesh, sprite: sp, taken: false, phase: r() * TAU, spin: (r() - 0.5) * 0.4 };
+      nodes.push(node); used.push([x, z]); return node;
+    }
+    function place(res, cx, cz, rMin, rMax, zoneReq, count) {
+      var made = 0, guard = 0;
+      while (made < count && guard++ < 260) {
+        var a = r() * TAU, rad = rMin + Math.sqrt(r()) * (rMax - rMin);
+        var x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+        if (Math.hypot(x, z) > 180) continue;
+        if (nearSite(x, z)) continue;
+        if (zoneReq && WD.biomeAt(x, z) !== zoneReq && guard < 200) continue;
+        var ok = true;
+        for (var i = 0; i < used.length; i++) if (Math.hypot(x - used[i][0], z - used[i][1]) < 6.5) { ok = false; break; }
+        if (!ok) continue;
+        addNode(res, x, z); made++;
+      }
+    }
+    // shelf around the pod
+    place("scrap", 0, 0, 12, 58, "shelf", 4);
+    place("quartz", 0, 0, 15, 56, "shelf", 3);
+    place("kelp", 0, 0, 12, 54, "shelf", 3);
+    // Kelp Cradle
+    place("kelp", -80, 8, 10, 40, "kelp", 5);
+    place("scrap", -80, 8, 10, 38, "kelp", 2);
+    place("quartz", -80, 8, 12, 38, "kelp", 2);
+    // Coral Reach
+    place("quartz", 88, 16, 10, 38, "coral", 4);
+    place("scrap", 88, 16, 10, 38, "coral", 4);
+    place("kelp", 88, 16, 12, 36, "coral", 1);
+    // Abyssal Rift
+    place("scrap", -6, -106, 8, 34, "rift", 3);
+    place("quartz", -6, -106, 8, 34, "rift", 3);
+    place("kelp", -6, -106, 10, 32, "rift", 1);
+    // Drowned Basin
+    place("scrap", 48, 96, 10, 34, "deep", 1);
+    place("quartz", 48, 96, 10, 34, "deep", 1);
+  }
+  function resetNodes(save) {
+    var taken = save && save.nodeTaken ? save.nodeTaken : [];
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      n.taken = !!taken[i];
+      n.group.visible = !n.taken;
+      n.group.position.y = n.baseY;
+    }
+  }
+  function updateNodes(dt) {
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i]; if (n.taken) continue;
+      n.mesh.rotation.y += dt * n.spin;
+      n.group.position.y = n.baseY + Math.sin(time * 1.6 + n.phase) * 0.1;
+      var sc = 1 + 0.1 * Math.sin(time * 2.2 + n.phase);
+      n.sprite.scale.set((n.res === "quartz" ? 4.2 : 3.2) * sc, (n.res === "quartz" ? 4.2 : 3.2) * sc, 1);
+    }
+  }
+  /* ---------------------------------------------------------------- ambient reef life */
+  function centeredMesh(name, mat, scale, shadow) {
+    var def = ML.defs[name], geo = ML.geoms[name];
+    if (!geo) return null;
+    var m = new THREE.Mesh(geo, mat);
+    var cx = (def.min[0] + def.max[0]) * 0.5, cy = (def.min[1] + def.max[1]) * 0.5, cz = (def.min[2] + def.max[2]) * 0.5;
+    m.scale.setScalar(scale);
+    m.position.set(-cx * scale, -cy * scale, -cz * scale);
+    m.castShadow = !!shadow; m.receiveShadow = false;
+    return m;
+  }
+  function initAmbient() {
+    ambient.length = 0;
+    var fishMat = ML.makeMaterial({ glow: 2.1, roughness: 0.6, metalness: 0.16, flatShading: true });
+    var softTex = FX.glowTexture("rgba(210,252,255,0.9)", "rgba(110,190,255,0.12)");
+    function addGlowSprite(group, color, scale, opacity) {
+      var mat = new THREE.SpriteMaterial({ map: softTex, color: color, transparent: true, opacity: opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+      var sp = new THREE.Sprite(mat); sp.scale.set(scale, scale, 1); sp.renderOrder = 4; group.add(sp); return sp;
+    }
+    // Glowmoth swarms over the kelp beds and one near the shelf
+    var swarms = [
+      { x: -67, z: 12, lift: 5.2, n: 5, col: 0x9effc9, ph: 0.4 },
+      { x: -91, z: 15, lift: 6.0, n: 5, col: 0xffd98a, ph: 2.2 },
+      { x: 9, z: 30, lift: 4.6, n: 4, col: 0x9effc9, ph: 4.1 }
+    ];
+    for (var s = 0; s < swarms.length; s++) {
+      var sw = swarms[s], g = new THREE.Group();
+      var moths = [];
+      for (var m = 0; m < sw.n; m++) {
+        var mm = centeredMesh("glowmoth", fishMat, 0.24 + (m % 2) * 0.05, false);
+        if (mm) { g.add(mm); moths.push(mm); }
+      }
+      var mg = addGlowSprite(g, sw.col, 4.6, 0.32); mg.position.y = 0.1;
+      var cy = WD.floorY(sw.x, sw.z) + sw.lift;
+      g.position.set(sw.x, cy, sw.z); scene.add(g);
+      ambient.push({ species: "glowmoth", kind: "moth", group: g, moths: moths, glow: mg, cx: sw.x, cy: cy, cz: sw.z, phase: sw.ph, x: sw.x, y: cy, z: sw.z, col: sw.col, gl: 4.6 });
+    }
+    // Tiderays gliding over the coral gardens and the shelf edge
+    var rays = [
+      { cx: 70, cy: -13.5, cz: 30, rx: 22, rz: 16, spd: 0.25, ph: 0.4, scale: 0.46 },
+      { cx: 97, cy: -17.0, cz: -6, rx: 16, rz: 22, spd: -0.22, ph: 2.1, scale: 0.4 },
+      { cx: -30, cy: -12.0, cz: -18, rx: 24, rz: 18, spd: 0.2, ph: 4.0, scale: 0.42 },
+      { cx: 22, cy: -21.0, cz: 58, rx: 20, rz: 16, spd: -0.18, ph: 1.2, scale: 0.5 }
+    ];
+    for (var r = 0; r < rays.length; r++) {
+      var rd = rays[r], grp = new THREE.Group(); grp.rotation.order = "YXZ";
+      var mesh = centeredMesh("tideray", fishMat, rd.scale, true);
+      grp.add(mesh); scene.add(grp);
+      ambient.push({ species: "tideray", kind: "ray", group: grp, mesh: mesh, cx: rd.cx, cy: rd.cy, cz: rd.cz, rx: rd.rx, rz: rd.rz, spd: rd.spd, phase: rd.ph, x: rd.cx, y: rd.cy, z: rd.cz });
+    }
+    // Bloom Drifters hanging in the cold water
+    var jellies = [
+      { x: -104, z: -22, lift: 11, scale: 0.3, ph: 0.6, col: 0x8fc8ff },
+      { x: -20, z: -92, lift: 12, scale: 0.34, ph: 2.8, col: 0xb59cff }
+    ];
+    for (var j = 0; j < jellies.length; j++) {
+      var jd = jellies[j], jg = new THREE.Group();
+      var jm = centeredMesh("bloom_drifter", fishMat, jd.scale, true);
+      jg.add(jm);
+      var gj = addGlowSprite(jg, jd.col, 9.5, 0.26); gj.position.y = 0.8;
+      var jy = WD.floorY(jd.x, jd.z) + jd.lift;
+      jg.position.set(jd.x, jy, jd.z); scene.add(jg);
+      ambient.push({ species: "bloom_drifter", kind: "jelly", group: jg, mesh: jm, glow: gj, cx: jd.x, cy: jy, cz: jd.z, phase: jd.ph, x: jd.x, y: jy, z: jd.z, gl: 9.5 });
+    }
+    // The old Warden of the basin: a distant silhouette, not a target
+    var wMat = ML.makeMaterial({ glow: 2.3, roughness: 0.64, metalness: 0.14, flatShading: true });
+    var wg = new THREE.Group(); wg.rotation.order = "YXZ";
+    var wRig = RG.warden(wMat);
+    if (wRig) wg.add(wRig.root);
+    wg.scale.setScalar(0.68);
+    scene.add(wg);
+    leviathan = { group: wg, rig: wRig, mat: wMat, cx: 46, cy: -25, cz: 116, rx: 46, rz: 34, spd: 0.03, phase: 1.0 };
+  }
+  function updateAmbient(dt) {
+    for (var i = 0; i < ambient.length; i++) {
+      var e = ambient[i], g = e.group;
+      if (e.kind === "moth") {
+        var gx = e.cx + Math.sin(time * 0.24 + e.phase) * 2.2, gy = e.cy + Math.sin(time * 0.5 + e.phase) * 0.9, gz = e.cz + Math.cos(time * 0.2 + e.phase) * 2.4;
+        g.position.set(gx, gy, gz); e.x = gx; e.y = gy; e.z = gz;
+        for (var m = 0; m < e.moths.length; m++) {
+          var mm = e.moths[m], a = time * (0.62 + m * 0.09) + e.phase + m * TAU / e.moths.length;
+          mm.position.set(Math.cos(a) * 1.9, Math.sin(time * 2.1 + m * 1.3) * 0.56, Math.sin(a) * 1.4);
+          mm.rotation.set(Math.sin(time * 3 + m) * 0.3, -a + 1.57, Math.sin(time * 4.1 + m) * 0.26);
+        }
+        if (e.glow) e.glow.material.opacity = 0.24 + 0.1 * Math.sin(time * 1.8 + e.phase);
+      } else if (e.kind === "ray") {
+        var a2 = time * e.spd + e.phase;
+        var px = e.cx + Math.cos(a2) * e.rx, pz = e.cz + Math.sin(a2) * e.rz, py = e.cy + Math.sin(time * 0.45 + e.phase) * 1.5;
+        var sgn = e.spd >= 0 ? 1 : -1;
+        var tx = -Math.sin(a2) * e.rx * sgn, tz = Math.cos(a2) * e.rz * sgn;
+        var yaw = Math.atan2(-tx, -tz);
+        g.position.set(px, py, pz);
+        g.rotation.x = Math.sin(time * 0.6 + e.phase) * 0.07;
+        g.rotation.y = yaw;
+        g.rotation.z = -0.34 * Math.sin(a2) * sgn;
+        e.x = px; e.y = py; e.z = pz;
+      } else if (e.kind === "jelly") {
+        var jx = e.cx + Math.sin(time * 0.09 + e.phase) * 3, jy = e.cy + Math.sin(time * 0.17 + e.phase) * 2.2, jz = e.cz + Math.cos(time * 0.08 + e.phase) * 3;
+        g.position.set(jx, jy, jz);
+        g.rotation.y = time * 0.06 + e.phase; g.rotation.z = Math.sin(time * 0.3 + e.phase) * 0.06;
+        e.x = jx; e.y = jy; e.z = jz;
+        if (e.glow) e.glow.material.opacity = 0.2 + 0.08 * Math.sin(time * 0.9 + e.phase);
+      }
+    }
+    if (leviathan) {
+      var la = time * leviathan.spd + leviathan.phase;
+      var lx = leviathan.cx + Math.cos(la) * leviathan.rx, lz = leviathan.cz + Math.sin(la) * leviathan.rz, ly = leviathan.cy + Math.sin(time * 0.11) * 2.5;
+      var ltx = -Math.sin(la) * leviathan.rx, ltz = Math.cos(la) * leviathan.rz;
+      leviathan.group.position.set(lx, ly, lz);
+      leviathan.group.rotation.x = Math.sin(time * 0.2) * 0.04;
+      leviathan.group.rotation.y = Math.atan2(-ltx, -ltz);
+      leviathan.group.rotation.z = Math.sin(la) * 0.05;
+      if (leviathan.rig) RG.wardenPose(leviathan.rig, { phase: 2, t: time, state: "cycle", stateT: 0 }, time);
+    }
+  }
+  function getScanTargets() {
+    var list = [];
+    for (var i = 0; i < ambient.length; i++) list.push(ambient[i]);
+    for (var c = 0; c < creatures.length; c++) if (creatures[c] && !creatures[c].dead) list.push(creatures[c]);
+    return list;
+  }
+  /* ---------------------------------------------------------------- predators */
+  var PRED_DEFS = [
+    { species: "gulp_eel", rig: "gulp_eel", scale: 0.5, centerLocal: 1.0, floorOff: 1.15, lift: 0.5, glow: 3.0, hp: 42, speed: 4.4, aggro: 15, attackRange: 6.4, r: 2.5, dmg: 8, windup: 0.55, lungeSpeed: 12.0, lungeT: 0.42, recover: 1.0, attackCd: 2.0, pitchLimit: 0.42, home: { x: -72, z: 12, r: 12 } },
+    { species: "gulp_eel", rig: "gulp_eel", scale: 0.52, centerLocal: 1.0, floorOff: 1.15, lift: 0.5, glow: 3.0, hp: 42, speed: 4.4, aggro: 15, attackRange: 6.4, r: 2.5, dmg: 8, windup: 0.55, lungeSpeed: 12.0, lungeT: 0.42, recover: 1.0, attackCd: 2.0, pitchLimit: 0.42, home: { x: -90, z: -5, r: 11 } },
+    { species: "reef_stalker", rig: "ridge_stalker", scale: 0.78, centerLocal: 3.8, floorOff: 0.35, lift: 0, glow: 3.1, hp: 56, speed: 5.4, aggro: 17, attackRange: 6.2, r: 2.2, dmg: 12, windup: 0.55, lungeSpeed: 15.5, lungeT: 0.42, recover: 0.95, attackCd: 1.8, pitchLimit: 0.2, floorHug: true, home: { x: 80, z: 10, r: 14 } },
+    { species: "reef_stalker", rig: "ridge_stalker", scale: 0.8, centerLocal: 3.8, floorOff: 0.35, lift: 0, glow: 3.1, hp: 56, speed: 5.4, aggro: 17, attackRange: 6.2, r: 2.2, dmg: 12, windup: 0.55, lungeSpeed: 15.5, lungeT: 0.42, recover: 0.95, attackCd: 1.8, pitchLimit: 0.2, floorHug: true, home: { x: 97, z: 28, r: 12 } },
+    { species: "brinejaw", rig: "brinejaw", scale: 0.55, centerLocal: 3.2, floorOff: 0.55, lift: 0.3, glow: 3.0, hp: 90, speed: 4.2, aggro: 19, attackRange: 7.4, r: 3.2, dmg: 18, windup: 0.8, lungeSpeed: 14.0, lungeT: 0.55, recover: 1.25, attackCd: 2.4, pitchLimit: 0.38, home: { x: -12, z: -97, r: 15 } },
+    { species: "brinejaw", rig: "brinejaw", scale: 0.58, centerLocal: 3.2, floorOff: 0.55, lift: 0.3, glow: 3.0, hp: 90, speed: 4.2, aggro: 19, attackRange: 7.4, r: 3.2, dmg: 18, windup: 0.8, lungeSpeed: 14.0, lungeT: 0.55, recover: 1.25, attackCd: 2.4, pitchLimit: 0.38, home: { x: 44, z: 94, r: 16 } }
+  ];
+  function initCreatures() {
+    creatures.length = 0;
+    for (var i = 0; i < PRED_DEFS.length; i++) {
+      var def = PRED_DEFS[i];
+      var mat = ML.makeMaterial({ glow: def.glow, roughness: 0.6, metalness: 0.16, flatShading: true });
+      var rig = RG.enemy(def.rig, mat);
+      var outer = new THREE.Group(); outer.rotation.order = "YXZ";
+      var inner = new THREE.Group(); inner.scale.setScalar(def.scale);
+      if (rig) inner.add(rig.root);
+      outer.add(inner); scene.add(outer);
+      var c = {
+        idx: i, def: Object.assign({}, def), species: def.species, mat: mat, rig: rig, outer: outer, inner: inner,
+        x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, state: "patrol", stateT: 0, hp: def.hp, maxHp: def.hp,
+        dead: false, stunT: 0, flash: 0, atkCd: 1, t: Math.random() * 9, seed: Math.random() * 10, walk: 0, biteT: 0,
+        alertCd: 0, px: 0, py: 0, pz: 0, homeT: 0, ldx: 0, ldy: 0, ldz: 0, lungeDist: 0, hit: false,
+        e: { t: 0, seed: 0, def: null, walk: 0, atkT: 0, atkCd: 0, state: "move", stateT: 0, x: 0, y: 0, z: 0 }, fireT: 0
+      };
+      c.def.charge = { windup: def.windup, lunge: def.lungeT };
+      c.e.def = c.def;
+      creatures.push(c);
+      resetCreature(c);
+    }
+  }
+  function choosePatrol(c) {
+    var a = Math.random() * TAU, rad = Math.sqrt(Math.random()) * c.def.home.r;
+    c.px = c.def.home.x + Math.cos(a) * rad; c.pz = c.def.home.z + Math.sin(a) * rad;
+    c.py = WD.floorY(c.px, c.pz) + c.def.centerLocal * c.def.scale + c.def.floorOff + c.def.lift + (c.def.floorHug ? 0.15 : rand(0.5, 2.4));
+    c.homeT = rand(4.5, 9);
+  }
+  function resetCreature(c, keepPos) {
+    var d = c.def;
+    if (!keepPos) {
+      var a = c.seed * 2.2, rad = d.home.r * 0.35;
+      c.x = d.home.x + Math.cos(a) * rad; c.z = d.home.z + Math.sin(a) * rad;
+      c.y = WD.floorY(c.x, c.z) + d.centerLocal * d.scale + d.floorOff + d.lift;
+      c.yaw = c.seed; c.pitch = 0;
+    }
+    c.vx = c.vy = c.vz = 0; c.state = "patrol"; c.stateT = 0; c.hp = c.maxHp; c.dead = false; c.stunT = 0; c.flash = 0;
+    c.atkCd = rand(0.6, 1.6); c.walk = 0; c.biteT = 0; c.alertCd = 0; c.hit = false; c.lungeDist = 0; c.fireT = 0;
+    c.seed = Math.random() * 10; c.t = Math.random() * 9;
+    c.outer.visible = true; c.outer.position.set(c.x, c.y, c.z); c.outer.rotation.set(0, c.yaw, 0);
+    c.inner.position.set(0, -d.centerLocal * d.scale, 0);
+    if (c.rig && c.rig.reset) c.rig.reset();
+    ML.setFlash(c.mat, 0);
+    choosePatrol(c);
+  }
+  function resetCreatures() {
+    for (var i = 0; i < creatures.length; i++) resetCreature(creatures[i]);
+  }
+  function updateCreatures(dt) {
+    var anyDanger = false;
+    for (var i = 0; i < creatures.length; i++) {
+      var c = creatures[i], d = c.def;
+      if (c.dead) continue;
+      c.t += dt; c.atkCd = Math.max(0, c.atkCd - dt); c.flash = Math.max(0, c.flash - dt * 6); c.alertCd = Math.max(0, c.alertCd - dt);
+      var dx = player.x - c.x, dy = (player.y + 0.15) - c.y, dz = player.z - c.z;
+      var dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+      if (c.stunT > 0) {
+        c.stunT -= dt; c.walk = damp(c.walk, 0, 4, dt); c.biteT = 0;
+        if (Math.random() < dt * 12) spark(c.x + rand(-1, 1), c.y + rand(-0.8, 0.8), c.z + rand(-1, 1), 0x9fe8ff, 1, true);
+        if (c.stunT <= 0) { c.state = "chase"; c.stateT = 0; c.atkCd = Math.max(c.atkCd, 0.8); }
+        poseCreature(c, dt, dist);
         continue;
       }
-      var slow = e.slowT > 0 ? 0.62 : 1;
-      var spd = d.speed * slow;
-      e.retarget -= dt;
-      if (e.retarget <= 0) {
-        e.retarget = 0.35;
-        e.target = d.face === "player" ? "player" : ((!player.dead && dist2(e.x, e.z, player.x, player.z) < d.aggro) ? "player" : "lantern");
-      }
-      var tx = e.target === "player" ? player.x : 0, tz = e.target === "player" ? player.z : 0;
-      var dx = tx - e.x, dz = tz - e.z, dl = Math.sqrt(dx * dx + dz * dz) || 1;
-      var ux = dx / dl, uz = dz / dl;
-      var moveX = 0, moveZ = 0, yawT = e.yaw, wantMove = 0;
-
-      if (d.ranged) {
-        var R = d.ranged;
-        if (dl > R.keep + 1.5) { moveX = ux * spd; moveZ = uz * spd; wantMove = 1; }
-        else if (dl < R.keep - 2.5) { moveX = -ux * spd * 0.9; moveZ = -uz * spd * 0.9; wantMove = 1; }
-        else {
-          if (Math.random() < dt * 0.35) e.strafeDir *= -1;
-          moveX = -uz * spd * 0.5 * e.strafeDir; moveZ = ux * spd * 0.5 * e.strafeDir; wantMove = 0.6;
-        }
-        if (dl > 58) { moveX += ux * spd; moveZ += uz * spd; wantMove = 1; }
-        yawT = Math.atan2(-ux, -uz);
-        if (e.atkCd <= 0 && dl < R.range && !player.dead) {
-          e.atkCd = R.cd * (e.slowT > 0 ? 1.3 : 1) * rand(0.9, 1.12);
-          e.atkT = 0.32;
-          var sy = e.y + d.top * 0.55 + 0.4, sx = e.x + ux * 2.4, sz = e.z + uz * 2.4;
-          var tt = Math.max(0.12, dl / R.speed);
-          var vy = (player.y + 3.2 - sy) / tt;
-          spawnShot(sx, sy, sz, ux * R.speed, vy, uz * R.speed, R.dmg, R.r, d.shot);
-          sfx("orb", d.asndV, d.asndP);
-          fx.pA.burst(sx, sy, sz, 5, { color: SHOT_COL[d.shot], size: 0.7, speed: 5, life: 0.3, gravity: 0 });
-        }
-      } else if (d.charge) {
-        var C = d.charge;
-        if (e.state === "windup") {
-          e.stateT -= dt; yawT = Math.atan2(-e.cdx, -e.cdz);
-          if (e.stateT <= 0) { e.state = "charge"; e.stateT = C.dur; e.chargeHit = false; sfx(d.snd || "dash", 0.45, (d.sndP || 1) * 1.15); }
-        } else if (e.state === "charge") {
-          e.stateT -= dt;
-          var cs = C.speed * (e.slowT > 0 ? 0.8 : 1);
-          moveX = e.cdx * cs; moveZ = e.cdz * cs; yawT = Math.atan2(-e.cdx, -e.cdz); wantMove = 1;
-          if (Math.random() < dt * 34) fx.pN.emit(e.x + rand(-1, 1), e.y + 0.4, e.z + rand(-1, 1), { n: 1, color: 0xdfe8f0, size: 1.5, life: 0.45, spread: 1.5, up: 1.2, gravity: 1.5, grow: 1.5, alpha: 0.4, jitter: 0.5 });
-          var pd = dist2(e.x, e.z, player.x, player.z);
-          if (!e.chargeHit && pd < e.r + 1.6) { e.chargeHit = true; hurtPlayer(C.dmg, e.cdx * 16, e.cdz * 16); }
-          var cd0 = Math.hypot(e.x, e.z);
-          if (e.stateT <= 0 || cd0 < LANTERN_R + e.r + 1.2) {
-            if (cd0 < LANTERN_R + e.r + 2.6) damageLantern(Math.round(C.dmg * 0.4));
-            e.state = "recover"; e.stateT = 0.42; e.chargeCd = C.cd * rand(0.9, 1.15);
-            trauma = Math.min(1, trauma + 0.08);
+      if (c.state === "patrol") {
+        c.homeT -= dt;
+        var dpx = c.px - c.x, dpy = c.py - c.y, dpz = c.pz - c.z;
+        if (c.homeT <= 0 || dpx * dpx + dpy * dpy + dpz * dpz < 2.2) choosePatrol(c);
+        swimToward(c, c.px, c.py, c.pz, d.speed * 0.42, dt, 3.0);
+        if (dist < d.aggro) {
+          c.state = "chase"; c.stateT = 0;
+          if (c.alertCd <= 0) {
+            c.alertCd = 8; sfx("alert", 0.5, d.species === "gulp_eel" ? 1.25 : d.species === "brinejaw" ? 0.68 : 0.95);
+            if (!state.flagPred) { state.flagPred = true; state.predRadioAt = time; radio(ST.sextant.predator); }
+            else if (time - (state.predRadioAt || -99) > 30) { state.predRadioAt = time; radio(ST.sextant.predator); }
           }
-        } else if (e.state === "recover") {
-          e.stateT -= dt; if (e.stateT <= 0) e.state = "move";
-          yawT = Math.atan2(-ux, -uz);
-        } else {
-          yawT = Math.atan2(-ux, -uz);
-          if (dl > C.min && dl < C.range && e.chargeCd <= 0 && !player.dead) {
-            e.state = "windup"; e.stateT = C.windup; e.cdx = ux; e.cdz = uz; e.chargeHit = false;
-            var wx = e.x + ux * Math.min(dl, 6), wz = e.z + uz * Math.min(dl, 6);
-            disc({ x: wx, z: wz, y: groundY(wx, wz) + 0.18, r: 3.2, life: C.windup, tele: true, color: 0xff8a3c, opacity: 0.4 });
-            sfx("orb", 0.32, e.kind === "brinejaw" ? 0.5 : 1.5);
-          } else if (dl > C.min * 0.7) { moveX = ux * spd; moveZ = uz * spd; wantMove = 1; }
-          else { moveX = -ux * spd * 0.45; moveZ = -uz * spd * 0.45; wantMove = 0.7; }
         }
-      } else {
-        var stop = (e.target === "player" ? 1.5 : LANTERN_R + e.r * 0.35) + d.range;
-        yawT = Math.atan2(-ux, -uz);
-        if (dl > stop) { moveX = ux * spd; moveZ = uz * spd; wantMove = 1; }
-        else if (e.atkCd <= 0) {
-          e.atkCd = d.atkCd * (e.slowT > 0 ? 1.35 : 1) * rand(0.9, 1.1);
-          e.atkT = 0.36;
-          if (e.target === "player") hurtPlayer(d.dmg, ux * 7, uz * 7);
-          else {
-            damageLantern(d.dmg);
-            fx.pA.burst(ux * (LANTERN_R + 1.2), DECK_Y + 2 + rand(0, 3), uz * (LANTERN_R + 1.2), 6, { color: d.fx, size: 0.7, speed: 6, life: 0.3, gravity: 4 });
-          }
-          sfx(d.snd, d.sndV, d.sndP * rand(0.95, 1.08));
+      } else if (c.state === "chase") {
+        if (dist > d.aggro * 1.85) { c.state = "patrol"; c.stateT = 0; choosePatrol(c); }
+        else if (c.atkCd <= 0 && dist < d.attackRange) { c.state = "windup"; c.stateT = 0; c.biteT = 0.02; }
+        else if (dist > d.r + 1.9) {
+          swimToward(c, player.x, player.y + 0.1, player.z, d.speed, dt, 4.2);
+        } else { faceTarget(c, dx, dy, dz, dt, 5.0); c.walk = damp(c.walk, 0.35, 4, dt); }
+      } else if (c.state === "windup") {
+        c.stateT += dt;
+        faceTarget(c, dx, dy, dz, dt, 7.0);
+        c.walk = damp(c.walk, 0.12, 6, dt);
+        c.biteT = Math.min(0.34, c.stateT + 0.02);
+        if (c.stateT >= d.windup) {
+          c.state = "lunge"; c.stateT = 0; c.hit = false; c.lungeDist = 0;
+          c.ldx = dx / dist; c.ldy = dy / dist; c.ldz = dz / dist;
+          sfx("dash", 0.55, d.species === "brinejaw" ? 0.55 : 0.85);
         }
+      } else if (c.state === "lunge") {
+        c.stateT += dt;
+        var sp = d.lungeSpeed * Math.max(0.45, 1 - 0.5 * c.stateT / d.lungeT);
+        c.x += c.ldx * sp * dt; c.y += c.ldy * sp * dt; c.z += c.ldz * sp * dt; c.lungeDist += sp * dt;
+        faceDir(c, c.ldx, c.ldy, c.ldz, dt, 9.0);
+        c.walk = 1; c.biteT = 0.34;
+        dx = player.x - c.x; dy = (player.y + 0.15) - c.y; dz = player.z - c.z;
+        var hitDist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (!c.hit && hitDist < d.r + 1.55) {
+          c.hit = true;
+          hurtPlayer(d.dmg, c.x, c.z, c.species);
+        }
+        if (c.stateT >= d.lungeT || c.lungeDist > d.lungeSpeed * d.lungeT + 2) { c.state = "recover"; c.stateT = 0; c.atkCd = d.attackCd; c.biteT = 0; }
+      } else if (c.state === "recover") {
+        c.stateT += dt;
+        faceTarget(c, dx, dy, dz, dt, 3.0);
+        c.walk = damp(c.walk, 0.2, 5, dt); c.biteT = Math.max(0, c.biteT - dt * 2.5);
+        if (c.stateT >= d.recover) { c.state = dist < d.aggro * 1.35 ? "chase" : "patrol"; c.stateT = 0; if (c.state === "patrol") choosePatrol(c); }
       }
-
-      e.x += (moveX + e.kx) * dt; e.z += (moveZ + e.kz) * dt;
-      e.kx = damp(e.kx, 0, 7, dt); e.kz = damp(e.kz, 0, 7, dt);
-      e.walk = damp(e.walk, wantMove, 10, dt);
-      e.faceYaw = yawT;
-      e.yaw = dampAngle(e.yaw, e.faceYaw, 9, dt);
-      clampEnemy(e);
-      poseEnemy(e, dt);
+      if (c.state !== "windup" && c.state !== "lunge") c.biteT = Math.max(0, c.biteT - dt * 3);
+      // bounds and floor
+      var radXZ = Math.hypot(c.x, c.z);
+      if (radXZ > 186) { c.x *= 186 / radXZ; c.z *= 186 / radXZ; }
+      var minY = WD.floorY(c.x, c.z) + d.centerLocal * d.scale + d.floorOff;
+      if (c.y < minY) { c.y = minY; if (c.ldy < 0) c.ldy = 0; }
+      if (c.y > -2.6) c.y = -2.6;
+      var active = (c.state === "chase" || c.state === "windup" || c.state === "lunge") && Math.hypot(player.x - c.x, player.z - c.z) < 26;
+      if (active) anyDanger = true;
+      poseCreature(c, dt, dist);
     }
-    for (i = 0; i < n; i++) {
-      e = enemies[i]; if (e.dead || e.dying || e.state === "charge") continue;
-      for (var j = i + 1; j < n; j++) {
-        var b = enemies[j]; if (b.dead || b.dying || b.state === "charge") continue;
-        var ddx = b.x - e.x, ddz = b.z - e.z, rr = e.r + b.r;
-        var dd = ddx * ddx + ddz * ddz;
-        if (dd < rr * rr && dd > 1e-4) {
-          var dl2 = Math.sqrt(dd), push = (rr - dl2) * 0.4 / dl2;
-          e.x -= ddx * push; e.z -= ddz * push; b.x += ddx * push; b.z += ddz * push;
-        }
+    state.danger = anyDanger && state.mode === "playing";
+  }
+  function swimToward(c, tx, ty, tz, speed, dt, turn) {
+    var dx = tx - c.x, dy = ty - c.y, dz = tz - c.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+    c.x += dx / len * speed * dt; c.y += dy / len * speed * dt; c.z += dz / len * speed * dt;
+    faceDir(c, dx / len, dy / len, dz / len, dt, turn);
+    c.walk = damp(c.walk, 0.9, 4, dt);
+  }
+  function faceDir(c, ux, uy, uz, dt, rate) {
+    var yaw = Math.atan2(-ux, -uz), horiz = Math.sqrt(ux * ux + uz * uz) || 0.0001;
+    var pitch = clamp(Math.atan2(uy, horiz), -c.def.pitchLimit, c.def.pitchLimit);
+    c.yaw = dampAngle(c.yaw, yaw, rate, dt);
+    c.pitch = damp(c.pitch, pitch, rate, dt);
+  }
+  function faceTarget(c, dx, dy, dz, dt, rate) {
+    var len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+    faceDir(c, dx / len, dy / len, dz / len, dt, rate);
+  }
+  function poseCreature(c, dt, dist) {
+    var d = c.def, e = c.e;
+    e.t = c.t; e.seed = c.seed; e.walk = c.walk; e.atkCd = c.atkCd; e.x = c.x; e.y = c.y; e.z = c.z;
+    if (c.state === "windup") { e.state = "windup"; e.stateT = Math.max(0.001, c.stateT); }
+    else if (c.state === "lunge") { e.state = "charge"; e.stateT = c.stateT; }
+    else if (c.state === "recover") { e.state = "recover"; e.stateT = c.stateT; }
+    else if (c.stunT > 0) { e.state = "stun"; e.stateT = c.stateT = 0; }
+    else { e.state = "move"; e.stateT = c.stateT; }
+    e.atkT = c.biteT;
+    if (c.rig && c.rig.pose) {
+      if (c.rig.root === c.inner.children[0]) {
+        // rigs are authored around their own local origin; shift inner once below
       }
+      c.rig.pose(e, dt, time, player);
     }
-  }
-
-  /* ---------------------------------------------------------------- the Warden */
-  function bossWaterY(x, z) { return Math.max(groundY(x, z), -2.3); }
-  function spawnBoss() {
-    if (!bossG) return;
-    var sx = 0, sz = -64;
-    bossG.visible = true;
-    boss = {
-      x: sx, z: sz, y: bossWaterY(sx, sz), yaw: 0, hp: 980, maxHp: 980, phase: 1, state: "enter", stateT: 2.4, t: 0,
-      atkTimer: 0, canHit: false, plan: [0, 1, 0, 2], planIdx: 0, orbitA: -Math.PI / 2, orbitDir: 1, orbitR: 62,
-      tx: sx, tz: sz, ty: 0, launchA: 0, strikeX: sx, strikeZ: sz, strikeY: 0, hitDone: false,
-      waveT: 0, waveI: 0, waveN: 2, surgeHit: false, flash: 0, dead: false, expT: 0, summoned: false, retA: -Math.PI / 2
-    };
-    if (bossRig) bossRig.reset();
-    ML.setFlash(bossMat, 0);
-    bossMesh.position.set(0, 0, 160 * 0.34 / 2 - 2.6);
-    bossMesh.rotation.set(0, 0, 0);
-    D.bossWrap.classList.remove("p2", "p3");
-    D.bossSub.textContent = "Phase I";
-    D.bossWrap.classList.remove("hidden");
-    bossG.position.set(sx, boss.y, sz);
-    state.bossStarted = true; state.bossDead = false;
-  }
-  function bossOrbit(b, dt, speed, faceCenter) {
-    b.orbitA += b.orbitDir * speed / b.orbitR * dt;
-    b.x = Math.cos(b.orbitA) * b.orbitR; b.z = Math.sin(b.orbitA) * b.orbitR;
-    b.y = damp(b.y, bossWaterY(b.x, b.z), 3, dt);
-    var tx = -Math.sin(b.orbitA) * b.orbitDir, tz = Math.cos(b.orbitA) * b.orbitDir;
-    var ty = faceCenter ? Math.atan2(b.x, b.z) : Math.atan2(-tx, -tz);
-    b.yaw = dampAngle(b.yaw, ty, 4.5, dt);
-  }
-  function startBossLunge(b) {
-    b.state = "tele"; b.stateT = b.phase === 1 ? 1.35 : b.phase === 2 ? 1.2 : 1.05; b.canHit = false;
-    var tx = player.x + player.mvx * 0.18, tz = player.z + player.mvz * 0.18;
-    var r = Math.hypot(tx, tz); if (r > 50) { tx *= 50 / r; tz *= 50 / r; r = 50; }
-    if (r < 3) { var a0 = Math.atan2(b.z, b.x); tx = Math.cos(a0) * 3; tz = Math.sin(a0) * 3; }
-    b.tx = tx; b.tz = tz;
-    b.launchA = Math.atan2(tz, tx);
-    var ty = groundY(tx, tz);
-    disc({ x: tx, z: tz, y: ty + 0.2, r: 7.2, life: b.stateT, tele: true, color: 0xff7a3c, opacity: 0.55 });
-    ring({ x: tx, z: tz, y: ty + 0.24, r1: 7.2, life: b.stateT, hold: true, color: 0xff9a4a, opacity: 0.9 });
-    sfx("horn", 0.3, 1.7);
-  }
-  function startBossVolley(b) {
-    b.state = "volley"; b.canHit = false; b.waveN = b.phase === 1 ? 2 : 3; b.waveI = 0; b.waveT = 0.12;
-    b.stateT = b.waveN * 0.42 + 0.4;
-    sfx("roar", 0.4, 1.3);
-  }
-  function bossFireWave(b) {
-    var n = b.phase === 1 ? 4 : 5, spd = b.phase === 1 ? 21 : 23, spread = 0.24;
-    var hx = b.x, hz = b.z, hy = b.y + 3.4;
-    var dx = player.x - hx, dz = player.z - hz;
-    var base = Math.atan2(dz, dx);
-    for (var i = 0; i < n; i++) {
-      var a = base + (i / (n - 1) - 0.5) * 2 * spread;
-      var sx = hx + Math.cos(a) * 5, sz = hz + Math.sin(a) * 5, sy = hy;
-      var tt = Math.max(0.1, Math.hypot(player.x - sx, player.z - sz) / spd);
-      var vy = (player.y + 3.0 - sy) / tt;
-      spawnShot(sx, sy, sz, Math.cos(a) * spd, vy, Math.sin(a) * spd, 12, 1.05, "big");
+    var rigOffY = d.centerLocal * d.scale;
+    c.inner.position.set(0, -rigOffY, c.rig && c.rig.offZ ? c.rig.offZ : 0);
+    c.inner.rotation.x = c.rig && c.rig.poseRX ? c.rig.poseRX : 0;
+    c.outer.position.set(c.x, c.y, c.z);
+    var wig = d.rig === "gulp_eel" ? Math.sin(c.t * 5.2 + c.seed) * 0.11 : Math.sin(c.t * 2.4 + c.seed) * 0.04;
+    c.outer.rotation.x = c.pitch + Math.sin(c.t * 1.7 + c.seed) * 0.035 + (c.stunT > 0 ? Math.sin(c.t * 18) * 0.06 : 0);
+    c.outer.rotation.y = c.yaw + wig;
+    c.outer.rotation.z = Math.sin(c.t * 2.9 + c.seed) * 0.06;
+    var fl = c.flash;
+    if (c.flash > 0.02) {
+      spark(c.x + rand(-0.9, 0.9), c.y + rand(-0.6, 0.6), c.z + rand(-0.9, 0.9), 0xfff0c8, 1, true);
+      c.flash = Math.max(0, c.flash - dt * 5);
     }
-    fx.pA.burst(hx, hy, hz, 8, { color: 0xffb060, size: 1.2, speed: 9, life: 0.35, gravity: 0 });
-    sfx("orb", 0.55, 0.6);
-    b.yaw = Math.atan2(-dx, -dz);
+    ML.setFlash(c.mat, fl * 1.2);
   }
-  function startBossSummon(b) {
-    b.state = "summon"; b.canHit = false; b.stateT = 1.15; b.summoned = false;
-    sfx("roar", 0.5, 1.1);
-  }
-  function bossSummon(n, cx, cz) {
-    var ph = boss ? boss.phase : 1;
-    var list = ph === 1 ? ["skitter", "skitter", "skitter", "skitter"] :
-      ph === 2 ? ["skitter", "skitter", "gulp_eel", "gulp_eel"] : ["ridge_stalker", "ridge_stalker", "skitter", "skitter"];
-    var dirA = Math.atan2(cz || 0, cx || 0);
-    for (var i = 0; i < n; i++) {
-      var a = dirA + (i - (n - 1) / 2) * 0.4 + rand(-0.12, 0.12);
-      var rr = rand(41, 48);
-      var x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-      var e = spawnEnemy(list[i % list.length], x, z, true);
-      if (e) disc({ x: x, z: z, y: groundY(x, z) + 0.2, r: 3.2, life: 0.8, color: 0xff7a4a, opacity: 0.5 });
-    }
-  }
-  function bossPhase(n) {
-    var b = boss; if (!b) return;
-    b.phase = n; b.canHit = false;
-    D.bossSub.textContent = n === 2 ? "Phase II" : "Phase III";
-    D.bossWrap.classList.toggle("p2", n === 2);
-    D.bossWrap.classList.toggle("p3", n === 3);
-    banner("THE WARDEN", n === 2 ? "RISES" : "RAGES", n === 2 ? "Phase II · faster lunges, more orbs" : "Phase III · the tide itself answers", true);
-    sfx("roar"); trauma = Math.min(1, trauma + 0.6);
-    b.state = "surge"; b.stateT = 1.3; b.surgeHit = false;
-    b.plan = n === 2 ? [0, 1, 0, 2, 1, 0] : [0, 0, 1, 0, 2, 0, 1, 0];
-    b.planIdx = 0;
-    var ry = Math.max(b.y, 0.2) + 0.3;
-    ring({ x: b.x, z: b.z, y: ry, r0: 8, r1: 96, life: 1.3, color: 0xff5a4a, opacity: 0.95, onHit: function (r) {
-      if (b.surgeHit || !player.grounded || player.dead) return;
-      var d = dist2(player.x, player.z, b.x, b.z);
-      if (Math.abs(d - r) < 3.2) { b.surgeHit = true; hurtPlayer(10, (player.x - b.x) / (d || 1) * 10, (player.z - b.z) / (d || 1) * 10); }
-    } });
-    ring({ x: b.x, z: b.z, y: ry + 0.04, r0: 6, r1: 96, life: 1.3, color: 0xffc27a, opacity: 0.6, delay: 0.1 });
-    disc({ x: b.x, z: b.z, y: ry, r: 12, life: 1.3, color: 0xff5a4a, opacity: 0.35, pulse: true });
-    bossSummon(2, b.x, b.z);
-    post.u.uFlash.value = Math.max(post.u.uFlash.value, 0.18);
-    sextantSay(n === 2 ? "phase2" : "phase3", null, 0.9);
-  }
-  function damageBoss(amt, o) {
+  function damageCreature(c, amt, o) {
+    if (!c || c.dead) return;
     o = o || {};
-    var b = boss;
-    if (!b || b.dead || !b.canHit) return;
-    amt = Math.max(1, Math.round(amt * (o.mult || 1)));
-    b.hp -= amt; b.flash = 1;
-    pop(b.x + rand(-2, 2), b.y + 8.2 + rand(0, 1.6), b.z + rand(-2, 2), String(amt), o.crit ? "crit" : "boss", { life: 0.9 });
-    if (!o.silent) sfx(o.crit ? "hitHeavy" : "hit", 0.7, 0.72 + Math.random() * 0.1);
-    fx.pA.burst(b.x + rand(-2, 2), b.y + 5.5, b.z + rand(-2, 2), 6, { color: 0xffd9a0, color2: 0xff7a3c, size: 1.3, speed: 9, life: 0.4 });
-    if (b.hp <= 0) { b.hp = 0; bossDie(b); return; }
-    if (b.phase === 1 && b.hp <= b.maxHp * 0.66) bossPhase(2);
-    else if (b.phase === 2 && b.hp <= b.maxHp * 0.33) bossPhase(3);
+    amt = Math.round(amt);
+    c.hp -= amt; c.flash = 1;
+    popText(c.x, c.y + 1.4, c.z, "-" + amt, "dmg", { life: 0.7, rise: 1.3 });
+    spark(c.x, c.y, c.z, 0xffd9a0, 10, true);
+    sfx("hit", 0.7, 0.9 + Math.random() * 0.2);
+    if (c.hp <= 0) { killCreature(c); return; }
+    if (o.stun) {
+      c.stunT = Math.max(c.stunT, o.stun); c.state = "stun"; c.stateT = 0; c.biteT = 0; c.atkCd = Math.max(c.atkCd, 1.4);
+      c.hit = true;
+    }
   }
-  function bossDie(b) {
-    b.dead = true; b.canHit = false; b.state = "dying"; b.stateT = 2.2; b.expT = 0;
-    banner("THE WARDEN", "FALLS", "The tide loses its grip", false);
-    sfx("roar", 1, 0.7); trauma = Math.min(1, trauma + 0.8);
-    D.bossSub.textContent = "Slain";
-    sextantSay("bossDown", null, 0.3);
+  function killCreature(c) {
+    if (c.dead) return;
+    c.dead = true; c.outer.visible = false; c.hp = 0;
+    state.repelled++;
+    var col = c.species === "gulp_eel" ? 0x9fffd0 : c.species === "reef_stalker" ? 0xffb070 : 0xff7a6a;
+    fx.pA.burst(c.x, c.y, c.z, 26, { color: col, color2: 0xffffff, size: 0.8, speed: 11, life: 0.65, gravity: 0, up: 0.3, drag: 2.0 });
+    fx.pN.burst(c.x, c.y, c.z, 18, { color: 0xdff6ff, color2: 0xffffff, size: 0.24, speed: 5, life: 1.2, gravity: -3.2, up: 1.5, drag: 1.2, alpha: 0.6 });
+    sfx("kill", 0.7, 0.9);
+    toast("Repelled: " + ST.creatures[c.species].name, "gold");
+    if (state.mode === "playing") saveRun();
   }
-  function updateBoss(dt) {
-    if (!boss) return;
-    var b = boss;
-    b.t += dt; b.flash = Math.max(0, b.flash - dt * 5);
-    if (b.state === "enter") {
-      bossOrbit(b, dt, 11, true);
-      b.stateT -= dt;
-      if (b.stateT <= 0) { b.state = "cycle"; b.atkTimer = 1.2; }
-    } else if (b.state === "cycle") {
-      bossOrbit(b, dt, b.phase === 1 ? 10.5 : b.phase === 2 ? 13 : 16, true);
-      b.atkTimer -= dt;
-      if (b.atkTimer <= 0) {
-        if (b.planIdx >= b.plan.length) b.planIdx = 0;
-        var atk = b.plan[b.planIdx++ % b.plan.length];
-        if (atk === 0) startBossLunge(b); else if (atk === 1) startBossVolley(b); else startBossSummon(b);
-      }
-    } else if (b.state === "tele") {
-      b.stateT -= dt;
-      var lx = Math.cos(b.launchA) * 61, lz = Math.sin(b.launchA) * 61;
-      b.x = damp(b.x, lx, 4.4, dt); b.z = damp(b.z, lz, 4.4, dt); b.y = damp(b.y, bossWaterY(b.x, b.z), 4, dt);
-      b.yaw = dampAngle(b.yaw, Math.atan2(-(b.tx - b.x), -(b.tz - b.z)), 9, dt);
-      if (Math.random() < dt * 22) fx.pN.emit(b.x + rand(-4, 4), 1.2, b.z + rand(-4, 4), { n: 1, color: 0xbfe9ff, size: 2.2, life: 0.6, spread: 2, up: 3, gravity: 3, grow: 1.5, alpha: 0.5, jitter: 1 });
-      if (b.stateT <= 0) {
-        b.state = "strike"; b.stateT = 0.27;
-        b.strikeX = b.x; b.strikeZ = b.z; b.strikeY = b.y; b.hitDone = false;
-        b.ty = groundY(b.tx, b.tz);
-        sfx("roar", 0.7, 0.9 + b.phase * 0.06);
-      }
-    } else if (b.state === "strike") {
-      b.stateT -= dt;
-      var k = 1 - Math.max(0, b.stateT) / 0.27, e2 = k * k;
-      b.x = b.strikeX + (b.tx - b.strikeX) * e2; b.z = b.strikeZ + (b.tz - b.strikeZ) * e2; b.y = b.strikeY + (b.ty - b.strikeY) * e2;
-      b.yaw = Math.atan2(-(b.tx - b.strikeX), -(b.tz - b.strikeZ));
-      if (!b.hitDone) {
-        var pd = dist2(b.x, b.z, player.x, player.z);
-        if (pd < 5.8 + player.r) { b.hitDone = true; hurtPlayer(26, (player.x - b.x) / (pd || 1) * 15, (player.z - b.z) / (pd || 1) * 15); }
-      }
-      if (Math.random() < dt * 36) fx.pN.emit(b.x + rand(-3, 3), b.y + 1, b.z + rand(-3, 3), { n: 1, color: 0xcfe9f5, size: 2.4, life: 0.6, spread: 2, up: 3.5, gravity: 3, grow: 1.6, alpha: 0.5, jitter: 1 });
-      if (b.stateT <= 0) {
-        b.x = b.tx; b.z = b.tz; b.y = b.ty;
-        if (!b.hitDone) {
-          var td = dist2(player.x, player.z, b.tx, b.tz);
-          if (td < 7.2 && player.y - b.ty < 3.2) { b.hitDone = true; hurtPlayer(26, (player.x - b.tx) / (td || 1) * 17, (player.z - b.tz) / (td || 1) * 17); }
-        }
-        ring({ x: b.x, z: b.z, y: b.y + 0.28, r0: 2, r1: 16, life: 0.5, color: 0xff8a3c, opacity: 0.95 });
-        ring({ x: b.x, z: b.z, y: b.y + 0.34, r0: 1, r1: 10, life: 0.36, color: 0xffe2b0, opacity: 0.8, delay: 0.05 });
-        disc({ x: b.x, z: b.z, y: b.y + 0.22, r: 7.2, life: 0.45, color: 0xff7a3c, opacity: 0.5 });
-        fx.pN.burst(b.x, b.y + 1.2, b.z, 24, { color: 0xffb060, color2: 0xff6a2a, size: 2.4, speed: 15, life: 0.75, gravity: 12, up: 0.6 });
-        fx.pA.burst(b.x, b.y + 1.6, b.z, 12, { color: 0xffd9a0, size: 1.3, speed: 11, life: 0.36 });
-        trauma = Math.min(1, trauma + 0.85); fovKick = Math.max(fovKick, 5);
-        post.u.uFlash.value = Math.max(post.u.uFlash.value, 0.16);
-        sfx("slam"); sfx("roar", 0.5, 0.85);
-        if (dist2(b.tx, b.tz, 0, 0) < 14) damageLantern(6);
-        b.state = "exposed"; b.stateT = b.phase === 1 ? 3.1 : b.phase === 2 ? 2.6 : 2.2; b.canHit = true;
-      }
-    } else if (b.state === "exposed") {
-      b.stateT -= dt; b.canHit = true;
-      b.y = b.ty + Math.sin(b.t * 5) * 0.07;
-      b.x = b.tx + Math.sin(b.t * 31) * 0.06; b.z = b.tz + Math.cos(b.t * 27) * 0.06;
-      if (b.stateT <= 0) { b.canHit = false; b.state = "retreat"; b.stateT = 0.8; b.retA = Math.atan2(b.z, b.x); }
-    } else if (b.state === "retreat") {
-      b.stateT -= dt;
-      var rx = Math.cos(b.retA) * 62, rz = Math.sin(b.retA) * 62;
-      b.x = damp(b.x, rx, 3.4, dt); b.z = damp(b.z, rz, 3.4, dt); b.y = damp(b.y, bossWaterY(b.x, b.z), 3, dt);
-      b.yaw = dampAngle(b.yaw, Math.atan2(-(rx - b.x), -(rz - b.z)), 5, dt);
-      if (b.stateT <= 0) { b.orbitA = b.retA; b.state = "cycle"; b.atkTimer = b.phase === 1 ? 2.2 : b.phase === 2 ? 1.5 : 1.1; }
-    } else if (b.state === "volley") {
-      b.stateT -= dt; b.canHit = false;
-      b.yaw = dampAngle(b.yaw, Math.atan2(-(player.x - b.x), -(player.z - b.z)), 6, dt);
-      b.y = damp(b.y, bossWaterY(b.x, b.z), 3, dt);
-      b.waveT -= dt;
-      if (b.waveT <= 0 && b.waveI < b.waveN) { b.waveI++; b.waveT = 0.42; bossFireWave(b); }
-      if (b.stateT <= 0) { b.state = "cycle"; b.atkTimer = b.phase === 1 ? 2.2 : 1.5; }
-    } else if (b.state === "summon") {
-      b.stateT -= dt; b.canHit = false;
-      b.yaw = dampAngle(b.yaw, Math.atan2(-(player.x - b.x), -(player.z - b.z)), 5, dt);
-      if (!b.summoned && b.stateT < 0.8) { b.summoned = true; bossSummon(b.phase === 1 ? 3 : 4, b.x, b.z); toast("THE WARDEN CALLS THE TIDE"); }
-      if (b.stateT <= 0) { b.state = "cycle"; b.atkTimer = 1.8; }
-    } else if (b.state === "surge") {
-      b.stateT -= dt;
-      b.y = damp(b.y, bossWaterY(b.x, b.z), 3, dt);
-      if (b.stateT <= 0) { b.state = "cycle"; b.atkTimer = 1.1; }
-    } else if (b.state === "dying") {
-      b.stateT -= dt; b.canHit = false;
-      b.yaw += Math.sin(b.t * 13) * dt * 1.6;
-      b.x += Math.sin(b.t * 31) * dt * 3; b.z += Math.cos(b.t * 27) * dt * 3;
-      b.y = damp(b.y, bossWaterY(b.x, b.z) + Math.sin(b.t * 9) * 0.4, 5, dt);
-      b.expT -= dt;
-      if (b.expT <= 0) {
-        b.expT = 0.18;
-        var ex = b.x + rand(-7, 7), ez = b.z + rand(-7, 7), ey = b.y + rand(1, 8);
-        fx.pA.burst(ex, ey, ez, 14, { color: 0xffd27a, color2: 0xff6a2a, size: 1.5, speed: 14, life: 0.6, gravity: 3 });
-        fx.pN.burst(ex, ey, ez, 10, { color: 0xffb060, size: 2.2, speed: 9, life: 0.7, gravity: 2 });
-        trauma = Math.min(1, trauma + 0.25); sfx("hitHeavy", 0.7, rand(0.6, 0.9));
-      }
-      if (b.stateT <= 0) {
-        fx.pA.burst(b.x, b.y + 4, b.z, 40, { color: 0xffe2b0, color2: 0x6ee7ff, size: 2.2, speed: 22, life: 0.9, gravity: 4 });
-        ring({ x: b.x, z: b.z, y: b.y + 0.5, r0: 3, r1: 40, life: 0.9, color: 0xffd9a0, opacity: 1 });
-        ring({ x: b.x, z: b.z, y: b.y + 0.6, r0: 2, r1: 24, life: 0.6, color: 0x6ee7ff, opacity: 0.9, delay: 0.08 });
-        trauma = Math.min(1, trauma + 0.7); post.u.uFlash.value = Math.max(post.u.uFlash.value, 0.3);
-        sfx("slam"); sfx("roar", 0.9, 0.6);
-        bossG.visible = false; boss = null; state.bossDead = true; state.kills++;
-        D.bossWrap.classList.add("hidden");
-        for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) { enemies[i].dying = false; killEnemy(enemies[i], { noDrop: true }); }
-        startEnding();
+  /* ---------------------------------------------------------------- camera, tools, input */
+  function kitGroup(name, scale) {
+    var g = new THREE.Group(), m = centeredMesh(name, ML.mat, scale, false);
+    if (m) g.add(m);
+    return g;
+  }
+  function makeArmMat() {
+    var m = ML.makeMaterial({ glow: 0.6, roughness: 0.62, metalness: 0.22, flatShading: true });
+    m.side = THREE.DoubleSide; return m;
+  }
+  function armMesh(hand, elbow, colA, colB, mat) {
+    var b = new GBatch();
+    rodGeo(b, elbow, hand, 0.07, colA, colB);
+    var mid = [(hand[0] * 0.72 + elbow[0] * 0.28), (hand[1] * 0.72 + elbow[1] * 0.28), (hand[2] * 0.72 + elbow[2] * 0.28)];
+    rodGeo(b, mid, hand, 0.085, colB, colA);
+    var m = new THREE.Mesh(b.geo(), mat); m.frustumCulled = false; return m;
+  }
+  function buildTools() {
+    viewGroup = new THREE.Group(); camera.add(viewGroup);
+    var armMat = makeArmMat();
+    var suitA = rgb(0x2c4c5c), suitB = rgb(0x718c94), cuff = rgb(0xf0a03c), cuffB = rgb(0x8a4c1e);
+    function addArm(hand, elbow) {
+      var g = new THREE.Group();
+      g.add(armMesh(hand, elbow, suitA, suitB, armMat));
+      var dx = hand[0] - elbow[0], dy = hand[1] - elbow[1], dz = hand[2] - elbow[2], len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+      var ux = dx / len, uy = dy / len, uz = dz / len;
+      var ch = [hand[0] - ux * 0.06, hand[1] - uy * 0.06, hand[2] - uz * 0.06];
+      var ce = [ch[0] - ux * 0.14, ch[1] - uy * 0.14, ch[2] - uz * 0.14];
+      g.add(armMesh(ch, ce, cuff, cuffB, armMat));
+      viewGroup.add(g); return g;
+    }
+    var toolMat = ML.makeMaterial({ glow: 0.24, roughness: 0.48, metalness: 0.34, flatShading: true });
+    function toolFromKit(name, scale) {
+      var g = new THREE.Group(), w = new THREE.Group();
+      var m = centeredMesh(name, toolMat, scale, false); if (m) w.add(m);
+      g.add(w); return g;
+    }
+    // cutter used as the dive knife
+    knifeTool = toolFromKit("cutter", 0.2);
+    knifeTool.children[0].children[0].rotation.x = -1.2;
+    knifeTool.children[0].rotation.set(0.0, -0.22, 0.5);
+    viewGroup.add(knifeTool);
+    // hand-held scanner unit (custom mesh: body, screen, grip, lens and antenna)
+    var scMat = ML.makeMaterial({ glow: 1.15, roughness: 0.42, metalness: 0.38, flatShading: true });
+    scMat.side = THREE.DoubleSide;
+    var sb = new GBatch();
+    var sd = rgb(0x22303c), ss = rgb(0x8194a2), st = rgb(0xe8a13c), sgr = rgb(0x63e4ff), sl = rgb(0xd6fcff);
+    addBoxGeo(sb, -0.085, -0.025, -0.19, 0.085, 0.065, 0.06, ss, sd);
+    addBoxGeo(sb, -0.092, 0.062, -0.13, 0.092, 0.08, 0.05, sd, sd);
+    addBoxGeo(sb, -0.062, 0.081, -0.1, 0.062, 0.088, 0.025, sgr, sgr);
+    addBoxGeo(sb, -0.03, -0.15, 0.0, 0.03, -0.02, 0.078, sd, sd);
+    addBoxGeo(sb, -0.034, -0.168, -0.008, 0.034, -0.148, 0.086, st, st);
+    addBoxGeo(sb, -0.096, -0.012, -0.205, 0.096, 0.048, -0.188, st, st);
+    addBoxGeo(sb, -0.048, -0.002, -0.212, 0.048, 0.038, -0.196, sl, sl);
+    rodGeo(sb, [0.082, 0.05, -0.03], [0.128, 0.135, 0.015], 0.012, ss, sd);
+    scannerTool = new THREE.Group(); scannerTool.add(new THREE.Mesh(sb.geo(), scMat));
+    var tex = FX.glowTexture("rgba(200,250,255,1)", "rgba(90,210,255,0.1)");
+    scannerGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0x7be9ff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    scannerGlow.scale.setScalar(0.11); scannerGlow.position.set(0.0, 0.02, -0.235); scannerTool.add(scannerGlow);
+    viewGroup.add(scannerTool);
+    knifeArm = addArm([0.3, -0.34, -0.42], [0.56, -0.66, -0.16]);
+    scanArm = addArm([0.34, -0.37, -0.42], [0.6, -0.68, -0.18]);
+    viewGroup.traverse(function (o) { o.frustumCulled = false; if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    // scan beam in world space
+    var bg = new THREE.BufferGeometry();
+    bg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
+    scanBeamMat = new THREE.LineBasicMaterial({ color: 0x7be9ff, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    scanBeam = new THREE.Line(bg, scanBeamMat); scanBeam.frustumCulled = false; scanBeam.visible = false; scene.add(scanBeam);
+    scanHitSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0x9ff2ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    scanHitSprite.scale.setScalar(1.2); scanHitSprite.visible = false; scene.add(scanHitSprite);
+    // headlamp
+    spotLight = new THREE.SpotLight(0xcdeeff, 16, 50, 0.58, 0.72, 1.2);
+    spotLight.position.set(0.12, 0.06, 0.1);
+    spotLight.target.position.set(0, -0.3, -9);
+    camera.add(spotLight); camera.add(spotLight.target);
+    scene.add(camera);
+    viewGroup.visible = false; spotLight.visible = false;
+  }
+  function lockPointer() {
+    if (IS_TOUCH || !D.canvas.requestPointerLock) return;
+    try {
+      var pr = D.canvas.requestPointerLock();
+      if (pr && pr.catch) pr.catch(function () { state.lockFailed = true; });
+    } catch (e) { state.lockFailed = true; }
+  }
+  function exitLock() {
+    if (document.pointerLockElement === D.canvas) { skipLockPause = true; try { document.exitPointerLock(); } catch (e) {} }
+  }
+  function clearInputs() {
+    keys = {}; scanHeldMouse = false; scanKey = false; mouseButtons = 0; touch.up = touch.down = touch.boost = touch.scan = false;
+    stick.id = null; stick.x = 0; stick.y = 0; lookDrag = null;
+    if (D.stickKnob) D.stickKnob.style.transform = "translate(0px, 0px)";
+  }
+  var scanKey = false, mouseButtons = 0;
+  function initInput() {
+    var c = D.canvas;
+    window.addEventListener("keydown", function (e) {
+      var tgt = e.target;
+      if (tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA")) return;
+      if (e.code === "Tab") { e.preventDefault(); if (state.mode === "playing") toggleLog(); return; }
+      if (e.code === "Escape") {
+        if (state.mode === "playing") { if (state.overlay) closeOverlay(); else pauseGame(); }
+        else if (state.mode === "paused" && !D.how.classList.contains("show")) { /* let pause menu hold */ }
         return;
       }
-    }
-    if (!boss) return;
-    bossG.position.set(b.x, b.y + Math.sin(b.t * 1.8) * 0.25, b.z);
-    bossG.rotation.set(Math.sin(b.t * 2.3) * 0.03, b.yaw, Math.sin(b.t * 1.9) * 0.04);
-    if (bossRig) RG.wardenPose(bossRig, b, time);
-    ML.setFlash(bossMat, b.flash * 1.4 + (b.state === "surge" ? 0.25 + 0.2 * Math.sin(b.t * 26) : 0) + (b.state === "dying" ? 0.3 + 0.25 * Math.sin(b.t * 30) : 0) + (b.state === "tele" ? 0.12 + 0.1 * Math.sin(b.t * 20) : 0));
-  }
-
-  /* ---------------------------------------------------------------- enemy orbs */
-  function makeShot() {
-    var mat = new THREE.SpriteMaterial({ map: glows.amber, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-    var spr = new THREE.Sprite(mat);
-    spr.visible = false; spr.renderOrder = 5; scene.add(spr);
-    return { on: false, spr: spr, mat: mat, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, dmg: 8, r: 0.8, kind: "tideray", seed: 0 };
-  }
-  function spawnShot(x, y, z, vx, vy, vz, dmg, r, kind) {
-    var s = null;
-    for (var i = 0; i < shots.length; i++) if (!shots[i].on) { s = shots[i]; break; }
-    if (!s) { if (shots.length >= 56) return null; s = makeShot(); shots.push(s); }
-    s.on = true; s.x = x; s.y = y; s.z = z; s.vx = vx; s.vy = vy; s.vz = vz; s.t = 0; s.dmg = dmg; s.r = r; s.kind = kind; s.seed = Math.random() * 10;
-    s.mat.color.set(SHOT_COL[kind] || 0xffa24a);
-    s.spr.scale.setScalar(r * 4.4); s.spr.position.set(x, y, z); s.spr.visible = true;
-    return s;
-  }
-  function deactivateShot(s) { s.on = false; s.spr.visible = false; }
-  function burstShot(s) {
-    fx.pA.burst(s.x, s.y, s.z, 7, { color: SHOT_COL[s.kind] || 0xffa24a, size: 0.7, speed: 7, life: 0.3, gravity: 0 });
-    ring({ x: s.x, z: s.z, y: Math.max(groundY(s.x, s.z), s.y - 1) + 0.2, r0: 0.3, r1: s.r * 3.4, life: 0.24, color: SHOT_COL[s.kind] || 0xffa24a, opacity: 0.6 });
-    sfx("orbHit", 0.22, 1 + Math.random() * 0.2);
-  }
-  function updateShots(dt) {
-    for (var i = 0; i < shots.length; i++) {
-      var s = shots[i]; if (!s.on) continue;
-      s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      s.spr.position.set(s.x, s.y, s.z);
-      s.spr.scale.setScalar(s.r * 4.4 * (1 + 0.08 * Math.sin(s.t * 24 + s.seed)));
-      if (Math.random() < dt * 20) fx.pA.emit(s.x, s.y, s.z, { n: 1, color: SHOT_COL[s.kind] || 0xffa24a, size: s.r * 0.9, life: 0.22, spread: 0.2, up: 0, gravity: 0, jitter: 0.2, alpha: 0.6 });
-      var gy = groundY(s.x, s.z), kill = false;
-      var pd = dist2(s.x, s.z, player.x, player.z);
-      if (pd < s.r + 1.45 && s.y > player.y - 0.6 && s.y < player.y + 6.6) {
-        if (!(player.dashT > 0 || player.hurtT > 0 || player.dead)) { hurtPlayer(s.dmg, s.vx * 0.5, s.vz * 0.5); kill = true; }
+      if (state.mode !== "playing") return;
+      keys[e.code] = true;
+      if (e.repeat) return;
+      if (state.overlay) {
+        if (state.overlay === "fab" || state.overlay === "log") {
+          if (e.code === "KeyE" || e.code === "KeyF" || e.code === "Backquote") closeOverlay();
+        }
+        return;
       }
-      if (!kill && dist2(s.x, s.z, 0, 0) < s.r + 6.4 && s.y < DECK_Y + 15) { damageLantern(Math.max(1, Math.round(s.dmg * 0.5))); kill = true; }
-      if (!kill && s.y < gy + 0.35) kill = true;
-      if (!kill && s.t > 5) kill = true;
-      if (!kill && Math.hypot(s.x, s.z) > 120) kill = true;
-      if (kill) { burstShot(s); deactivateShot(s); }
-    }
-  }
-
-  /* ---------------------------------------------------------------- scrap pickups */
-  function spawnPickup(kind, x, y, z, val, vx, vy, vz) {
-    for (var i = 0; i < pickups.length; i++) {
-      var k = pickups[i]; if (k.on) continue;
-      k.on = true; k.kind = kind; k.x = x; k.y = y; k.z = z; k.vx = vx || 0; k.vy = vy || 0; k.vz = vz || 0;
-      k.val = val || 1; k.t = 0; k.seed = Math.random() * 10; k.settled = kind !== "enemy";
-      return k;
-    }
-    return null;
-  }
-  function clearPickups() {
-    for (var i = 0; i < pickups.length; i++) { pickups[i].on = false; pickupMesh.setMatrixAt(i, zeroM); }
-    pickupMesh.instanceMatrix.needsUpdate = true;
-  }
-  function spawnCaches() {
-    var n = 0, i, c, x, z;
-    for (i = 0; i < 12 && n < 10; i++) {
-      var a = i * TAU / 12 + rand(-0.16, 0.16) + 0.26;
-      var r = 35 + (i % 3) * 4.5 + rand(-1.2, 1.2);
-      x = Math.cos(a) * r; z = Math.sin(a) * r;
-      if (WD.terrainHeight(x, z) < 0.7) continue;
-      var bad = false;
-      for (c = 0; c < world.colliders.length; c++) { var cc = world.colliders[c]; if (dist2(x, z, cc.x, cc.z) < cc.r + 2.6) { bad = true; break; } }
-      if (bad) continue;
-      if (spawnPickup("cache", x, groundY(x, z) + 1.25, z, 2)) n++;
-    }
-    for (var g = 0; n < 10 && g < 60; g++) {
-      var a2 = rand(0, TAU), r2 = rand(36, 46);
-      x = Math.cos(a2) * r2; z = Math.sin(a2) * r2;
-      if (WD.terrainHeight(x, z) < 0.6) continue;
-      if (spawnPickup("cache", x, groundY(x, z) + 1.25, z, 2)) n++;
-    }
-  }
-  function collectPickup(k) {
-    k.on = false; pickupMesh.setMatrixAt(k.idx, zeroM);
-    addSalvage(k.val, true);
-    pop(k.x, k.y + 0.8, k.z, "+" + k.val, "loot");
-    sfx("pickup", 0.55, 1 + Math.min(0.5, k.val * 0.05) + Math.random() * 0.08);
-    fx.pA.burst(k.x, k.y, k.z, 5, { color: 0xffd27a, size: 0.5, speed: 5, life: 0.32, gravity: 0 });
-  }
-  function updatePickups(dt) {
-    for (var i = 0; i < pickups.length; i++) {
-      var k = pickups[i]; if (!k.on) continue;
-      k.t += dt;
-      var gy = groundY(k.x, k.z);
-      if (k.kind === "enemy" && !k.settled) {
-        k.vy -= 34 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt;
-        if (k.y <= gy + 0.9) { k.y = gy + 0.9; if (Math.abs(k.vy) > 3.5) { k.vy = -k.vy * 0.4; k.vx *= 0.55; k.vz *= 0.55; } else { k.settled = true; k.vx = k.vy = k.vz = 0; } }
-        var rr = Math.hypot(k.x, k.z); if (rr > 56) { k.x *= 56 / rr; k.z *= 56 / rr; }
-      } else {
-        k.y = gy + 1.15 + Math.sin(k.t * 2.6 + k.seed) * 0.3;
+      if (e.code === "KeyE") interact();
+      else if (e.code === "KeyQ") doProd();
+      else if (e.code === "KeyF") toggleLamp();
+      else if (e.code === "KeyJ") doKnife();
+      else if (e.code === "KeyK") scanKey = true;
+      else if (e.code === "Space" || e.code.indexOf("Arrow") === 0) e.preventDefault();
+    });
+    window.addEventListener("keyup", function (e) {
+      keys[e.code] = false;
+      if (e.code === "KeyK") scanKey = false;
+    });
+    c.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    c.addEventListener("mousedown", function (e) {
+      if (state.mode !== "playing") return;
+      if (IS_TOUCH) return;
+      if (state.overlay) { closeOverlay(); return; }
+      if (!state.locked && !state.lockFailed && c.requestPointerLock) { lockPointer(); return; }
+      mouseButtons |= (1 << e.button);
+      if (e.button === 0) doKnife();
+      if (e.button === 2) scanHeldMouse = true;
+      e.preventDefault();
+    });
+    window.addEventListener("mouseup", function (e) {
+      mouseButtons &= ~(1 << e.button);
+      if (e.button === 2) scanHeldMouse = false;
+    });
+    window.addEventListener("mousemove", function (e) {
+      if (state.mode !== "playing" || state.overlay) return;
+      var dx = e.movementX || 0, dy = e.movementY || 0;
+      if (state.locked) look(dx, dy);
+      else if (mouseButtons && !IS_TOUCH) look(dx * 1.5, dy * 1.5);
+    });
+    document.addEventListener("pointerlockchange", function () {
+      var was = state.locked;
+      state.locked = document.pointerLockElement === c;
+      if (state.locked) { state.lockFailed = false; wasLocked = true; }
+      else if (was && state.mode === "playing" && !skipLockPause && !IS_TOUCH) {
+        if (!state.overlay) pauseGame();
+      } else if (!state.locked) { scanHeldMouse = false; mouseButtons = 0; }
+      if (!state.locked) skipLockPause = false;
+    });
+    document.addEventListener("pointerlockerror", function () { state.lockFailed = true; state.locked = false; });
+    window.addEventListener("blur", function () { clearInputs(); });
+    // touch controls
+    if (D.touch) {
+      D.touch.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      D.stickZone.addEventListener("pointerdown", function (e) {
+        if (state.mode !== "playing") return;
+        stick.id = e.pointerId;
+        var r = D.stickZone.getBoundingClientRect();
+        var cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
+        stick.baseX = cx; stick.baseY = cy;
+        D.stickBase.style.left = "50%"; D.stickBase.style.top = "50%"; D.stickBase.classList.add("active");
+        stickMove(e); e.preventDefault();
+      });
+      D.stickZone.addEventListener("pointermove", function (e) { if (e.pointerId === stick.id) { stickMove(e); e.preventDefault(); } });
+      var stickEnd = function (e) { if (e.pointerId !== stick.id) return; stick.id = null; stick.x = 0; stick.y = 0; D.stickKnob.style.transform = "translate(0px, 0px)"; D.stickBase.classList.remove("active"); };
+      D.stickZone.addEventListener("pointerup", stickEnd); D.stickZone.addEventListener("pointercancel", stickEnd);
+      c.addEventListener("pointerdown", function (e) {
+        if (state.mode !== "playing" || e.pointerType === "mouse") return;
+        if (state.overlay) return;
+        if (lookDrag) return;
+        lookDrag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { c.setPointerCapture(e.pointerId); } catch (er) {}
+      });
+      c.addEventListener("pointermove", function (e) {
+        if (!lookDrag || e.pointerId !== lookDrag.id) return;
+        var dx = e.clientX - lookDrag.x, dy = e.clientY - lookDrag.y; lookDrag.x = e.clientX; lookDrag.y = e.clientY;
+        look(dx * 1.9, dy * 1.9);
+      });
+      var lookEnd = function (e) { if (lookDrag && e.pointerId === lookDrag.id) lookDrag = null; };
+      c.addEventListener("pointerup", lookEnd); c.addEventListener("pointercancel", lookEnd);
+      function hold(el, down, up) {
+        el.addEventListener("pointerdown", function (e) { if (state.mode !== "playing" || state.overlay) return; down(e); e.preventDefault(); });
+        el.addEventListener("pointerup", function (e) { up(e); e.preventDefault(); });
+        el.addEventListener("pointercancel", function (e) { up(e); }); el.addEventListener("pointerleave", function (e) { up(e); });
       }
-      var dx = player.x - k.x, dz = player.z - k.z, d = Math.sqrt(dx * dx + dz * dz) || 1;
-      var mag = k.kind === "cache" ? 5.4 : k.kind === "drill" ? 8.5 : 6.8;
-      if (state.mode === "playing" && !state.overlay && k.t > 0.25 && !player.dead && d < mag) {
-        var pull = (k.kind === "cache" ? 15 : 24) + (mag - d) * 3.5;
-        k.x += dx / d * pull * dt; k.z += dz / d * pull * dt; k.y = damp(k.y, player.y + 3.0, 14, dt); k.settled = true;
-        if (d < 2.1) { collectPickup(k); continue; }
-      }
-      if (k.t > 50) { k.on = false; pickupMesh.setMatrixAt(k.idx, zeroM); continue; }
-      dummy.position.set(k.x, k.y, k.z);
-      var sc = (1.0 + Math.sin(k.t * 4 + k.seed) * 0.12) * (k.kind === "cache" ? 1.25 : 1);
-      dummy.scale.setScalar(sc); dummy.rotation.set(0.5, k.t * 2.4 + k.seed, 0); dummy.updateMatrix();
-      pickupMesh.setMatrixAt(k.idx, dummy.matrix);
+      hold(D.tUp, function () { touch.up = true; }, function () { touch.up = false; });
+      hold(D.tDown, function () { touch.down = true; }, function () { touch.down = false; });
+      hold(D.tBoost, function () { touch.boost = true; }, function () { touch.boost = false; });
+      hold(D.tScan, function () { touch.scan = true; }, function () { touch.scan = false; });
+      hold(D.tProd, function () { doProd(); }, function () {});
+      hold(D.tUse, function () { interact(); }, function () {});
+      hold(D.tKnife, function () { doKnife(); }, function () {});
     }
-    pickupMesh.instanceMatrix.needsUpdate = true;
   }
+  function stickMove(e) {
+    var dx = e.clientX - stick.baseX, dy = e.clientY - stick.baseY, len = Math.hypot(dx, dy), max = 46;
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    stick.x = dx / max; stick.y = dy / max;
+    D.stickKnob.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px)";
+  }
+  function look(dx, dy) {
+    var s = 0.0023;
+    player.yaw -= dx * s;
+    player.pitch = clamp(player.pitch - dy * s, -1.25, 1.25);
+  }
+  function toggleLamp() {
+    player.lampOn = !player.lampOn; sfx("click", 0.5, player.lampOn ? 1.25 : 0.85);
+    toast(player.lampOn ? "Headlamp on" : "Headlamp off");
+  }
+  function addTrauma(a) { player.trauma = clamp(player.trauma + a, 0, 1); }
+  function shakeVec(t, k) { return Math.sin(t * 43.7 + k) * 0.6 + Math.sin(t * 31.3 + k * 2.1) * 0.4; }
 
-  /* ---------------------------------------------------------------- forge machines */
-  function setMachineMesh(b, lvl) {
-    if (b.mesh) { b.group.remove(b.mesh); b.mat.dispose(); b.mesh = null; }
-    var def = b.def, isUp = lvl >= 2 && def.upModel;
-    var mat = ML.makeMaterial({ glow: 3.0, roughness: 0.6, metalness: 0.24 });
-    var mesh = new THREE.Mesh(ML.geoms[isUp ? def.upModel : def.model], mat);
-    mesh.scale.setScalar(isUp ? def.upScale : def.scale);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    b.group.add(mesh);
-    b.mesh = mesh; b.mat = mat;
+  /* ---------------------------------------------------------------- player */
+  function hurtPlayer(dmg, fromX, fromZ, species) {
+    var p = player;
+    if (state.mode !== "playing" || state.overlay || p.dead || p.iframe > 0) return;
+    if (PRED_SPECIES[species] && state.scans[species]) dmg *= 0.75;
+    dmg = Math.max(1, Math.round(dmg));
+    p.hp -= dmg; p.lastHurt = time; p.iframe = 0.45; p.hurtT = 0.5; addTrauma(0.85); p.kickPitch += (Math.random() - 0.5) * 0.08;
+    var dx = p.x - fromX, dz = p.z - fromZ, len = Math.hypot(dx, dz) || 1;
+    p.vx += dx / len * 5; p.vz += dz / len * 5;
+    sfx("bite", 0.85, species === "brinejaw" ? 0.78 : species === "gulp_eel" ? 1.15 : 1);
+    sfx("hurt", 0.55, 1);
+    bubbles(p.x, p.y, p.z, 5, { jit: 0.6 });
+    if (p.hp <= 0) { p.hp = 0; die("predator"); }
   }
-  function makeMachine(i, lvl) {
-    var def = MACHINES[i], pad = world.pads[i];
-    var g = new THREE.Group();
-    g.position.set(pad.x, pad.top, pad.z);
-    g.rotation.y = pad.yaw;
-    scene.add(g);
-    var b = { i: i, def: def, lvl: lvl, group: g, mesh: null, mat: null, t: rand(0.15, 0.9), zapCd: 0, anim: 0 };
-    setMachineMesh(b, lvl);
-    return b;
+  function die(cause) {
+    var p = player;
+    if (p.dead || state.mode !== "playing") return;
+    p.dead = true; state.deathCause = cause || "predator";
+    finishRun(false, state.deathCause);
   }
-  function padTop(b) { var pad = world.pads[b.i]; return { x: pad.x, z: pad.z, y: pad.top }; }
-  function nearestTo(x, z, maxR, strongest) {
-    var best = null, bv = strongest ? -1 : 1e9;
-    for (var i = 0; i < enemies.length; i++) {
-      var e = enemies[i]; if (e.dead || e.dying) continue;
-      var d = dist2(e.x, e.z, x, z) - e.r;
-      if (d > maxR) continue;
-      if (strongest ? e.hp > bv : d < bv) { bv = strongest ? e.hp : d; best = e; }
+  function damageO2(dt) {
+    var p = player;
+    p.hp -= 16 * dt; p.hurtT = Math.max(p.hurtT, 0.3); p.trauma = Math.max(p.trauma, 0.25);
+    if (Math.random() < dt * 9) bubbles(p.x + rand(-0.4, 0.4), p.y + 0.3, p.z + rand(-0.4, 0.4), 1, { size: 0.12, life: 0.9 });
+    if (p.hp <= 0) { p.hp = 0; die("drowned"); }
+  }
+  function updatePlayer(dt) {
+    var p = player;
+    p.iframe = Math.max(0, p.iframe - dt); p.attackCd = Math.max(0, p.attackCd - dt); p.attackT = Math.max(0, p.attackT - dt);
+    p.prodCd = Math.max(0, p.prodCd - dt); p.hurtT = Math.max(0, p.hurtT - dt); p.trauma = Math.max(0, p.trauma - dt * 1.7);
+    p.kickPitch = damp(p.kickPitch, 0, 9, dt); p.kickYaw = damp(p.kickYaw, 0, 9, dt); p.fovKick = damp(p.fovKick, 0, 6, dt);
+    if (state.overlay) { p.vx = damp(p.vx, 0, 6, dt); p.vy = damp(p.vy, 0, 6, dt); p.vz = damp(p.vz, 0, 6, dt); updateTools(dt); updateCamera(dt); return; }
+    var f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stick.y;
+    var s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
+    var u = (keys.Space || touch.up ? 1 : 0) - (keys.KeyC || keys.ControlLeft || keys.ControlRight || touch.down ? 1 : 0);
+    if (IS_TOUCH) { f = -stick.y; s = stick.x; }
+    var mlen = Math.hypot(f, s); if (mlen > 1) { f /= mlen; s /= mlen; }
+    var sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
+    var wx = (-sy * f + cy * s), wz = (-cy * f - sy * s);
+    var moving = Math.abs(f) + Math.abs(s) + Math.abs(u) > 0.12;
+    var wantBoost = (keys.ShiftLeft || keys.ShiftRight || touch.boost) && p.stamina > 0.5 && moving;
+    var gearSpeed = (state.upgrades.fins ? 1.28 : 1) * (state.upgrades.seaglide ? 1.16 : 1);
+    var boostMul = wantBoost ? (state.upgrades.seaglide ? 1.62 : 1.38) : 1;
+    var sp = 6.6 * gearSpeed * boostMul;
+    p.boostT = damp(p.boostT, wantBoost ? 1 : 0, 8, dt);
+    if (wantBoost) p.stamina = Math.max(0, p.stamina - (state.upgrades.seaglide ? 18 : 22) * dt);
+    else p.stamina = Math.min(100, p.stamina + 14 * dt);
+    var tx = wx * sp, ty = u * sp * 0.9, tz = wz * sp;
+    var acc = 1 - Math.exp(-(moving ? 7.5 : 5.5) * dt);
+    p.vx += (tx - p.vx) * acc; p.vy += (ty - p.vy) * acc; p.vz += (tz - p.vz) * acc;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    // world bounds
+    var r = Math.hypot(p.x, p.z);
+    if (r > 187) { p.x *= 187 / r; p.z *= 187 / r; }
+    // colliders
+    var cols = world.colliders;
+    for (var i = 0; i < cols.length; i++) {
+      var co = cols[i];
+      if (p.y > co.y + 7.5) continue;
+      var dx = p.x - co.x, dz = p.z - co.z, d = Math.hypot(dx, dz), minD = co.r + 0.7;
+      if (d < minD && d > 0.0001) { p.x = co.x + dx / d * minD; p.z = co.z + dz / d * minD; }
+    }
+    var fy = WD.floorY(p.x, p.z) + 1.4;
+    if (p.y < fy) { p.y = fy; if (p.vy < 0) p.vy = 0; }
+    if (p.y > -0.62) { p.y = -0.62; if (p.vy > 0) p.vy = 0; }
+    // zone discovery
+    var z = WD.biomeAt(p.x, p.z);
+    if (z !== state.zone) {
+      state.zone = z; state.visited[z] = true;
+      var zd = ST.zones[z] || ST.zones.shelf;
+      banner("NOW ENTERING", zd.name, zd.tag || "", z === "rift" ? "red" : "");
+      radio(zd.line);
+    }
+    // oxygen
+    p.inAir = false; p.airLabel = "";
+    var depth = -p.y;
+    if (p.y > -2.2) { p.inAir = true; p.airLabel = "SURFACE"; }
+    else {
+      for (var a = 0; a < world.airZones.length; a++) {
+        var az = world.airZones[a];
+        if (dist3(p.x, p.y, p.z, az.x, az.y, az.z) < az.r) { p.inAir = true; p.airLabel = az.label; break; }
+      }
+    }
+    if (p.inAir) {
+      if (p.o2 < p.maxO2) {
+        p.o2 = Math.min(p.maxO2, p.o2 + 28 * dt);
+        if (Math.random() < dt * 3) bubbles(p.x + rand(-0.5, 0.5), p.y + 0.5, p.z + rand(-0.5, 0.5), 1, { size: 0.1, alpha: 0.45 });
+      }
+      state.lowO2Warned = false;
+    } else {
+      p.o2 -= dt;
+      if (p.o2 <= 0) { p.o2 = 0; damageO2(dt); }
+    }
+    // warnings
+    var thresh = Math.min(12, p.maxO2 * 0.2);
+    if (!p.inAir && p.o2 < thresh && p.o2 > 0) {
+      if (!state.lowO2Warned) { state.lowO2Warned = true; radio(ST.sextant.lowO2, true); }
+      state.o2WarnSnd = (state.o2WarnSnd || 0) - dt;
+      if (state.o2WarnSnd <= 0) { state.o2WarnSnd = p.o2 < 5 ? 0.7 : 1.25; sfx("o2warn", 0.42); }
+    } else if (p.inAir || p.o2 > thresh + 4) { state.lowO2Warned = false; state.o2WarnSnd = 0; }
+    // death by drowning while already below 0 handled
+    if (p.hp <= 0 && !p.dead) { die("drowned"); return; }
+    // slow health regen
+    if (time - p.lastHurt > 9 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 1.6 * dt);
+    // motion fx
+    p.moving = damp(p.moving, moving ? 1 : 0, 6, dt);
+    p.bob += dt * (1.5 + p.moving * 2.6 + p.boostT * 2.2);
+    if (wantBoost && state.upgrades.seaglide && Math.random() < dt * 22) {
+      bubbles(p.x - wx * 0.6, p.y - 0.45, p.z - wz * 0.6, 1, { size: 0.14, life: 0.8, alpha: 0.55, jit: 0.3 });
+    }
+    // survival toasts on first actions
+    state.autoSaveT -= dt; if (state.autoSaveT <= 0) { state.autoSaveT = 8; saveRun(); }
+    updateTools(dt); updateCamera(dt);
+  }
+  function updateCamera(dt) {
+    var p = player;
+    var sprint = p.boostT;
+    var targetFov = 72 + sprint * (state.upgrades.seaglide ? 9 : 6) + p.fovKick;
+    camera.fov = damp(camera.fov, targetFov, 7, dt); camera.updateProjectionMatrix();
+    if (state.mode === "title" || state.mode === "ending") return;
+    var amp = p.moving * (0.028 + 0.02 * p.boostT);
+    var tr = p.trauma * p.trauma;
+    camera.position.set(p.x, p.y + Math.sin(p.bob * 2) * amp - 0.02, p.z);
+    camera.rotation.x = p.pitch + p.kickPitch + shakeVec(time * 1.0, 1.3) * tr * 0.075;
+    camera.rotation.y = p.yaw + p.kickYaw + shakeVec(time * 1.0, 4.7) * tr * 0.06;
+    camera.rotation.z = Math.sin(p.bob) * amp * 0.22 + shakeVec(time * 1.0, 8.1) * tr * 0.06;
+  }
+  function hideTools() {
+    if (viewGroup) { viewGroup.visible = false; spotLight.visible = false; }
+    if (scanBeam) scanBeam.visible = false;
+    if (scanHitSprite) scanHitSprite.visible = false;
+  }
+  function updateTools(dt) {
+    if (!viewGroup) return;
+    var p = player, show = state.mode === "playing" && !state.overlay && !p.dead;
+    viewGroup.visible = show;
+    spotLight.visible = show && p.lampOn;
+    if (!show) { scanBeam.visible = false; scanHitSprite.visible = false; return; }
+    var busy = p.scanning;
+    if (busy) p.toolMode = "scan";
+    var wantScan = p.toolMode === "scan";
+    p.toolRaise = damp(p.toolRaise, wantScan ? 1 : 0, 10, dt);
+    knifeTool.visible = p.toolRaise < 0.72;
+    scannerTool.visible = p.toolRaise > 0.28;
+    knifeArm.visible = knifeTool.visible; scanArm.visible = scannerTool.visible;
+    var mv = p.moving, bobX = Math.sin(p.bob) * 0.012 * (0.4 + mv), bobY = Math.abs(Math.cos(p.bob)) * 0.014 * (0.4 + mv);
+    var atk = p.attackT > 0 ? Math.sin(clamp(1 - p.attackT / 0.28, 0, 1) * Math.PI) : 0;
+    // knife rest pose and slash
+    var kr = p.toolRaise;
+    knifeTool.position.set(lerp(0.3, 0.16, atk) + bobX, lerp(-0.32, -0.16, atk) - bobY + kr * 0.3, lerp(-0.5, -0.32, atk));
+    knifeTool.rotation.set(lerp(0.1, -0.55, atk), lerp(-0.15, 0.55, atk), lerp(-0.1, 0.55, atk));
+    knifeTool.scale.setScalar(1);
+    knifeArm.position.set(bobX * 0.6 + lerp(0, 0.06, atk), -bobY * 0.6 + lerp(0, 0.05, atk) + kr * 0.22, 0);
+    // scanner pose
+    var sc = p.toolRaise, sWob = Math.sin(time * 2.2) * 0.006;
+    scannerTool.position.set(lerp(0.34, 0.23, sc) + bobX + sWob, lerp(-0.36, -0.24, sc) - bobY * 0.7 + Math.sin(time * 1.7) * 0.008 * sc, lerp(-0.46, -0.46, sc));
+    scannerTool.rotation.set(lerp(0.28, 0.05, sc), lerp(-0.38, -0.06, sc), lerp(0.18, 0.02, sc));
+    scannerTool.scale.setScalar(0.82);
+    scanArm.position.set(bobX * 0.6 + sc * 0.02, -bobY * 0.7 + sc * 0.05, 0);
+    if (scannerGlow) {
+      var on = busy || touch.scan || scanHeldMouse || scanKey;
+      scannerGlow.material.opacity = damp(scannerGlow.material.opacity, on ? 0.85 : 0.35, 10, dt);
+      scannerGlow.scale.setScalar((on ? 0.36 : 0.2) + Math.sin(time * 8) * 0.03);
+    }
+  }
+  /* ---------------------------------------------------------------- scanning */
+  var uidCounter = 0;
+  function getScanInfo() {
+    var targets = getScanTargets();
+    camera.getWorldDirection(tmpV);
+    var ax = tmpV.x, ay = tmpV.y, az = tmpV.z;
+    var best = null, bestDot = 0.93, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    for (var i = 0; i < targets.length; i++) {
+      var t = targets[i];
+      var dx = t.x - cx, dy = t.y - cy, dz = t.z - cz;
+      var d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+      if (d > 38) continue;
+      var dot = (dx * ax + dy * ay + dz * az) / d;
+      if (dot > bestDot) {
+        bestDot = dot;
+        if (t.uid == null) t.uid = ++uidCounter;
+        best = { target: t, species: t.species, dist: d, dot: dot, key: t.species + "#" + t.uid };
+      }
     }
     return best;
   }
-  function fireTidal(b, px, py, pz) {
-    var hit = false, i, e;
-    for (i = 0; i < enemies.length; i++) { e = enemies[i]; if (e.dead) continue; if (dist2(e.x, e.z, px, pz) < 26 + e.r * 0.5) { hit = true; damageEnemy(e, 10, { kb: 7.5, fromX: px, fromZ: pz }); } }
-    if (boss && boss.canHit && dist2(boss.x, boss.z, px, pz) < 27) { hit = true; damageBoss(8, { silent: true }); }
-    ring({ x: px, z: pz, y: py + 0.25, r0: 1.5, r1: 26, life: 0.65, color: 0x6ee7ff, opacity: 0.85 });
-    ring({ x: px, z: pz, y: py + 0.3, r0: 1, r1: 18, life: 0.5, color: 0xd8fbff, opacity: 0.6, delay: 0.06 });
-    disc({ x: px, z: pz, y: py + 0.2, r: 24, life: 0.6, color: 0x6ee7ff, opacity: 0.22 });
-    fx.pA.burst(px, py + 2, pz, 14, { color: 0x6ee7ff, color2: 0xffffff, size: 0.9, speed: 15, life: 0.55, gravity: 2, up: 0.3 });
-    sfx("tidal", hit ? 0.7 : 0.32); if (hit) trauma = Math.min(1, trauma + 0.14);
-  }
-  function fireEmber(b, px, py, pz) {
-    var hit = false, i, e;
-    for (i = 0; i < enemies.length; i++) { e = enemies[i]; if (e.dead) continue; if (dist2(e.x, e.z, px, pz) < 18.5 + e.r) { hit = true; damageEnemy(e, 28, { burn: 3, burnDps: 4.5, cls: "crit" }); } }
-    if (boss && boss.canHit && dist2(boss.x, boss.z, px, pz) < 20) { hit = true; damageBoss(17, { silent: true }); }
-    ring({ x: px, z: pz, y: py + 0.25, r0: 2, r1: 18.5, life: 0.55, color: 0xff7a2c, opacity: 0.95 });
-    disc({ x: px, z: pz, y: py + 0.2, r: 17, life: 0.5, color: 0xff7a2c, opacity: 0.35 });
-    pillar({ x: px, y: py + 1, z: pz, rBottom: 6.5, h: 26, life: 0.5, color: 0xffa24a, opacity: 0.85 });
-    fx.pN.burst(px, py + 3, pz, 20, { color: 0xffb060, color2: 0xff5a2a, size: 2, speed: 16, life: 0.7, gravity: -3, up: 0.8 });
-    fx.pA.burst(px, py + 4, pz, 14, { color: 0xffd27a, size: 1.1, speed: 13, life: 0.45 });
-    sfx("ember"); trauma = Math.min(1, trauma + 0.35); fovKick = Math.max(fovKick, 2);
-    return hit;
-  }
-  function updateMachines(dt) {
-    for (var key in state.built) {
-      var b = state.built[key]; if (!b) continue;
-      var id = b.def.id, T = padTop(b), px = T.x, pz = T.z, py = T.y, lvl = b.lvl, i, e;
-      b.t -= dt; b.anim += dt; b.zapCd -= dt;
-      ML.setGlow(b.mat, 2.7 + 0.5 * Math.sin(b.anim * 3.1 + b.i));
-      if (id === "floodlight") {
-        for (i = 0; i < enemies.length; i++) { e = enemies[i]; if (!e.dead && dist2(e.x, e.z, px, pz) < 16.5 + e.r) e.slowT = 0.16; }
-        if (Math.random() < dt * 3) { ring({ x: px, z: pz, y: py + 0.15, r0: 13, r1: 16.5, life: 1.1, color: 0xffe0a0, opacity: 0.22 }); fx.pA.emit(px + rand(-0.4, 0.4), py + 6.2, pz + rand(-0.4, 0.4), { n: 1, color: 0xfff0c0, size: 0.5, life: 0.9, spread: 1.2, up: 1.5, gravity: -1.5, alpha: 0.7, jitter: 0.2 }); }
-      } else if (id === "battery") {
-        if (b.zapCd <= 0) {
-          var zt = null, zd = 12.4;
-          for (i = 0; i < enemies.length; i++) { e = enemies[i]; if (e.dead) continue; var dl = Math.hypot(e.x, e.z) - e.r; if (dl < zd) { zd = dl; zt = e; } }
-          if (zt) {
-            b.zapCd = 0.45;
-            fx.bolts.zap(px, py + 7.5, pz, zt.x, zt.y + zt.def.top * 0.5, zt.z, 0x9fe8ff, 0.16);
-            damageEnemy(zt, 12, { cls: "info" }); sfx("zap", 0.3, 1.35);
-          }
-        }
-      } else if (id === "drill") {
-        if (b.t <= 0) {
-          b.t = lvl >= 2 ? 1.5 : 3.0;
-          spawnPickup("drill", px + rand(-1.6, 1.6), py + 3.2, pz + rand(-1.6, 1.6), 1);
-          fx.pA.burst(px, py + 4.2, pz, 4, { color: 0xffd27a, size: 0.5, speed: 4, life: 0.35, gravity: 5 });
-        }
-      } else if (id === "bio") {
-        if (b.t <= 0) {
-          var did = false;
-          if (player.hp < player.maxHp && !player.dead) { player.hp = Math.min(player.maxHp, player.hp + 8); pop(player.x, player.y + 6.6, player.z, "+8", "heal"); did = true; }
-          if (state.lantern < 100) { state.lantern = Math.min(100, state.lantern + 2); pop(0, DECK_Y + 15.5, 0, "+2", "heal"); did = true; }
-          if (did) {
-            b.t = 5;
-            ring({ x: 0, z: 0, y: DECK_Y + 0.4, r0: 2, r1: 10, life: 0.5, color: 0x7df2b8, opacity: 0.7 });
-            ring({ x: px, z: pz, y: py + 0.2, r0: 1, r1: 8, life: 0.5, color: 0x7df2b8, opacity: 0.6 });
-            fx.pA.burst(px, py + 5, pz, 8, { color: 0x7df2b8, size: 0.6, speed: 5, life: 0.6, gravity: -3 });
-            sfx("heal", 0.6);
-          } else b.t = 1;
-        }
-      } else if (id === "arc") {
-        if (b.t <= 0) {
-          var at = nearestTo(px, pz, 32, false);
-          var bossT = boss && boss.canHit && dist2(boss.x, boss.z, px, pz) < 33;
-          if (at || bossT) {
-            b.t = lvl >= 2 ? 2.0 : 3.2;
-            if (at) {
-              fx.bolts.zap(px, py + 9.5, pz, at.x, at.y + at.def.top * 0.5, at.z, 0x9fe8ff, 0.2);
-              sparks(at.x, at.y + at.def.top * 0.5, at.z, 0x9fe8ff, 8, true);
-              damageEnemy(at, lvl >= 2 ? 34 : 20, { cls: lvl >= 2 ? "crit" : "dmg" });
-              if (lvl >= 2) {
-                var ct = null, cd = 9.5;
-                for (var j = 0; j < enemies.length; j++) { var e2 = enemies[j]; if (e2.dead || e2 === at) continue; var dc = dist2(e2.x, e2.z, at.x, at.z) - e2.r; if (dc < cd) { cd = dc; ct = e2; } }
-                if (ct) { fx.bolts.zap(at.x, at.y + at.def.top * 0.5, at.z, ct.x, ct.y + ct.def.top * 0.5, ct.z, 0xd6c2ff, 0.18); damageEnemy(ct, 18, {}); }
-              }
-            } else {
-              fx.bolts.zap(px, py + 9.5, pz, boss.x, boss.y + 5, boss.z, 0x9fe8ff, 0.22);
-              sparks(boss.x, boss.y + 5, boss.z, 0x9fe8ff, 8, true);
-              damageBoss(12, { silent: true });
-            }
-            sfx("zap", 0.6, 1); trauma = Math.min(1, trauma + 0.05);
-          } else b.t = 0;
-        }
-      } else if (id === "tidal") {
-        if (b.t <= 0) { b.t = 5.5; fireTidal(b, px, py, pz); }
-      } else if (id === "ember") {
-        if (b.t <= 0) { b.t = 6.5; if (!fireEmber(b, px, py, pz)) b.t = 0.4; }
-      } else if (id === "solar") {
-        if (b.t <= 0) {
-          var st = nearestTo(px, pz, 38, true);
-          var sBoss = boss && boss.canHit && dist2(boss.x, boss.z, px, pz) < 40;
-          if (st || sBoss) {
-            b.t = 7;
-            var tgx, tgy, tgz;
-            if (st) { tgx = st.x; tgy = st.y + st.def.top * 0.5; tgz = st.z; } else { tgx = boss.x; tgy = boss.y + 5.5; tgz = boss.z; }
-            fx.bolts.zap(px, py + 9, pz, tgx, tgy, tgz, 0xffe6a0, 0.26);
-            pillar({ x: tgx, y: groundY(tgx, tgz), z: tgz, rBottom: 1.7, h: 34, life: 0.5, color: 0xffe6a0, opacity: 0.95 });
-            ring({ x: tgx, z: tgz, y: groundY(tgx, tgz) + 0.22, r0: 0.6, r1: 6, life: 0.4, color: 0xffe6a0, opacity: 0.9 });
-            fx.pA.burst(tgx, tgy, tgz, 14, { color: 0xffe6a0, color2: 0xffffff, size: 1.0, speed: 12, life: 0.45, gravity: 2 });
-            sfx("sun", 0.65);
-            if (st) damageEnemy(st, 36, { crit: true }); else damageBoss(22, {});
-            trauma = Math.min(1, trauma + 0.1);
-          } else b.t = 0;
-        }
-      }
+  function completeScan(sp, target) {
+    if (state.scans[sp]) return;
+    state.scans[sp] = true; state.scanProgress = 0; state.scanSoundT = 0;
+    var c = ST.creatures[sp], known = scanCount();
+    sfx("scandone", 0.8);
+    if (target) {
+      spark(target.x, target.y, target.z, 0x9ff2ff, 16, false);
+      popText(target.x, target.y + 1.3, target.z, "LOGGED", "info", { life: 1.0, rise: 1.2 });
     }
+    toast("Dossier logged: " + c.name + " (" + known + " / 6)", "gold");
+    radio(ST.sextant.scannedNew, true);
+    if (PRED_SPECIES[sp]) { toast(c.name + " bites now deal 25% less damage", "gold"); radio(ST.sextant.scannedPred); }
+    saveRun();
   }
-
-  /* ---------------------------------------------------------------- run flow */
-  function clearRun() {
-    var i, k;
-    for (i = 0; i < enemies.length; i++) if (enemies[i].obj) enemies[i].obj.visible = false;
-    enemies.length = 0;
-    for (k in pools) for (var j = 0; j < pools[k].length; j++) pools[k][j].visible = false;
-    if (boss) { bossG.visible = false; boss = null; }
-    D.bossWrap.classList.add("hidden"); D.bossWrap.classList.remove("p2", "p3");
-    for (i = 0; i < shots.length; i++) { shots[i].on = false; shots[i].spr.visible = false; }
-    clearPickups();
-    for (k in state.built) { var b = state.built[k]; if (b) { scene.remove(b.group); if (b.mat) b.mat.dispose(); } }
-    state.built = {}; state.hasBattery = false;
-    fx.decals.clear(); fx.pA.clear(); fx.pN.clear(); fx.popups.clear();
-    fx.slashes.pool.forEach(function (it) { it.on = false; it.pivot.visible = false; });
-    fx.bolts.pool.forEach(function (it) { it.on = false; it.line.visible = false; });
-    D.toast.innerHTML = ""; D.speech.classList.add("hidden");
-    D.radio.classList.add("hidden"); D.radio.classList.remove("show");
-    radioT = 0; radioQ.length = 0; sextantFlash = 0;
-    if (pRig) pRig.reset();
-    hitstop = 0; trauma = 0; fovKick = 0;
-  }
-  function resetRun() {
-    state.runId++;
-    clearRun();
-    state.phase = "prep"; state.night = 1; state.prepT = WAVES[0].prep; state.salvage = 14; state.totalSalvage = 0; state.kills = 0;
-    state.builtCount = 0; state.time = 0; state.lantern = 100; state.bossStarted = false; state.bossDead = false; state.queue = []; state.spawnT = 0; state.cleared = false; state.lowWarned = false;
-    var P = player;
-    P.x = 0; P.z = 11.5; P.y = DECK_Y; P.vy = 0; P.yaw = 0; P.hp = P.maxHp; P.dead = false; P.grounded = true;
-    P.mvx = P.mvz = P.kx = P.kz = P.lx = P.lz = 0; P.hurtT = 0; P.regenT = 0; P.attackCd = 0; P.comboT = 0; P.combo = 0; P.swingT = -1; P.pulseCd = 0; P.pulseAnim = 0; P.dashT = 0; P.dashCd = 0; P.moving = 0;
-    P.inF = P.inS = P.leanF = P.leanS = P.dashLean = 0;
-    ML.setFlash(pMat, 0);
-    if (pRig) { pRig.reset(); pRig.root.position.set(0, 0, 0); pRig.root.rotation.set(0, 0, 0); pRig.root.scale.set(1, 1, 1); } else pMesh.scale.set(1, 1, 1);
-    resetFauna();
-    cam.yaw = 0; cam.pitch = 0.4; cam.dist = 28; cam.tx = P.x; cam.ty = P.y + 5.6; cam.tz = P.z; cam.orbit = 0.7;
-    hudCache.l = hudCache.h = hudCache.p = hudCache.d = hudCache.b = -1;
-    D.hurt.className = ""; D.banner.classList.remove("show");
-    post.u.uFade.value = 0; post.u.uFlash.value = 0; post.u.uHurt.value = 0;
-    world.snapTime("dusk"); world.setTime("dusk");
-    input.lmb = false; input.touchAtk = false; stick.x = stick.y = 0; stick.id = null;
-    D.stickKnob.style.transform = ""; D.stickBase.classList.remove("active");
-    D.hintBar.classList.remove("fade");
-    spawnCaches();
-    posePlayer(0.016);
-  }
-
-  /* ---------------------------------------------------------------- player accounts (optional cloud save) */
-  var acct = null, acctTab = "in", acctBusy = false, acctInited = false, runSaveT = 0, quietBuild = false;
-
-  function cloudConfigured() { return !!(acct && acct.configured); }
-  function cloudUser() { return acct && acct.user ? acct.user : null; }
-  function accountIsOpen() { return !!(D.account && !D.account.classList.contains("hidden")); }
-  function cloudPushResult() {
-    if (!cloudUser()) return;
-    var best = state.best;
-    acct.updateSave(function (s) { if (isBetterBest(best, s.best)) s.best = best; s.run = null; return s; });
-  }
-  function runSnapshot() {
-    var built = {}, k, m;
-    for (k in state.built) { m = state.built[k]; if (m) built[k] = m.lvl || 1; }
-    return {
-      v: 1, night: state.night, salvage: state.salvage, totalSalvage: state.totalSalvage, kills: state.kills,
-      builtCount: state.builtCount, built: built, hasBattery: !!state.hasBattery,
-      lantern: Math.max(1, Math.round(state.lantern)), hp: Math.max(1, Math.round(player.hp)), time: Math.round(state.time)
-    };
-  }
-  function scheduleRunSave() {
-    if (!cloudUser() || state.mode !== "playing" || player.dead) return;
-    if (state.phase !== "prep" && state.phase !== "wave") return;
-    if (runSaveT) clearTimeout(runSaveT);
-    runSaveT = setTimeout(function () {
-      runSaveT = 0;
-      if (!cloudUser() || state.mode !== "playing" || player.dead) return;
-      var snap = runSnapshot();
-      acct.updateSave(function (s) { s.run = snap; return s; }).then(function () {
-        refreshAcctUI(); if (accountIsOpen()) renderAccount();
-      });
-    }, 450);
-  }
-  function restoreRun(run) {
-    if (!run || !(run.night >= 1 && run.night <= 6)) return false;
-    startGame(false);
-    var P = player, k, i, lvl;
-    state.night = Math.max(1, Math.min(6, run.night | 0));
-    state.salvage = Math.max(0, run.salvage | 0); state.totalSalvage = Math.max(0, run.totalSalvage | 0); state.kills = Math.max(0, run.kills | 0);
-    state.lantern = clamp(run.lantern || 100, 1, 100); state.time = Math.max(0, +run.time || 0);
-    P.hp = clamp(run.hp || P.maxHp, 1, P.maxHp);
-    state.built = {}; state.builtCount = 0; state.hasBattery = false; quietBuild = true;
-    if (run.built) {
-      for (k in run.built) {
-        i = +k; lvl = run.built[k] | 0;
-        if (isNaN(i) || i < 0 || i >= MACHINES.length || lvl < 1) continue;
-        buildMachine(i, true);
-        if (lvl >= 2) buildMachine(i, true);
-      }
-    }
-    quietBuild = false;
-    radioQ.length = 0; radioT = 0; D.radio.classList.remove("show"); D.radio.classList.add("hidden");
-    state.phase = "prep"; state.queue = [];
-    startPrep(false);
-    scheduleRunSave();
-    return true;
-  }
-  function refreshAcctUI() {
-    if (!D.acctLabel) return;
-    var u = cloudUser(), run = u && acct.save && acct.save.run;
-    if (u) { D.acctDot.textContent = "☁"; D.acctLabel.textContent = "Playing as " + u.username; D.acctStrip.classList.add("on"); }
-    else { D.acctDot.textContent = "○"; D.acctLabel.textContent = "Sign in · play anywhere"; D.acctStrip.classList.remove("on"); }
-    var canCont = !!(run && run.night >= 1 && run.night <= 6 && state.mode === "title");
-    if (D.continueBtn) {
-      D.continueBtn.classList.toggle("hidden", !canCont);
-      if (canCont) D.continueBtn.textContent = "Continue watch · Night " + (run.night | 0);
-    }
-    if (D.acctSync) D.acctSync.textContent = u ? ("☁ Cloud save on · " + u.username) : "";
-  }
-  function applyAcctTab() {
-    D.acctTabIn.classList.toggle("on", acctTab === "in");
-    D.acctTabUp.classList.toggle("on", acctTab === "up");
-    D.acctSubmit.textContent = acctTab === "in" ? "Sign in" : "Create account";
-    D.acctTitle.textContent = acctTab === "in" ? "Welcome back, keeper" : "Make your keeper account";
-    D.acctTag.textContent = acctTab === "in" ? "Sign in with the username and password you chose. Your best watch and saved run come with you." : "Choose a username and password. Your best watch and saved run follow you to any device.";
-    D.acctPass.setAttribute("autocomplete", acctTab === "in" ? "current-password" : "new-password");
-  }
-  function renderAccount() {
-    if (!D.account) return;
-    D.acctMsg.classList.remove("ok", "err");
-    if (!cloudConfigured()) {
-      D.acctForm.classList.remove("hidden"); D.acctDone.classList.add("hidden");
-      D.acctKicker.textContent = "PLAYER ACCOUNT"; D.acctTitle.textContent = "Accounts are not switched on yet";
-      D.acctTag.textContent = "This copy has no cloud key. The site owner must add SUPABASE_URL and SUPABASE_ANON_KEY, then username accounts turn on.";
-      D.acctUser.disabled = true; D.acctPass.disabled = true; D.acctSubmit.disabled = true; D.acctSubmit.textContent = "Unavailable";
-      D.acctMsg.textContent = "";
+  function updateScan(dt) {
+    var p = player;
+    var held = (scanHeldMouse || scanKey || touch.scan) && state.mode === "playing" && !state.overlay && !p.dead;
+    var info = held ? getScanInfo() : null;
+    var arc = D.scanArc;
+    if (!held || !info) {
+      p.scanning = false; p.scanProgress = Math.max(0, p.scanProgress - dt * 3.5);
+      if (held) p.toolMode = "scan";
+      cls(D.crosshair, "scanning", false); cls(D.scanLabel, "on", false); cls(D.scanLabel, "done", false);
+      scanBeam.visible = false; scanHitSprite.visible = false;
       return;
     }
-    D.acctUser.disabled = false; D.acctPass.disabled = false;
-    if (cloudUser()) {
-      D.acctForm.classList.add("hidden"); D.acctDone.classList.remove("hidden");
-      D.acctKicker.textContent = "PLAYER ACCOUNT"; D.acctTitle.textContent = "Cloud save is on";
-      D.acctTag.textContent = "Your best watch and saved run follow this username to any device.";
-      D.acctName.textContent = acct.user.username;
-      D.acctSub.textContent = acct.lastError ? ("Sync issue: " + acct.lastError) : "Signed in · progress syncs automatically";
-      var b = (acct.save && acct.save.best) || state.best, run = acct.save && acct.save.run;
-      D.acctBestNight.textContent = b ? (b.dawn ? "6 / 6 · dawn" : (b.night | 0) + " / 6") : "None yet";
-      D.acctBestTime.textContent = b && b.dawn ? fmtTime(b.time) : "—";
-      D.acctRun.textContent = run && run.night ? "Night " + (run.night | 0) : "None";
+    var sp = info.species, known = !!state.scans[sp], name = ST.creatures[sp].name;
+    p.toolMode = "scan"; state.scanCandidate = info;
+    cls(D.crosshair, "scanning", !known); cls(D.scanLabel, "on", true); cls(D.scanLabel, "done", known);
+    var labelHtml = known ? "<b>" + name + "</b> · dossier logged" : "Scanning <b>" + name + "</b> · " + Math.round(clamp(p.scanProgress, 0, 1) * 100) + "%";
+    if (D.scanLabel.__h !== labelHtml) { D.scanLabel.__h = labelHtml; D.scanLabel.innerHTML = labelHtml; }
+    if (known) {
+      p.scanning = false; p.scanProgress = 0;
     } else {
-      D.acctForm.classList.remove("hidden"); D.acctDone.classList.add("hidden");
-      D.acctSubmit.disabled = acctBusy;
-      applyAcctTab();
+      p.scanning = true;
+      if (state.scanId !== info.key) { state.scanId = info.key; p.scanProgress = 0; }
+      p.scanProgress += dt / 1.45;
+      state.scanSoundT -= dt;
+      if (state.scanSoundT <= 0) { state.scanSoundT = 0.16; sfx("scantick", 0.32, 1 + p.scanProgress * 0.45); }
+      if (Math.random() < dt * 16) spark(info.target.x + rand(-0.6, 0.6), info.target.y + rand(-0.6, 0.6), info.target.z + rand(-0.6, 0.6), 0x9ff2ff, 1, true);
+      if (p.scanProgress >= 1) { p.scanProgress = 0; state.scanId = ""; completeScan(sp, info.target); }
     }
-  }
-  function openAccount() {
-    if (!D.account || state.mode !== "title") return;
-    hideScreens(); D.account.classList.remove("hidden");
-    document.body.classList.remove("playing"); syncTouchUI();
-    acctTab = "in"; acctBusy = false; D.acctPass.value = ""; D.acctMsg.classList.remove("ok", "err"); D.acctMsg.textContent = "";
-    renderAccount(); sfx("click");
-  }
-  function closeAccount() {
-    if (!accountIsOpen()) return;
-    D.account.classList.add("hidden");
-    if (D.acctUser) D.acctUser.blur();
-    if (D.acctPass) D.acctPass.blur();
-    if (state.mode === "title") showOnly("title");
-    sfx("click");
-  }
-  function acctSetTab(t) {
-    if (acctBusy) return;
-    acctTab = t === "up" ? "up" : "in";
-    D.acctMsg.classList.remove("ok", "err"); D.acctMsg.textContent = "";
-    renderAccount(); sfx("click");
-  }
-  function acctSubmit() {
-    if (!cloudConfigured() || acctBusy || !acct) return;
-    var name = D.acctUser.value, pass = D.acctPass.value, up = acctTab === "up";
-    acctBusy = true; D.acctSubmit.disabled = true; D.acctMsg.classList.remove("err", "ok");
-    D.acctMsg.textContent = up ? "Creating your account…" : "Signing in…";
-    var p = up ? acct.signUp(name, pass) : acct.signIn(name, pass);
-    p.then(function () {
-      acctBusy = false; D.acctPass.value = ""; D.acctMsg.classList.remove("err", "ok"); D.acctMsg.textContent = "";
-      refreshAcctUI(); renderAccount(); sfx("click");
-    }, function (err) {
-      acctBusy = false; D.acctMsg.textContent = (err && err.message) || "Account request failed. Try again."; D.acctMsg.classList.add("err"); D.acctSubmit.disabled = false;
-    });
-  }
-  function acctSignOut() {
-    if (!acct) return;
-    acctBusy = false;
-    acct.signOut().then(function () { D.acctMsg.classList.remove("err", "ok"); D.acctMsg.textContent = ""; refreshAcctUI(); renderAccount(); });
-  }
-  function acctOnChange() {
-    var u = cloudUser();
-    if (u && acct) {
-      var cb = acct.save && acct.save.best;
-      if (isBetterBest(cb, state.best)) {
-        state.best = cb; try { localStorage.setItem("tidelock.best", JSON.stringify(cb)); } catch (e) {}
-      } else if (isBetterBest(state.best, cb)) {
-        acct.updateSave(function (s) { if (isBetterBest(state.best, s.best)) s.best = state.best; return s; });
-      }
-    }
-    refreshBest(); refreshAcctUI();
-    if (accountIsOpen()) renderAccount();
-  }
-  function initAccount() {
-    if (acctInited || !window.TLAccount) return;
-    acctInited = true; acct = window.TLAccount;
-    acct.init(acctOnChange).then(function () { refreshAcctUI(); if (accountIsOpen()) renderAccount(); });
-    refreshAcctUI();
-  }
-  function startGame(showIntro) {
-    audio.unlock();
-    story.slide = 0; story.beat = 0; story.autoT = 0;
-    hideScreens();
-    state.overlay = null;
-    resetRun();
-    state.mode = "playing";
-    document.body.classList.add("playing");
-    D.hud.classList.remove("hidden");
-    D.hud.classList.remove("bossUp");
-    syncTouchUI();
-    sfx("click");
-    if (showIntro === true) openIntro();
-    else startPrep(true);
-  }
-  function startPrep(first) {
-    state.phase = "prep";
-    var w = WAVES[Math.min(5, state.night - 1)];
-    state.prepT = w.prep;
-    world.setTime("dusk"); audio.setMusic("prep");
-    banner(first ? "NIGHT 1 OF 6 · PREPARE" : "NIGHT " + state.night + " · PREPARE", w.title, "Gather scrap on the beach · Press B to open the Forge");
-    sextantSay("prep", state.night - 1, first ? 1.3 : 0.6);
-    scheduleRunSave();
-  }
-  function buildQueue(w) {
-    var q = [];
-    for (var i = 0; i < w.list.length; i++) {
-      var it = w.list[i];
-      for (var k = 0; k < it[1]; k++) q.push({ t: Math.max(0.25, it[2] + k * it[3] + rand(-0.15, 0.15)), kind: it[0] });
-    }
-    q.sort(function (a, b) { return a.t - b.t; });
-    return q;
-  }
-  function startWave(auto) {
-    if (state.phase !== "prep" || state.mode !== "playing") return false;
-    if (!auto) {
-      var bonus = Math.max(0, Math.min(8, Math.floor(state.prepT)));
-      if (bonus > 0) { addSalvage(bonus); pop(player.x, player.y + 7, player.z, "+" + bonus + " scrap", "loot"); toast("Called the tide early · +" + bonus + " scrap"); sfx("pickup", 0.8, 1.1); }
-    }
-    state.phase = "wave"; state.spawnT = 0; state.queue = []; state.cleared = false; state.bossStarted = false; state.bossDead = false;
-    var w = WAVES[state.night - 1];
-    world.setTime("night");
-    sfx("horn", 0.85);
-    if (w.boss) { banner("NIGHT 6", w.title, w.sub, true); audio.setMusic("boss"); spawnBoss(); sextantSay("boss", null, 0.7); }
-    else { state.queue = buildQueue(w); banner("NIGHT " + state.night, w.title, w.sub, false); audio.setMusic("night"); sextantSay("wave", null, 0.5); }
-    post.u.uFlash.value = Math.max(post.u.uFlash.value, 0.08);
-    return true;
-  }
-  function callTide() {
-    if (state.mode !== "playing" || state.overlay || state.phase !== "prep" || player.dead) return false;
-    return startWave(false);
-  }
-  function waveCleared() {
-    if (state.phase !== "wave" || state.mode !== "playing") return;
-    state.phase = "cleared";
-    var w = WAVES[state.night - 1], bonus = w.bonus || 0, i;
-    if (bonus > 0) { addSalvage(bonus); pop(0, DECK_Y + 16, 0, "+" + bonus + " scrap", "loot", { life: 1.2 }); }
-    for (i = 0; i < shots.length; i++) if (shots[i].on) { burstShot(shots[i]); deactivateShot(shots[i]); }
-    state.queue = []; state.night++;
-    if (state.night > 6) { win(); return; }
-    var healed = Math.min(player.maxHp - player.hp, 20);
-    if (healed > 0 && !player.dead) { player.hp += healed; pop(player.x, player.y + 6.6, player.z, "+" + Math.round(healed), "heal"); }
-    if (state.lantern < 100) { var lh = Math.min(12, 100 - state.lantern); state.lantern += lh; pop(0, DECK_Y + 15.5, 0, "+" + Math.round(lh), "heal"); }
-    enemies.length = 0;
-    sfx("clear", 0.9);
-    state.phase = "prep";
-    world.setTime("dusk"); audio.setMusic("prep");
-    state.prepT = WAVES[state.night - 1].prep;
-    banner("NIGHT " + (state.night - 1) + " CLEARED", "Tide falls back", "+" + bonus + " scrap · Lantern mended · Press B to open the Forge");
-    spawnCaches();
-    sextantSay("cleared", state.night - 2);
-    sextantSay("prep", state.night - 1, 3.6);
-    scheduleRunSave();
-  }
-  /* ---------------------------------------------------------------- story, SEXTANT radio and ending */
-  function sextantLine(key, arg) {
-    var L = ST.sextant.lines;
-    if (key === "prep" || key === "cleared") { var arr = L[key]; return arr ? arr[clamp(arg | 0, 0, arr.length - 1)] : ""; }
-    return L[key] || "";
-  }
-  function sextantShow(text) {
-    if (!text) return;
-    D.radioTxt.textContent = text;
-    D.radio.classList.remove("hidden");
-    D.radio.classList.add("show");
-    radioT = 3.4 + Math.min(4.6, text.length * 0.038);
-    sextantFlash = 1;
-    sfx("radio", 0.7);
-  }
-  function sextantSay(key, arg, delay) {
-    var text = sextantLine(key, arg);
-    if (!text) return;
-    var d = delay || 0;
-    if (radioT <= 0 && d <= 0 && !radioQ.length) { sextantShow(text); return; }
-    if (radioQ.length >= 4) radioQ.shift();
-    radioQ.push({ k: key, a: arg, t: d + (radioQ.length ? 2.8 : 0) });
-  }
-  function updateRadio(dt) {
-    sextantFlash = Math.max(0, sextantFlash - dt * 1.6);
-    if (radioT > 0) {
-      radioT -= dt;
-      if (radioT <= 0) {
-        D.radio.classList.remove("show");
-        setTimeout(function () { if (radioT <= 0) D.radio.classList.add("hidden"); }, 280);
-      }
-    }
-    if (!radioQ.length) return;
-    for (var i = 0; i < radioQ.length; i++) {
-      radioQ[i].t -= dt;
-      if (radioQ[i].t <= 0) {
-        var q = radioQ.splice(i, 1)[0];
-        sextantShow(sextantLine(q.k, q.a));
-        break;
-      }
-    }
-  }
-  function renderIntroSlide() {
-    var slides = ST.intro.slides, s = slides[Math.min(story.slide, slides.length - 1)];
-    D.introKicker.textContent = s.kicker;
-    D.introTitle.textContent = s.title;
-    D.introText.textContent = s.text;
-    D.introStep.textContent = (story.slide + 1) + " / " + slides.length;
-    var dots = "";
-    for (var i = 0; i < slides.length; i++) dots += "<i" + (i === story.slide ? " class=\"on\"" : "") + "></i>";
-    D.introDots.innerHTML = dots;
-    D.introNext.textContent = story.slide >= slides.length - 1 ? "Begin the watch" : "Next";
-    story.autoT = 0;
-  }
-  function openIntro() {
-    story.slide = 0; state.overlay = "intro";
-    hideScreens();
-    D.intro.classList.remove("hidden");
-    D.hud.classList.add("hidden");
-    document.body.classList.remove("playing");
-    syncTouchUI();
-    renderIntroSlide();
-    sfx("story", 0.8);
-  }
-  function nextIntro() {
-    if (state.overlay !== "intro") return;
-    if (story.slide < ST.intro.slides.length - 1) { story.slide++; renderIntroSlide(); sfx("click"); }
-    else closeIntro();
-  }
-  function closeIntro() {
-    if (state.overlay !== "intro") return;
-    state.overlay = null; keys = {};
-    hideScreens();
-    state.mode = "playing";
-    document.body.classList.add("playing");
-    D.hud.classList.remove("hidden"); D.hud.classList.remove("bossUp");
-    syncTouchUI();
-    sfx("click");
-    sextantSay("start");
-    startPrep(true);
-  }
-  function startEnding() {
-    if (state.mode === "ending" || state.mode === "won") return;
-    state.mode = "ending"; state.overlay = null; state.phase = "prep"; state.night = 7;
-    document.body.classList.remove("playing");
-    D.hud.classList.add("hidden"); D.pause.classList.add("hidden"); D.forge.classList.add("hidden"); D.how.classList.add("hidden"); D.over.classList.add("hidden"); D.win.classList.add("hidden"); D.intro.classList.add("hidden");
-    D.banner.classList.remove("show"); D.touch.classList.add("hidden");
-    D.radio.classList.add("hidden"); D.radio.classList.remove("show"); radioT = 0; radioQ.length = 0;
-    input.lmb = false; input.touchAtk = false; keys = {};
-    for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) { enemies[i].dying = false; killEnemy(enemies[i], { noDrop: true }); }
-    for (i = 0; i < shots.length; i++) if (shots[i].on) { burstShot(shots[i]); deactivateShot(shots[i]); }
-    var P = player; P.swingT = -1; P.moving = 0; P.mvx = P.mvz = P.kx = P.kz = P.lx = P.lz = 0; P.leanF = P.leanS = P.dashLean = 0;
-    world.setTime("dawn"); audio.setMusic("won"); sfx("ending", 0.9);
-    story.beat = 0;
-    showOnly("ending");
-    renderEndingBeat();
-    syncTouchUI();
-    cam.orbit = 0.4;
-  }
-  function renderEndingBeat() {
-    var beats = ST.ending.beats, b = beats[Math.min(story.beat, beats.length - 1)];
-    D.endingKicker.textContent = b.who;
-    D.endingTitle.textContent = b.title;
-    D.endingText.textContent = b.text;
-    D.endingStep.textContent = (story.beat + 1) + " / " + beats.length;
-    var dots = "";
-    for (var i = 0; i < beats.length; i++) dots += "<i" + (i === story.beat ? " class=\"on\"" : "") + "></i>";
-    D.endingDots.innerHTML = dots;
-    D.endingNext.textContent = story.beat >= beats.length - 1 ? "See results" : "Continue";
-    story.autoT = 0;
-  }
-  function advanceEnding() {
-    if (state.mode !== "ending") return;
-    if (story.beat < ST.ending.beats.length - 1) { story.beat++; renderEndingBeat(); sfx("click"); }
-    else showResults();
-  }
-  function showResults() {
-    if (state.mode === "won") return;
-    state.mode = "won"; state.overlay = null; state.phase = "prep";
-    hideScreens();
-    document.body.classList.remove("playing");
-    D.hud.classList.add("hidden");
-    syncTouchUI();
-    audio.setMusic("won"); sfx("victory");
-    var isBest = saveBest(true);
-    if (D.winKicker) D.winKicker.textContent = ST.win.kicker;
-    if (D.winTitle) D.winTitle.textContent = ST.win.title;
-    if (D.winTag) D.winTag.textContent = ST.win.tag;
-    D.winTime.textContent = fmtTime(state.time);
-    D.winScrap.textContent = String(state.totalSalvage);
-    D.winBuilt.textContent = String(state.builtCount);
-    D.winBest.textContent = isBest ? "New best watch — dawn held in " + fmtTime(state.time) + "!" : "Dawn held. Best watch kept.";
-    input.lmb = false; input.touchAtk = false; player.swingT = -1;
-    showOnly("win");
-  }
-  function win() { startEnding(); }
-  function endGame(reason) {
-    if (state.mode !== "playing") return;
-    state.mode = "over"; state.overlay = null;
-    D.pause.classList.add("hidden"); D.forge.classList.add("hidden"); D.how.classList.add("hidden");
-    document.body.classList.remove("playing"); syncTouchUI();
-    input.lmb = false; input.touchAtk = false; keys = {};
-    audio.setMusic("lost"); sfx("defeat");
-    saveBest(false);
-    var held = state.night - 1;
-    radioQ.length = 0;
-    D.overTitle.textContent = reason === "lantern" ? ST.lose.lanternTitle : ST.lose.inesTitle;
-    D.overWhy.textContent = (reason === "lantern" ? ST.lose.lanternWhy : ST.lose.inesWhy) + state.night + ".";
-    if (radioT <= 0) { radioT = 0; sextantShow(ST.sextant.lines.lose); }
-    D.overNight.textContent = held + " / 6";
-    D.overScrap.textContent = String(state.totalSalvage);
-    D.overBuilt.textContent = String(state.builtCount);
-    state.overId = state.runId;
-    setTimeout(function () {
-      if (state.mode !== "over" || state.runId !== state.overId) return;
-      D.over.classList.remove("hidden");
-      D.hud.classList.add("hidden");
-    }, 1000);
-  }
-  function goTitle() {
-    state.runId++;
-    state.mode = "title"; state.overlay = null;
-    clearRun();
-    var P = player; P.dead = false; P.swingT = -1; P.hurtT = 0; P.hp = P.maxHp; P.mvx = P.mvz = P.kx = P.kz = P.lx = P.lz = 0; P.moving = 0; P.leanF = P.leanS = P.dashLean = 0;
-    P.x = 0; P.z = 11.5; P.y = DECK_Y; P.yaw = 0; P.grounded = true; P.vy = 0;
-    cam.orbit = 0.7; cam.yaw = 0; cam.pitch = 0.4; cam.dist = 28; cam.tx = 0; cam.ty = DECK_Y + 5.6; cam.tz = 11.5;
-    ML.setFlash(pMat, 0);
-    if (pRig) { pRig.reset(); pRig.root.position.set(0, 0, 0); pRig.root.rotation.set(0, 0, 0); pRig.root.scale.set(1, 1, 1); } else pMesh.scale.set(1, 1, 1);
-    story.autoT = 0;
-    resetFauna();
-    var ids = ["over", "win", "pause", "forge", "how", "intro", "ending", "account"];
-    for (var i = 0; i < ids.length; i++) D[ids[i]].classList.add("hidden");
-    D.title.classList.remove("hidden");
-    D.hud.classList.add("hidden"); D.hud.classList.remove("bossUp");
-    D.hurt.className = ""; D.banner.classList.remove("show");
-    document.body.classList.remove("playing");
-    refreshBest();
-    world.snapTime("dusk"); world.setTime("dusk");
-    audio.setMusic("title");
-    input.lmb = false; input.touchAtk = false; keys = {}; hitstop = 0; trauma = 0; fovKick = 0;
-    post.u.uFlash.value = 0; post.u.uHurt.value = 0; post.u.uFade.value = 0;
-    refreshAcctUI();
-    syncTouchUI();
+    if (arc) arc.style.strokeDashoffset = (119.38 * (1 - clamp(p.scanProgress, 0, 1))).toFixed(1);
+    // beam from tool to target
+    camera.getWorldDirection(tmpV);
+    var bx = tmpV.x, by = tmpV.y, bz = tmpV.z, tx = info.target.x, ty = info.target.y, tz = info.target.z;
+    var bp = scanBeam.geometry.attributes.position.array;
+    bp[0] = camera.position.x + bx * 0.75 + by * 0.18; bp[1] = camera.position.y + by * 0.75 - 0.2; bp[2] = camera.position.z + bz * 0.75;
+    bp[3] = tx; bp[4] = ty; bp[5] = tz;
+    scanBeam.geometry.attributes.position.needsUpdate = true;
+    scanBeam.visible = true; scanBeamMat.opacity = 0.34 + 0.26 * Math.sin(time * 15);
+    scanHitSprite.visible = true; scanHitSprite.position.set(tx, ty, tz);
+    scanHitSprite.scale.setScalar((known ? 0.7 : 1.1) + Math.sin(time * 11) * 0.22);
   }
 
-  /* ---------------------------------------------------------------- camera */
-  var camLook = new THREE.Vector3(0, 9, 0);
-  function updateCamera(dt) {
-    var P = player, cx, cy, cz;
-    if (state.mode === "title") {
-      cam.orbit += dt * 0.075;
-      var a = cam.orbit + 0.5;
-      cx = Math.cos(a) * 66; cz = Math.sin(a) * 66; cy = 23 + Math.sin(time * 0.12) * 2.5;
-      camera.position.x = damp(camera.position.x, cx, 3, dt); camera.position.y = damp(camera.position.y, cy, 3, dt); camera.position.z = damp(camera.position.z, cz, 3, dt);
-      camLook.set(0, 10.5, 0); camera.lookAt(camLook);
-    } else if (state.mode === "won" || state.mode === "ending") {
-      cam.orbit += dt * 0.11;
-      var a2 = cam.orbit + 2.2;
-      cx = Math.cos(a2) * 46; cz = Math.sin(a2) * 46; cy = 19 + Math.sin(time * 0.2) * 1.5;
-      camera.position.x = damp(camera.position.x, cx, 2, dt); camera.position.y = damp(camera.position.y, cy, 2, dt); camera.position.z = damp(camera.position.z, cz, 2, dt);
-      camLook.set(0, 11, 0); camera.lookAt(camLook);
-    } else {
-      cam.tx = damp(cam.tx, P.x, 11, dt); cam.ty = damp(cam.ty, P.y + 5.6, 9, dt); cam.tz = damp(cam.tz, P.z, 11, dt);
-      if (state.mode === "playing" && !state.overlay) {
-        if (keys.KeyQ) cam.yaw += 2.3 * dt;
-        if (keys.KeyE) cam.yaw -= 2.3 * dt;
-      }
-      var asp = camera.aspect || 1.6;
-      var fit = asp < 1.1 ? 1 + (1.1 - asp) * 0.62 : 1;
-      var cd = cam.dist * fit;
-      var cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-      cx = cam.tx + Math.sin(cam.yaw) * cp * cd; cz = cam.tz + Math.cos(cam.yaw) * cp * cd; cy = cam.ty + sp * cd + 1.2;
-      var minY = Math.max(groundY(cx, cz) + 2.6, 2.4);
-      if (cy < minY) cy = minY;
-      var l = state.mode === "over" ? 2.5 : 12;
-      camera.position.x = damp(camera.position.x, cx, l, dt); camera.position.y = damp(camera.position.y, cy, l, dt); camera.position.z = damp(camera.position.z, cz, l, dt);
-      camLook.set(cam.tx, cam.ty + 0.6, cam.tz); camera.lookAt(camLook);
+  /* ---------------------------------------------------------------- interaction, gather, craft */
+  function siteDist2(s) { return Math.hypot(player.x - s.x, player.z - s.z); }
+  function findInteract() {
+    if (state.mode !== "playing" || state.overlay || player.dead) return null;
+    camera.getWorldDirection(tmpV);
+    var ax = tmpV.x, ay = tmpV.y, az = tmpV.z, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    var best = null, bestScore = 0;
+    function aim(tx, ty, tz) {
+      var dx = tx - cx, dy = ty - cy, dz = tz - cz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+      return { d: d, dot: (dx * ax + dy * ay + dz * az) / d };
     }
-    if (trauma > 0) {
-      var sh = trauma * trauma;
-      camera.position.x += Math.sin(time * 63.2) * sh * 0.9;
-      camera.position.y += Math.sin(time * 71.7 + 1.3) * sh * 0.7;
-      camera.position.z += Math.sin(time * 57.1 + 2.4) * sh * 0.9;
-      camera.rotation.z += Math.sin(time * 67.3) * sh * 0.022;
+    function consider(type, label, tx, ty, tz, range, minDot, locked, ref) {
+      var a = aim(tx, ty, tz); if (a.d > range) return;
+      var need = a.d < 3.4 ? Math.min(minDot, 0.12) : minDot;
+      if (a.dot < need) return;
+      var score = a.dot * 1.5 - a.d * 0.12;
+      if (score > bestScore) { bestScore = score; best = { type: type, label: label, locked: locked, node: ref, core: ref, dist: a.d }; }
     }
-    var tf = 55 + fovKick + (camera.aspect < 1 ? (1 - camera.aspect) * 16 : 0);
-    if (Math.abs(camera.fov - tf) > 0.02) { camera.fov = damp(camera.fov, tf, 9, dt); camera.updateProjectionMatrix(); }
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i]; if (n.taken) continue;
+      consider("node", "Collect " + n.label + " (+2 max)", n.x, n.baseY + 0.8, n.z, 6.4, 0.62, false, n);
+    }
+    for (var w = 0; w < world.cores.length; w++) {
+      var co = world.cores[w]; if (state.coreTaken[co.i] || co.taken) continue;
+      consider("core", "Take Drive Core · " + co.short, co.x, co.y, co.z, 7.2, 0.5, false, co);
+    }
+    if (world.fab) consider("fab", "Use Fabricator", world.fab.x, world.fab.y, world.fab.z, 6.0, 0.45, false, world.fab);
+    if (world.beacon) {
+      var ready = state.cores >= 3;
+      consider("beacon", ready ? "Light the Rescue Beacon" : "Forge Pedestal · " + state.cores + " / 3 cores fitted", world.beacon.x, world.beacon.y, world.beacon.z, 6.6, 0.38, !ready, world.beacon);
+    }
+    return best;
   }
-
-  /* ---------------------------------------------------------------- NPCs + speech */
-  var speechCur = "";
-  function updateNPCs(dt) {
-    var P = player, near = null, nd = 7.6;
-    for (var i = 0; i < npcs.length; i++) {
-      var n = npcs[i];
-      n.t += dt;
-      var d = dist2(P.x, P.z, n.x, n.z);
-      var br = Math.sin(n.t * 1.5 + i * 1.7);
-      n.group.position.y = n.y + Math.abs(br) * 0.02;
-      if (d < 11 && d > 0.01) n.yaw = dampAngle(n.yaw, Math.atan2(-(P.x - n.x), -(P.z - n.z)), 4, dt);
-      else n.yaw = dampAngle(n.yaw, n.spot.yaw * Math.PI / 180, 2, dt);
-      n.group.rotation.y = n.yaw;
-      if (n.rig && n.rig.parts && n.rig.parts.body) {
-        var N = n.rig.parts, att = d < 11 ? 1 : 0.45;
-        N.body.rotation.x = br * 0.018 + (d < 11 ? 0.03 : 0);
-        N.body.rotation.z = Math.sin(n.t * 0.8 + i) * 0.015;
-        N.body.scale.y = 1 + br * 0.012;
-        if (N.head) { N.head.rotation.y = Math.sin(n.t * 0.55 + i * 2.1) * 0.2 * att; N.head.rotation.x = Math.sin(n.t * 0.9 + i) * 0.04; }
-        if (N.armL) N.armL.rotation.x = Math.sin(n.t * 1.1 + i) * 0.06;
-        if (N.armR) N.armR.rotation.x = -Math.sin(n.t * 1.1 + i) * 0.06;
-      }
-      if (state.mode === "playing" && !state.overlay && d < nd) { nd = d; near = n; }
-    }
+  function updateInteract(dt) {
+    var near = findInteract();
+    state.near = near;
     if (near) {
-      var li = Math.floor((state.time + near.t * 0.3) / 5.5) % near.spot.lines.length;
-      var s = near.spot.name + "|" + near.spot.lines[li];
-      if (speechCur !== s) { speechCur = s; D.speechName.textContent = near.spot.name; D.speechTxt.textContent = near.spot.lines[li]; }
-      D.speech.classList.remove("hidden");
-    } else if (speechCur !== "") { speechCur = ""; D.speech.classList.add("hidden"); }
-  }
-
-  /* ---------------------------------------------------------------- ambient fauna (harmless) */
-  function buildFauna() {
-    fauna.length = 0;
-    var matM = ML.makeMaterial({ glow: 3.2, roughness: 0.6, metalness: 0.05 });
-    var matB = ML.makeMaterial({ glow: 2.8, roughness: 0.66, metalness: 0.1 });
-    var matE = ML.makeMaterial({ glow: 3.0, roughness: 0.5, metalness: 0.15 });
-    var i, g, f, m, r;
-    for (i = 0; i < 5; i++) {
-      g = new THREE.Group(); m = ML.mesh("glowmoth", { mat: matM, cast: false, receive: false }); m.scale.setScalar(1.15); g.add(m); g.visible = false; scene.add(g);
-      f = { kind: "moth", g: g, mesh: m, rig: null, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, tx: 0, ty: 0, tz: 0, wanderT: 0, reactT: 0, cueT: rand(2, 7), t: rand(0, 10), seed: rand(0, 10), angOff: (i - 2) * 0.36, active: false, waitT: 0, yaw: 0, despawnR: 100, hearR: 26, reactR: 11, cue: "faunaMoth" };
-      fauna.push(f);
-    }
-    for (i = 0; i < 2; i++) {
-      m = null; g = new THREE.Group(); r = RG.faunaBloom(matB);
-      if (r) { r.root.scale.setScalar(0.42); g.add(r.root); } else { m = ML.mesh("bloom_drifter", { mat: matB, cast: false, receive: false }); m.scale.setScalar(0.42); g.add(m); }
-      g.visible = false; scene.add(g);
-      f = { kind: "bloom", g: g, mesh: m, rig: r, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, reactT: 0, cueT: rand(3, 9), t: rand(0, 10), seed: rand(0, 10), angOff: i === 0 ? -1.05 : 1.15, active: false, waitT: 0, yaw: rand(0, TAU), despawnR: 130, hearR: 34, reactR: 16, cue: "faunaBloom" };
-      fauna.push(f);
-    }
-    for (i = 0; i < 2; i++) {
-      m = null; g = new THREE.Group(); r = RG.faunaConduit(matE);
-      if (r) { r.root.scale.setScalar(0.06); g.add(r.root); } else { m = ML.mesh("conduit_eel", { mat: matE, cast: false, receive: false }); m.scale.setScalar(0.06); g.add(m); }
-      g.visible = false; scene.add(g);
-      f = { kind: "eel", g: g, mesh: m, rig: r, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, hx: 0, hy: 0, hz: 0, reactT: 0, cueT: rand(2, 8), t: rand(0, 10), seed: rand(0, 10), angOff: i === 0 ? -0.55 : 0.62, active: false, waitT: 0, yaw: 0, despawnR: 108, hearR: 24, reactR: 10, cue: "faunaEel", ang: 0, rad: 64, swimR: 64, dir: i === 0 ? 1 : -1, speedMul: 1 };
-      fauna.push(f);
-    }
-  }
-  function placeFauna(f, nearAngle) {
-    var a = nearAngle + f.angOff + rand(-0.22, 0.22);
-    if (f.kind === "moth") {
-      /* hover around the forge ring on the far side of the player so they stay in view */
-      var am = nearAngle + Math.PI + f.angOff + rand(-0.16, 0.16);
-      var r = rand(17.5, 25);
-      f.hx = Math.cos(am) * r; f.hz = Math.sin(am) * r;
-      f.hy = groundY(f.hx, f.hz) + rand(2.6, 5.4);
-      f.x = f.hx + rand(-2, 2); f.z = f.hz + rand(-2, 2); f.y = f.hy + rand(-0.4, 0.9);
-      f.tx = f.hx; f.ty = f.hy; f.tz = f.hz; f.wanderT = rand(0.4, 1.8);
-      f.vx = f.vy = f.vz = 0;
-    } else if (f.kind === "bloom") {
-      var r2 = WD.islandRadius(a) + rand(5, 18);
-      f.hx = Math.cos(a) * r2; f.hz = Math.sin(a) * r2;
-      f.hy = rand(6.5, 11.5);
-      f.x = f.hx; f.z = f.hz; f.y = f.hy;
-      f.vx = f.vy = f.vz = 0; f.yaw = rand(0, TAU);
-    } else {
-      f.rad = Math.max(58, WD.islandRadius(a) + rand(7, 17));
-      f.swimR = f.rad; f.ang = a;
-      f.x = Math.cos(a) * f.rad; f.z = Math.sin(a) * f.rad; f.hy = -0.42; f.y = f.hy;
-      f.vx = f.vz = 0; f.speedMul = 1;
-      f.yaw = Math.atan2(-(-Math.sin(a) * f.dir), -(Math.cos(a) * f.dir));
-    }
-    f.t = rand(0, 10); f.reactT = 0;
-    if (f.rig) f.rig.reset();
-    f.g.scale.set(1, 1, 1);
-    f.g.rotation.set(0, f.yaw || 0, 0);
-    f.g.position.set(f.x, f.y, f.z);
-    f.g.visible = true; f.active = true;
-  }
-  function resetFauna() {
-    if (!fauna.length) return;
-    var pa = Math.atan2(player.z, player.x);
-    for (var i = 0; i < fauna.length; i++) {
-      var f = fauna[i];
-      f.waitT = 0; f.active = false; f.g.visible = false;
-      f.cueT = rand(2.5, 8);
-      placeFauna(f, pa);
-    }
-  }
-  function updateFauna(dt) {
-    if (!dt || !fauna.length) return;
-    var P = player;
-    for (var i = 0; i < fauna.length; i++) {
-      var f = fauna[i];
-      if (!f.active) {
-        f.waitT -= dt;
-        if (f.waitT <= 0) placeFauna(f, Math.atan2(P.z, P.x));
-        continue;
-      }
-      f.t += dt;
-      if (f.reactT > 0) f.reactT -= dt;
-      var dx = f.x - P.x, dz = f.z - P.z, d2 = dx * dx + dz * dz, d = Math.sqrt(d2) || 1;
-      if (d2 > f.despawnR * f.despawnR) { f.active = false; f.g.visible = false; f.waitT = rand(2.5, 6); continue; }
-      f.cueT -= dt;
-      if (f.cueT <= 0) {
-        if (d < f.hearR) { sfx(f.cue, 0.5, f.kind === "moth" ? rand(0.94, 1.08) : 1); f.cueT = rand(7, 14); }
-        else f.cueT = 1.6;
-      }
-      if (d < f.reactR && f.reactT <= 0) {
-        var ux = dx / d, uz = dz / d;
-        f.reactT = f.kind === "moth" ? 1.2 : f.kind === "bloom" ? 1.5 : 0.9;
-        if (f.kind === "moth") {
-          f.vx += ux * rand(5, 8) + Math.sin(f.t * 5 + f.seed) * 2; f.vz += uz * rand(5, 8) + Math.cos(f.t * 4 + f.seed) * 2; f.vy += rand(2.6, 4.2);
-          f.tx = f.hx + ux * 7; f.tz = f.hz + uz * 7; f.ty = f.hy + 2.4; f.wanderT = 2.2;
-        } else if (f.kind === "bloom") {
-          f.vx += ux * 2.2; f.vz += uz * 2.2; f.vy += 1.4;
-        } else {
-          f.speedMul = 3.4; f.swimR = clamp(f.swimR + 6, 54, 86);
-        }
-        f.cueT = Math.min(f.cueT, 0.12 + rand(0, 0.1));
-      }
-      if (f.kind === "moth") {
-        f.wanderT -= dt;
-        if (f.wanderT <= 0) {
-          f.wanderT = rand(1.6, 4.2);
-          var wa = rand(0, TAU), wr = rand(2, 8);
-          f.tx = f.hx + Math.cos(wa) * wr; f.tz = f.hz + Math.sin(wa) * wr; f.ty = f.hy + rand(-1.0, 1.8);
-        }
-        var mk = f.reactT > 0 ? 1.2 : 2.4;
-        f.vx += ((f.tx - f.x) * mk - f.vx * 1.5) * dt;
-        f.vz += ((f.tz - f.z) * mk - f.vz * 1.5) * dt;
-        f.vy += ((f.ty - f.y) * mk * 1.5 - f.vy * 2.0) * dt - 0.6 * dt;
-        f.x += (f.vx + Math.sin(f.t * 3.1 + f.seed) * 0.9) * dt;
-        f.z += (f.vz + Math.cos(f.t * 2.7 + f.seed) * 0.9) * dt;
-        f.y += f.vy * dt;
-        var floorY = groundY(f.x, f.z) + 1.4;
-        if (f.y < floorY) { f.y = floorY; if (f.vy < 0) f.vy = 0; }
-        var sp = Math.sqrt(f.vx * f.vx + f.vz * f.vz);
-        if (sp > 0.4) f.yaw = dampAngle(f.yaw, Math.atan2(-f.vx, -f.vz), 6, dt);
-        f.g.position.set(f.x, f.y + Math.sin(f.t * 3.3 + f.seed) * 0.28, f.z);
-        f.g.rotation.set(0, f.yaw, Math.sin(f.t * 7 + f.seed) * 0.12);
-        f.mesh.scale.setScalar(1.15 * (1 + 0.07 * Math.sin(f.t * 9 + f.seed)));
-      } else if (f.kind === "bloom") {
-        var bk = f.reactT > 0 ? 1.8 : 0.8;
-        f.vx += ((f.hx - f.x) * bk - f.vx * 1.1) * dt;
-        f.vz += ((f.hz - f.z) * bk - f.vz * 1.1) * dt;
-        f.vy += ((f.hy + Math.sin(f.t * 0.9 + f.seed) * 0.9) - f.y) * 1.2 * dt - f.vy * 1.3 * dt;
-        f.x += f.vx * dt; f.z += f.vz * dt; f.y += f.vy * dt;
-        if (f.y < 4.2) f.y = 4.2;
-        f.g.position.set(f.x, f.y, f.z);
-        f.g.rotation.y = f.yaw + f.t * 0.06;
-        var pulse = 1 + 0.045 * Math.sin(f.t * 2.2 + f.seed) + (f.reactT > 0 ? 0.16 * Math.sin(clamp(f.reactT / 1.5, 0, 1) * Math.PI) : 0);
-        f.g.scale.set(pulse, 2 - pulse, pulse);
-        if (f.rig && f.rig.parts) {
-          var B = f.rig.parts;
-          if (B.bell) { B.bell.rotation.x = Math.sin(f.t * 1.1 + f.seed) * 0.07; B.bell.rotation.z = Math.sin(f.t * 0.85 + f.seed * 2) * 0.07; }
-          if (B.tentacles) { B.tentacles.rotation.x = Math.sin(f.t * 1.7 + f.seed) * 0.15 + (f.reactT > 0 ? 0.2 : 0); B.tentacles.rotation.z = Math.cos(f.t * 1.3 + f.seed) * 0.11; }
-        }
-      } else {
-        if (f.reactT > 0) f.speedMul = damp(f.speedMul, 1, 1.1, dt);
-        f.swimR = damp(f.swimR, f.rad, 0.45, dt);
-        f.ang += 0.052 * f.speedMul * f.dir * dt;
-        var ox = f.x, oz = f.z;
-        f.x = damp(f.x, Math.cos(f.ang) * f.swimR, 2.6, dt); f.z = damp(f.z, Math.sin(f.ang) * f.swimR, 2.6, dt);
-        f.y = f.hy + Math.sin(f.t * 1.3 + f.seed) * 0.16;
-        var ttx = -Math.sin(f.ang) * f.dir, ttz = Math.cos(f.ang) * f.dir;
-        f.yaw = dampAngle(f.yaw, Math.atan2(-ttx, -ttz), 3.5, dt);
-        f.g.position.set(f.x, f.y, f.z);
-        f.g.rotation.set(0, f.yaw, 0);
-        if (f.rig && f.rig.parts) {
-          var spd = clamp(f.speedMul, 1, 4), EP = f.rig.parts, amp = 0.06 + 0.045 * spd;
-          var wph = f.t * (2.1 + 0.7 * spd) + f.seed;
-          for (var k = 0; k < 5; k++) { var sl = EP["s" + k]; if (sl) sl.rotation.y = Math.sin(wph - k * 0.95) * amp; }
+      txt(D.promptTxt, near.label); cls(D.prompt, "hidden", false); cls(D.prompt, "locked", near.locked);
+    } else { cls(D.prompt, "hidden", true); }
+    // core proximity radio cue
+    if (!player.inAir) {
+      for (var w = 0; w < world.cores.length; w++) {
+        var co = world.cores[w]; if (state.coreTaken[co.i]) continue;
+        if (dist3(player.x, player.y, player.z, co.x, co.y, co.z) < 20 && state.lastNearCore !== w) {
+          state.lastNearCore = w; radio(ST.sextant.coreNear); break;
         }
       }
     }
   }
-
-  /* ---------------------------------------------------------------- HUD */
-  function updateHUD() {
-    if (state.mode !== "playing" && state.mode !== "over") return;
-    var u;
-    u = Math.round(clamp(state.lantern / 100, 0, 1) * 400) / 400; if (hudCache.l !== u) { hudCache.l = u; D.lanternFill.style.transform = "scaleX(" + u + ")"; }
-    txt(D.lanternTxt, String(Math.ceil(state.lantern)));
-    cls(D.lanternBar, "low", state.lantern < 30);
-    u = Math.round(clamp(player.hp / player.maxHp, 0, 1) * 400) / 400; if (hudCache.h !== u) { hudCache.h = u; D.hpFill.style.transform = "scaleX(" + u + ")"; }
-    txt(D.hpTxt, String(Math.ceil(player.hp)));
-    cls(D.hpBar, "low", player.hp < 32);
-    cls(D.hurt, "low", player.hp < 32 && state.mode === "playing" && state.lantern > 0);
-    cls(D.hurt, "show", player.hurtT > 0.36);
-    u = Math.round(clamp(1 - player.pulseCd / pulseMax(), 0, 1) * 100) / 100; if (hudCache.p !== u) { hudCache.p = u; D.pulseFill.style.transform = "scaleX(" + u + ")"; }
-    cls(D.chipPulse, "ready", player.pulseCd <= 0);
-    u = Math.round(clamp(1 - player.dashCd / 1.35, 0, 1) * 100) / 100; if (hudCache.d !== u) { hudCache.d = u; D.dashFill.style.transform = "scaleX(" + u + ")"; }
-    cls(D.chipDash, "ready", player.dashCd <= 0);
-    txt(D.salvageTxt, String(state.salvage));
-    var night = Math.min(6, state.night);
-    txt(D.nightTxt, "NIGHT " + night + " / 6");
-    var prep = state.phase === "prep";
-    txt(D.phaseTxt, prep ? "Prepare" : (boss ? "The Warden" : "Tide " + night));
-    cls(D.phaseLine, "wave", !prep);
-    cls(D.prepLine, "wave", !prep); cls(D.prepLine, "static", !prep);
-    if (prep) {
-      txt(D.prepTxt, (night === 1 ? "First tide in " : "Next tide in ") + fmtTime(Math.max(0, Math.ceil(state.prepT))));
-      cls(D.callBtn, "hidden", state.prepT < 1.2);
-    } else {
-      if (boss) txt(D.prepTxt, "Slay the Warden Leviathan");
-      else {
-        var alive = 0;
-        for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) alive++;
-        txt(D.prepTxt, "Tide creatures left: " + (alive + state.queue.length));
-      }
-      cls(D.callBtn, "hidden", true);
-    }
-    cls(D.bossWrap, "hidden", !boss);
-    cls(D.hud, "bossUp", !!boss);
-    if (boss) {
-      u = Math.round(clamp(boss.hp / boss.maxHp, 0, 1) * 400) / 400;
-      if (hudCache.b !== u) { hudCache.b = u; D.bossFill.style.transform = "scaleX(" + u + ")"; }
-    }
-    var canAny = false;
-    for (var k = 0; k < 8; k++) {
-      var def = MACHINES[k], bb = state.built[k];
-      if (!bb) { if (state.salvage >= def.cost) { canAny = true; break; } }
-      else if (bb.lvl === 1 && def.upModel && state.salvage >= def.upCost) { canAny = true; break; }
-    }
-    cls(D.forgeBtn, "ready", canAny && state.mode === "playing" && prep);
-  }
-
-  /* ---------------------------------------------------------------- overlays + forge */
-  var muteShown = null;
-  function applyMuteUI() {
-    var m = audio.isMuted();
-    if (muteShown === m) return;
-    muteShown = m;
-    D.muteBtn.textContent = m ? "🔇" : "🔊";
-    D.titleMute.textContent = m ? "🔇" : "🔊";
-    D.muteBtn.setAttribute("aria-label", m ? "Unmute sound" : "Mute sound");
-    D.titleMute.setAttribute("aria-label", m ? "Unmute sound" : "Mute sound");
-  }
-  function toggleMute() {
-    audio.unlock();
-    audio.setMuted(!audio.isMuted());
-    applyMuteUI();
-    if (!audio.isMuted()) sfx("click");
-  }
-  function syncTouchUI() {
-    var show = IS_TOUCH && state.mode === "playing" && !state.overlay;
-    cls(D.touch, "hidden", !show);
-    cls(document.body, "touch", IS_TOUCH);
-  }
-  var SCREENS = ["title", "how", "pause", "forge", "over", "win", "intro", "ending", "account"];
-  function showOnly(which) {
-    for (var i = 0; i < SCREENS.length; i++) D[SCREENS[i]].classList.toggle("hidden", SCREENS[i] !== which);
-  }
-  function hideScreens() {
-    for (var i = 0; i < SCREENS.length; i++) D[SCREENS[i]].classList.add("hidden");
-  }
-  function openPause() {
+  function interact() {
     if (state.mode !== "playing" || state.overlay || player.dead) return;
-    state.overlay = "pause"; showOnly("pause");
-    document.body.classList.remove("playing"); syncTouchUI(); sfx("click");
+    var near = state.near || findInteract();
+    if (!near) return;
+    if (near.type === "node") collectNode(near.node);
+    else if (near.type === "fab") openFab();
+    else if (near.type === "core") takeCore(near.core);
+    else if (near.type === "beacon") {
+      if (near.locked) { sfx("deny", 0.55); toast("The pedestal needs all three drive cores."); radio(ST.sextant.beaconNeed); }
+      else startWinSequence();
+    }
   }
-  function openHow(from) {
-    state.howReturn = from || "title";
-    state.overlay = "how"; showOnly("how"); syncTouchUI(); sfx("click");
+  function collectNode(node) {
+    if (!node || node.taken) return;
+    node.taken = true; node.group.visible = false;
+    var res = node.res, amt = node.amount;
+    state.resources[res] = (state.resources[res] || 0) + amt;
+    bumpChip(D.resScrap ? ({ scrap: D.resScrap, quartz: D.resQuartz, kelp: D.resKelp })[res] : null);
+    var cols = { scrap: 0xffc27a, quartz: 0x8fefff, kelp: 0xb8ef7c };
+    var pitches = { scrap: 0.9, quartz: 1.12, kelp: 1.0 };
+    spark(node.x, node.baseY + 0.6, node.z, cols[res], 12, false);
+    popText(node.x, node.baseY + 1.3, node.z, "+" + amt + " " + RES_LABEL[res], "loot", { life: 0.95, rise: 1.2 });
+    sfx("collect", 0.7, pitches[res]);
+    toast("+" + amt + " " + RES_LABEL[res]);
+    if (!state.flagFirstRes) { state.flagFirstRes = true; radio(ST.sextant.firstResource); }
+    state.near = null; saveRun();
   }
-  function openForge() {
-    if (state.mode !== "playing" || player.dead) return;
-    state.overlay = "forge"; showOnly("forge");
-    renderForge();
-    document.body.classList.remove("playing"); syncTouchUI(); sfx("click");
+  function takeCore(core) {
+    if (!core || state.coreTaken[core.i] || core.taken) return;
+    state.coreTaken[core.i] = true; state.cores = state.coreTaken.filter(Boolean).length;
+    core.taken = true; world.coreTaken(core.i); world.setBeacon(state.cores);
+    var col = core.color || 0x8ff3ff;
+    fx.pA.burst(core.x, core.y, core.z, 30, { color: col, color2: 0xffffff, size: 0.8, speed: 12, life: 0.7, gravity: 0, up: 0.25, drag: 2.0 });
+    bubbles(core.x, core.y, core.z, 12, { jit: 1.0, life: 1.4 });
+    sfx("pickup", 0.85); sfx("beacon", 0.35, 1.25);
+    addTrauma(0.32); popText(core.x, core.y + 1.5, core.z, "CORE RECOVERED", "crit", { life: 1.2, rise: 1.4 });
+    banner("DRIVE CORE RECOVERED", core.short + " CORE", "Fitted " + state.cores + " / 3", "gold");
+    radio(ST.sextant.coreTaken[clamp(state.cores - 1, 0, 2)], true);
+    if (state.cores >= 3) { state.beaconNeedT = 5.5; }
+    state.near = null; saveRun();
+  }
+  function canCraft(g) { for (var k in g.cost) if ((state.resources[k] || 0) < g.cost[k]) return false; return true; }
+  function craft(id) {
+    var g = null; for (var i = 0; i < GEAR.length; i++) if (GEAR[i].id === id) g = GEAR[i];
+    if (!g || state.upgrades[id]) return;
+    if (!canCraft(g)) { sfx("deny", 0.55); toast("Not enough materials for " + g.name); return; }
+    for (var k in g.cost) state.resources[k] -= g.cost[k];
+    state.upgrades[id] = true;
+    if (id === "tank") { player.maxO2 = 105; player.o2 = Math.min(player.maxO2, player.o2 + 45); }
+    sfx("craft", 0.9); sfx("build", 0.6);
+    toast("Built: " + g.name, "gold");
+    bumpChip(D.gearTank);
+    if (!state.flagFirstCraft) { state.flagFirstCraft = true; radio(ST.sextant.firstCraft); }
+    else toast(g.name + " ready", "gold");
+    renderFab(); saveRun();
+  }
+  function renderFab() {
+    if (!D.fabGrid) return;
+    txt(D.fabScrap, String(state.resources.scrap)); txt(D.fabQuartz, String(state.resources.quartz)); txt(D.fabKelp, String(state.resources.kelp));
+    var html = "";
+    for (var i = 0; i < GEAR.length; i++) {
+      var g = GEAR[i], built = !!state.upgrades[g.id], can = canCraft(g);
+      var costs = "";
+      for (var k in g.cost) costs += "<span class=\"" + ((state.resources[k] || 0) < g.cost[k] ? "lack" : "") + "\"><i class=\"" + k + "\">" + RES_ICON[k] + "</i>" + g.cost[k] + " " + RES_LABEL[k] + "</span>";
+      html += "<div class=\"gcard" + (built ? " done" : "") + "\"><div class=\"gicon\">" + ICONS[g.id] + "</div><div class=\"gbody\">" +
+        "<div class=\"gname\">" + g.name + "<span class=\"gstat" + (built ? " built" : "") + "\">" + (built ? "BUILT" : g.stat) + "</span></div>" +
+        "<p class=\"gdesc\">" + g.desc + "</p><div class=\"gfoot\"><div class=\"gcost\">" + costs + "</div>" +
+        "<button class=\"gbtn" + (built ? " built" : "") + "\" type=\"button\" data-craft=\"" + g.id + "\"" + (built || !can ? " disabled" : "") + ">" + (built ? "Equipped" : "Build") + "</button></div></div></div>";
+    }
+    D.fabGrid.innerHTML = html;
+  }
+  function openFab() {
+    if (state.mode !== "playing" || state.overlay) return;
+    state.overlay = "fab"; clearInputs(); exitLock(); renderFab();
+    D.fab.classList.remove("hidden"); sfx("click", 0.5);
+  }
+  function renderLog() {
+    if (!D.logBody) return;
+    cls(D.logTabObj, "on", state.logTab === "obj"); cls(D.logTabDossier, "on", state.logTab === "dossier");
+    var html = "";
+    if (state.logTab === "obj") {
+      var sc = scanCount(), built = 0; for (var k in state.upgrades) if (state.upgrades[k]) built++;
+      var res = [];
+      if (state.resources.scrap) res.push(state.resources.scrap + " scrap");
+      if (state.resources.quartz) res.push(state.resources.quartz + " quartz");
+      if (state.resources.kelp) res.push(state.resources.kelp + " kelp");
+      var items = [
+        { done: state.cores >= 3, t: "Recover three drive cores", d: "Kelp Cradle (west), Coral Reach (east) and the Abyssal Rift (north). Cores fitted: " + state.cores + " / 3." },
+        { done: state.cores >= 3, t: "Light the rescue beacon", d: "Carry the cores to the forge pedestal beside your drop pod and press E. The pedestal shows one gem for each core fitted." },
+        { done: built >= 4, t: "Build gear at the fabricator", d: "Built " + built + " / 4. The fabricator sits beside the pod. Each item makes the next wreck easier." },
+        { done: sc >= 6, t: "Complete the creature dossiers", d: "Species logged: " + sc + " / 6. Scanned predators deal 25% less bite damage." }
+      ];
+      html = "<ul class=\"objList\">";
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        html += "<li class=\"" + (it.done ? "done" : "") + "\"><span class=\"obIcon\">" + (it.done ? "✓" : (i + 1)) + "</span><div><b>" + it.t + "</b>" + it.d + "</div></li>";
+      }
+      html += "</ul><p class=\"logFoot\">Dive time " + fmtTime(state.runTime) + " · Zone: " + (ST.zones[state.zone] ? ST.zones[state.zone].name : "Sunlit Shelf") + (res.length ? " · Carrying: " + res.join(", ") : " · Cargo empty") + "</p>";
+    } else {
+      html = "<div class=\"dossierGrid\">";
+      for (var s = 0; s < SPECIES.length; s++) {
+        var sp = SPECIES[s], c = ST.creatures[sp], known = !!state.scans[sp], pred = !!PRED_SPECIES[sp];
+        html += "<div class=\"dcard" + (known ? " known" : "") + (pred ? " pred" : "") + "\"><div class=\"dbadge\">" + (known ? SPECIES_ICON[sp] : "?") + "</div><div class=\"dbody\">" +
+          "<h4>" + (known ? c.name : "Unlogged species") + "<span class=\"dtag\">" + (known ? (pred ? "PREDATOR · " + c.danger : "DOCILE") : "NO DATA") + "</span></h4>" +
+          "<p>" + (known ? c.desc : (pred ? "A predator lives in this zone. Hold Right click (or K) on it to complete the dossier." : "A gentle species lives in this zone. Hold Right click (or K) on it to complete the dossier.")) + "</p>" +
+          "<small>" + (known ? c.note : "Not scanned yet") + "</small></div></div>";
+      }
+      html += "</div><p class=\"logFoot\">Scanned " + scanCount() + " / 6 · A complete predator dossier lowers its bite damage by 25%.</p>";
+    }
+    D.logBody.innerHTML = html;
+  }
+  function openLog(tab) {
+    if (state.mode !== "playing" || (state.overlay && state.overlay !== "log")) return;
+    if (state.overlay === "log" && (!tab || tab === state.logTab)) { closeOverlay(); return; }
+    state.overlay = "log"; state.logTab = tab || "obj"; clearInputs(); exitLock(); renderLog();
+    D.log.classList.remove("hidden"); sfx("click", 0.5);
   }
   function closeOverlay() {
     if (!state.overlay) return;
-    var ov = state.overlay; state.overlay = null;
-    if (ov === "how" && state.howReturn === "pause") { state.overlay = "pause"; showOnly("pause"); return; }
-    if (ov === "how" && state.howReturn === "title") { showOnly("title"); return; }
-    hideScreens();
-    if (state.mode === "playing") { document.body.classList.add("playing"); sfx("click"); }
-    if ((ov === "forge" || ov === "pause") && state.mode === "playing") scheduleRunSave();
-    syncTouchUI();
+    state.overlay = null; D.fab.classList.add("hidden"); D.log.classList.add("hidden");
+    sfx("click", 0.45);
+    if (state.mode === "playing" && !IS_TOUCH && !state.lockFailed) lockPointer();
   }
-  function renderForge() {
-    D.forgeSalvage.textContent = String(state.salvage);
-    var html = "";
-    for (var i = 0; i < MACHINES.length; i++) {
-      var def = MACHINES[i], b = state.built[i], lvl = b ? b.lvl : 0;
-      var img = lvl >= 2 ? def.upImg : def.img;
-      var stateTxt = lvl === 0 ? "OPEN PAD" : lvl === 1 ? (def.upModel ? "Mk I" : "BUILT") : "Mk II";
-      var afford = lvl === 0 ? state.salvage >= def.cost : (lvl === 1 && def.upModel ? state.salvage >= def.upCost : false);
-      var desc = lvl === 0 ? def.desc : (def.upModel ? def.upDesc : def.desc);
-      var maxed = lvl >= 2 || (lvl === 1 && !def.upModel);
-      var btn;
-      if (lvl === 0) btn = "<button class=\"fbtn\" type=\"button\" data-build=\"" + i + "\"" + (afford ? "" : " disabled") + ">Build · ⚙ " + def.cost + "</button>";
-      else if (lvl === 1 && def.upModel) btn = "<button class=\"fbtn up\" type=\"button\" data-build=\"" + i + "\"" + (afford ? "" : " disabled") + ">Upgrade Mk II · ⚙ " + def.upCost + "</button>";
-      else btn = "<button class=\"fbtn\" type=\"button\" disabled>Fully built</button>";
-      var tag = def.tag + (lvl >= 2 ? " · MK II" : "");
-      html += "<div class=\"fcard" + (lvl === 2 ? " lv2" : lvl === 1 ? " lv1" : "") + (maxed ? " maxed" : "") + "\">" +
-        "<div class=\"fimg\"><img src=\"" + img + "\" alt=\"" + def.name + "\" loading=\"lazy\" draggable=\"false\"><span class=\"fnum\">" + (i + 1) + "</span><span class=\"fstate\">" + stateTxt + "</span></div>" +
-        "<div class=\"fbody\"><div class=\"fname\"><span>" + def.name + "</span><span class=\"ftag" + (lvl >= 2 ? " up" : "") + "\">" + tag + "</span></div>" +
-        "<p class=\"fdesc\">" + desc + "</p>" + btn + "</div></div>";
+  function doKnife() {
+    var p = player;
+    if (state.mode !== "playing" || state.overlay || p.dead || p.attackCd > 0) return;
+    p.attackCd = KNIFE_COOL; p.attackT = 0.28; p.toolMode = "knife";
+    sfx("slash", 0.45, 0.94 + Math.random() * 0.14);
+    camera.getWorldDirection(tmpV);
+    var ex = camera.position.x, ey = camera.position.y, ez = camera.position.z;
+    var hit = null, hitD = 1e9;
+    for (var i = 0; i < creatures.length; i++) {
+      var c = creatures[i]; if (c.dead) continue;
+      var dx = c.x - ex, dy = c.y - ey, dz = c.z - ez, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+      if (d > 3.8 + c.def.r) continue;
+      var dot = (dx * tmpV.x + dy * tmpV.y + dz * tmpV.z) / d;
+      if (dot < 0.32) continue;
+      if (d < hitD) { hitD = d; hit = c; }
     }
-    D.forgeGrid.innerHTML = html;
-  }
-  function buildMachine(i, free) {
-    i = i | 0;
-    if (state.mode !== "playing") return false;
-    var def = MACHINES[i]; if (!def) return false;
-    var b = state.built[i], lvl = b ? b.lvl : 0, T = world.pads[i];
-    if (lvl === 0) {
-      if (!free && state.salvage < def.cost) { sfx("deny"); return false; }
-      if (!free) state.salvage -= def.cost;
-      state.built[i] = makeMachine(i, 1); state.builtCount++;
-      if (def.id === "battery") state.hasBattery = true;
-      if (state.builtCount === 1 && !quietBuild) sextantSay("builtFirst", null, 0.6);
-      if (!quietBuild) pop(T.x, T.top + 9.5, T.z, def.name + " online", "info", { life: 1.4 });
-    } else if (lvl === 1 && def.upModel) {
-      if (!free && state.salvage < def.upCost) { sfx("deny"); return false; }
-      if (!free) state.salvage -= def.upCost;
-      b.lvl = 2; b.t = 0.3; setMachineMesh(b, 2);
-      pop(T.x, T.top + 11, T.z, def.name + " Mk II", "info", { life: 1.4 });
-    } else { sfx("deny"); return false; }
-    if (!quietBuild) {
-      ring({ x: T.x, z: T.z, y: T.top + 0.2, r0: 1, r1: 10, life: 0.55, color: 0xffd27a, opacity: 0.9 });
-      ring({ x: T.x, z: T.z, y: T.top + 0.25, r0: 0.6, r1: 7, life: 0.4, color: 0xffffff, opacity: 0.7, delay: 0.05 });
-      pillar({ x: T.x, y: T.top + 0.5, z: T.z, rBottom: 4.2, h: 24, life: 0.55, color: 0xffc27a, opacity: 0.85 });
-      fx.pA.burst(T.x, T.top + 4, T.z, 18, { color: 0xffd27a, color2: 0x6ee7ff, size: 0.9, speed: 11, life: 0.5, gravity: 3, up: 0.8 });
-      fx.pN.burst(T.x, T.top + 1, T.z, 10, { color: 0xd9c7a3, size: 1.4, speed: 7, life: 0.6, gravity: 2, up: 0.6, alpha: 0.5 });
-      sfx("build"); trauma = Math.min(1, trauma + 0.22); fovKick = Math.max(fovKick, 1.6);
+    if (hit) {
+      var bonus = hit.stunT > 0 ? 1.5 : 1;
+      damageCreature(hit, KNIFE_DMG * bonus, {});
+      addTrauma(0.18); p.fovKick = 2.2;
+      fx.pN.burst(hit.x, hit.y, hit.z, 6, { color: 0xa8e8ff, color2: 0xffffff, size: 0.2, speed: 3.5, life: 0.8, gravity: -2.5, up: 1.4, drag: 1.3, alpha: 0.6 });
+      state.combatT = time;
     }
-    bumpSalvage();
-    if (state.overlay === "forge") renderForge();
-    return true;
   }
-
-  /* ---------------------------------------------------------------- input */
-  function releaseStick() {
-    stick.id = null; stick.x = 0; stick.y = 0;
-    D.stickKnob.style.transform = ""; D.stickBase.classList.remove("active");
-  }
-  function stickMove(e) {
-    var r = D.stickBase.getBoundingClientRect();
-    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    var dx = e.clientX - cx, dy = e.clientY - cy, R = 44, l = Math.sqrt(dx * dx + dy * dy);
-    if (l > R) { dx *= R / l; dy *= R / l; }
-    stick.x = dx / R; stick.y = dy / R;
-    D.stickKnob.style.transform = "translate(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px)";
-  }
-  function bindHold(el, onDown, onUp) {
-    if (!el) return;
-    var pid = null;
-    el.addEventListener("pointerdown", function (e) {
-      e.preventDefault(); e.stopPropagation();
-      pid = e.pointerId; try { el.setPointerCapture(pid); } catch (err) {}
-      el.classList.add("down"); onDown();
-    });
-    function up(e) {
-      if (pid === null) return;
-      pid = null; el.classList.remove("down"); if (onUp) onUp();
-    }
-    el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", up);
-    el.addEventListener("lostpointercapture", up);
-  }
-  function setupInput() {
-    window.addEventListener("keydown", function (e) {
-      var c = e.code;
-      var tg = e.target && e.target.tagName;
-      if (tg === "INPUT" || tg === "TEXTAREA" || tg === "SELECT") { if (c === "Escape") e.target.blur(); return; }
-      if (e.repeat) { if (c === "Space" || c.indexOf("Arrow") === 0) e.preventDefault(); return; }
-      if (c === "Space" || c.indexOf("Arrow") === 0) e.preventDefault();
-      keys[c] = true;
-      if (state.mode === "loading") return;
-      if (c === "KeyM") { toggleMute(); return; }
-      if (accountIsOpen()) { if (c === "Escape") closeAccount(); return; }
-      if (state.mode === "ending") {
-        if (c === "Escape") showResults();
-        else if (c === "Enter" || c === "Space") advanceEnding();
-        return;
+  function doProd() {
+    var p = player;
+    if (state.mode !== "playing" || state.overlay || p.dead) return;
+    if (!state.upgrades.prod) { sfx("deny", 0.5); toast("Stun Prod not built. Use the fabricator at the pod."); bumpChip(D.chipProd); return; }
+    if (p.prodCd > 0) return;
+    p.prodCd = PROD_COOL; p.toolMode = "knife";
+    sfx("zap", 0.8); addTrauma(0.28); p.fovKick = 5;
+    fx.pA.burst(p.x, p.y, p.z, 26, { color: 0x9fe8ff, color2: 0xffffff, size: 0.5, speed: 15, life: 0.35, gravity: 0, up: 0.1, drag: 3.2 });
+    var hits = 0;
+    for (var i = 0; i < creatures.length; i++) {
+      var c = creatures[i]; if (c.dead) continue;
+      var d = dist3(p.x, p.y, p.z, c.x, c.y, c.z);
+      if (d <= 15) {
+        fx.bolts.zap(p.x, p.y, p.z, c.x, c.y, c.z, 0x9fe8ff, 0.3);
+        damageCreature(c, 22, { stun: 4.2 }); hits++;
       }
-      if (state.overlay) {
-        if (state.overlay === "intro") {
-          if (c === "Escape") closeIntro();
-          else if (c === "Enter" || c === "Space") nextIntro();
-          return;
-        }
-        if (c === "Escape" || c === "KeyP" || c === "KeyB") closeOverlay();
-        else if (c === "Enter" && state.overlay !== "forge") closeOverlay();
-        return;
-      }
-      if (state.mode === "title") { if (c === "Enter") startGame(true); return; }
-      if (state.mode === "over") { if (c === "Enter" || c === "KeyR") startGame(false); else if (c === "Escape") goTitle(); return; }
-      if (state.mode === "won") { if (c === "Enter") startGame(false); else if (c === "Escape") goTitle(); return; }
-      if (state.mode !== "playing") return;
-      if (c === "Escape" || c === "KeyP") openPause();
-      else if (c === "KeyB") openForge();
-      else if (c === "KeyF") callTide();
-      else if (c === "KeyK") { audio.unlock(); doPulse(); }
-      else if (c === "ShiftLeft" || c === "ShiftRight") doDash();
-      else if (c === "KeyJ") { audio.unlock(); doAttack(); }
-      else if (c === "Space") doJump();
-    });
-    window.addEventListener("keyup", function (e) { keys[e.code] = false; });
-    window.addEventListener("blur", function () {
-      keys = {}; input.lmb = false; input.touchAtk = false; releaseStick();
-      if (state.mode === "playing" && !state.overlay) openPause();
-    });
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden && state.mode === "playing" && !state.overlay) openPause();
-    });
-
-    var drag = null;
-    D.canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-    D.canvas.addEventListener("pointerdown", function (e) {
-      if (state.mode !== "playing" || state.overlay) return;
-      audio.unlock();
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType, btn: e.button };
-      try { D.canvas.setPointerCapture(e.pointerId); } catch (err) {}
-      if (e.pointerType === "mouse" && e.button === 0) { input.lmb = true; doAttack(); }
-      e.preventDefault();
-    });
-    D.canvas.addEventListener("pointermove", function (e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-      drag.x = e.clientX; drag.y = e.clientY;
-      var f = drag.type === "mouse" ? 0.0048 : 0.0062;
-      cam.yaw -= dx * f;
-      cam.pitch = clamp(cam.pitch + dy * (drag.type === "mouse" ? 0.004 : 0.0052), 0.05, 1.0);
-    });
-    function endCanvas(e) {
-      if (!drag || e.pointerId !== drag.id) return;
-      if (drag.type === "mouse" && drag.btn === 0) input.lmb = false;
-      drag = null;
     }
-    D.canvas.addEventListener("pointerup", endCanvas);
-    D.canvas.addEventListener("pointercancel", endCanvas);
-    D.canvas.addEventListener("wheel", function (e) {
-      if (state.mode !== "playing" || state.overlay) return;
-      e.preventDefault();
-      cam.dist = clamp(cam.dist + e.deltaY * 0.022, 17, 44);
-    }, { passive: false });
-
-    D.stickZone.addEventListener("pointerdown", function (e) {
-      if (stick.id !== null) return;
-      stick.id = e.pointerId;
-      try { D.stickZone.setPointerCapture(e.pointerId); } catch (err) {}
-      D.stickBase.classList.add("active"); stickMove(e); e.preventDefault();
-    });
-    D.stickZone.addEventListener("pointermove", function (e) { if (e.pointerId === stick.id) { stickMove(e); e.preventDefault(); } });
-    D.stickZone.addEventListener("pointerup", function (e) { if (e.pointerId === stick.id) releaseStick(); });
-    D.stickZone.addEventListener("pointercancel", function (e) { if (e.pointerId === stick.id) releaseStick(); });
-
-    bindHold(D.tAtk, function () { audio.unlock(); input.touchAtk = true; doAttack(); }, function () { input.touchAtk = false; });
-    bindHold(D.tJump, function () { audio.unlock(); doJump(); });
-    bindHold(D.tDash, function () { audio.unlock(); doDash(); });
-    bindHold(D.tPulse, function () { audio.unlock(); doPulse(); });
-    bindHold(D.tForge, function () { audio.unlock(); if (state.overlay === "forge") closeOverlay(); else openForge(); });
-
-    function on(id, fn) {
-      var el = D[id]; if (!el) return;
-      el.addEventListener("click", function (e) { e.preventDefault(); audio.unlock(); fn(e); });
-    }
-    on("startBtn", function () { startGame(true); });
-    on("howBtn", function () { openHow("title"); });
-    on("howClose", closeOverlay);
-    on("titleMute", toggleMute);
-    on("muteBtn", toggleMute);
-    on("pauseBtn", function () { if (state.mode === "playing" && !state.overlay) openPause(); });
-    on("forgeBtn", function () { if (state.mode === "playing" && !state.overlay) openForge(); });
-    on("callBtn", function () { callTide(); });
-    on("resumeBtn", closeOverlay);
-    on("pauseForgeBtn", function () { openForge(); });
-    on("pauseHowBtn", function () { openHow("pause"); });
-    on("pauseRestartBtn", function () { startGame(false); });
-    on("pauseQuitBtn", goTitle);
-    on("forgeClose", closeOverlay);
-    on("overRetry", function () { startGame(false); });
-    on("overTitleBtn", goTitle);
-    on("winAgain", function () { startGame(false); });
-    on("winTitleBtn", goTitle);
-    on("introNext", nextIntro);
-    on("introSkip", closeIntro);
-    on("endingNext", advanceEnding);
-    on("endingSkip", showResults);
-    on("acctOpen", openAccount);
-    on("acctBack", closeAccount);
-    on("acctClose", closeAccount);
-    on("acctTabIn", function () { acctSetTab("in"); });
-    on("acctTabUp", function () { acctSetTab("up"); });
-    on("acctSubmit", acctSubmit);
-    on("acctOut", acctSignOut);
-    on("continueBtn", function () {
-      if (state.mode !== "title" || !cloudUser() || !acct.save || !acct.save.run) return;
-      if (restoreRun(acct.save.run)) refreshAcctUI();
-    });
-    if (D.acctUser) D.acctUser.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); acctSubmit(); } });
-    if (D.acctPass) D.acctPass.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); acctSubmit(); } });
-    if (D.acctUser) D.acctUser.addEventListener("input", function () { D.acctMsg.classList.remove("err"); D.acctMsg.textContent = ""; });
-    D.forgeGrid.addEventListener("click", function (e) {
-      var t = e.target;
-      while (t && t !== D.forgeGrid && !(t.getAttribute && t.getAttribute("data-build") !== null)) t = t.parentNode;
-      if (!t || t === D.forgeGrid) return;
-      if (state.overlay === "forge" && !t.disabled) buildMachine(+t.getAttribute("data-build"), false);
-    });
-    initAccount();
+    if (hits > 0) { toast(hits === 1 ? "Predator stunned" : hits + " predators stunned", "gold"); state.combatT = time; }
+    else toast("Stun burst · no target in range");
   }
-
-  /* ---------------------------------------------------------------- frame loop */
-  function resize() {
-    var w = window.innerWidth || 1280, h = window.innerHeight || 720;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
-    if (post) post.setSize(renderer.domElement.width, renderer.domElement.height);
-    if (fx) {
-      var sc = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
-      fx.pA.setScale(sc); fx.pN.setScale(sc);
+  /* ---------------------------------------------------------------- HUD: compass, waypoint, bars */
+  var compassTicks = [], compassPins = [];
+  function initHudDom() {
+    var html = "", dirs = { 0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW" };
+    compassTicks.length = 0;
+    for (var i = 0; i < 24; i++) {
+      var d = i * 15, label = dirs[d] || "", major = d % 90 === 0;
+      var el = document.createElement("div");
+      el.className = "ctick" + (major ? " major" : "");
+      el.textContent = label || "·";
+      el.style.display = "none";
+      D.compassTrack.appendChild(el);
+      compassTicks.push({ el: el, rad: d * Math.PI / 180, label: label });
+    }
+    compassPins.length = 0;
+    function addPin(text, clsName, getPos, doneFn) {
+      var el = document.createElement("span"); el.className = "cpin " + clsName; el.textContent = text; el.style.display = "none";
+      D.compassPins.appendChild(el); compassPins.push({ el: el, getPos: getPos, doneFn: doneFn });
+    }
+    addPin("⌂", "pod", function () { return world.sites.pod || { x: 0, z: 0 }; }, null);
+    for (var c = 0; c < world.cores.length; c++) {
+      (function (core) {
+        addPin("◆", "core", function () { return core; }, function () { return state.coreTaken[core.i] || core.taken; });
+      })(world.cores[c]);
     }
   }
-  function updateWave(dt) {
+  function updateCompass() {
+    var camB = -player.yaw, half = 1.12;
+    for (var i = 0; i < compassTicks.length; i++) {
+      var t = compassTicks[i], diff = angDiff(camB, t.rad);
+      if (Math.abs(diff) > half * 1.04) { if (t.el.style.display !== "none") t.el.style.display = "none"; continue; }
+      t.el.style.display = "flex";
+      t.el.style.left = (50 + diff / half * 50).toFixed(2) + "%";
+    }
+    for (var p = 0; p < compassPins.length; p++) {
+      var pin = compassPins[p], pos = pin.getPos();
+      var dx = pos.x - player.x, dz = pos.z - player.z, b = Math.atan2(dx, -dz), df = angDiff(camB, b);
+      if (Math.abs(df) > half * 0.98) { if (pin.el.style.display !== "none") pin.el.style.display = "none"; continue; }
+      pin.el.style.display = "block";
+      pin.el.style.left = (50 + df / half * 50).toFixed(2) + "%";
+      var done = pin.doneFn ? pin.doneFn() : false;
+      cls(pin.el, "done", done);
+    }
+  }
+  function nearestCore() {
+    var best = null, bd = 1e9;
+    for (var i = 0; i < world.cores.length; i++) {
+      var c = world.cores[i]; if (state.coreTaken[c.i] || c.taken) continue;
+      var d = dist3(player.x, player.y, player.z, c.x, c.y, c.z);
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best ? { core: best, dist: bd } : null;
+  }
+  function updateWaypoint() {
+    var show = state.mode === "playing" && !state.overlay && !player.dead;
+    if (!show) { cls(D.waypoint, "hidden", true); return; }
+    var nc = nearestCore(), tx, ty, tz, label, gold = false;
+    if (nc) { tx = nc.core.x; ty = nc.core.y; tz = nc.core.z; label = String(nc.core.short || "WRECK").toUpperCase(); }
+    else { var bcn = world.beacon; tx = bcn.x; ty = bcn.y + 1.5; tz = bcn.z; label = "FORGE PEDESTAL"; gold = true; }
+    var dx = tx - player.x, dz = tz - player.z, dist = dist3(player.x, player.y, player.z, tx, ty, tz);
+    var camB = -player.yaw, tb = Math.atan2(dx, -dz), diff = angDiff(camB, tb);
+    var w = window.innerWidth, h = window.innerHeight, marginX = w < 700 ? 64 : 88, top = 88, bot = h - (IS_TOUCH ? 150 : 104);
+    tmpV.set(tx, ty, tz).project(camera);
+    var sx = (tmpV.x * 0.5 + 0.5) * w, sy = (-tmpV.y * 0.5 + 0.5) * h;
+    var behind = tmpV.z > 1 || tmpV.z < -1;
+    if (behind || !isFinite(sx) || !isFinite(sy)) { sx = w * 0.5 + (diff / 0.9) * w * 0.4; sy = h * 0.42; }
+    // if the marker is far off the horizontal view, pin it to the edge on the correct side
+    if (Math.abs(diff) > 1.1) { sx = diff > 0 ? w - marginX : marginX; sy = clamp(sy, top + 60, h * 0.5); }
+    sx = clamp(sx, marginX, w - marginX); sy = clamp(sy, top, bot);
+    D.waypoint.style.transform = "translate3d(" + sx.toFixed(1) + "px," + sy.toFixed(1) + "px,0) translate(-50%,-50%)";
+    txt(D.wpTxt, label); txt(D.wpDist, Math.round(dist) + " m"); cls(D.waypoint, "gold", gold); cls(D.waypoint, "hidden", false);
+  }
+  function updateHUD(dt) {
+    var p = player;
+    txt(D.zoneTxt, ST.zones[state.zone] ? ST.zones[state.zone].name : "SUNLIT SHELF");
+    txt(D.depthTxt, "DEPTH " + Math.max(0, Math.round(-p.y)) + " m");
+    txt(D.coreCount, state.cores + " / 3");
+    for (var pi = 0; pi < D.corePips.children.length; pi++) cls(D.corePips.children[pi], "on", pi < state.cores);
+    cls(D.gearTank, "hidden", !state.upgrades.tank); cls(D.gearFins, "hidden", !state.upgrades.fins);
+    cls(D.gearSeaglide, "hidden", !state.upgrades.seaglide); cls(D.gearProd, "hidden", !state.upgrades.prod);
+    var nc = nearestCore(), ot;
+    if (state.cores >= 3) ot = "All three cores are fitted. Light the forge pedestal beside the pod.";
+    else if (nc) ot = "Find the next drive core. Nearest signal: " + String(nc.core.short || "wreck").toUpperCase() + " · " + Math.round(nc.dist) + " m.";
+    else ot = "Recover the drive cores from the three wrecks.";
+    txt(D.objTxt, ot);
+    // resources
+    txt(D.scrapTxt, String(state.resources.scrap)); txt(D.quartzTxt, String(state.resources.quartz)); txt(D.kelpTxt, String(state.resources.kelp));
+    // oxygen
+    var ratio = clamp(p.o2 / p.maxO2, 0, 1), o2s = Math.max(0, Math.ceil(p.o2));
+    txt(D.o2Txt, o2s + "s");
+    D.o2Fill.style.transform = "scaleX(" + ratio.toFixed(3) + ")";
+    var crit = !p.inAir && p.o2 <= 12, low = !p.inAir && p.o2 < p.maxO2 * 0.32;
+    cls(D.o2Wrap, "crit", crit); cls(D.o2Wrap, "low", low && !crit);
+    txt(D.airState, p.inAir ? (p.airLabel || "AIR") : (crit ? "CRITICAL" : "DIVING"));
+    cls(D.airState, "bad", crit); cls(D.airState, "warn", low && !crit && !p.inAir);
+    cls(D.o2vig, "crit", !p.inAir && p.o2 < 5); cls(D.o2vig, "show", !p.inAir && p.o2 < Math.min(14, p.maxO2 * 0.22));
+    // vitals
+    var hpR = clamp(p.hp / p.maxHp, 0, 1);
+    D.hpFill.style.transform = "scaleX(" + hpR.toFixed(3) + ")"; txt(D.hpTxt, String(Math.max(0, Math.round(p.hp))));
+    cls(D.hpBar, "low", hpR < 0.3);
+    D.stFill.style.transform = "scaleX(" + clamp(p.stamina / 100, 0, 1).toFixed(3) + ")"; txt(D.stTxt, String(Math.round(p.stamina)));
+    cls(D.barStamina, "empty", p.stamina < 6);
+    cls(D.chipBoost, "ready", p.stamina > 8);
+    cls(D.chipProd, "off", !state.upgrades.prod); cls(D.chipProd, "charged", !!state.upgrades.prod && p.prodCd <= 0);
+    D.prodFill.style.transform = "scaleX(" + clamp(1 - p.prodCd / PROD_COOL, 0, 1).toFixed(3) + ")";
+    // damage feedback
+    cls(D.hurt, "show", p.hurtT > 0.05 && state.mode === "playing");
+    cls(D.hurt, "low", hpR < 0.28 && p.hurtT <= 0.05 && state.mode === "playing");
+    if (post && post.u && post.u.uHurt) {
+      var ht = state.mode === "playing" ? clamp(p.hurtT * 1.7 + (hpR < 0.3 ? 0.18 + 0.08 * Math.sin(time * 5) : 0), 0, 1) : 0;
+      post.u.uHurt.value = damp(post.u.uHurt.value, ht, 12, dt || 0.016);
+    }
+    // hint fade
+    if (state.mode === "playing") {
+      if (state.hintT > 0) { state.hintT -= dt; cls(D.hintBar, "fade", state.hintT < 2.6); }
+    }
+    updateCompass(); updateWaypoint();
+  }
+  function updatePlayFx(dt) {
+    // bubble vents send up steady streams
+    for (var i = 0; i < world.vents.length; i++) {
+      var v = world.vents[i];
+      var d = dist3(player.x, player.y, player.z, v.x, v.y, v.z);
+      if (d < 55 && Math.random() < dt * 7.5) bubbles(v.x + rand(-0.3, 0.3), v.y, v.z + rand(-0.3, 0.3), 1, { size: 0.22, life: 2.4, up: 2.7, jitter: 0.1, alpha: 0.5 });
+    }
+    // ambient marine snow near the camera
+    state.snowT -= dt;
+    if (state.snowT <= 0) {
+      state.snowT = 0.12;
+      var fwd = tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      fx.pN.emit(player.x + fwd.x * rand(3, 10) + rand(-6, 6), player.y + rand(-4, 4), player.z + fwd.z * rand(3, 10) + rand(-6, 6), { n: 1, color: 0xbfe4ff, size: 0.07, life: 4.5, spread: 0.1, up: -0.15, gravity: 0, drag: 0.2, alpha: 0.32, jitter: 0.2 });
+    }
+  }
+  /* ---------------------------------------------------------------- run state and screens */
+  function addTimer(sec, fn) { state.timers.push({ t: sec, fn: fn }); }
+  function updateTimers(dt) {
+    for (var i = state.timers.length - 1; i >= 0; i--) {
+      var tm = state.timers[i]; tm.t -= dt;
+      if (tm.t <= 0) { state.timers.splice(i, 1); try { tm.fn(); } catch (e) {} }
+    }
+  }
+  function resetRunState() {
+    state.coreTaken = [false, false, false]; state.cores = 0;
+    state.resources = { scrap: 0, quartz: 0, kelp: 0 };
+    state.upgrades = { tank: false, fins: false, seaglide: false, prod: false };
+    state.scans = {}; state.repelled = 0; state.zone = "shelf"; state.visited = { shelf: true };
+    state.near = null; state.nearKey = ""; state.scanCandidate = null; state.scanProgress = 0; state.scanId = ""; state.scanSoundT = 0;
+    state.runTime = 0; state.overlay = null; state.logTab = "obj"; state.beaconLit = false;
+    state.flagFirstRes = false; state.flagFirstCraft = false; state.flagPred = false; state.lowO2Warned = false; state.danger = false;
+    state.hintT = 26; state.autoSaveT = 8; state.snowT = 0; state.combatT = 0; state.lastNearCore = -1; state.predRadioAt = -99; state.o2WarnSnd = 0;
+    state.endingBeat = 0; state.endingT = 0; state.endingPanelShown = false; state.resultsWin = false; state.deathCause = "predator";
+    state.timers = []; state.beaconNeedT = 0;
+    var p = player;
+    p.x = 0; p.z = 16; p.y = WD.floorY(0, 16) + 1.45; p.vx = p.vy = p.vz = 0; p.yaw = 0; p.pitch = -0.04;
+    p.hp = 100; p.maxHp = 100; p.o2 = 60; p.maxO2 = 60; p.stamina = 100; p.inAir = false; p.airLabel = "";
+    p.lastHurt = -99; p.hurtT = 0; p.iframe = 0; p.attackT = 0; p.attackCd = 0; p.prodCd = 0;
+    p.bob = 0; p.moving = 0; p.speed = 0; p.fovKick = 0; p.trauma = 0; p.kickPitch = 0; p.kickYaw = 0; p.toolRaise = 0;
+    p.lampOn = true; p.scanning = false; p.boostT = 0; p.dead = false; p.toolMode = "knife";
+    if (post && post.u && post.u.uHurt) post.u.uHurt.value = 0;
+    world.resetCores(); world.setBeacon(0); world.setLit(false);
+    resetNodes(null); resetCreatures();
+    fx.pA.clear(); fx.pN.clear(); fx.popups.clear(); clearRadio();
+  }
+  function applySave(sv) {
+    state.coreTaken = [!!sv.coreTaken[0], !!sv.coreTaken[1], !!sv.coreTaken[2]];
+    state.cores = state.coreTaken.filter(Boolean).length;
+    state.resources = { scrap: (sv.resources && sv.resources.scrap) || 0, quartz: (sv.resources && sv.resources.quartz) || 0, kelp: (sv.resources && sv.resources.kelp) || 0 };
+    var up = sv.upgrades || {};
+    state.upgrades = { tank: !!up.tank, fins: !!up.fins, seaglide: !!up.seaglide, prod: !!up.prod };
+    state.scans = sv.scans ? JSON.parse(JSON.stringify(sv.scans)) : {};
+    state.repelled = sv.repelled || 0; state.runTime = sv.runTime || 0; state.visited = sv.visited || { shelf: true };
+    state.flagFirstRes = (state.resources.scrap + state.resources.quartz + state.resources.kelp) > 0;
+    state.flagFirstCraft = state.upgrades.tank || state.upgrades.fins || state.upgrades.seaglide || state.upgrades.prod;
+    if (state.upgrades.tank) { player.maxO2 = 105; }
+    player.x = 0; player.z = 8; player.y = WD.floorY(0, 8) + 1.5; player.vx = player.vy = player.vz = 0; player.yaw = 0; player.pitch = -0.04;
+    player.hp = 100; player.o2 = player.maxO2; player.stamina = 100; player.lastHurt = -99;
+    for (var i = 0; i < 3; i++) if (state.coreTaken[i]) world.coreTaken(i);
+    world.setBeacon(state.cores);
+    resetNodes(sv); resetCreatures();
+    state.zone = WD.biomeAt(player.x, player.z); state.visited[state.zone] = true;
+    for (var key in state.scans) if (state.scans[key]) state.flagSk = true;
+  }
+  function hideScreens() {
+    [D.title, D.how, D.intro, D.ending, D.pause, D.fab, D.log, D.results].forEach(function (el) { if (el) el.classList.add("hidden"); });
+  }
+  function enterPlaying() {
+    state.mode = "playing"; state.overlay = null;
+    hideScreens(); D.hud.classList.remove("hidden");
+    if (IS_TOUCH) D.touch.classList.remove("hidden");
+    document.body.classList.add("playing"); document.body.classList.remove("locked");
+    lastT = performance.now(); audio.setMusic("explore"); state.hintT = 26; cls(D.hintBar, "fade", false);
+    cls(D.prompt, "hidden", true); cls(D.crosshair, "scanning", false); cls(D.scanLabel, "on", false);
+    saveRun();
+  }
+  function unlockAudio() { if (audio && audio.unlock) audio.unlock(); }
+  function renderIntro() {
+    var slides = ST.intro.slides, s = slides[state.introSlide];
+    txt(D.introKicker, s.kicker); txt(D.introTitle, s.title); txt(D.introText, s.text);
+    txt(D.introStep, (state.introSlide + 1) + " / " + slides.length);
+    txt(D.introNext, state.introSlide === slides.length - 1 ? "Begin dive" : "Next");
+    D.introDots.innerHTML = "";
+    for (var i = 0; i < slides.length; i++) { var d = document.createElement("i"); if (i === state.introSlide) d.className = "on"; D.introDots.appendChild(d); }
+  }
+  function startNewFromTitle() {
+    unlockAudio(); resetRunState();     state.mode = "intro"; state.introSlide = 0; hideTools();
+    D.title.classList.add("hidden"); D.results.classList.add("hidden"); D.hud.classList.add("hidden"); D.touch.classList.add("hidden");
+    document.body.classList.remove("playing", "locked"); D.intro.classList.remove("hidden"); renderIntro();
+    audio.setMusic("title"); sfx("story", 0.5);
+  }
+  function advanceIntro() {
+    var slides = ST.intro.slides;
+    if (state.introSlide < slides.length - 1) { state.introSlide++; renderIntro(); sfx("click", 0.5); }
+    else finishIntro();
+  }
+  function finishIntro() {
+    if (state.mode !== "intro") return;
+    D.intro.classList.add("hidden");
+    enterPlaying();
+    banner("DAY 01 · DROP POD 7", ST.zones.shelf.name, "Find the three drive cores", "");
+    addTimer(1.3, function () { radio(ST.sextant.start, true); });
+  }
+  function continueFromTitle() {
+    unlockAudio(); var sv = loadSave();
+    if (!sv) { startNewFromTitle(); return; }
+    resetRunState(); applySave(sv);
+    D.title.classList.add("hidden"); D.results.classList.add("hidden");
+    enterPlaying();
+    banner("DIVE RESUMED", ST.zones[state.zone].name, "Dive time " + fmtTime(state.runTime), "gold");
+    addTimer(1.0, function () { radio(ST.sextant.start, true); });
+  }
+  function freshFromResults() {
+    unlockAudio(); resetRunState(); enterPlaying();
+    banner("DAY 01 · DROP POD 7", ST.zones.shelf.name, "Find the three drive cores", "");
+    addTimer(1.3, function () { radio(ST.sextant.start, true); });
+  }
+  function goTitle() {
+    unlockAudio(); clearInputs(); exitLock();
+    state.mode = "title"; state.overlay = null; hideTools();
+    resetRunState(); hideScreens(); D.hud.classList.add("hidden"); D.touch.classList.add("hidden");
+    document.body.classList.remove("playing", "locked");
+    D.title.classList.remove("hidden"); refreshTitle(); audio.setMusic("title");
+    updateMuteUI();
+  }
+  function updateTitleCamera(dt) {
+    var a = time * 0.055 + 0.9, r = 30 + Math.sin(time * 0.09) * 4;
+    camera.position.set(Math.cos(a) * r, world.pf + 6.0 + Math.sin(time * 0.13) * 1.2, Math.sin(a) * r);
+    camera.lookAt(0, world.pf + 5.0, 0);
+    camera.fov = damp(camera.fov, 56, 2.5, dt || 0.016); camera.updateProjectionMatrix();
+  }
+  function updateEndingCamera(dt) {
+    var b = world.beacon || { x: -5.8, z: 4.4 }, pf = world.pf;
+    var k = clamp(state.endingT / 17, 0, 1), a = time * 0.15 + 0.7, r = lerp(20, 31, k);
+    camera.position.set(b.x + Math.cos(a) * r, pf + lerp(3.4, 18.5, k), b.z + Math.sin(a) * r);
+    camera.lookAt(b.x, pf + 4.6 + k * 8.5, b.z);
+    camera.fov = damp(camera.fov, 60, 2.5, dt || 0.016); camera.updateProjectionMatrix();
+  }
+  function startWinSequence() {
+    if (state.mode !== "playing" || state.overlay) return;
+    if (state.cores < 3) return;
+    state.mode = "ending"; state.overlay = null; state.beaconLit = true;
+    state.endingBeat = 0; state.endingT = 0; state.endingPanelShown = false;
+    hideTools(); clearInputs(); exitLock(); D.fab.classList.add("hidden"); D.log.classList.add("hidden");
+    D.hud.classList.add("hidden"); D.touch.classList.add("hidden"); document.body.classList.remove("playing", "locked");
+    world.setBeacon(3); world.setLit(true);
+    var b = world.beacon;
+    fx.pA.burst(b.x, b.y + 1.5, b.z, 46, { color: 0xffd27a, color2: 0x9ff2ff, size: 0.9, speed: 14, life: 1.1, gravity: -1, up: 1.6, drag: 1.4 });
+    bubbles(b.x, b.y + 1, b.z, 26, { jit: 2.0, life: 2.2, up: 3.0 });
+    addTrauma(0.55); sfx("beacon", 0.9); sfx("victory", 0.55);
+    audio.setMusic("won"); radio(ST.sextant.beaconLit, true);
+    banner("BEACON LIT", "THE FORGE WAKES", "Rescue signal climbing", "gold");
+    clearSave();
+  }
+  function renderEnding() {
+    var beats = ST.ending.beats, b = beats[state.endingBeat];
+    txt(D.endingKicker, b.kicker); txt(D.endingTitle, b.title); txt(D.endingText, b.text);
+    txt(D.endingStep, (state.endingBeat + 1) + " / " + beats.length);
+    txt(D.endingNext, state.endingBeat === beats.length - 1 ? "See results" : "Continue");
+    D.endingDots.innerHTML = "";
+    for (var i = 0; i < beats.length; i++) { var d = document.createElement("i"); if (i === state.endingBeat) d.className = "on"; D.endingDots.appendChild(d); }
+  }
+  function updateEnding(dt) {
+    state.endingT += dt; updateEndingCamera(dt);
+    if (!state.endingPanelShown && state.endingT > 1.65) { state.endingPanelShown = true; D.ending.classList.remove("hidden"); renderEnding(); sfx("story", 0.5); }
+  }
+  function advanceEnding() {
+    if (state.mode !== "ending") return;
+    if (state.endingBeat < ST.ending.beats.length - 1) { state.endingBeat++; renderEnding(); sfx("click", 0.5); }
+    else finishRun(true, null);
+  }
+  function skipEnding() { if (state.mode === "ending") finishRun(true, null); }
+  function fillResults(win, cause) {
+    var s = win ? ST.win : (ST.lose[cause] || ST.lose.predator);
+    txt(D.resKicker, s.kicker); txt(D.resTitle, s.title); txt(D.resTag, s.tag);
+    cls(D.results, "lost", !win);
+    txt(D.resTime, fmtTime(state.runTime)); txt(D.resCores, state.cores + " / 3"); txt(D.resScans, scanCount() + " / 6"); txt(D.resRepelled, String(state.repelled));
+    var b = state.best;
+    if (win) {
+      var bt = b ? "Best rescue: " + fmtTime(b.time) + " · " + (b.scans || 0) + " / 6 species" : "";
+      txt(D.resBest, bt); cls(D.resBest, "hidden", !bt);
+    } else {
+      txt(D.resBest, b ? "Best rescue: " + fmtTime(b.time) + " · " + (b.scans || 0) + " / 6 species" : ""); cls(D.resBest, "hidden", !b);
+    }
+  }
+  function finishRun(win, cause) {
+    if (state.mode === "results") return;
+    state.mode = "results"; state.resultsWin = !!win; state.overlay = null;
+    if (cause) state.deathCause = cause;
+    hideTools(); clearInputs(); exitLock(); clearSave();
+    if (win) saveBestIfBetter();
+    D.ending.classList.add("hidden"); D.pause.classList.add("hidden"); D.intro.classList.add("hidden");
+    D.fab.classList.add("hidden"); D.log.classList.add("hidden"); D.how.classList.add("hidden"); D.hud.classList.add("hidden"); D.touch.classList.add("hidden");
+    document.body.classList.remove("playing", "locked");
+    fillResults(win, state.deathCause);
+    if (!win) { audio.setMusic("lost"); sfx("defeat", 0.65); }
+    D.results.classList.remove("hidden");
+  }
+  function pauseGame() {
     if (state.mode !== "playing") return;
-    if (state.phase === "prep") {
-      state.prepT -= dt;
-      if (state.prepT <= 0) startWave(true);
-    } else if (state.phase === "wave") {
-      if (state.bossStarted) return;
-      state.spawnT += dt;
-      while (state.queue.length && state.queue[0].t <= state.spawnT) spawnEnemy(state.queue.shift().kind);
-      if (!state.queue.length) {
-        var alive = 0;
-        for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) alive++;
-        if (alive === 0) waveCleared();
-      }
-    }
+    state.mode = "paused"; state.overlay = null; hideTools(); clearInputs(); exitLock(); saveRun();
+    D.fab.classList.add("hidden"); D.log.classList.add("hidden"); D.how.classList.add("hidden"); D.pause.classList.remove("hidden");
+    document.body.classList.remove("playing", "locked"); sfx("click", 0.5); audio.setMusic("off");
   }
-  function updatePlaying(dt) {
-    state.time += dt;
-    updatePlayer(dt); if (state.mode !== "playing") return;
-    updateMachines(dt); if (state.mode !== "playing") return;
-    updateEnemies(dt); if (state.mode !== "playing") return;
-    updateBoss(dt); if (state.mode !== "playing") return;
-    updateShots(dt); if (state.mode !== "playing") return;
-    updatePickups(dt); if (state.mode !== "playing") return;
-    updateWave(dt); if (state.mode !== "playing") return;
-    updateNPCs(dt);
-    updateHUD();
+  function resumeGame() {
+    if (state.mode !== "paused") return;
+    D.pause.classList.add("hidden"); D.how.classList.add("hidden"); state.mode = "playing"; lastT = performance.now();
+    document.body.classList.add("playing"); audio.setMusic(state.danger ? "danger" : "explore");
+    if (!IS_TOUCH && !state.lockFailed) lockPointer();
   }
-  var fpsT = 0, fpsN = 0, adaptiveOff = false;
-  function setQuality(tier) {
-    tier = tier | 0;
-    if (tier === qTier && tier !== 1) return;
-    qTier = tier; lowWins = 0;
-    if (tier < 2) {
-      post.bypass = false; post.applyRendererMode();
-      var sm = world.sun.shadow;
-      if (sm.mapSize.x < 2048) { sm.mapSize.set(2048, 2048); if (sm.map) { sm.map.dispose(); sm.map = null; } }
+  function restartFromPause() {
+    unlockAudio(); resetRunState(); enterPlaying();
+    banner("DAY 01 · DROP POD 7", ST.zones.shelf.name, "Find the three drive cores", "");
+    addTimer(1.3, function () { radio(ST.sextant.start, true); });
+  }
+  function quitToTitle() { if (state.mode === "paused" || state.mode === "playing") saveRun(); goTitle(); }
+  function showHow(ret) {
+    state.howReturn = ret || "title";
+    if (ret === "pause") D.pause.classList.add("hidden");
+    D.how.classList.remove("hidden"); sfx("click", 0.5);
+  }
+  function closeHow() {
+    D.how.classList.add("hidden"); sfx("click", 0.45);
+    if (state.howReturn === "pause" && state.mode === "paused") D.pause.classList.remove("hidden");
+  }
+  function updateMuteUI() {
+    var m = audio ? audio.isMuted() : false, ic = m ? "🔇" : "🔊";
+    txt(D.muteBtn, ic); txt(D.titleMute, ic);
+  }
+  function toggleMute() {
+    var m = !audio.isMuted(); audio.setMuted(m); updateMuteUI();
+    if (!m) { unlockAudio(); sfx("click", 0.5); }
+  }
+  function initScreens() {
+    D.startBtn.addEventListener("click", startNewFromTitle);
+    D.continueBtn.addEventListener("click", continueFromTitle);
+    D.howBtn.addEventListener("click", function () { showHow("title"); });
+    D.howClose.addEventListener("click", closeHow);
+    D.titleMute.addEventListener("click", toggleMute); D.muteBtn.addEventListener("click", toggleMute);
+    D.logBtn.addEventListener("click", function () { openLog("obj"); });
+    D.pauseBtn.addEventListener("click", pauseGame);
+    D.logClose.addEventListener("click", closeOverlay); D.fabClose.addEventListener("click", closeOverlay);
+    D.fabGrid.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-craft]") : null;
+      if (b && !b.disabled) craft(b.getAttribute("data-craft"));
+    });
+    D.logTabObj.addEventListener("click", function () { state.logTab = "obj"; renderLog(); sfx("click", 0.4); });
+    D.logTabDossier.addEventListener("click", function () { state.logTab = "dossier"; renderLog(); sfx("click", 0.4); });
+    D.introNext.addEventListener("click", advanceIntro); D.introSkip.addEventListener("click", finishIntro);
+    D.endingNext.addEventListener("click", advanceEnding); D.endingSkip.addEventListener("click", skipEnding);
+    D.resumeBtn.addEventListener("click", resumeGame);
+    D.pauseHowBtn.addEventListener("click", function () { showHow("pause"); });
+    D.pauseRestartBtn.addEventListener("click", restartFromPause);
+    D.pauseQuitBtn.addEventListener("click", quitToTitle);
+    D.resAgain.addEventListener("click", freshFromResults); D.resTitleBtn.addEventListener("click", goTitle);
+    window.addEventListener("keydown", function (e) {
+      if (e.code !== "Escape") return;
+      if (D.how && !D.how.classList.contains("hidden")) { closeHow(); return; }
+      if (state.mode === "intro") finishIntro();
+      else if (state.mode === "ending" && state.endingPanelShown) skipEnding();
+    });
+    var hoverable = document.querySelectorAll("button");
+    for (var i = 0; i < hoverable.length; i++) hoverable[i].addEventListener("pointerenter", function () { if (audio && audio.ok) sfx("hover", 0.16); });
+  }
+  /* ---------------------------------------------------------------- boot, loop, resize */
+  adaptiveOff = QS.get("quality") === "high";
+  function updateLoader(p) {
+    if (D.loadBar) D.loadBar.style.width = Math.round(clamp(p, 0, 1) * 100) + "%";
+    if (D.loadTxt) txt(D.loadTxt, p < 0.14 ? "Charting the atoll…" : p < 0.55 ? "Raising the drop pod…" : p < 0.9 ? "Waking the reef life…" : "Flooding the atoll…");
+  }
+  function loadFail(err) {
+    window.__tlErr = err && (err.stack || err.message || String(err));
+    if (D.loadTxt) { D.loadTxt.classList.add("err"); D.loadTxt.textContent = "Could not load the dive pack. Check your connection and reload."; }
+    if (window.console && console.error) console.error("[tidelock] load failed", err);
+  }
+  function resize() {
+    var w = Math.max(320, window.innerWidth), h = Math.max(240, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(w, h, false);
+    if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    if (post) post.setSize(w, h);
+  }
+  function applyQualityTier(t) {
+    if (!world) return;
+    if (t >= 1 && world.sun && world.sun.shadow) {
+      world.sun.shadow.mapSize.set(512, 512);
+      if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
     }
-    if (tier <= 1) { post.noMSAA = false; post.w = 0; post.h = 0; if (post.enabled) post.setSize(renderer.domElement.width, renderer.domElement.height); }
-    if (tier === 1) post.lowQuality();
-    if (tier === 2) { post.bypass = true; post.applyRendererMode(); renderer.setPixelRatio(1); }
-    resize();
+    if (t >= 2 && post) post.lowQuality();
+    if (t >= 3 && post) { post.bypass = true; post.applyRendererMode(); }
+  }
+  function tickFx(dt) {
+    fx.pA.update(dt); fx.pN.update(dt); fx.bolts.update(dt);
+    fx.popups.update(dt, camera, window.innerWidth, window.innerHeight);
+  }
+  function renderFrame(dt) {
+    var ph = renderer.domElement.height || 720;
+    var sc = ph / (2 * Math.tan(camera.fov * Math.PI / 360));
+    fx.pA.setScale(sc); fx.pN.setScale(sc);
+    post.render(dt);
+  }
+  function simulatePlay(dt) {
+    var p = player;
+    state.runTime += dt;
+    updateTimers(dt);
+    updatePlayer(dt);
+    camera.updateMatrixWorld(true);
+    if (state.mode !== "playing") return;
+    updateAmbient(dt);
+    updateCreatures(dt);
+    updateScan(dt);
+    updateInteract(dt);
+    updatePlayFx(dt);
+    updateRadio(dt);
+    if (state.cores >= 3 && state.beaconNeedT > 0) { state.beaconNeedT -= dt; if (state.beaconNeedT <= 0) { state.beaconNeedT = 0; radio(ST.sextant.beaconNeed, true); } }
+    if (state.beaconLit) { /* sequence owns music */ }
+    var want = state.danger ? "danger" : "explore";
+    if (audio.mode !== want) audio.setMusic(want);
+    tickFx(dt);
+    world.update(dt, camera, post, time);
+    updateHUD(dt);
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    tick(now);
-  }
-  function tick(now) {
-    if (!lastT) lastT = now;
-    var raw = (now - lastT) / 1000; lastT = now;
-    if (raw > 0.1) raw = 0.1; if (raw < 0.0005) raw = 0.0005;
-    var dt = Math.min(raw, 0.05);
-    time += raw;
-    var simOn = state.mode === "playing" && !state.overlay;
-    var pdt = simOn ? dt : (state.overlay ? 0 : raw);
-    if (simOn) {
-      if (hitstop > 0) { hitstop -= dt; if (hitstop < 0) hitstop = 0; pdt = dt * 0.2; }
-      else updatePlaying(dt);
-    }
-    trauma = Math.max(0, trauma - raw * 1.7);
-    fovKick = Math.max(0, fovKick - raw * 7);
-    post.u.uFlash.value = Math.max(0, post.u.uFlash.value - raw * 1.9);
-    post.u.uHurt.value = Math.max(0, post.u.uHurt.value - raw * 1.5);
-    if (state.mode === "title") { player.moving = 0; posePlayer(raw); updateNPCs(raw); }
-    if (state.mode === "ending") { story.autoT += raw; if (story.autoT > 4.6) advanceEnding(); }
-    else if (state.overlay === "intro") { story.autoT += raw; if (story.autoT > 6.5) nextIntro(); }
-    if (state.mode === "playing") updateRadio(raw);
-    if (simOn || state.mode === "title" || state.mode === "won" || state.mode === "ending") updateFauna(simOn ? dt : raw);
-    if (state.mode === "ending" || state.mode === "won") { player.moving = damp(player.moving, 0, 6, raw); posePlayer(raw); }
-    updateCamera(raw);
-    if (pdt > 0) {
-      fx.pA.update(pdt); fx.pN.update(pdt); fx.decals.update(pdt); fx.slashes.update(pdt); fx.bolts.update(pdt);
-      fx.popups.update(pdt, camera, window.innerWidth, window.innerHeight);
-    }
-    world.update(raw, camera, post, time);
-    audio.update(raw);
-    updateHUD();
-
-    // adaptive quality: step down only when the frame rate stays low
-    fpsT += raw; fpsN++;
-    if (fpsT >= 2.2) {
-      fpsAvg = fpsN / fpsT; fpsT = 0; fpsN = 0;
-      if (time > 6 && qTier < 2 && !adaptiveOff) {
-        if (fpsAvg < 34) {
-          lowWins++;
-          if (lowWins >= 2) {
-            qTier++; lowWins = 0;
-            if (qTier === 1) {
-              if (post.enabled) post.lowQuality();
-              var sm = world.sun.shadow;
-              if (sm.mapSize.x > 1024) { sm.mapSize.set(1024, 1024); if (sm.map) { sm.map.dispose(); sm.map = null; } }
-            } else if (qTier === 2) {
-              post.bypass = true; post.applyRendererMode();
-              renderer.setPixelRatio(1); resize();
-            }
-          }
-        } else lowWins = 0;
+    var raw = Math.max(0.0001, (now - lastT) / 1000); lastT = now;
+    var dt = Math.min(0.05, raw);
+    var mode = state.mode;
+    if (mode === "title" || mode === "intro") {
+      time += dt; updateTitleCamera(dt); updateAmbient(dt); world.update(dt, camera, post, time); tickFx(dt);
+      post.u.uExposure.value = damp(post.u.uExposure.value, 1.08, 3, dt);
+      renderFrame(dt);
+    } else if (mode === "playing") {
+      time += dt;
+      if (state.overlay) {
+        updateTools(0);
+        world.update(dt, camera, post, time);
+        updateHUD(0);
+        renderFrame(dt);
+      } else {
+        simulatePlay(dt);
+        if (state.mode === "playing") { renderFrame(dt); }
+        else if (state.mode === "results") renderFrame(dt);
       }
+    } else if (mode === "paused") {
+      renderFrame(0);
+    } else if (mode === "ending") {
+      time += dt; updateEnding(dt); updateAmbient(dt); tickFx(dt); world.update(dt, camera, post, time); renderFrame(dt);
+    } else if (mode === "results") {
+      time += dt;
+      if (state.resultsWin) { state.endingT += dt; updateEndingCamera(dt); updateAmbient(dt); tickFx(dt); world.update(dt, camera, post, time); }
+      renderFrame(dt);
     }
-    applyMuteUI();
-    post.render(raw);
+    // adaptive quality: sample frame rate while playing
+    if (mode === "playing" && !state.overlay && !adaptiveOff) {
+      if (state.fpsT == null) { state.fpsT = now; state.fpsN = 0; state.runTime >= 3.5 && (state.fpsN = 0); }
+      state.fpsN++;
+      var el = now - state.fpsT;
+      if (el >= 2500) {
+        var fps = state.fpsN * 1000 / el; state.fps = Math.round(fps);
+        state.fpsT = now; state.fpsN = 0;
+        if (fps < 26 && qTier < 3 && state.runTime > 4) { qTier++; applyQualityTier(qTier); state.qualityTier = qTier; }
+      }
+    } else if (state.fpsT != null) { state.fpsT = null; state.fpsN = 0; }
   }
-  /* Runs the real frame loop without the browser rAF gate and reports the frame cost. */
-  function benchFrame(n, step) {
-    n = clamp(n | 0, 1, 900); step = step || 16.667;
-    var gl = renderer.getContext();
-    gl.finish();
-    var t = lastT || performance.now(), t0 = performance.now(), i;
-    for (i = 0; i < n; i++) { t += step; tick(t); gl.finish(); }
-    var ms = (performance.now() - t0) / n;
-    lastT = 0; fpsT = 0; fpsN = 0;
-    return { frames: n, avgMs: Math.round(ms * 100) / 100, fps: Math.round(1000 / ms) };
-  }
-
-  /* ---------------------------------------------------------------- debug hook */
-  function debugHook() {
-    window.__tidelock = {
-      state: state, player: player, MACHINES: MACHINES, ENEMIES: ENEMIES, WAVES: WAVES, cam: cam, input: input,
-      get enemies() { return enemies; }, get boss() { return boss; }, get world() { return world; }, get scene() { return scene; },
-      get shots() { return shots; }, get pickups() { return pickups; }, get npcs() { return npcs; },
-      get camera() { return camera; }, get renderer() { return renderer; }, get post() { return post; }, get audio() { return audio; }, get fx() { return fx; },
-      get time() { return time; }, get now() { return state.time; }, get fps() { return fpsAvg; }, get qTier() { return qTier; }, get hitstop() { return hitstop; },
-      get fauna() { return fauna; }, get rigs() { return { player: pRig, boss: bossRig, npcs: npcs }; },
-      get radio() { return { t: +radioT.toFixed(2), queued: radioQ.length, q: radioQ.map(function (q) { return q.k; }), text: D.radioTxt.textContent, shown: D.radio.classList.contains("show") }; },
-      get story() { return { slide: story.slide, beat: story.beat, autoT: story.autoT }; },
-      showResults: showResults, startEnding: startEnding, openIntro: openIntro, closeIntro: closeIntro, nextIntro: nextIntro, advanceEnding: advanceEnding, sextantSay: sextantSay, updateFauna: updateFauna,
-      startGame: startGame, goTitle: goTitle, startWave: startWave, callTide: callTide, spawnEnemy: spawnEnemy, spawnBoss: spawnBoss,
-      buildMachine: buildMachine, damageEnemy: damageEnemy, damageBoss: damageBoss, damageLantern: damageLantern, hurtPlayer: hurtPlayer,
-      killEnemy: killEnemy, openForge: openForge, openPause: openPause, closeOverlay: closeOverlay, win: win, endGame: endGame,
-      doAttack: doAttack, doPulse: doPulse, doDash: doDash, doJump: doJump, addSalvage: addSalvage, teleportPlayer: teleportPlayer,
-      waveCleared: waveCleared, spawnPickup: spawnPickup, posePlayer: posePlayer, poseEnemy: poseEnemy, setQuality: setQuality,
-      toggleMute: toggleMute, benchFrame: benchFrame,
-      get account() { return window.TLAccount || null; }, openAccount: openAccount, closeAccount: closeAccount, acctSubmit: acctSubmit, acctSetTab: acctSetTab, restoreRun: restoreRun, scheduleRunSave: scheduleRunSave, refreshAcctUI: refreshAcctUI,
-      get adaptive() { return !adaptiveOff; }, set adaptive(v) { adaptiveOff = !v; },
-      _upd: { player: updatePlayer, machines: updateMachines, enemies: updateEnemies, boss: updateBoss, shots: updateShots, pickups: updatePickups, wave: updateWave, hud: updateHUD, npc: updateNPCs },
-      damageAll: function (n) { for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) damageEnemy(enemies[i], n, {}); }
-    };
-  }
-
-  /* ---------------------------------------------------------------- boot */
-  function initGame() {
-    audio = new FX.Audio();
-    fx = {
-      pA: new FX.Particles(560, true), pN: new FX.Particles(340, false),
-      decals: new FX.Decals(scene), slashes: new FX.Slashes(scene), bolts: new FX.Bolts(scene), popups: new FX.Popups(D.dmgLayer)
-    };
+  function bootWorld() {
+    world = WD.build(scene, renderer);
+    post = new FX.PostFX(renderer, scene, camera);
+    fx = { pA: new FX.Particles(1100, true), pN: new FX.Particles(1100, false), bolts: new FX.Bolts(scene), popups: new FX.Popups(D.dmgLayer) };
     scene.add(fx.pA.points); scene.add(fx.pN.points);
-    buildActors();
-    setupInput();
+    buildTools(); initNodes(); initAmbient(); initCreatures(); initHudDom(); initInput(); initScreens();
     state.best = loadBest();
-    resize();
-    debugHook();
+    updateMuteUI();
     goTitle();
+    resize();
+    window.addEventListener("resize", resize);
+    window.addEventListener("orientationchange", function () { setTimeout(resize, 120); });
+    lastT = performance.now();
     D.loader.classList.add("gone");
-    setTimeout(function () { D.loader.style.display = "none"; }, 700);
-    applyMuteUI();
-    lastT = 0;
+    setTimeout(function () { if (D.loader && D.loader.parentNode) D.loader.style.display = "none"; }, 700);
+    window.__tidelock = {
+      state: state, player: player, world: world, camera: camera, renderer: renderer, fx: fx, post: post, audio: audio,
+      creatures: creatures, nodes: nodes, ambient: ambient, gear: GEAR,
+      get mode() { return state.mode; },
+      start: startNewFromTitle, advanceIntro: advanceIntro, finishIntro: finishIntro, continueRun: continueFromTitle,
+      restart: function () { resetRunState(); enterPlaying(); addTimer(1.2, function () { radio(ST.sextant.start, true); }); },
+      goTitle: goTitle, pause: pauseGame, resume: resumeGame,
+      openFab: function () { state.overlay = null; openFab(); }, closeOverlay: closeOverlay, renderFab: renderFab,
+      openLog: function (t) { state.overlay = null; openLog(t || "obj"); }, renderLog: renderLog,
+      craft: craft, collectNode: collectNode, takeCore: takeCore, interact: interact, doKnife: doKnife, doProd: doProd,
+      findInteract: findInteract, updateInteract: updateInteract,
+      startWin: startWinSequence, advanceEnding: advanceEnding, skipEnding: skipEnding, finishRun: finishRun,
+      damageCreature: damageCreature, killCreature: killCreature, hurtPlayer: hurtPlayer, die: die,
+      scanHeld: function (v) { scanKey = !!v; }, look: look, toggleMute: toggleMute,
+      give: function (res, n) { state.resources[res] = (state.resources[res] || 0) + n; saveRun(); },
+      teleport: function (x, y, z, yaw, pitch) {
+        player.x = x; player.y = y; player.z = z; player.vx = player.vy = player.vz = 0;
+        if (yaw != null) player.yaw = yaw; if (pitch != null) player.pitch = pitch;
+        camera.position.set(x, y, z); camera.updateMatrixWorld(true);
+      },
+      scanAll: function () { for (var i = 0; i < SPECIES.length; i++) state.scans[SPECIES[i]] = true; },
+      forceCore: function (i) { if (world.cores[i] && !state.coreTaken[i]) takeCore(world.cores[i]); },
+      quality: applyQualityTier, adaptive: function (v) { adaptiveOff = !v; },
+      render: function () { world.update(0.016, camera, post, time); renderFrame(0.016); }
+    };
     requestAnimationFrame(frame);
   }
   function boot() {
-    renderer = new THREE.WebGLRenderer({ canvas: D.canvas, antialias: false, powerPreference: "high-performance", stencil: false });
+    if (IS_TOUCH) document.body.classList.add("touch");
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: D.canvas, antialias: false, powerPreference: "high-performance", alpha: false, stencil: false });
+    } catch (e) { loadFail(e); return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setSize(window.innerWidth || 1280, window.innerHeight || 720, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(55, (window.innerWidth || 1280) / (window.innerHeight || 720), 0.5, 1600);
-    camera.position.set(50, 24, 46);
-    camLook.set(0, 10, 0); camera.lookAt(camLook);
-    post = new FX.PostFX(renderer, scene, camera);
-    post.setSize(renderer.domElement.width, renderer.domElement.height);
-    window.addEventListener("resize", function () { resize(); });
-    var pct = -1;
-    function prog(p) {
-      var v = Math.round(clamp(p, 0, 1) * 100);
-      if (v === pct) return;
-      pct = v; D.loadBar.style.width = v + "%";
-      D.loadTxt.textContent = v < 20 ? "Opening the forge…" : v < 86 ? "Loading the atoll… " + v + "%" : v < 100 ? "Raising the Lantern…" : "Lighting the wick…";
-    }
-    prog(0.02);
-    ML.load("models/", prog).then(function () {
-      prog(0.9);
-      world = WD.build(scene, renderer);
-      prog(0.97);
-      initGame();
-    }).catch(function (err) {
-      D.loadTxt.textContent = "Could not load Tidelock Forge: " + (err && err.message ? err.message : err);
-      D.loadTxt.classList.add("err");
-      if (window.console && console.error) console.error(err);
-    });
+    camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.08, 620);
+    camera.rotation.order = "YXZ";
+    audio = new FX.Audio();
+    updateLoader(0.02);
+    ML.load("models/", updateLoader).then(function () { bootWorld(); }).catch(loadFail);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-  else boot();
+  boot();
 })();

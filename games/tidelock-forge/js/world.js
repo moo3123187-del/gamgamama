@@ -1,655 +1,1002 @@
-/* Tidelock Forge — the atoll: terrain, water, sky, forge deck, camp props,
-   lantern and the time-of-day lighting rig. Pure three.js (r160). */
+/* Tidelock Forge — the drowned atoll.
+   Underwater terrain, surface, caustic light shafts, kelp forest, coral gardens,
+   sunken wrecks, drop pod, forge pedestal, core crystals and depth lighting.
+   Built on three.js r160 + the packed kit in models/tidelock.bin. */
 (function () {
   "use strict";
-  var THREE = window.THREE;
-  var ML = window.TLModels;
-  var FX = window.TLFX;
+  var THREE = window.THREE, ML = window.TLModels, FX = window.TLFX;
   var TAU = Math.PI * 2;
   var W = {};
 
-  W.WATER_Y = 0;
-  W.DECK_R = 29;
-  W.DECK_Y = 3.3;
-  W.PAD_R = 21;
-  W.PAD_TOP = 3.3 + 0.86;
-  W.SOLID_R = 7.9;
+  W.SURFACE_Y = 0;
+  W.WORLD_R = 194;
 
-  /* ---------- terrain shape ---------- */
-  W.islandRadius = function (theta) {
-    return 58 + 6 * Math.sin(3 * theta + 0.7) + 3 * Math.sin(5 * theta + 2.1);
-  };
-  var ISLETS = [
-    { x: -112, z: -78, s: 24, h: 29 },
-    { x: 98, z: -96, s: 27, h: 31 },
-    { x: 128, z: 62, s: 22, h: 22 },
-    { x: -84, z: 114, s: 19, h: 17 },
-    { x: -146, z: 44, s: 16, h: 16 }
-  ];
-  W.ISLETS = ISLETS;
+  /* ---------------------------------------------------------------- helpers */
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
   function sm(a, b, x) { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }
-  W.smooth = sm;
-  W.terrainHeight = function (x, z) {
+  function rng(seed) {
+    var s = (seed >>> 0) || 1;
+    return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+  function rgb(hex) { var c = new THREE.Color(hex); return [c.r, c.g, c.b]; }
+  function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function gauss(x, z, cx, cz, sx, sz) {
+    var dx = (x - cx) / sx, dz = (z - cz) / sz;
+    return Math.exp(-(dx * dx + dz * dz));
+  }
+
+  /* ---------------------------------------------------------------- terrain shape */
+  W.floorY = function (x, z) {
     var r = Math.sqrt(x * x + z * z);
-    var th = Math.atan2(z, x);
-    var R = W.islandRadius(th);
-    var h;
-    if (r <= R) { var t = r / R; h = 2.2 - 1.75 * Math.pow(t, 1.7); }
-    else h = 0.45 - (r - R) * 0.115;
-    var dune = Math.sin(x * 0.085 + 1.3) * Math.cos(z * 0.105 - 0.4) * 0.34 + Math.sin(x * 0.21 + z * 0.17 + 0.6) * 0.13;
-    h += dune * sm(18, 36, r) * (1 - sm(52, 66, r) * 0.5);
-    // sand bars / rock teeth on the beach
-    for (var i = 0; i < 5; i++) {
-      var a = i * 1.37 + 0.4, rr = 47 + (i % 3) * 4;
-      var bx = Math.cos(a) * rr, bz = Math.sin(a) * rr;
-      var d2 = (x - bx) * (x - bx) + (z - bz) * (z - bz);
-      h += 1.5 * Math.exp(-d2 / 22);
-    }
-    for (var k = 0; k < ISLETS.length; k++) {
-      var is = ISLETS[k];
-      var dx = x - is.x, dz = z - is.z;
-      var q = (dx * dx + dz * dz) / (2 * is.s * is.s);
-      if (q < 9) {
-        var g = Math.exp(-q);
-        var rough = 0.86 + 0.14 * Math.sin(x * 0.21 + k) * Math.cos(z * 0.19 - k);
-        h += is.h * g * rough;
-      }
-    }
+    var h = -15.5 - 13.5 * sm(18, 58, r) - 11 * sm(58, 120, r) - 5 * sm(120, 190, r);
+    var dune = 2.1 * Math.sin(x * 0.07 + 0.8) * Math.cos(z * 0.06 - 0.4) +
+               1.0 * Math.sin(x * 0.17 + z * 0.13 + 1.4) + 0.45 * Math.sin(x * 0.33 - z * 0.27);
+    h += dune * sm(8, 28, r);
+    h += 7.5 * gauss(x, z, -80, 8, 34, 44);         // Kelp Cradle shelf
+    h += 6.2 * gauss(x, z, 88, 16, 32, 40);         // Coral Reach rise
+    h -= 16.5 * gauss(x, z, -6, -106, 44, 34);      // Abyssal Rift trench
+    h -= 8.0 * gauss(x, z, 48, 98, 55, 32);         // Drowned Basin
+    h += 2.0 * Math.exp(-(((x - 100) / 12) * ((x - 100) / 12) + ((z + 10) / 20) * ((z + 10) / 20))) * Math.sin(z * 0.25);
+    h += 34 * sm(190, 238, r);                       // atoll rim
     return h;
   };
-  W.groundHeight = function (x, z) {
-    var r = Math.sqrt(x * x + z * z);
-    if (r <= W.DECK_R) return W.DECK_Y;
-    var h = W.terrainHeight(x, z);
-    if (r < W.DECK_R + 2.4) {
-      var t = (r - W.DECK_R) / 2.4;
-      var edge = Math.max(h, W.DECK_Y - 2.05);
-      return W.DECK_Y * (1 - t) + edge * t;
-    }
-    return h;
+
+  W.zoneWeights = function (x, z) {
+    return {
+      kelp: gauss(x, z, -80, 8, 46, 58),
+      coral: gauss(x, z, 88, 16, 42, 52),
+      rift: gauss(x, z, -6, -108, 50, 42),
+      basin: gauss(x, z, 48, 98, 58, 38)
+    };
+  };
+  W.biomeAt = function (x, z) {
+    var w = W.zoneWeights(x, z);
+    if (w.rift > 0.45) return "rift";
+    if (w.coral > 0.44) return "coral";
+    if (w.kelp > 0.44) return "kelp";
+    if (w.basin > 0.42) return "deep";
+    if (Math.sqrt(x * x + z * z) > 132) return "deep";
+    return "shelf";
   };
   W.yawTo = function (dx, dz) { return Math.atan2(-dx, -dz); };   // kit models face -Z
-  W.padAngle = function (i) { return Math.PI / 2 + i * Math.PI / 4; };
-  W.padPos = function (i) { var a = W.padAngle(i); return { x: Math.cos(a) * W.PAD_R, z: Math.sin(a) * W.PAD_R, a: a }; };
 
-  /* ---------- colour helpers ---------- */
-  function s2l(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
-  function rgb(hex) {
-    var c = new THREE.Color(hex); // ColorManagement converts hex -> linear working space
-    return [c.r, c.g, c.b];
-  }
-  function rgbRaw(hex) { // sRGB bytes -> linear floats
-    return [s2l(((hex >> 16) & 255) / 255), s2l(((hex >> 8) & 255) / 255), s2l((hex & 255) / 255)];
-  }
-  W.rgbRaw = rgbRaw;
-
-  /* ---------- geometry accumulator (bakes props / deck into one mesh) ---------- */
+  /* ---------------------------------------------------------------- geometry batches */
   function Batch() { this.p = []; this.c = []; this.g = []; this.u = []; }
-  Batch.prototype.quad = function (ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, col, glow) {
-    var ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
-    var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    var ln = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= ln; ny /= ln; nz /= ln;
-    var gl = glow || 0;
-    var verts = [[ax, ay, az], [bx, by, bz], [cx, cy, cz], [ax, ay, az], [cx, cy, cz], [dx, dy, dz]];
-    for (var i = 0; i < 6; i++) {
-      var v = verts[i]; this.p.push(v[0], v[1], v[2]); this.c.push(col[0], col[1], col[2]); this.g.push(gl);
-      if (Math.abs(ny) > 0.7) this.u.push(v[0] * 0.24, v[2] * 0.24);
-      else if (Math.abs(nx) > Math.abs(nz)) this.u.push(v[2] * 0.24, v[1] * 0.24);
-      else this.u.push(v[0] * 0.24, v[1] * 0.24);
+  Batch.prototype.tri = function (a, b, c, col, glow) {
+    var g = glow || 0;
+    var pts = [a, b, c];
+    for (var i = 0; i < 3; i++) {
+      var v = pts[i];
+      this.p.push(v[0], v[1], v[2]);
+      this.c.push(col[0], col[1], col[2]);
+      this.g.push(g);
+      this.u.push(v[0] * 0.24, v[2] * 0.24);
     }
   };
-  // flat ring band between r0 and r1, y0 / y1, colour or per-seg fn(i)
-  Batch.prototype.band = function (cx, cz, r0, r1, y0, y1, seg, col, glow, gap) {
-    for (var i = 0; i < seg; i++) {
-      if (gap && gap(i)) continue;
-      var a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU;
-      var c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-      this.quad(cx + c0 * r0, y0, cz + s0 * r0, cx + c1 * r0, y0, cz + s1 * r0,
-                cx + c1 * r1, y1, cz + s1 * r1, cx + c0 * r1, y1, cz + s0 * r1, col, glow);
-    }
+  Batch.prototype.quad = function (a, b, c, d, col, glow) {
+    this.tri(a, b, c, col, glow); this.tri(a, c, d, col, glow);
   };
-  Batch.prototype.wall = function (cx, cz, r0, r1, y0, y1, seg, col, glow) {
-    for (var i = 0; i < seg; i++) {
-      var a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU;
-      var c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-      this.quad(cx + c0 * r0, y0, cz + s0 * r0, cx + c0 * r1, y1, cz + s0 * r1,
-                cx + c1 * r1, y1, cz + s1 * r1, cx + c1 * r0, y0, cz + s1 * r0, col, glow);
-    }
-  };
-  Batch.prototype.addGeometry = function (geo, matrix, colMul) {
+  Batch.prototype.addGeometry = function (geo, matrix, colMul, glowMul) {
     var pos = geo.attributes.position, col = geo.attributes.color, glow = geo.attributes.aGlow, uv = geo.attributes.uv;
-    var v = new THREE.Vector3(), m = matrix, cm = colMul || 1;
-    var n = pos.count;
-    for (var i = 0; i < n; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(m);
+    var v = new THREE.Vector3(), cm = colMul == null ? 1 : colMul, gm = glowMul == null ? 1 : glowMul;
+    for (var i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(matrix);
       this.p.push(v.x, v.y, v.z);
-      this.c.push(col.getX(i) * cm, col.getY(i) * cm, col.getZ(i) * cm);
-      this.g.push(glow ? glow.getX(i) : 0);
+      this.c.push(col ? col.getX(i) * cm : cm, col ? col.getY(i) * cm : cm, col ? col.getZ(i) * cm : cm);
+      this.g.push((glow ? glow.getX(i) : 0) * gm);
       this.u.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0);
     }
   };
-  Batch.prototype.build = function (mat) {
+  Batch.prototype.geometry = function () {
     var g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.p), 3));
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.c), 3));
     g.setAttribute("aGlow", new THREE.BufferAttribute(new Float32Array(this.g), 1));
     g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(this.u), 2));
     g.computeVertexNormals();
-    var m = new THREE.Mesh(g, mat);
+    g.computeBoundingSphere();
+    return g;
+  };
+  Batch.prototype.build = function (mat) {
+    var m = new THREE.Mesh(this.geometry(), mat);
     m.castShadow = true; m.receiveShadow = true;
     return m;
   };
 
-  /* ---------- palettes ---------- */
-  var PAL = {
-    dusk: {
-      top: 0x14224e, mid: 0x6a3d78, horizon: 0xff9b5e, sunCol: 0xffc978, sun: [-0.74, 0.13, 0.34], moon: [0.5, 0.5, -0.4], moonCol: 0x000000,
-      stars: 0.2, cloud: 0xffb37e, cloudAmt: 0.72, fog: 0xe69a76, fogD: 0.0024,
-      hemiSky: 0xffc79c, hemiGround: 0x27506a, hemiI: 0.85, dirCol: 0xffa35e, dirI: 2.7, dirPos: [-0.74, 0.34, 0.34],
-      exposure: 0.96, bloom: 0.6, vig: 0.36, deep: 0x083650, shallow: 0x2fa9a2, sunPow: 1.0, night: 0.0
-    },
-    night: {
-      top: 0x030812, mid: 0x0a2038, horizon: 0x15506c, sunCol: 0x000000, sun: [-0.74, -0.3, 0.34], moon: [0.42, 0.55, -0.46], moonCol: 0xc2e2ff,
-      stars: 1.0, cloud: 0x183650, cloudAmt: 0.5, fog: 0x0b2034, fogD: 0.0040,
-      hemiSky: 0x3f7196, hemiGround: 0x0a1c26, hemiI: 0.72, dirCol: 0x9fc8ff, dirI: 1.5, dirPos: [0.42, 0.7, -0.46],
-      exposure: 1.03, bloom: 0.86, vig: 0.48, deep: 0x03152a, shallow: 0x0d5c70, sunPow: 0.0, night: 1.0
-    },
-    dawn: {
-      top: 0x24407c, mid: 0xc26c88, horizon: 0xffcf80, sunCol: 0xffe3a6, sun: [0.56, 0.16, -0.46], moon: [0.5, 0.5, -0.4], moonCol: 0x000000,
-      stars: 0.0, cloud: 0xffd9ac, cloudAmt: 0.78, fog: 0xf2b68e, fogD: 0.0021,
-      hemiSky: 0xffd9b4, hemiGround: 0x35566c, hemiI: 0.95, dirCol: 0xffc280, dirI: 2.9, dirPos: [0.56, 0.3, -0.46],
-      exposure: 0.98, bloom: 0.64, vig: 0.32, deep: 0x0c4866, shallow: 0x48c4b4, sunPow: 1.0, night: 0.0
+  function SwayBatch() { this.p = []; this.c = []; this.g = []; this.u = []; this.s = []; }
+  SwayBatch.prototype.tri = function (a, b, c, ca, cb, cc, sa, sb, sc) {
+    var pts = [a, b, c], cols = [ca, cb, cc], sw = [sa, sb, sc];
+    for (var i = 0; i < 3; i++) {
+      var v = pts[i];
+      this.p.push(v[0], v[1], v[2]);
+      this.c.push(cols[i][0], cols[i][1], cols[i][2]);
+      this.g.push(0);
+      this.u.push(0, 0);
+      this.s.push(sw[i]);
     }
   };
-  var PCOL = ["top", "mid", "horizon", "sunCol", "moonCol", "cloud", "fog", "hemiSky", "hemiGround", "dirCol", "deep", "shallow"];
-  var PNUM = ["stars", "cloudAmt", "fogD", "hemiI", "dirI", "exposure", "bloom", "vig", "sunPow", "night"];
-  var PVEC = ["sun", "moon", "dirPos"];
-  function prepal(p) {
-    var o = { c: {}, n: {}, v: {} };
-    PCOL.forEach(function (k) { o.c[k] = rgb(p[k]); });
-    PNUM.forEach(function (k) { o.n[k] = p[k]; });
-    PVEC.forEach(function (k) { var v = p[k]; var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; o.v[k] = [v[0] / l, v[1] / l, v[2] / l]; });
-    return o;
+  SwayBatch.prototype.quad = function (a, b, c, d, ca, cb, cc, cd, sa, sb, sc, sd) {
+    this.tri(a, b, c, ca, cb, cc, sa, sb, sc);
+    this.tri(a, c, d, ca, cc, cd, sa, sc, sd);
+  };
+  SwayBatch.prototype.build = function (mat) {
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.p), 3));
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.c), 3));
+    g.setAttribute("aSway", new THREE.BufferAttribute(new Float32Array(this.s), 1));
+    g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(this.u), 2));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    var m = new THREE.Mesh(g, mat);
+    m.castShadow = false; m.receiveShadow = true;
+    return m;
+  };
+
+  function makeSwayMat() {
+    var m = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.84, metalness: 0.02, side: THREE.DoubleSide,
+      flatShading: false, fog: true
+    });
+    m.userData.uTime = { value: 0 };
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uTime = m.userData.uTime;
+      sh.vertexShader = "uniform float uTime;\nattribute float aSway;\n" + sh.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n  float tlPh = position.x * 0.19 + position.z * 0.15 + position.y * 0.16;\n  transformed.x += sin(uTime * 0.82 + tlPh) * aSway;\n  transformed.z += cos(uTime * 0.61 + tlPh * 1.3) * aSway * 0.62;\n  transformed.y += sin(uTime * 1.25 + tlPh * 1.7) * aSway * 0.16;"
+      );
+    };
+    m.customProgramCacheKey = function () { return "tl-sway-v1"; };
+    return m;
   }
-  var PP = { dusk: prepal(PAL.dusk), night: prepal(PAL.night), dawn: prepal(PAL.dawn) };
 
-  /* ================================================================ build */
+  /* ---------------------------------------------------------------- flora builders */
+  function addKelp(sb, x, z, fy, yaw, height, swayAmp, seed, cBase, cTip) {
+    var segs = 6, i, j;
+    var ca = Math.cos(yaw), sa = Math.sin(yaw);
+    var stalkCol = mixc(cBase, cTip, 0.22);
+    function stalkAt(u) {
+      var bend = u * u * 0.85;
+      return [x + Math.sin(seed + u * 2.4) * bend, fy + u * height, z + Math.cos(seed * 1.3 + u * 2.0) * bend];
+    }
+    // two crossed tapered ribbons form the stipe
+    for (var side = 0; side < 2; side++) {
+      var ang = yaw + side * Math.PI / 2;
+      var sx = Math.cos(ang), sz = Math.sin(ang);
+      for (j = 0; j < segs; j++) {
+        var u0 = j / segs, u1 = (j + 1) / segs;
+        var p0 = stalkAt(u0), p1 = stalkAt(u1);
+        var w0 = 0.16 * (1 - u0 * 0.55) * (height / 9), w1 = 0.16 * (1 - u1 * 0.55) * (height / 9);
+        var a = [p0[0] - sx * w0, p0[1], p0[2] - sz * w0], b = [p0[0] + sx * w0, p0[1], p0[2] + sz * w0];
+        var c = [p1[0] + sx * w1, p1[1], p1[2] + sz * w1], d = [p1[0] - sx * w1, p1[1], p1[2] - sz * w1];
+        var col0 = mixc(stalkCol, cTip, u0 * 0.45), col1 = mixc(stalkCol, cTip, u1 * 0.45);
+        var sw0 = Math.pow(u0, 1.5) * swayAmp * 0.75, sw1 = Math.pow(u1, 1.5) * swayAmp * 0.75;
+        sb.quad(a, b, c, d, col0, col0, col1, col1, sw0, sw0, sw1, sw1);
+      }
+    }
+    // gas bladders and long golden blades
+    var leaves = 7;
+    for (i = 0; i < leaves; i++) {
+      var lu = 0.2 + 0.78 * (i / (leaves - 1));
+      var la = yaw + i * 2.35 + seed * 0.7;
+      var len = (1.7 + ((i * 7 + seed * 3) % 5) * 0.32) * (0.72 + height / 26);
+      var lw = 0.36 + 0.12 * ((i + seed) % 3);
+      var pa = stalkAt(lu);
+      var ox = Math.cos(la), oz = Math.sin(la);
+      var tx = -oz, tz = ox;
+      var lsegs = 4;
+      var swBase = Math.pow(lu, 1.4) * swayAmp;
+      var prevC = null, prevL = null, prevR = null, prevCol = null;
+      for (j = 0; j <= lsegs; j++) {
+        var t = j / lsegs;
+        var out = len * (t * 0.95);
+        var up = len * (t * 0.36 - t * t * 0.3) + ((i % 2) ? 0.16 : -0.10) * Math.sin(t * Math.PI);
+        var cx = pa[0] + ox * out + Math.cos(la * 2 + t * 3.2) * 0.14 * t;
+        var cy = pa[1] + up + t * t * 0.5;
+        var cz = pa[2] + oz * out + Math.sin(la * 2 + t * 3.2) * 0.14 * t;
+        var w = lw * (1 - t * 0.92) * (0.45 + 0.55 * Math.sin(Math.min(1, t * 2.4) * Math.PI * 0.5));
+        var L = [cx - tx * w, cy, cz - tz * w], R = [cx + tx * w, cy, cz + tz * w];
+        var col = mixc(cBase, cTip, 0.35 + 0.65 * t);
+        var sw = swBase + t * 0.34 * (swayAmp / 1.1);
+        if (j > 0) {
+          sb.quad(prevL, prevR, R, L, prevCol, prevCol, col, col, swBase + (t - 1 / lsegs) * 0.3, swBase + (t - 1 / lsegs) * 0.3, sw, sw);
+        }
+        // a small float bladder at the base of each blade
+        if (j === 1 && i % 2 === 0) {
+          var bl = 0.15 + 0.05 * ((i + seed) % 3);
+          var bx = cx, by = cy + bl * 0.75, bz = cz;
+          sb.tri([bx - bl, by, bz], [bx, by + bl * 1.1, bz + bl], [bx + bl, by, bz], mixc(cTip, [1, 0.92, 0.6], 0.25), col, col, sw, sw, sw);
+          sb.tri([bx - bl, by, bz], [bx + bl, by, bz], [bx, by - bl * 0.9, bz - bl], col, col, mixc(cBase, cTip, 0.4), sw, sw, sw);
+        }
+        prevL = L; prevR = R; prevCol = col;
+      }
+    }
+  }
+
+  function addGrass(sb, x, z, fy, seed, count, cA, cB) {
+    var r = rng(seed * 7919 + 13);
+    for (var n = 0; n < count; n++) {
+      var ga = r() * TAU, gr = r() * 0.72;
+      var bx = x + Math.cos(ga) * gr, bz = z + Math.sin(ga) * gr;
+      var h = 1.0 + r() * 2.1, w = 0.09 + r() * 0.06;
+      var la = r() * TAU, lx = Math.cos(la) * w, lz = Math.sin(la) * w;
+      var bendX = Math.sin(ga + 1.1) * 0.45 * h, bendZ = Math.cos(ga + 0.4) * 0.45 * h;
+      var segs = 3, prev = null;
+      var baseCol = mixc(cA, cB, 0.15 + r() * 0.25), tipCol = mixc(cB, [0.65, 0.75, 0.3], 0.25);
+      for (var j = 0; j <= segs; j++) {
+        var t = j / segs;
+        var px = bx + bendX * t * t + Math.cos(seed + n + t * 2) * 0.06 * t;
+        var py = fy + h * t;
+        var pz = bz + bendZ * t * t + Math.sin(seed + n + t * 2) * 0.06 * t;
+        var ww = w * (1 - t * 0.88);
+        var L = [px - lx * ww / w, py, pz - lz * ww / w], R = [px + lx * ww / w, py, pz + lz * ww / w];
+        var col = mixc(baseCol, tipCol, t);
+        var sw = (t * t) * (0.22 + h * 0.08);
+        if (prev) sb.quad(prev.L, prev.R, R, L, prev.col, prev.col, col, col, prev.sw, prev.sw, sw, sw);
+        prev = { L: L, R: R, col: col, sw: sw };
+      }
+    }
+  }
+
+  function addCoralFan(sb, x, y, z, yaw, size, seed, cBase, cTip) {
+    var side = [Math.cos(yaw), 0, Math.sin(yaw)];
+    var nrm = [-Math.sin(yaw), 0, Math.cos(yaw)];
+    var arms = 7;
+    for (var a = 0; a < arms; a++) {
+      var ang = -1.15 + 2.3 * (a / (arms - 1)) + Math.sin(seed + a) * 0.08;
+      var len = size * (0.66 + 0.34 * Math.cos(ang * 0.9) + 0.08 * Math.sin(seed * 2 + a));
+      var lx = Math.sin(ang), ly = Math.cos(ang);
+      var segs = 4, prev = null;
+      for (var j = 0; j <= segs; j++) {
+        var t = j / segs;
+        var out = len * t, rise = len * (Math.cos(ang) * t + 0.08 * Math.sin(t * 3 + a));
+        var px = x + side[0] * lx * out + nrm[0] * Math.sin(t * 3 + seed + a) * 0.12 * size;
+        var py = y + ly * out * 0.25 + rise * 0.78 + 0.1 * size;
+        var pz = z + side[2] * lx * out + nrm[2] * Math.sin(t * 3 + seed + a) * 0.12 * size;
+        var w = size * 0.085 * (1 - t * 0.85) * (0.6 + 0.4 * Math.sin(Math.min(1, t * 3) * Math.PI * 0.5));
+        var A = [px - side[0] * w, py, pz - side[2] * w], B = [px + side[0] * w, py, pz + side[2] * w];
+        var col = mixc(cBase, cTip, 0.12 + 0.88 * t);
+        var sw = Math.pow(t * 0.7, 1.4) * 0.16;
+        if (prev) {
+          sb.quad(prev.A, prev.B, B, A, prev.col, prev.col, col, col, prev.sw, prev.sw, sw, sw);
+          // small side twig for a branching silhouette
+          if (j === 2 && a % 2 === 0) {
+            var col2 = mixc(cTip, [1, 0.95, 0.8], 0.2);
+            var sgn = (a % 4 === 0) ? 1 : -1;
+            var tx2 = px + side[0] * sgn * 0.55 * size * 0.42 + side[2] * 0;
+            var ty2 = py + size * 0.24;
+            var tz2 = pz + side[2] * sgn * 0.55 * size * 0.42;
+            sb.quad(B, [tx2, ty2, tz2], [tx2 + side[0] * 0.08, ty2 + 0.05, tz2 + side[2] * 0.08], [px, py + 0.1, pz], col, col2, col2, col, sw, 0.14, 0.14, sw);
+          }
+        }
+        prev = { A: A, B: B, col: col, sw: sw };
+      }
+    }
+  }
+
+  function addTubeCoral(sb, x, fy, z, size, seed, cBase, cTip) {
+    var r = rng(seed * 1031 + 7);
+    var tubes = 2 + Math.floor(r() * 3);
+    for (var k = 0; k < tubes; k++) {
+      var bx = x + (r() - 0.5) * size * 1.1, bz = z + (r() - 0.5) * size * 1.1;
+      var h = size * (1.1 + r() * 0.9), rad = size * (0.22 + r() * 0.1);
+      var leanX = (r() - 0.5) * 0.42 * h, leanZ = (r() - 0.5) * 0.42 * h;
+      var sides = 8, rings = 5;
+      var prev = [];
+      for (var j = 0; j <= rings; j++) {
+        var t = j / rings;
+        var ring = [];
+        var rr = rad * (j === 0 ? 0.92 : j === rings ? 0.86 + 0.22 * Math.sin(t * Math.PI) : 0.72 + 0.34 * Math.sin(t * Math.PI));
+        if (j === rings) rr = rad * 1.02;
+        var cx = bx + leanX * t * t, cy = fy + h * t, cz = bz + leanZ * t * t;
+        for (var s = 0; s <= sides; s++) {
+          var a = s / sides * TAU;
+          ring.push([cx + Math.cos(a) * rr, cy + Math.sin(a * 3 + seed) * rad * 0.14 * t, cz + Math.sin(a) * rr]);
+        }
+        if (j > 0) {
+          for (var q = 0; q < sides; q++) {
+            var col0 = mixc(cBase, cTip, (j - 1) / rings * 0.8);
+            var col1 = mixc(cBase, cTip, j / rings * 0.8 + (j === rings ? 0.2 : 0));
+            var sw = Math.pow((j - 1) / rings, 1.5) * 0.14, sw1 = Math.pow(j / rings, 1.5) * 0.14;
+            sb.quad(prev[q], prev[q + 1], ring[q + 1], ring[q], col0, col0, col1, col1, sw, sw, sw1, sw1);
+          }
+        }
+        prev = ring;
+      }
+    }
+  }
+
+  /* scattered deformed rock geometry (edited icosahedron, several variants) */
+  function makeRockGeo(variant) {
+    var g = new THREE.IcosahedronGeometry(1, 1);
+    var p = g.attributes.position;
+    for (var i = 0; i < p.count; i++) {
+      var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      var l = Math.sqrt(x * x + y * y + z * z) || 1;
+      var nx = x / l, ny = y / l, nz = z / l;
+      var f = 0.82 + 0.16 * Math.sin(nx * 4.7 + variant * 1.9) * Math.cos(ny * 3.9 + 0.6) +
+              0.10 * Math.sin(nz * 6.3 + nx * 2.1 + variant);
+      p.setXYZ(i, nx * f, ny * f * 0.86, nz * f);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+
+  /* ---------------------------------------------------------------- build */
   W.build = function (scene, renderer) {
-    var world = { group: new THREE.Group(), colliders: [], pads: [] };
+    var world = { group: new THREE.Group(), colliders: [], glows: [], shafts: [], cores: [], vents: [] };
     scene.add(world.group);
-    world.camera = null;
 
-    /* ---------- fog + lights ---------- */
-    scene.fog = new THREE.FogExp2(0xe69a76, 0.0024);
-    var hemi = new THREE.HemisphereLight(0xffffff, 0x334455, 0.85);
+    var cFogShallow = new THREE.Color(0x2a8ea3), cFogMid = new THREE.Color(0x0e4d68), cFogDeep = new THREE.Color(0x041c30);
+    var cFogKelp = new THREE.Color(0x1e5a4a), cFogCoral = new THREE.Color(0x2a6a82), cFogRift = new THREE.Color(0x0a1a36);
+    var cFog = new THREE.Color(0x1b6e88);
+    scene.background = cFog.clone();
+    scene.fog = new THREE.FogExp2(cFog.getHex(), 0.0095);
+
+    /* ---------- lights ---------- */
+    var hemi = new THREE.HemisphereLight(0xbff4ff, 0x22606b, 1.05);
     scene.add(hemi);
-    var sun = new THREE.DirectionalLight(0xffffff, 2.6);
+    var sun = new THREE.DirectionalLight(0xfff1d0, 2.15);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -72; sun.shadow.camera.right = 72;
-    sun.shadow.camera.top = 72; sun.shadow.camera.bottom = -72;
-    sun.shadow.camera.near = 10; sun.shadow.camera.far = 320;
-    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.55;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.left = -46; sun.shadow.camera.right = 46;
+    sun.shadow.camera.top = 46; sun.shadow.camera.bottom = -46;
+    sun.shadow.camera.near = 2; sun.shadow.camera.far = 160;
+    sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.7;
     scene.add(sun); scene.add(sun.target);
     world.hemi = hemi; world.sun = sun;
 
-    /* ---------- sky ---------- */
-    var skyU = {
-      uTop: { value: new THREE.Color(0x14224e) }, uMid: { value: new THREE.Color(0x6a3d78) }, uHorizon: { value: new THREE.Color(0xff9b5e) },
-      uSunCol: { value: new THREE.Color(0xffc978) }, uMoonCol: { value: new THREE.Color(0) }, uCloud: { value: new THREE.Color(0xffb37e) },
-      uSunDir: { value: new THREE.Vector3(-0.74, 0.13, 0.34).normalize() }, uMoonDir: { value: new THREE.Vector3(0.42, 0.55, -0.46).normalize() },
-      uStars: { value: 0.2 }, uNight: { value: 0 }, uTime: { value: 0 }, uCloudAmt: { value: 0.72 }
-    };
-    var skyMat = new THREE.ShaderMaterial({
-      uniforms: skyU, side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false,
-      vertexShader: "varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p; }",
-      fragmentShader: [
-        "varying vec3 vDir;",
-        "uniform vec3 uTop, uMid, uHorizon, uSunCol, uMoonCol, uCloud, uSunDir, uMoonDir;",
-        "uniform float uStars, uNight, uTime, uCloudAmt;",
-        "float hash21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }",
-        "float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
-        " float a = hash21(i), b = hash21(i + vec2(1.0, 0.0)), c = hash21(i + vec2(0.0, 1.0)), d = hash21(i + vec2(1.0, 1.0));",
-        " return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }",
-        "float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.1); a *= 0.5; } return v; }",
-        "void main(){",
-        "  vec3 d = normalize(vDir);",
-        "  float y = d.y;",
-        "  vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.20, y));",
-        "  col = mix(col, uTop, smoothstep(0.16, 0.72, y));",
-        "  col = mix(uHorizon * 0.42, col, smoothstep(-0.10, 0.0, y));",
-        "  float sd = max(dot(d, uSunDir), 0.0);",
-        "  col += uSunCol * (pow(sd, 18.0) * 0.42 + pow(sd, 160.0) * 1.1);",
-        "  col = mix(col, uSunCol * 6.0, smoothstep(0.9990, 0.9996, sd));",
-        "  float md = max(dot(d, uMoonDir), 0.0);",
-        "  col += uMoonCol * (pow(md, 50.0) * 0.35 + smoothstep(0.9991, 0.9997, md) * 3.0) * uNight;",
-        "  if (y > -0.02) {",
-        "    vec2 sp = d.xz / (0.35 + abs(d.y)) * 30.0;",
-        "    vec2 ip = floor(sp); vec2 fp = fract(sp) - 0.5;",
-        "    float h = hash21(ip);",
-        "    float star = step(0.986, h) * smoothstep(0.24, 0.0, length(fp + (vec2(hash21(ip + 3.1), hash21(ip + 7.7)) - 0.5) * 0.5));",
-        "    float tw = 0.6 + 0.4 * sin(uTime * (1.2 + h * 4.0) + h * 40.0);",
-        "    col += vec3(0.72, 0.84, 1.0) * star * tw * uStars * smoothstep(0.0, 0.22, y) * 1.6;",
-        "  }",
-        "  if (y > 0.005) {",
-        "    vec2 cp = d.xz / (y + 0.24) * 1.15 + vec2(uTime * 0.005, uTime * 0.0025);",
-        "    float c1 = fbm(cp); float c2 = fbm(cp * 2.3 + 9.0);",
-        "    float cl = smoothstep(0.50, 0.86, c1 * 0.72 + c2 * 0.38) * smoothstep(0.005, 0.14, y) * uCloudAmt;",
-        "    vec3 ccol = mix(uMid + uCloud * 0.35, uSunCol * 1.25 + uCloud * 0.22, pow(sd, 2.0) * 0.7 + 0.12);",
-        "    col = mix(col, ccol, cl * 0.82);",
-        "  }",
-        "  gl_FragColor = vec4(col, 1.0);",
-        "}"
-      ].join("\n")
-    });
-    var sky = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), skyMat);
-    sky.scale.setScalar(760); sky.renderOrder = -100; sky.frustumCulled = false;
-    scene.add(sky);
-    world.sky = sky;
-
     /* ---------- terrain ---------- */
-    var TSEG = 112, TSIZE = 460;
+    var TSIZE = 500, TSEG = 128;
     var tg = new THREE.PlaneGeometry(TSIZE, TSIZE, TSEG, TSEG);
     tg.rotateX(-Math.PI / 2);
     var tp = tg.attributes.position, tuv = tg.attributes.uv;
-    var tglow = new Float32Array(tp.count);
-    var _tc = new Float32Array(tp.count * 3);
-    var cDry2 = rgbRaw(0xe6c48d), cDry3 = rgbRaw(0xb58e58);
-    var cWet = rgbRaw(0x6c6252), cUnder = rgbRaw(0x1b3740), cRock1 = rgbRaw(0x39434e), cRock2 = rgbRaw(0x606a76), cMoss = rgbRaw(0x3f5c50);
+    var tcol = new Float32Array(tp.count * 3), tglow = new Float32Array(tp.count);
+    var cSand = rgb(0xb9a67a), cSand2 = rgb(0x9b9a78), cSilt = rgb(0x5b6b4a), cKelp = rgb(0x3f5142);
+    var cCoral = rgb(0x9b7e74), cCoral2 = rgb(0xc0907e), cBasalt = rgb(0x1d2a36), cBasalt2 = rgb(0x2a3848);
+    var cDeep = rgb(0x31465a), cRim = rgb(0x2c3b49), cRimTop = rgb(0x23342f);
     for (var ti = 0; ti < tp.count; ti++) {
-      var tx = tp.getX(ti), tz = tp.getZ(ti);
-      var th = W.terrainHeight(tx, tz);
-      tp.setY(ti, th);
-      tuv.setXY(ti, tuv.getX(ti) * 74, tuv.getY(ti) * 74);
-      var tr = Math.sqrt(tx * tx + tz * tz);
-      var nn = Math.sin(tx * 0.17 + tz * 0.11) * 0.5 + Math.sin(tx * 0.37 - tz * 0.29 + 1.7) * 0.3 + Math.sin(tx * 0.05 + 2.1) * 0.2;
-      var nk = Math.max(0, Math.min(1, nn * 0.5 + 0.5));
-      var o = 0;
-      if (th > 2.9 && tr > 78) {
-        var ms = sm(11, 23, th + nn * 2.6) * 0.8;
-        for (var c = 0; c < 3; c++) _tc[ti * 3 + c] = (cRock1[c] * (1 - nk) + cRock2[c] * nk) * (1 - ms) + cMoss[c] * ms;
-      } else if (th > 0.55) {
-        var wet = sm(1.05, 0.55, th) * 0.9;
-        for (var c2 = 0; c2 < 3; c2++) {
-          var sand = cDry3[c2] * (1 - nk) + cDry2[c2] * nk;
-          _tc[ti * 3 + c2] = sand * (1 - wet) + cWet[c2] * wet;
-        }
-      } else {
-        var w2 = sm(-0.7, 0.55, th);
-        for (var c3 = 0; c3 < 3; c3++) _tc[ti * 3 + c3] = cUnder[c3] * (1 - w2) + cWet[c3] * w2;
-      }
+      var tx = tp.getX(ti), tz = tp.getZ(ti), fy = W.floorY(tx, tz);
+      tp.setY(ti, fy);
+      tuv.setXY(ti, tx * 0.105, tz * 0.105);
+      var nn = Math.sin(tx * 0.11 + tz * 0.07 + 0.8) * 0.5 + Math.sin(tx * 0.37 - tz * 0.23 + 1.7) * 0.3 + Math.sin(tz * 0.05 + 2.1) * 0.2;
+      var nk = clamp(nn * 0.5 + 0.5, 0, 1);
+      var w = W.zoneWeights(tx, tz);
+      var rr = Math.sqrt(tx * tx + tz * tz);
+      var c = mixc(cSand, cSand2, nk * 0.6);
+      // slight green seagrass tint on the shelf
+      if (w.kelp > 0.25) c = mixc(c, mixc(cSilt, cKelp, nk), clamp((w.kelp - 0.25) * 1.5, 0, 0.8));
+      if (w.coral > 0.25) c = mixc(c, mixc(cCoral, cCoral2, nk), clamp((w.coral - 0.25) * 1.5, 0, 0.72));
+      if (w.rift > 0.2) c = mixc(c, mixc(cBasalt, cBasalt2, nk), clamp((w.rift - 0.2) * 1.9, 0, 0.92));
+      if (w.basin > 0.2) c = mixc(c, mixc(cDeep, cBasalt, nk * 0.7), clamp((w.basin - 0.2) * 1.7, 0, 0.8));
+      if (rr > 182) c = mixc(c, mixc(cRim, cRimTop, nk), sm(182, 224, rr));
+      tcol[ti * 3] = c[0]; tcol[ti * 3 + 1] = c[1]; tcol[ti * 3 + 2] = c[2];
       tglow[ti] = 0;
-      o++;
     }
-    tg.deleteAttribute("uv");
-    tg.setAttribute("color", new THREE.BufferAttribute(_tc, 3));
+    tg.setAttribute("color", new THREE.BufferAttribute(tcol, 3));
     tg.setAttribute("aGlow", new THREE.BufferAttribute(tglow, 1));
-    var _tuv = new Float32Array(tp.count * 2);
-    for (var tu = 0; tu < tp.count; tu++) { _tuv[tu * 2] = tp.getX(tu) * 0.2; _tuv[tu * 2 + 1] = tp.getZ(tu) * 0.2; }
-    tg.setAttribute("uv", new THREE.BufferAttribute(_tuv, 2));
     tg.computeVertexNormals();
-    var terrainMat = ML.makeMaterial({ flatShading: true, roughness: 0.94, metalness: 0.02, normalScale: 0.55, glow: 0 });
+    var terrainMat = ML.makeMaterial({ flatShading: false, roughness: 0.96, metalness: 0.02, normalScale: 0.55, glow: 0 });
     var terrain = new THREE.Mesh(tg, terrainMat);
-    terrain.receiveShadow = true; terrain.castShadow = true;
+    terrain.receiveShadow = true; terrain.castShadow = false;
     world.group.add(terrain);
     world.terrain = terrain;
 
-    /* ---------- water ---------- */
-    var radii = [];
-    for (var rr = 22; rr < 96; rr += 1.8) radii.push(rr);
-    var r2 = 96; while (r2 < 470) { radii.push(r2); r2 += Math.max(5, r2 * 0.14); } radii.push(470);
-    var SEG = 160;
-    var wpos = [], wdepth = [], widx = [];
-    for (var ri = 0; ri < radii.length; ri++) {
-      var rad = radii[ri];
-      for (var si = 0; si < SEG; si++) {
-        var ang = si / SEG * TAU;
-        var wx = Math.cos(ang) * rad, wz = Math.sin(ang) * rad;
-        wpos.push(wx, 0, wz);
-        wdepth.push(Math.max(0, W.terrainHeight(wx, wz)));
-      }
-    }
-    for (var ri2 = 0; ri2 < radii.length - 1; ri2++) {
-      for (var si2 = 0; si2 < SEG; si2++) {
-        var a0 = ri2 * SEG + si2, a1 = ri2 * SEG + (si2 + 1) % SEG;
-        var b0 = (ri2 + 1) * SEG + si2, b1 = (ri2 + 1) * SEG + (si2 + 1) % SEG;
-        widx.push(a0, b0, a1, a1, b0, b1);
-      }
-    }
-    var wg = new THREE.BufferGeometry();
-    wg.setAttribute("position", new THREE.Float32BufferAttribute(wpos, 3));
-    wg.setAttribute("aDepth", new THREE.Float32BufferAttribute(wdepth, 1));
-    wg.setIndex(widx);
-    wg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 480);
-    var waterU = {
-      uTime: { value: 0 }, uDeep: { value: new THREE.Color(0x083650) }, uShallow: { value: new THREE.Color(0x2fa9a2) },
-      uTop: { value: new THREE.Color(0x14224e) }, uMid: { value: new THREE.Color(0x6a3d78) }, uHorizon: { value: new THREE.Color(0xff9b5e) },
-      uSunCol: { value: new THREE.Color(0xffc978) }, uMoonCol: { value: new THREE.Color(0) }, uSunDir: { value: new THREE.Vector3(-0.74, 0.13, 0.34) },
-      uMoonDir: { value: new THREE.Vector3(0.42, 0.55, -0.46) }, uFog: { value: new THREE.Color(0xe69a76) }, uFogD: { value: 0.0024 }, uNight: { value: 0 }
-    };
-    var waterMat = new THREE.ShaderMaterial({
-      uniforms: waterU, fog: false,
+    /* ---------- underwater surface seen from below ---------- */
+    var surfMat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide, fog: false, depthWrite: false, transparent: false,
+      uniforms: {
+        uTime: { value: 0 }, uFog: { value: cFog.clone() }, uFogD: { value: 0.0095 },
+        uSunDir: { value: new THREE.Vector3(-0.32, 0.86, -0.38).normalize() },
+        uShallow: { value: new THREE.Color(0x49c9d6) }, uDeep: { value: new THREE.Color(0x0b3a5a) }
+      },
       vertexShader: [
-        "attribute float aDepth;",
-        "uniform float uTime;",
-        "varying vec3 vWorld; varying float vDepth; varying vec3 vNrm; varying float vH;",
-        "void main(){",
-        "  vec3 p = position;",
-        "  float amp = clamp(aDepth * 0.55 + 0.12, 0.1, 1.0);",
-        "  float f1 = p.x * 0.235 + p.z * 0.152 + uTime * 1.05;",
-        "  float f2 = p.x * -0.171 + p.z * 0.311 + uTime * 1.5;",
-        "  float f3 = p.x * 0.62 - p.z * 0.48 + uTime * 2.15;",
-        "  float f4 = p.x * 1.31 + p.z * 1.07 + uTime * 3.1;",
-        "  float h = (sin(f1) * 0.34 + sin(f2) * 0.2 + sin(f3) * 0.1) * amp;",
-        "  float dx = (cos(f1) * 0.235 * 0.34 - cos(f2) * 0.171 * 0.2 + cos(f3) * 0.62 * 0.1) * amp;",
-        "  float dz = (cos(f1) * 0.152 * 0.34 + cos(f2) * 0.311 * 0.2 - cos(f3) * 0.48 * 0.1) * amp;",
-        "  dx += cos(f4) * 0.035 * amp; dz += cos(f4) * 0.028 * amp;",
-        "  p.y += h;",
-        "  vNrm = normalize(vec3(-dx * 2.6, 1.0, -dz * 2.6));",
-        "  vH = h; vDepth = aDepth;",
-        "  vec4 wp = modelMatrix * vec4(p, 1.0); vWorld = wp.xyz;",
-        "  gl_Position = projectionMatrix * viewMatrix * wp;",
-        "}"
+        "varying vec3 vWorld;",
+        "void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }"
       ].join("\n"),
       fragmentShader: [
-        "uniform float uTime, uFogD, uNight;",
-        "uniform vec3 uDeep, uShallow, uTop, uMid, uHorizon, uSunCol, uMoonCol, uFog, uSunDir, uMoonDir;",
-        "varying vec3 vWorld; varying float vDepth; varying vec3 vNrm; varying float vH;",
+        "varying vec3 vWorld;",
+        "uniform float uTime, uFogD; uniform vec3 uFog, uSunDir, uShallow, uDeep;",
+        "float h21(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }",
+        "float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1.0,0.0)), f.x), mix(h21(i+vec2(0.0,1.0)), h21(i+vec2(1.0,1.0)), f.x), f.y); }",
         "void main(){",
+        "  vec2 p = vWorld.xz * 0.085;",
+        "  float t = uTime * 0.42;",
         "  vec3 V = normalize(cameraPosition - vWorld);",
-        "  vec3 n = normalize(vNrm);",
-        "  float t = uTime;",
-        "  // fine ripple normals",
-        "  vec2 q = vWorld.xz;",
-        "  float r1 = cos(q.x * 0.85 + q.y * 0.62 + t * 2.6) + cos(q.x * -0.5 + q.y * 1.31 + t * 3.3);",
-        "  float r2 = cos(q.x * 1.9 - q.y * 0.7 + t * 3.9) + cos(q.x * 0.4 + q.y * 2.3 - t * 2.9);",
-        "  n = normalize(n + vec3(r1 * 0.055, 0.0, r2 * 0.055));",
-        "  float ndv = max(dot(n, V), 0.0);",
-        "  float fres = pow(1.0 - ndv, 4.0) * 0.88 + 0.03;",
-        "  vec3 R = reflect(-V, n);",
-        "  float ry = clamp(R.y, 0.0, 1.0);",
-        "  vec3 sky = mix(uHorizon, uMid, smoothstep(0.0, 0.22, ry));",
-        "  sky = mix(sky, uTop, smoothstep(0.2, 0.8, ry));",
-        "  float sd = max(dot(R, uSunDir), 0.0);",
-        "  float md = max(dot(R, uMoonDir), 0.0);",
-        "  vec3 spec = uSunCol * (pow(sd, 260.0) * 5.0 + pow(sd, 26.0) * 0.35) + uMoonCol * (pow(md, 180.0) * 2.6 + pow(md, 18.0) * 0.2) * uNight;",
-        "  float sh = exp(-vDepth * 0.55);",
-        "  vec3 body = mix(uDeep, uShallow, sh * 0.72 + 0.05);",
-        "  // a little sub-surface glow on wave crests",
-        "  body += uShallow * 0.22 * smoothstep(0.05, 0.45, vH) * sh;",
-        "  vec3 col = mix(body, sky, fres) + spec;",
-        "  // shoreline foam",
-        "  float nz = sin(q.x * 0.7 + t * 0.8) * 0.5 + sin(q.y * 0.83 - t * 0.65 + 1.9) * 0.5;",
-        "  float shore = smoothstep(1.15, 0.0, vDepth + nz * 0.22 + vH * 0.5);",
-        "  float band = smoothstep(0.62, 0.94, sin(vDepth * 7.5 - t * 1.7 + nz * 1.6) * 0.5 + 0.5) * smoothstep(2.4, 0.3, vDepth);",
-        "  float foam = clamp(shore * 0.95 + band * 0.65, 0.0, 1.0);",
-        "  vec3 foamCol = mix(uHorizon, vec3(1.0), 0.55) * (0.55 + 0.45 * uSunCol / max(max(uSunCol.r, uSunCol.g), max(uSunCol.b, 0.05)) ) ;",
-        "  foamCol = mix(foamCol, vec3(0.55, 0.8, 0.95), uNight);",
-        "  col = mix(col, foamCol * 1.05, foam * 0.85);",
+        "  vec3 dir = -V;",
+        "  // rippling bright surface seen through Snell's window",
+        "  float w1 = vn(p + vec2(t * 0.35, t * 0.21));",
+        "  float w2 = vn(p * 2.1 + vec2(-t * 0.52, t * 0.4) + w1 * 1.4);",
+        "  float w3 = vn(p * 4.3 + vec2(t * 0.8, -t * 0.31) + w2 * 1.1);",
+        "  float caust = smoothstep(0.50, 0.92, w1 * 0.56 + w2 * 0.34 + w3 * 0.2);",
+        "  float sd = max(dot(dir, uSunDir), 0.0);",
+        "  float win = pow(clamp(V.y, 0.0, 1.0), 1.55);",
+        "  vec3 sky = mix(uDeep, uShallow, win);",
+        "  sky += vec3(0.86, 0.97, 1.0) * (pow(sd, 8.0) * 1.1 + pow(sd, 64.0) * 2.8);",
+        "  sky += vec3(0.62, 0.95, 0.96) * caust * (0.35 + 0.85 * win);",
+        "  vec3 col = sky;",
         "  float dist = length(cameraPosition - vWorld);",
         "  float ff = 1.0 - exp(-uFogD * uFogD * dist * dist);",
-        "  col = mix(col, uFog, clamp(ff, 0.0, 1.0));",
+        "  col = mix(col, uFog * 0.8, clamp(ff, 0.0, 1.0));",
         "  gl_FragColor = vec4(col, 1.0);",
         "}"
       ].join("\n")
     });
-    var water = new THREE.Mesh(wg, waterMat);
-    water.frustumCulled = false; water.renderOrder = -1;
-    world.group.add(water);
-    world.water = water; world.waterU = waterU; world.waterMat = waterMat;
+    var surfGeo = new THREE.PlaneGeometry(620, 620, 1, 1);
+    surfGeo.rotateX(Math.PI / 2);
+    var surface = new THREE.Mesh(surfGeo, surfMat);
+    surface.position.y = 0;
+    surface.renderOrder = -5; surface.frustumCulled = false;
+    world.group.add(surface);
+    world.surface = surface; world.surfMat = surfMat;
 
-    /* ---------- forge deck (procedural, vertex-coloured) ---------- */
-    var deck = new Batch();
-    var cDeck = rgbRaw(0x2c3a4a), cDeck2 = rgbRaw(0x26333f), cSeam = rgbRaw(0x16202b), cRim = rgbRaw(0x1b2632), cSkirt = rgbRaw(0x161f29);
-    var cHaz = rgb(0xd9a52c), cGlowT = rgb(0x36e2d6), cGold = rgb(0xd8a63a), cStep = rgbRaw(0x222e3b), cPlinth = rgbRaw(0x2a3746);
-    var DY = W.DECK_Y;
-    var DSEG = 64;
-    // deck top bands
-    deck.band(0, 0, 7.9, 8.7, DY, DY, DSEG, cSeam, 0);
-    deck.band(0, 0, 8.7, 12.8, DY, DY, DSEG, cDeck, 0, function (i) { return i % 2 === 1; });
-    deck.band(0, 0, 8.7, 12.8, DY, DY, DSEG, cDeck2, 0, function (i) { return i % 2 !== 1; });
-    deck.band(0, 0, 12.8, 13.28, DY + 0.01, DY + 0.01, DSEG, cGlowT, 0.95);
-    deck.band(0, 0, 13.28, 16.6, DY, DY, DSEG, cDeck, 0);
-    deck.band(0, 0, 16.6, 17.05, DY, DY, DSEG, cSeam, 0);
-    deck.band(0, 0, 17.05, 27.3, DY, DY, DSEG, cDeck, 0, function (i) { return (i % 8) > 3; });
-    deck.band(0, 0, 17.05, 27.3, DY, DY, DSEG, cDeck2, 0, function (i) { return (i % 8) <= 3; });
-    deck.band(0, 0, 27.3, 27.85, DY + 0.02, DY + 0.02, DSEG, cHaz, 0, function (i) { return i % 2 === 1; });
-    deck.band(0, 0, 27.3, 27.85, DY + 0.02, DY + 0.02, DSEG, cSeam, 0, function (i) { return i % 2 !== 1; });
-    deck.band(0, 0, 27.85, 29.0, DY + 0.09, DY + 0.09, DSEG, cRim, 0);
-    // radial seams on the deck
-    for (var sp = 0; sp < 16; sp++) {
-      var sa = sp / 16 * TAU + 0.05, cs = Math.cos(sa), ss = Math.sin(sa);
-      var tx = -ss * 0.09, tz = cs * 0.09;
-      deck.quad(cs * 8.7 - tx, DY + 0.012, ss * 8.7 - tz, cs * 8.7 + tx, DY + 0.012, ss * 8.7 + tz,
-                cs * 27.3 + tx, DY + 0.012, ss * 27.3 + tz, cs * 27.3 - tx, DY + 0.012, ss * 27.3 - tz, cSeam, 0);
-    }
-    // glow spokes to each pad
-    for (var gp = 0; gp < 8; gp++) {
-      var ga = W.padAngle(gp), gc = Math.cos(ga), gs = Math.sin(ga);
-      var gtx = -gs * 0.16, gtz = gc * 0.16;
-      deck.quad(gc * 7.9 - gtx, DY + 0.015, gs * 7.9 - gtz, gc * 7.9 + gtx, DY + 0.015, gs * 7.9 + gtz,
-                gc * 12.8 + gtx, DY + 0.015, gs * 12.8 + gtz, gc * 12.8 - gtx, DY + 0.015, gs * 12.8 - gtz, cGlowT, 0.75);
-    }
-    // outer wall + skirt
-    function skirt() {
-      for (var i = 0; i < DSEG; i++) {
-        var a0 = i / DSEG * TAU, a1 = (i + 1) / DSEG * TAU;
-        var x0 = Math.cos(a0), z0 = Math.sin(a0), x1 = Math.cos(a1), z1 = Math.sin(a1);
-        // outer vertical wall
-        deck.quad(x0 * 29.0, DY + 0.09, z0 * 29.0, x1 * 29.0, DY + 0.09, z1 * 29.0,
-                  x1 * 29.0, DY - 0.35, z1 * 29.0, x0 * 29.0, DY - 0.35, z0 * 29.0, cRim, 0);
-        // sloped skirt down to the sand
-        deck.quad(x0 * 29.0, DY - 0.35, z0 * 29.0, x1 * 29.0, DY - 0.35, z1 * 29.0,
-                  x1 * 31.1, DY - 2.15, z1 * 31.1, x0 * 31.1, DY - 2.15, z0 * 31.1, cSkirt, 0);
-        // glow notch on the wall
-        if (i % 8 === 0) {
-          deck.quad(x0 * 29.03, DY + 0.02, z0 * 29.03, x1 * 29.03, DY + 0.02, z1 * 29.03,
-                    x1 * 29.03, DY - 0.18, z1 * 29.03, x0 * 29.03, DY - 0.18, z0 * 29.03, cGlowT, 0.85);
-        }
-      }
-    }
-    skirt();
-    // lantern plinth (octagonal dais)
-    for (var pi2 = 0; pi2 < 8; pi2++) {
-      var pa0 = pi2 / 8 * TAU, pa1 = (pi2 + 1) / 8 * TAU;
-      var p0x = Math.cos(pa0), p0z = Math.sin(pa0), p1x = Math.cos(pa1), p1z = Math.sin(pa1);
-      // step 1 wall: r 8.6 -> 7.9, DY -> DY+0.55
-      deck.quad(p0x * 8.6, DY, p0z * 8.6, p1x * 8.6, DY, p1z * 8.6, p1x * 7.9, DY + 0.55, p1z * 7.9, p0x * 7.9, DY + 0.55, p0z * 7.9, cStep, 0);
-      // step 1 top
-      deck.quad(p0x * 7.9, DY + 0.55, p0z * 7.9, p1x * 7.9, DY + 0.55, p1z * 7.9, p1x * 7.2, DY + 0.55, p1z * 7.2, p0x * 7.2, DY + 0.55, p0z * 7.2, cPlinth, 0);
-      // step 2 wall
-      deck.quad(p0x * 7.2, DY + 0.55, p0z * 7.2, p1x * 7.2, DY + 0.55, p1z * 7.2, p1x * 6.7, DY + 0.95, p1z * 6.7, p0x * 6.7, DY + 0.95, p0z * 6.7, cStep, 0);
-      // top ring: gold trim + dark top
-      deck.quad(p0x * 6.7, DY + 0.95, p0z * 6.7, p1x * 6.7, DY + 0.95, p1z * 6.7, p1x * 6.1, DY + 0.95, p1z * 6.1, p0x * 6.1, DY + 0.95, p0z * 6.1, cGold, 0);
-      deck.quad(p0x * 6.1, DY + 0.95, p0z * 6.1, p1x * 6.1, DY + 0.95, p1z * 6.1, p1x * 5.3, DY + 0.95, p1z * 5.3, p0x * 5.3, DY + 0.95, p0z * 5.3, cDeck2, 0);
-      // teal glow channel on top
-      deck.quad(p0x * 5.3, DY + 0.955, p0z * 5.3, p1x * 5.3, DY + 0.955, p1z * 5.3, p1x * 4.9, DY + 0.955, p1z * 4.9, p0x * 4.9, DY + 0.955, p0z * 4.9, cGlowT, 1.0);
-      deck.quad(p0x * 4.9, DY + 0.95, p0z * 4.9, p1x * 4.9, DY + 0.95, p1z * 4.9, p1x * 4.1, DY + 0.95, p1z * 4.1, p0x * 4.1, DY + 0.95, p0z * 4.1, cRim, 0);
-    }
-    // pad sockets (glow ring + target mark under each foundation pad)
-    for (var pk = 0; pk < 8; pk++) {
-      var pp = W.padPos(pk);
-      deck.band(pp.x, pp.z, 4.55, 5.05, DY + 0.012, DY + 0.012, 28, cSeam, 0);
-    }
-    var deckMat = ML.makeMaterial({ flatShading: true, roughness: 0.62, metalness: 0.32, normalScale: 0.38, glow: 2.4 });
-    var deckMesh = deck.build(deckMat);
-    world.group.add(deckMesh);
-
-    /* ---------- merged static props ---------- */
+    /* ---------- static batch + shared prop material ---------- */
     var props = new Batch();
     var m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
-    function place(name, x, z, yawDeg, scale, opts) {
+    function put(batch, name, x, z, yawDeg, scale, opts) {
       opts = opts || {};
       var def = ML.defs[name]; if (!def) return null;
-      var y = opts.y != null ? opts.y : W.groundHeight(x, z);
-      if (opts.terrain) y = W.terrainHeight(x, z);
       e3.set(opts.rx || 0, (yawDeg || 0) * Math.PI / 180, opts.rz || 0, "YXZ");
       q4.setFromEuler(e3);
-      v3.set(x, y + (opts.dy || 0), z);
-      s3.set(scale, scale, scale);
+      v3.set(x, opts.y != null ? opts.y : W.floorY(x, z), z);
+      var sc = opts.s != null ? opts.s : scale;
+      s3.set(sc * (opts.sx || 1), sc * (opts.sy || 1), sc * (opts.sz || 1));
       m4.compose(v3, q4, s3);
-      props.addGeometry(ML.geoms[name], m4, opts.tint || 1);
-      if (opts.collide) world.colliders.push({ x: x, z: z, r: opts.collide });
-      return { x: x, y: y, z: z };
+      batch.addGeometry(ML.geoms[name], m4, opts.tint == null ? 1 : opts.tint, opts.glowMul == null ? 1 : opts.glowMul);
+      return { x: x, y: v3.y, z: z };
     }
-    world.place = place;
-    // build pads (foundation pads at ring)
-    for (var pj = 0; pj < 8; pj++) {
-      var pd = W.padPos(pj);
-      var yawToCentre = W.yawTo(-pd.x, -pd.z) * 180 / Math.PI;
-      place("foundation_t0", pd.x, pd.z, yawToCentre, 0.86, { y: DY });
-      world.pads.push({ x: pd.x, z: pd.z, yaw: W.yawTo(-pd.x, -pd.z), top: W.PAD_TOP });
+    function place(name, x, z, yawDeg, scale, opts) { return put(props, name, x, z, yawDeg, scale, opts); }
+
+    /* ---------- drop pod + fabricator + forge pedestal ---------- */
+    var pf = W.floorY(0, 0);
+    place("outpost_pod_t0", 0, -2.2, 158, 0.9, { y: pf - 0.5, rz: 0.035, rx: -0.025, tint: 0.86, glowMul: 0.2 });
+    place("fabricator_t0", 6.4, 3.8, 200, 0.92, { y: pf + 0.62 });
+    place("chest_t1", 9.4, 0.4, 24, 1.0, { y: pf + 0.55 });
+    place("locker_t0", -9.2, 1.4, 138, 1.0, { y: pf + 0.5 });
+    place("tank_small_t1", -8.2, -3.6, 40, 0.85, { y: pf + 0.45 });
+    place("power_pole_t1", -3.8, -5.8, 30, 0.72, { y: pf + 0.2, rz: 0.09 });
+    place("pipe_t1", 8.6, 6.0, 64, 0.55, { y: pf + 0.55, rz: 0.08 });
+    place("moonpool_t1", 2.0, 1.8, 0, 0.28, { y: pf + 0.24 }); // low landing ring under the pod
+    var fabSite = { x: 6.4, y: pf + 2.0, z: 3.8, r: 5.0 };
+    world.fab = fabSite;
+    // beacon pedestal at the front-left of the pod
+    var bx = -5.8, bz = 4.4;
+    (function () {
+      var gold = rgb(0xc9a04a), dark = rgb(0x24313d), rim = rgb(0x35495a), glowc = rgb(0xffc46b);
+      var seg = 12;
+      function band(radius0, radius1, y0, y1, col, glow) {
+        for (var i = 0; i < seg; i++) {
+          var a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU;
+          var c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+          props.quad([bx + c0 * radius0, y0, bz + s0 * radius0], [bx + c1 * radius0, y0, bz + s1 * radius0],
+                     [bx + c1 * radius1, y1, bz + s1 * radius1], [bx + c0 * radius1, y1, bz + s0 * radius1], col, glow);
+        }
+      }
+      band(3.0, 2.65, pf + 0.42, pf + 0.42, dark, 0);
+      band(2.65, 2.65, pf + 0.42, pf + 0.95, rim, 0);
+      band(2.65, 2.25, pf + 0.95, pf + 0.95, dark, 0);
+      band(2.25, 2.25, pf + 0.95, pf + 1.28, gold, 0);
+      band(2.25, 1.92, pf + 1.28, pf + 1.28, rim, 0);
+      band(2.08, 1.86, pf + 1.285, pf + 1.285, glowc, 0.8);
+      band(1.86, 1.5, pf + 1.28, pf + 1.28, dark, 0);
+    })();
+    place("keeper", bx, bz, 0, 0.36, { y: pf + 1.42, tint: 0.82, glowMul: 0.32 });
+    var beaconSite = { x: bx, y: pf + 2.0, z: bz, r: 5.0 };
+    world.beacon = beaconSite;
+    world.sites = {
+      pod: { x: 0, y: pf, z: -2.0, spawn: { x: 0, y: pf + 1.35, z: 15.5 } },
+      fab: fabSite, beacon: beaconSite, wrecks: []
+    };
+    world.colliders.push({ x: 0, y: pf + 4.2, z: -2.2, r: 5.0 });
+    world.colliders.push({ x: fabSite.x, y: fabSite.y + 0.3, z: fabSite.z, r: 1.7 });
+    world.colliders.push({ x: bx, y: pf + 2.2, z: bz, r: 1.6 });
+
+    /* ---------- helpers for glows ---------- */
+    var glowTexSoft = FX.glowTexture("rgba(255,255,255,0.95)", "rgba(255,255,255,0.18)");
+    var glowTexWide = FX.glowTexture("rgba(255,244,215,0.95)", "rgba(255,170,80,0.16)");
+    var glowTexCyan = FX.glowTexture("rgba(190,250,255,0.95)", "rgba(70,200,255,0.16)");
+    function makeGlow(x, y, z, color, sx, sy, opacity, tex, additive) {
+      var mat = new THREE.SpriteMaterial({ map: tex || glowTexSoft, color: color, transparent: true, opacity: opacity == null ? 0.6 : opacity, depthWrite: false, blending: additive === false ? THREE.NormalBlending : THREE.AdditiveBlending, fog: false });
+      var sp = new THREE.Sprite(mat); sp.position.set(x, y, z); sp.scale.set(sx, sy, 1); sp.renderOrder = 5;
+      world.group.add(sp); world.glows.push({ sp: sp, base: sp.scale.clone(), op: mat.opacity, phase: Math.random() * 6.28, rate: 1.2 + Math.random() * 1.4, bob: 0 });
+      return sp;
     }
-    // ---- camp (south-west beach) ----
-    place("outpost_pod_t0", -39.5, 25.5, 128, 0.85, { collide: 5.6 });
-    place("hab_room_t0", -24.5, 39.5, 145, 0.7, { collide: 7.4 });
-    place("fabricator_t0", -32.2, 22.6, 120, 1.2, { collide: 2.4 });
-    place("chest_t1", -28.0, 25.0, 40, 1.0, { collide: 1.9 });
-    place("chest_t1", -30.2, 29.4, -30, 1.0, { collide: 1.9 });
-    place("locker_t0", -36.0, 32.4, 150, 1.0, { collide: 1.7 });
-    place("tank_small_t1", -42.0, 33.0, 160, 0.9, { collide: 2.8 });
-    place("water_filter_t1", -43.8, 27.4, 140, 0.9, { collide: 2.6 });
-    place("power_pole_t1", -20.5, 25.0, 0, 1.0, { collide: 0.8 });
-    place("bed_t0", -44.5, 20.5, 115, 1.0, { collide: 2.2 });
-    place("pipe_t1", -35.6, 27.0, 60, 0.7, { y: W.groundHeight(-35.6, 27.0) + 0.2 });
-    place("mule_t2", -15.5, 34.5, 118, 0.9, { collide: 4.4 });
-    place("dart_t1", -11.0, 42.5, 150, 1.15, { collide: 2.8 });
-    // ---- old annex (east-north) ----
-    place("corridor_t0", 36.5, -25.0, 150, 0.7, { collide: 4.6 });
-    place("airlock_t0", 42.2, -20.6, 130, 0.78, { collide: 4.4 });
-    place("tank_large_t2", 33.0, -32.0, 20, 0.68, { collide: 4.8 });
-    place("silo_t2", 43.5, -30.0, 40, 0.62, { collide: 3.2 });
-    place("pipe_t1", 38.2, -28.6, -20, 0.8, { y: W.groundHeight(38.2, -28.6) + 0.4 });
-    place("chest_t1", 38.6, -21.8, 10, 1.0, { collide: 1.9 });
-    place("power_pole_t1", 30.5, -21.5, 0, 1.0, { collide: 0.8 });
-    place("kite_t2", 24.5, 37.5, 35, 0.8, { rx: 0.16, rz: 0.22, collide: 4.2 });
-    // water props (float at water level)
-    place("needle_t2", -57.0, -35.0, 115, 1.1, { y: -0.9, rz: 0.04, collides: 0 });
-    place("plunge_t3", 53.0, 24.0, 165, 0.9, { y: -1.6 });
-    // NPC spots are kept for game.js
-    var ST = window.TLStory;
-    world.npcSpots = [
-      { name: ST.npcs.orlov.name, model: "orlov", x: -29.4, z: 27.4, yaw: 140, lines: ST.npcs.orlov.lines },
-      { name: ST.npcs.dov.name, model: "dov", x: -30.8, z: 35.0, yaw: 120, lines: ST.npcs.dov.lines }
-    ];
-    // ---- far islets ----
-    function isletProp(name, ix, iz, yawDeg, scale, dy) {
-      var y = W.terrainHeight(ix, iz) + (dy || 0);
-      var yy = y;
-      if (yy < 2) yy = 2;
-      place(name, ix, iz, yawDeg, scale, { y: yy - 0.4 });
+
+    // pod beacon glows
+    makeGlow(0, pf + 10.0, -2.2, 0xffc27a, 6.0, 9.0, 0.17, glowTexWide);
+    makeGlow(-0.2, pf + 11.2, -2.2, 0xffe4b0, 1.7, 1.7, 0.36, glowTexSoft);
+    // fabricator warm glow
+    makeGlow(fabSite.x, pf + 3.4, fabSite.z, 0xffb45e, 4.2, 4.2, 0.2, glowTexWide);
+    // beacon column
+    var beaconBeam = makeGlow(bx, pf + 17.0, bz, 0xffc46b, 4.6, 34.0, 0.06, glowTexWide);
+    beaconBeam.userData.fixed = true;
+    world.beaconBeam = beaconBeam;
+    var beaconGlow = makeGlow(bx, pf + 2.8, bz, 0xffd089, 6.5, 8.5, 0.24, glowTexWide);
+    beaconGlow.userData.fixed = true;
+    world.beaconGlow = beaconGlow;
+    world.beaconLight = new THREE.PointLight(0xffb060, 0.8, 22, 1.6);
+    world.beaconLight.position.set(bx, pf + 3.0, bz);
+    scene.add(world.beaconLight);
+    // pod point light
+    world.podLight = new THREE.PointLight(0xffb066, 0.65, 24, 1.6);
+    world.podLight.position.set(0, pf + 3.4, 5.0);
+    scene.add(world.podLight);
+
+    /* ---------- the three wrecks + cores ---------- */
+    var coreTex = glowTexCyan;
+    var coreBatch = new Batch();
+    (function () {
+      var cc1 = rgb(0x7defff), cc2 = rgb(0xd9fdff), cc0 = rgb(0x2c9fc0);
+      function crystal(ox, oz, h, rad, tiltX, tiltZ, yaw) {
+        var base = [ox, -h * 0.45, oz], top = [ox + Math.sin(tiltZ) * h * 0.8, h * 0.56, oz + Math.sin(tiltX) * h * 0.8];
+        var seg = 6, rings = [[-0.25, 0.72], [0.12, 1.0], [0.32, 0.62]];
+        var prev = null;
+        for (var r = 0; r < rings.length; r++) {
+          var ring = [];
+          for (var s = 0; s < seg; s++) {
+            var a = s / seg * TAU + yaw;
+            ring.push([ox + Math.cos(a) * rad * rings[r][1] + (top[0] - ox) * (rings[r][0] + 0.25) * 1.1, h * rings[r][0], oz + Math.sin(a) * rad * rings[r][1] + (top[2] - oz) * (rings[r][0] + 0.25) * 1.1]);
+          }
+          if (!prev) {
+            for (var s1 = 0; s1 < seg; s1++) coreBatch.tri(base, ring[s1 + 1] || ring[0], ring[s1], cc0, 1);
+          } else {
+            for (var s2 = 0; s2 < seg; s2++) {
+              var a0 = prev[s2], a1 = prev[(s2 + 1) % seg], b0 = ring[s2], b1 = ring[(s2 + 1) % seg];
+              coreBatch.tri(a0, a1, b1, cc1, 1); coreBatch.tri(a0, b1, b0, cc2, 1);
+            }
+          }
+          prev = ring;
+        }
+        var last = prev[0];
+        for (var s3 = 0; s3 < seg; s3++) coreBatch.tri(top, prev[s3], prev[(s3 + 1) % seg], cc2, 1);
+      }
+      crystal(0, 0, 2.5, 0.38, 0.05, 0.02, 0.3);
+      crystal(0.46, 0.16, 1.6, 0.24, 0.3, 0.35, 1.1);
+      crystal(-0.42, 0.28, 1.45, 0.23, -0.28, -0.34, 2.2);
+      crystal(-0.16, -0.42, 1.3, 0.2, 0.32, -0.26, 0.8);
+      crystal(0.34, -0.36, 1.2, 0.18, -0.3, 0.3, 1.8);
+    })();
+    var coreGeo = coreBatch.geometry();
+    var coreMat = ML.makeMaterial({ glow: 3.6, roughness: 0.32, metalness: 0.12, flatShading: true });
+    function addCore(i, name, shortName, zone, x, z, yLift, color, yawDeg) {
+      var f = W.floorY(x, z);
+      var cy = f + yLift;
+      // small pedestal under the core
+      var gold = rgb(0xb8944a), dark = rgb(0x1c2733);
+      for (var k = 0; k < 8; k++) {
+        var a0 = k / 8 * TAU, a1 = (k + 1) / 8 * TAU;
+        var c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+        props.quad([x + c0 * 2.1, f + 0.35, z + s0 * 2.1], [x + c1 * 2.1, f + 0.35, z + s1 * 2.1],
+                   [x + c1 * 2.1, f + 0.8, z + s1 * 2.1], [x + c0 * 2.1, f + 0.8, z + s0 * 2.1], dark, 0);
+        props.quad([x + c0 * 1.7, f + 0.8, z + s0 * 1.7], [x + c1 * 1.7, f + 0.8, z + s1 * 1.7],
+                   [x + c1 * 2.1, f + 0.8, z + s1 * 2.1], [x + c0 * 2.1, f + 0.8, z + s0 * 2.1], gold, 0);
+      }
+      var g = new THREE.Group();
+      g.position.set(x, cy, z);
+      g.rotation.y = yawDeg * Math.PI / 180;
+      var mesh = new THREE.Mesh(coreGeo, coreMat);
+      mesh.castShadow = false; mesh.receiveShadow = true;
+      g.add(mesh);
+      var haloMat = new THREE.SpriteMaterial({ map: coreTex, color: color, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+      var halo = new THREE.Sprite(haloMat); halo.scale.set(3.4, 3.4, 1); halo.position.y = 0.5; g.add(halo);
+      var ringMat = new THREE.SpriteMaterial({ map: FX.ringTexture(), color: color, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+      var halo2 = new THREE.Sprite(ringMat); halo2.scale.set(2.4, 2.4, 1); halo2.position.y = 0.2; g.add(halo2);
+      g.userData.light = new THREE.PointLight(color, 1.0, 18, 1.7);
+      g.userData.light.position.set(0, 1.0, 0);
+      g.add(g.userData.light);
+      world.group.add(g);
+      var entry = { i: i, id: name, short: shortName, zone: zone, x: x, y: cy + 0.3, z: z, fy: f, group: g, mesh: mesh, halo: halo, halo2: halo2, light: g.userData.light, taken: false, baseY: cy, color: color };
+      world.cores.push(entry);
+      world.sites.wrecks.push({ id: name, short: shortName, zone: zone, x: x, y: cy, z: z, color: color, coreIndex: i, air: null });
+      return entry;
     }
-    isletProp("observatory_t1", -110, -76, 40, 0.86);
-    isletProp("water_filter_t1", -98, -64, 20, 1.2);
-    isletProp("refinery_t2", 95, -94, 25, 1.5);
-    isletProp("silo_t2", 103, -84, 0, 1.0);
-    isletProp("wind_t1", 110, -101, 0, 1.0);
-    isletProp("ropeway_t2", 126, 61, 15, 1.2);
-    isletProp("tank_large_t2", 133, 68, 50, 0.9);
-    isletProp("power_pole_t1", -82, 112, 0, 1.3);
-    var propMat = ML.makeMaterial({ flatShading: true, roughness: 0.74, metalness: 0.18, normalScale: 0.42, glow: 2.5 });
+    world.cores = [];
+    world.sites.wrecks = [];
+
+    // ---- Wreck 1: Kelp Cradle ----
+    (function () {
+      var x = -82, z = 4, f = W.floorY(x, z);
+      place("corridor_t0", -84.6, 0.2, 34, 0.95, { y: f + 2.5, rz: 0.17, rx: -0.10 });
+      place("corridor_t0", -80.6, 5.8, 104, 0.9, { y: f + 3.1, rz: -0.2, rx: 0.12 });
+      place("airlock_t0", -86.6, 7.8, 22, 0.8, { y: f + 0.9, rx: 0.18 });
+      place("hab_room_t0", -76.6, -2.6, 72, 0.64, { y: f + 0.8, rz: 0.15 });
+      place("bulkhead_t1", -88.0, -5.4, 56, 0.9, { y: f + 3.6, rz: 0.22 });
+      place("tank_small_t1", -75.6, 9.2, 0, 0.9, { y: f + 0.5 });
+      place("chest_t1", -85.2, 10.4, 30, 1.0, { y: f + 0.45 });
+      place("pipe_t1", -78.6, 8.6, 28, 0.62, { y: f + 0.65, rz: 0.15 });
+      place("pipe_t1", -84.8, -3.2, 76, 0.58, { y: f + 1.0, rx: 0.3 });
+      place("floodlight", -78.0, 6.3, 36, 0.78, { y: f + 0.3, rz: 0.12 });
+      place("foundation_t0", -82.0, 4.0, 12, 0.72, { y: f + 0.08, rz: 0.03 });
+      makeGlow(-82, f + 2.2, 4, 0x9be36b, 3.4, 3.4, 0.11, glowTexSoft);
+      makeGlow(-78.2, f + 5.2, 6.4, 0xffcf8a, 2.2, 2.2, 0.2, glowTexWide);
+      var c = addCore(0, "Kelp Cradle Wreck", "KELP WRECK", "kelp", -82.2, 4.2, 5.0, 0x8ff3d6, 20);
+      var vent = { x: -79.4, y: f + 0.9, z: 9.0, phase: Math.random() * 6 };
+      world.vents.push(vent);
+      world.sites.wrecks[0].air = { x: vent.x, y: vent.y + 2.2, z: vent.z, r: 5.6, label: "BUBBLE VENT" };
+      makeGlow(vent.x, vent.y + 1.4, vent.z, 0x9ff7ff, 2.2, 3.2, 0.46, glowTexCyan);
+      world.wreckCenter = world.wreckCenter || {};
+      world.wreckCenter.kelp = { x: x, z: z, f: f };
+    })();
+
+    // ---- Wreck 2: Coral Reach ----
+    (function () {
+      var x = 88, z = 20, f = W.floorY(x, z);
+      place("plunge_t3", 95.4, 18.2, 112, 1.04, { y: f + 2.4, rz: 0.13, rx: -0.04 });
+      place("moonpool_t1", 90.4, 26.4, 32, 0.62, { y: f + 0.35, rz: 0.06 });
+      place("corridor_t0", 85.2, 15.6, 138, 0.84, { y: f + 2.0, rz: -0.2, rx: 0.08 });
+      place("hab_room_t0", 99.2, 7.2, 16, 0.54, { y: f + 0.55, rz: 0.12 });
+      place("tank_large_t2", 83.2, 9.8, 44, 0.6, { y: f + 0.9, rz: 0.16 });
+      place("airlock_t0", 92.0, 10.2, 204, 0.7, { y: f + 1.1, rx: -0.14 });
+      place("chest_t1", 86.4, 23.0, 14, 1.0, { y: f + 0.45 });
+      place("chest_t1", 96.4, 12.2, 52, 1.0, { y: f + 0.45 });
+      place("pipe_t1", 84.8, 21.0, 60, 0.6, { y: f + 0.8, rz: 0.16 });
+      place("pipe_t1", 98.8, 24.2, 14, 0.58, { y: f + 0.75, rx: 0.2 });
+      place("floodlight", 86.2, 20.8, 50, 0.78, { y: f + 0.25, rz: 0.14 });
+      place("foundation_t0", 88.5, 19.5, 22, 0.72, { y: f + 0.06, rz: 0.03 });
+      makeGlow(88, f + 2.4, 20, 0xff9f86, 3.4, 3.4, 0.1, glowTexSoft);
+      makeGlow(86.3, f + 5.0, 20.8, 0xffcf8a, 2.2, 2.2, 0.2, glowTexWide);
+      addCore(1, "Coral Reach Wreck", "CORAL WRECK", "coral", 88.2, 19.8, 5.2, 0xffb38f, 55);
+      var vent = { x: 91.0, y: f + 0.9, z: 23.4, phase: Math.random() * 6 };
+      world.vents.push(vent);
+      world.sites.wrecks[1].air = { x: vent.x, y: vent.y + 2.2, z: vent.z, r: 5.6, label: "BUBBLE VENT" };
+      makeGlow(vent.x, vent.y + 1.4, vent.z, 0x9ff7ff, 2.2, 3.2, 0.46, glowTexCyan);
+      world.wreckCenter.coral = { x: x, z: z, f: f };
+    })();
+
+    // ---- Wreck 3: Abyssal Rift ----
+    (function () {
+      var x = -6, z = -108, f = W.floorY(x, z);
+      place("observatory_t1", -11.8, -111.5, 42, 0.68, { y: f + 1.6, rz: 0.17, rx: -0.05 });
+      place("moonpool_t1", -0.6, -104.4, 76, 0.56, { y: f + 0.35, rz: -0.1 });
+      place("refinery_t2", 4.8, -114.0, 18, 0.68, { y: f + 1.2, rz: 0.26, rx: 0.08 });
+      place("corridor_t0", -15.2, -104.0, 66, 0.84, { y: f + 2.4, rz: 0.1, rx: 0.12 });
+      place("corridor_t0", -5.0, -101.6, 142, 0.8, { y: f + 2.8, rz: -0.14, rx: -0.05 });
+      place("electrolyser_t2", 5.4, -101.4, 0, 0.68, { y: f + 1.0, rz: 0.12 });
+      place("chest_t1", 0.8, -109.8, 24, 1.0, { y: f + 0.45 });
+      place("tank_small_t1", -12.6, -104.4, 30, 0.88, { y: f + 0.5 });
+      place("pipe_t1", -1.8, -112.8, 74, 0.6, { y: f + 1.1, rz: 0.5 });
+      place("pipe_t1", -8.8, -103.6, 20, 0.58, { y: f + 0.9, rx: 0.25 });
+      place("floodlight", -2.4, -109.0, 22, 0.76, { y: f + 0.25, rz: 0.12 });
+      place("foundation_t0", -6.0, -108.0, 10, 0.72, { y: f + 0.05, rz: 0.03 });
+      makeGlow(-6, f + 2.4, -108, 0x7f9cff, 3.4, 3.4, 0.11, glowTexSoft);
+      makeGlow(-2.4, f + 5.0, -109.0, 0xffcf8a, 2.2, 2.2, 0.19, glowTexWide);
+      addCore(2, "Abyssal Rift Wreck", "RIFT WRECK", "rift", -6.2, -108.2, 5.4, 0x9fc0ff, 80);
+      var vent = { x: -2.2, y: f + 0.9, z: -105.6, phase: Math.random() * 6 };
+      world.vents.push(vent);
+      world.sites.wrecks[2].air = { x: vent.x, y: vent.y + 2.2, z: vent.z, r: 5.6, label: "BUBBLE VENT" };
+      makeGlow(vent.x, vent.y + 1.4, vent.z, 0x9ff7ff, 2.2, 3.2, 0.46, glowTexCyan);
+      world.wreckCenter.rift = { x: x, z: z, f: f };
+    })();
+
+    if (!world.vents) world.vents = [];
+
+    /* ---------- merged props mesh ---------- */
+    var propMat = ML.makeMaterial({ flatShading: true, roughness: 0.72, metalness: 0.2, normalScale: 0.42, glow: 1.25 });
     var propMesh = props.build(propMat);
     propMesh.frustumCulled = false;
     world.group.add(propMesh);
     world.propMesh = propMesh;
 
-    /* ---------- the Lantern (Keeper model + glow) ---------- */
-    var lantern = new THREE.Group();
-    lantern.position.set(0, DY + 0.95, 0);
-    var keeper = ML.mesh("keeper", { mat: ML.makeMaterial({ glow: 1.35, color: 0xffd2a2 }), scale: 1.55 });
-    keeper.castShadow = true;
-    lantern.add(keeper);
-    var glowTex = FX.glowTexture("rgba(255,236,190,0.95)", "rgba(255,170,80,0.22)");
-    var coreMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffd28a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0.9 });
-    var core = new THREE.Sprite(coreMat); core.scale.set(9, 12.5, 1); core.position.y = 11.5; lantern.add(core);
-    var haloMat = new THREE.SpriteMaterial({ map: FX.glowTexture("rgba(120,235,255,0.5)", "rgba(60,190,230,0.12)"), color: 0x9fe8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0.55 });
-    var halo = new THREE.Sprite(haloMat); halo.scale.set(32, 20, 1); halo.position.y = 10; lantern.add(halo);
-    world.group.add(lantern);
-    world.lantern = lantern; world.core = core; world.halo = halo;
-    var lantLight = new THREE.PointLight(0xffc27a, 3.4, 62, 1.5);
-    lantLight.position.set(0, DY + 13.5, 0);
-    scene.add(lantLight);
-    world.lanternLight = lantLight;
-    var forgeLight = new THREE.PointLight(0xffb060, 0, 30, 1.6);
-    forgeLight.position.set(0, 10, 0); scene.add(forgeLight);
-    world.forgeLight = forgeLight;
-    world.lanternPos = new THREE.Vector3(0, DY + 0.95, 0);
+    /* ---------- rocks ---------- */
+    var rockBatch = new Batch();
+    var rockGeos = [makeRockGeo(1), makeRockGeo(2), makeRockGeo(3)];
+    var rockCols = {
+      shelf: [rgb(0x566770), rgb(0x768588), rgb(0x4f625d)],
+      kelp: [rgb(0x3f5249), rgb(0x58685a), rgb(0x35463e)],
+      coral: [rgb(0x675a63), rgb(0x876e6b), rgb(0x545a66)],
+      rift: [rgb(0x202b38), rgb(0x2d3a4a), rgb(0x18222e)],
+      deep: [rgb(0x2b3d4c), rgb(0x3a4e5c), rgb(0x24343f)]
+    };
+    (function () {
+      var r = rng(4411);
+      var count = 92;
+      for (var i = 0; i < count; i++) {
+        var x, z, tries = 0;
+        do {
+          x = (r() * 2 - 1) * 172; z = (r() * 2 - 1) * 172;
+          tries++;
+        } while ((Math.sqrt(x * x + z * z) > 172 || Math.sqrt(x * x + (z + 1) * (z + 1)) < 11 || Math.sqrt((x - fabSite.x) * (x - fabSite.x) + (z - fabSite.z) * (z - fabSite.z)) < 9) && tries < 14);
+        var zone = W.biomeAt(x, z);
+        var fy = W.floorY(x, z);
+        var sc = 1.1 + r() * r() * 4.8;
+        if (i < 10) sc = 4.2 + r() * 3.2;
+        if (zone === "rift") sc *= 0.8 + r() * 0.6;
+        e3.set((r() - 0.5) * 0.5, r() * TAU, (r() - 0.5) * 0.5, "YXZ");
+        q4.setFromEuler(e3);
+        v3.set(x, fy + sc * 0.16, z);
+        s3.set(sc * (0.8 + r() * 0.7), sc * (0.55 + r() * 0.55), sc * (0.8 + r() * 0.7));
+        m4.compose(v3, q4, s3);
+        var cols = rockCols[zone] || rockCols.shelf;
+        var col = cols[Math.floor(r() * cols.length)];
+        col = mixc(col, cols[Math.floor(r() * cols.length)], r() * 0.5);
+        var glow = (zone === "rift" && r() < 0.22) ? 0.25 : 0;
+        rockBatch.addGeometry(rockGeos[i % 3], m4, 1, 1);
+        // tint the vertices just added to the biome colour
+        var added = rockGeos[i % 3].attributes.position.count;
+        var baseIdx = rockBatch.p.length / 3 - added;
+        for (var k = 0; k < added; k++) {
+          var ci = (baseIdx + k) * 3;
+          rockBatch.c[ci] = col[0] + (r() - 0.5) * 0.02;
+          rockBatch.c[ci + 1] = col[1] + (r() - 0.5) * 0.02;
+          rockBatch.c[ci + 2] = col[2] + (r() - 0.5) * 0.02;
+          rockBatch.g[baseIdx + k] = glow * (0.4 + r() * 0.6);
+        }
+      }
+    })();
+    var rockMat = ML.makeMaterial({ flatShading: true, roughness: 0.94, metalness: 0.03, normalScale: 0.6, glow: 1.0 });
+    var rockMesh = rockBatch.build(rockMat);
+    rockMesh.frustumCulled = false;
+    world.group.add(rockMesh);
+    world.rockMesh = rockMesh;
+
+    /* ---------- flora: kelp, seagrass, coral ---------- */
+    var swayBatch = new SwayBatch();
+    var swayMat = makeSwayMat();
+    var kelpBase = rgb(0x4e5a22), kelpTip = rgb(0xd6ad48);
+    var kelpBase2 = rgb(0x35542f), kelpTip2 = rgb(0xa8c25a);
+    (function () {
+      var r = rng(9182);
+      // dense Kelp Cradle forest
+      var planted = 0, guard = 0;
+      while (planted < 118 && guard++ < 900) {
+        var a = r() * TAU, rad = Math.sqrt(r()) * 48;
+        var x = -80 + Math.cos(a) * rad * 0.86, z = 8 + Math.sin(a) * rad;
+        if (Math.hypot(x + 82, z - 4) < 8.5 || Math.hypot(x - fabSite.x, z - fabSite.z) < 20) continue;
+        if (W.biomeAt(x, z) !== "kelp" && r() < 0.82) continue;
+        var fy = W.floorY(x, z);
+        if (fy > -9) continue;
+        var h = 7.0 + r() * 9.0;
+        var useGold = r() < 0.68;
+        addKelp(swayBatch, x, z, fy, r() * TAU, h, 0.85 + r() * 0.95, r() * 9, useGold ? kelpBase : kelpBase2, useGold ? kelpTip : kelpTip2);
+        planted++;
+      }
+      // scattered kelp around the shelf and coral edges
+      for (var i = 0; i < 26; i++) {
+        var a2 = r() * TAU, rad2 = 26 + r() * 95;
+        var x2 = Math.cos(a2) * rad2, z2 = Math.sin(a2) * rad2;
+        if (W.biomeAt(x2, z2) === "rift" || W.biomeAt(x2, z2) === "deep") continue;
+        if (Math.hypot(x2 - 0, z2 + 1) < 16 || Math.hypot(x2 - 88, z2 - 20) < 14) continue;
+        addKelp(swayBatch, x2, z2, W.floorY(x2, z2), r() * TAU, 5.5 + r() * 5.5, 0.6 + r() * 0.6, r() * 9, kelpBase2, kelpTip);
+      }
+      // seagrass meadows on the shelf and around the pod
+      var grassColA = rgb(0x2f6c52), grassColB = rgb(0x8fbf70);
+      for (var g = 0; g < 210; g++) {
+        var ga = r() * TAU, gr = 8 + Math.sqrt(r()) * 74;
+        var gx = Math.cos(ga) * gr, gz = Math.sin(ga) * gr;
+        if (Math.hypot(gx - fabSite.x, gz - fabSite.z) < 6.5 || Math.hypot(gx - bx, gz - bz) < 5.5) continue;
+        if (W.biomeAt(gx, gz) !== "shelf" && W.biomeAt(gx, gz) !== "kelp") { if (r() < 0.75) continue; }
+        addGrass(swayBatch, gx, gz, W.floorY(gx, gz) + 0.02, g + 3, 3 + Math.floor(r() * 3), grassColA, grassColB);
+      }
+      // coral gardens
+      var coralCols = [
+        [rgb(0x9a3e62), rgb(0xffb7b0)],
+        [rgb(0xb5543d), rgb(0xffd38c)],
+        [rgb(0x5c4a9c), rgb(0xcdb4ff)],
+        [rgb(0xa8407f), rgb(0xffb0dc)]
+      ];
+      for (var c = 0; c < 34; c++) {
+        var ca = r() * TAU, cr = Math.sqrt(r()) * 38;
+        var cx = 88 + Math.cos(ca) * cr * 0.92, cz = 16 + Math.sin(ca) * cr;
+        if (Math.hypot(cx - 88.2, cz - 19.8) < 8.5) continue;
+        if (W.biomeAt(cx, cz) !== "coral" && r() < 0.72) continue;
+        var cfy = W.floorY(cx, cz);
+        var pair = coralCols[Math.floor(r() * coralCols.length)];
+        addCoralFan(swayBatch, cx, cfy + 0.15, cz, r() * Math.PI, 2.6 + r() * 2.2, r() * 8, pair[0], pair[1]);
+      }
+      // a few coral fans on the shelf for colour near the pod
+      for (var cs = 0; cs < 14; cs++) {
+        var sa = r() * TAU, sr = 16 + r() * 52;
+        var sx = Math.cos(sa) * sr, sz = Math.sin(sa) * sr;
+        if (Math.hypot(sx - 6.4, sz - 3.8) < 8 || Math.hypot(sx + 5.8, sz - 4.4) < 7) continue;
+        var pair2 = coralCols[Math.floor(r() * coralCols.length)];
+        addCoralFan(swayBatch, sx, W.floorY(sx, sz) + 0.1, sz, r() * Math.PI, 1.6 + r() * 1.4, r() * 8, pair2[0], pair2[1]);
+      }
+      for (var t = 0; t < 30; t++) {
+        var ta = r() * TAU, tr = Math.sqrt(r()) * 38;
+        var tx2 = 88 + Math.cos(ta) * tr, tz2 = 16 + Math.sin(ta) * tr;
+        if (W.biomeAt(tx2, tz2) !== "coral" && r() < 0.8) continue;
+        if (Math.hypot(tx2 - 88.2, tz2 - 19.8) < 7.5) continue;
+        var tc = coralCols[Math.floor(r() * coralCols.length)];
+        addTubeCoral(swayBatch, tx2, W.floorY(tx2, tz2), tz2, 0.8 + r() * 0.9, t + 1, tc[0], tc[1]);
+      }
+      for (var t2 = 0; t2 < 16; t2++) {
+        var ta2 = r() * TAU, tr2 = 10 + Math.sqrt(r()) * 70;
+        var tx3 = Math.cos(ta2) * tr2, tz3 = Math.sin(ta2) * tr2;
+        if (Math.hypot(tx3 - 6.4, tz3 - 3.8) < 7 || Math.hypot(tx3 + 5.8, tz3 - 4.4) < 6) continue;
+        var tc2 = coralCols[Math.floor(r() * coralCols.length)];
+        addTubeCoral(swayBatch, tx3, W.floorY(tx3, tz3), tz3, 0.55 + r() * 0.65, t2 + 17, tc2[0], tc2[1]);
+      }
+    })();
+    var floraMesh = swayBatch.build(swayMat);
+    floraMesh.frustumCulled = false;
+    world.group.add(floraMesh);
+    world.floraMat = swayMat;
+    world.floraMesh = floraMesh;
+
+    /* ---------- bioluminescent glows around flora and vents ---------- */
+    (function () {
+      var r = rng(517);
+      for (var i = 0; i < 30; i++) {
+        var zone = i < 11 ? "kelp" : i < 20 ? "rift" : "shelf";
+        var x, z, y;
+        if (zone === "kelp") { var a = r() * TAU, rad = Math.sqrt(r()) * 44; x = -80 + Math.cos(a) * rad; z = 8 + Math.sin(a) * rad; }
+        else if (zone === "rift") { x = -6 + (r() - 0.5) * 70; z = -108 + (r() - 0.5) * 55; }
+        else { var a2 = r() * TAU, rad2 = 18 + r() * 62; x = Math.cos(a2) * rad2; z = Math.sin(a2) * rad2; }
+        y = W.floorY(x, z) + 1.0 + r() * 5.5;
+        var col = zone === "rift" ? (r() < 0.5 ? 0x7fd8ff : 0x9b8cff) : zone === "kelp" ? (r() < 0.5 ? 0x9effc4 : 0xffd27a) : 0x8feaff;
+        makeGlow(x, y, z, col, 1.1 + r() * 1.4, 1.1 + r() * 1.4, 0.36 + r() * 0.2, glowTexSoft);
+      }
+    })();
+
+    /* ---------- caustic light shafts ---------- */
+    var shaftMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uTime: { value: 0 }, uOp: { value: 1.0 }, uCol: { value: new THREE.Color(0xbdf8ff) } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: [
+        "varying vec2 vUv; uniform float uTime, uOp; uniform vec3 uCol;",
+        "void main(){",
+        "  float edge = smoothstep(0.0, 0.34, vUv.x) * smoothstep(1.0, 0.66, vUv.x);",
+        "  float fadeY = smoothstep(0.0, 0.72, vUv.y) * smoothstep(1.0, 0.9, vUv.y);",
+        "  float rays = 0.72 + 0.28 * sin(vUv.x * 19.0 + uTime * 0.5) * sin(vUv.x * 7.0 - uTime * 0.3);",
+        "  float a = edge * fadeY * rays * uOp * 0.24;",
+        "  gl_FragColor = vec4(uCol * (0.8 + 0.7 * vUv.y), a);",
+        "}"
+      ].join("\n")
+    });
+    var shaftGeo = new THREE.PlaneGeometry(8, 32, 1, 1);
+    var shaftPositions = [
+      [-12, 20, 0.5], [16, 2, 1.1], [-25, -8, 0.2], [22, 30, 1.4], [-8, 42, 0.9],
+      [72, 4, 0.8], [106, 34, 1.2], [94, -4, 0.3], [62, 28, 1.6],
+      [-92, 28, 0.4], [-70, -18, 1.3], [-108, -4, 1.0], [-76, 46, 0.6]
+    ];
+    for (var si = 0; si < shaftPositions.length; si++) {
+      var sp = shaftPositions[si];
+      var sm2 = shaftMat.clone();
+      sm2.uniforms.uTime = shaftMat.uniforms.uTime;
+      var shaft = new THREE.Mesh(shaftGeo, sm2);
+      var sf = W.floorY(sp[0], sp[1]);
+      shaft.position.set(sp[0], Math.min(-8, sf + 17), sp[1]);
+      shaft.rotation.y = sp[2];
+      shaft.rotation.z = 0.13 * ((si % 2) ? 1 : -1) + 0.05;
+      shaft.renderOrder = 3;
+      shaft.material.uniforms.uOp.value = 0.75 + (si % 3) * 0.16;
+      world.group.add(shaft);
+      world.shafts.push(shaft);
+    }
+    world.shaftMat = shaftMat;
+
+    /* ---------- beacon socket gems (shown as cores are fitted) ---------- */
+    world.beaconGems = [];
+    for (var gi = 0; gi < 3; gi++) {
+      var ga = gi / 3 * TAU + 0.5;
+      var gem = new THREE.Mesh(coreGeo, coreMat);
+      gem.scale.setScalar(0.36);
+      gem.position.set(bx + Math.cos(ga) * 1.5, pf + 2.75, bz + Math.sin(ga) * 1.5);
+      gem.visible = false;
+      world.group.add(gem);
+      world.beaconGems.push(gem);
+      makeGlow(bx + Math.cos(ga) * 1.5, pf + 2.85, bz + Math.sin(ga) * 1.5, 0x9ff6ff, 1.8, 1.8, 0.0, glowTexCyan).userData.bgem = gem;
+    }
+    world.gemGlows = world.glows.filter(function (g) { return g.sp.userData.bgem; });
 
     /* ---------- environment state ---------- */
-    var env = { w: [1, 0, 0], t: [1, 0, 0], speed: 1.2, cur: { c: {}, n: {}, v: {} } };
-    world.env = env;
-    world.setTime = function (name) {
-      var t = name === "night" ? [0, 1, 0] : name === "dawn" ? [0, 0, 1] : [1, 0, 0];
-      env.t = t;
+    world.lit = false;
+    world.coreTaken = function (i) {
+      var c = world.cores[i];
+      if (!c || c.taken) return;
+      c.taken = true; c.group.visible = false;
     };
-    world.snapTime = function (name) { world.setTime(name); env.w = env.t.slice(); };
-    var vA = new THREE.Vector3(), cA = new THREE.Color();
-    function C(target, a, b, c, w) { target.setRGB(a[0] * w[0] + b[0] * w[1] + c[0] * w[2], a[1] * w[0] + b[1] * w[1] + c[1] * w[2], a[2] * w[0] + b[2] * w[1] + c[2] * w[2]); }
-    function V(target, a, b, c, w) { target.set(a[0] * w[0] + b[0] * w[1] + c[0] * w[2], a[1] * w[0] + b[1] * w[1] + c[1] * w[2], a[2] * w[0] + b[2] * w[1] + c[2] * w[2]).normalize(); }
-    function N(a, b, c, w, key) { return a.n[key] * w[0] + b.n[key] * w[1] + c.n[key] * w[2]; }
-
-    world.update = function (dt, camera, post, t) {
-      world.camera = camera;
-      // blend weights toward target
-      var k = 1 - Math.exp(-dt * env.speed);
-      var sum = 0;
-      for (var i = 0; i < 3; i++) { env.w[i] += (env.t[i] - env.w[i]) * k; sum += env.w[i]; }
-      if (sum > 0) for (var j = 0; j < 3; j++) env.w[j] /= sum;
-      var w = env.w, A = PP.dusk, B = PP.night, D = PP.dawn;
-      // sky
-      skyU.uTop.value.setRGB(A.c.top[0] * w[0] + B.c.top[0] * w[1] + D.c.top[0] * w[2], A.c.top[1] * w[0] + B.c.top[1] * w[1] + D.c.top[1] * w[2], A.c.top[2] * w[0] + B.c.top[2] * w[1] + D.c.top[2] * w[2]);
-      skyU.uMid.value.setRGB(A.c.mid[0] * w[0] + B.c.mid[0] * w[1] + D.c.mid[0] * w[2], A.c.mid[1] * w[0] + B.c.mid[1] * w[1] + D.c.mid[1] * w[2], A.c.mid[2] * w[0] + B.c.mid[2] * w[1] + D.c.mid[2] * w[2]);
-      skyU.uHorizon.value.setRGB(A.c.horizon[0] * w[0] + B.c.horizon[0] * w[1] + D.c.horizon[0] * w[2], A.c.horizon[1] * w[0] + B.c.horizon[1] * w[1] + D.c.horizon[1] * w[2], A.c.horizon[2] * w[0] + B.c.horizon[2] * w[1] + D.c.horizon[2] * w[2]);
-      skyU.uSunCol.value.setRGB(A.c.sunCol[0] * w[0] + B.c.sunCol[0] * w[1] + D.c.sunCol[0] * w[2], A.c.sunCol[1] * w[0] + B.c.sunCol[1] * w[1] + D.c.sunCol[1] * w[2], A.c.sunCol[2] * w[0] + B.c.sunCol[2] * w[1] + D.c.sunCol[2] * w[2]);
-      skyU.uMoonCol.value.setRGB(A.c.moonCol[0] * w[0] + B.c.moonCol[0] * w[1] + D.c.moonCol[0] * w[2], A.c.moonCol[1] * w[0] + B.c.moonCol[1] * w[1] + D.c.moonCol[1] * w[2], A.c.moonCol[2] * w[0] + B.c.moonCol[2] * w[1] + D.c.moonCol[2] * w[2]);
-      skyU.uCloud.value.setRGB(A.c.cloud[0] * w[0] + B.c.cloud[0] * w[1] + D.c.cloud[0] * w[2], A.c.cloud[1] * w[0] + B.c.cloud[1] * w[1] + D.c.cloud[1] * w[2], A.c.cloud[2] * w[0] + B.c.cloud[2] * w[1] + D.c.cloud[2] * w[2]);
-      V(skyU.uSunDir.value, A.v.sun, B.v.sun, D.v.sun, w);
-      V(skyU.uMoonDir.value, A.v.moon, B.v.moon, D.v.moon, w);
-      skyU.uStars.value = N(A, B, D, w, "stars");
-      skyU.uNight.value = N(A, B, D, w, "night");
-      skyU.uCloudAmt.value = N(A, B, D, w, "cloudAmt");
-      skyU.uTime.value = t;
-      // water
-      waterU.uTime.value = t;
-      waterU.uDeep.value.setRGB(A.c.deep[0] * w[0] + B.c.deep[0] * w[1] + D.c.deep[0] * w[2], A.c.deep[1] * w[0] + B.c.deep[1] * w[1] + D.c.deep[1] * w[2], A.c.deep[2] * w[0] + B.c.deep[2] * w[1] + D.c.deep[2] * w[2]);
-      waterU.uShallow.value.setRGB(A.c.shallow[0] * w[0] + B.c.shallow[0] * w[1] + D.c.shallow[0] * w[2], A.c.shallow[1] * w[0] + B.c.shallow[1] * w[1] + D.c.shallow[1] * w[2], A.c.shallow[2] * w[0] + B.c.shallow[2] * w[1] + D.c.shallow[2] * w[2]);
-      waterU.uTop.value.copy(skyU.uTop.value); waterU.uMid.value.copy(skyU.uMid.value); waterU.uHorizon.value.copy(skyU.uHorizon.value);
-      waterU.uSunCol.value.copy(skyU.uSunCol.value); waterU.uMoonCol.value.copy(skyU.uMoonCol.value);
-      waterU.uSunDir.value.copy(skyU.uSunDir.value); waterU.uMoonDir.value.copy(skyU.uMoonDir.value);
-      waterU.uNight.value = skyU.uNight.value;
-      // fog
-      scene.fog.color.setRGB(A.c.fog[0] * w[0] + B.c.fog[0] * w[1] + D.c.fog[0] * w[2], A.c.fog[1] * w[0] + B.c.fog[1] * w[1] + D.c.fog[1] * w[2], A.c.fog[2] * w[0] + B.c.fog[2] * w[1] + D.c.fog[2] * w[2]);
-      scene.fog.density = N(A, B, D, w, "fogD");
-      waterU.uFog.value.copy(scene.fog.color); waterU.uFogD.value = scene.fog.density;
-      // lights
-      hemi.color.setRGB(A.c.hemiSky[0] * w[0] + B.c.hemiSky[0] * w[1] + D.c.hemiSky[0] * w[2], A.c.hemiSky[1] * w[0] + B.c.hemiSky[1] * w[1] + D.c.hemiSky[1] * w[2], A.c.hemiSky[2] * w[0] + B.c.hemiSky[2] * w[1] + D.c.hemiSky[2] * w[2]);
-      hemi.groundColor.setRGB(A.c.hemiGround[0] * w[0] + B.c.hemiGround[0] * w[1] + D.c.hemiGround[0] * w[2], A.c.hemiGround[1] * w[0] + B.c.hemiGround[1] * w[1] + D.c.hemiGround[1] * w[2], A.c.hemiGround[2] * w[0] + B.c.hemiGround[2] * w[1] + D.c.hemiGround[2] * w[2]);
-      hemi.intensity = N(A, B, D, w, "hemiI");
-      sun.color.setRGB(A.c.dirCol[0] * w[0] + B.c.dirCol[0] * w[1] + D.c.dirCol[0] * w[2], A.c.dirCol[1] * w[0] + B.c.dirCol[1] * w[1] + D.c.dirCol[1] * w[2], A.c.dirCol[2] * w[0] + B.c.dirCol[2] * w[1] + D.c.dirCol[2] * w[2]);
-      sun.intensity = N(A, B, D, w, "dirI");
-      V(vA, A.v.dirPos, B.v.dirPos, D.v.dirPos, w);
-      sun.position.set(vA.x * 120, Math.max(8, vA.y * 120), vA.z * 120);
-      // lantern pulse & sky follow
-      if (camera) sky.position.copy(camera.position);
-      var nightAmt = skyU.uNight.value;
-      var flick = 0.9 + 0.1 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1.2);
-      lantLight.intensity = (2.2 + nightAmt * 2.6) * flick * (world.lanternBoost || 1);
-      lantLight.color.setRGB(1.0, 0.72 + 0.06 * nightAmt, 0.44 + 0.22 * nightAmt);
-      core.material.opacity = (0.4 + 0.14 * nightAmt) * flick;
-      core.scale.set(8 + 2 * flick, 11.5 + 2.5 * flick, 1);
-      halo.material.opacity = 0.2 + 0.18 * nightAmt;
-      world.lantern.rotation.y += dt * 0.12;
-      // post
-      if (post) {
-        post.u.uExposure.value = N(A, B, D, w, "exposure") * (world.exposureMul || 1);
-        post.u.uBloom.value = N(A, B, D, w, "bloom");
-        post.u.uVig.value = N(A, B, D, w, "vig");
+    world.resetCores = function () {
+      for (var i = 0; i < world.cores.length; i++) {
+        var c = world.cores[i]; c.taken = false; c.group.visible = true;
       }
-      world.nightAmt = nightAmt;
-      world.sunDir = vA;
+      for (var g = 0; g < world.beaconGems.length; g++) world.beaconGems[g].visible = false;
+      for (var h = 0; h < world.gemGlows.length; h++) world.gemGlows[h].op = 0;
+      world.setLit(false);
+    };
+    world.setBeacon = function (n) {
+      for (var g = 0; g < world.beaconGems.length; g++) {
+        var on = g < n;
+        world.beaconGems[g].visible = on;
+        world.gemGlows[g].op = on ? 0.62 : 0;
+      }
+    };
+    world.setLit = function (on) {
+      world.lit = !!on;
+      world.beaconBeam.material.opacity = on ? 0.92 : 0.06;
+      world.beaconBeam.scale.set(on ? 9.0 : 4.6, on ? 22 : 34, 1);
+      world.beaconBeam.position.y = pf + (on ? 8.6 : 17);
+      world.beaconGlow.material.opacity = on ? 0.82 : 0.24;
+      world.beaconGlow.scale.set(on ? 12 : 6.5, on ? 16 : 8.5, 1);
+      world.beaconLight.intensity = on ? 6 : 0.8;
+      world.beaconLight.distance = on ? 70 : 22;
+    };
+    // air zones: pod airlock + bubble vents at each wreck + surface
+    world.airZones = [{ x: 0, y: pf + 3.0, z: 0.4, r: 9.5, label: "POD AIRLOCK" }];
+    for (var wz = 0; wz < world.sites.wrecks.length; wz++) {
+      var air = world.sites.wrecks[wz].air;
+      if (air) world.airZones.push({ x: air.x, y: air.y, z: air.z, r: air.r, label: air.label });
+    }
+    // surface breathing handled by game using W.SURFACE_Y
+
+    /* ---------- update: depth, fog, lights, sprites, cores ---------- */
+    var tmpCol = new THREE.Color(), gc1 = new THREE.Color(0xbff4ff), gc2 = new THREE.Color(0x2f78a0), gg1 = new THREE.Color(0x2f6b6a), gg2 = new THREE.Color(0x03131f);
+    var scSun = new THREE.Color(0xfff1d0), scDeep = new THREE.Color(0x76b4d6);
+    world.update = function (dt, camera, post, time) {
+      var cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+      var depth = Math.max(0, -cy);
+      var u = sm(8, 46, depth);
+      var w = W.zoneWeights(cx, cz);
+
+      // fog + background
+      cFog.copy(cFogShallow).lerp(cFogMid, sm(4, 26, depth)).lerp(cFogDeep, sm(22, 58, depth));
+      cFog.lerp(cFogKelp, clamp(w.kelp * 0.46, 0, 0.46) * (1 - u * 0.35));
+      cFog.lerp(cFogCoral, clamp(w.coral * 0.2, 0, 0.2));
+      cFog.lerp(cFogRift, clamp(w.rift * 0.65, 0, 0.65) * (0.4 + 0.6 * u));
+      scene.fog.color.copy(cFog);
+      scene.fog.density = lerp(0.0092, 0.0205, u) + w.rift * 0.0035 * (1 - u * 0.3);
+      if (scene.background && scene.background.isColor) scene.background.copy(cFog);
+
+      // lights
+      hemi.color.copy(gc1).lerp(gc2, u * 0.86);
+      hemi.groundColor.copy(gg1).lerp(gg2, u * 0.86);
+      hemi.intensity = lerp(1.08, 0.46, u) + w.rift * 0.05;
+      sun.color.copy(scSun).lerp(scDeep, u * 0.82);
+      sun.intensity = lerp(2.15, 0.42, u);
+      sun.position.set(cx + 26, cy + 74, cz + 18);
+      sun.target.position.set(cx, cy - 6, cz);
+      sun.target.updateMatrixWorld();
+
+      // post tuning
+      if (post) {
+        post.u.uExposure.value = lerp(1.07, 1.0, u) + (world.exposureAdd || 0);
+        post.u.uBloom.value = lerp(0.52, 0.92, u) + (world.bloomAdd || 0);
+        post.u.uVig.value = lerp(0.32, 0.52, u);
+      }
+
+      // plane shaders
+      surfMat.uniforms.uTime.value = time;
+      surfMat.uniforms.uFog.value.copy(cFog);
+      surfMat.uniforms.uFogD.value = scene.fog.density;
+      swayMat.userData.uTime.value = time;
+      for (var s = 0; s < world.shafts.length; s++) world.shafts[s].material.uniforms.uTime.value = time;
+
+      // core crystals bob and glow
+      for (var i = 0; i < world.cores.length; i++) {
+        var c = world.cores[i]; if (c.taken) continue;
+        c.group.position.y = c.baseY + Math.sin(time * 1.5 + i * 2.1) * 0.22;
+        c.group.rotation.y += dt * (0.52 + i * 0.08);
+        c.halo.scale.setScalar(3.3 + Math.sin(time * 2.2 + i) * 0.3);
+        c.halo2.material.rotation += dt * 0.36;
+        c.light.intensity = 0.9 + Math.sin(time * 2.6 + i) * 0.22;
+      }
+      for (var g = 0; g < world.beaconGems.length; g++) {
+        var gem = world.beaconGems[g]; if (!gem.visible) continue;
+        gem.rotation.y += dt * 1.1;
+        gem.position.y = pf + 2.8 + Math.sin(time * 2.0 + g * 2) * 0.12;
+      }
+      // pulsing glow sprites
+      for (var k = 0; k < world.glows.length; k++) {
+        var gl = world.glows[k];
+        if (gl.sp.userData.fixed && !gl.sp.userData.bgem) continue;
+        if (gl.sp.userData.bgem) { gl.sp.material.opacity = gl.op; continue; }
+        var pulse = 0.76 + 0.24 * Math.sin(time * gl.rate + gl.phase);
+        gl.sp.material.opacity = gl.op * pulse;
+      }
+      if (world.lit) {
+        world.beaconBeam.material.opacity = 0.82 + 0.1 * Math.sin(time * 3.1);
+        beaconGlow.material.opacity = 0.72 + 0.12 * Math.sin(time * 2.4);
+        world.beaconLight.intensity = 5.5 + Math.sin(time * 4.2) * 0.8;
+      }
+      world.depth = depth; world.zone = W.biomeAt(cx, cz); world.under = u;
     };
 
-    world.snapTime("dusk");
+    world.vents = world.vents || [];
+    world.wreckCenter = world.wreckCenter || {};
+    world.pf = pf;
+    world.snap = function () { world.update(0, { position: new THREE.Vector3(0, pf + 4, 24) }, null, 0); };
+    world.snap();
     return world;
   };
 

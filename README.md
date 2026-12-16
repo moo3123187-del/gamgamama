@@ -1,8 +1,7 @@
 # Unblocked Arcade
 
 A static site with a games hub and **845 browser games**. No framework, no build step,
-no ads, no trackers. Every game plays without an account. Tidelock Forge also offers an
-optional username + password account that keeps its best watch and saved run on any device.
+no ads, no trackers, and no accounts. Every game plays as a guest right away.
 
 822 of the games are imported from nineteen MIT-licensed collections and are credited in
 [`CREDITS.md`](CREDITS.md). The other 23 — the sixteen restaurant games (Pizza Papa, Sundae Station, Burger Baron,
@@ -10,11 +9,9 @@ Dog House, Cupcake Corner, Donut Dash, Cheese Please, Taco Truck, Baker's Dozen,
 Scoop Shop, Mocha Bar, Wing King, The Cluckery, Sushi Sprint, Paleteria), plus Poly Circuit,
 Canyon Flip, Deepstone, Skyward Ascent, Neon Ridge, Stonewatch and Tidelock Forge — were written
 for this site. They use no third-party art. The four 3D games use the local three.js engine (MIT).
-Tidelock Forge builds its 3D models from the Tidelock Forge model kit supplied with the project
-(`files.zip`); its code, shaders, UI and sound are original. Its optional accounts use Supabase
-Auth; the deploy fills `games/tidelock-forge/js/cloud-config.js` from the `SUPABASE_URL` and
-`SUPABASE_ANON_KEY` secrets (run `node tools/write-cloud-config.mjs` to do the same for a local
-copy). With no keys, accounts stay off and the game runs as a guest.
+Tidelock Forge is a first-person underwater survival game. Its 3D models come from the Tidelock
+Forge model kit supplied with the project (`files.zip`); its code, shaders, UI and sound are
+original. Progress saves in the browser on the device.
 
 ## Layout
 
