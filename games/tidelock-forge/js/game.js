@@ -1,13 +1,14 @@
 /* Tidelock Forge — deep-sea survival game logic.
    First-person diving, oxygen, salvage, fabricator gear, creature scanning,
    predators, three wreck cores and the rescue beacon. Built on models.js,
-   fx.js, world.js and rigs.js. */
+   fx.js, world.js and fauna.js. */
 (function () {
   "use strict";
   var THREE = window.THREE, ML = window.TLModels, FX = window.TLFX, WD = window.TLWorld;
-  var ST = window.TLStory, RG = window.TLRigs;
+  var ST = window.TLStory, FA = window.TLFauna;
   var TAU = Math.PI * 2;
   var SAVE_KEY = "tidelock.survival.run", BEST_KEY = "tidelock.survival.best";
+  var COOKIE_RUN = "tidelock_run", COOKIE_BEST = "tidelock_best", COOKIE_FPS = "tidelock_fps";
 
   /* ---------------------------------------------------------------- helpers */
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -156,38 +157,94 @@
     var fpsQ = QS.get("fps");
     if (fpsQ === "1") perf.readoutOn = true;
     else if (fpsQ === "0") perf.readoutOn = false;
-    else { try { perf.readoutOn = localStorage.getItem("tidelock.perf.readout") === "1"; } catch (e) {} }
+    else {
+      var fck = readCookie(COOKIE_FPS);
+      if (fck === "1") perf.readoutOn = true;
+      else if (fck === "0") perf.readoutOn = false;
+      else { try { perf.readoutOn = localStorage.getItem("tidelock.perf.readout") === "1"; } catch (e) {} }
+    }
   })();
 
-  /* ---------------------------------------------------------------- persistence */
-  function loadBest() {
-    try { var b = JSON.parse(localStorage.getItem(BEST_KEY) || "null"); if (b && typeof b === "object" && b.time > 0) return b; } catch (e) {}
-    return null;
-  }
-  function loadSave() {
+  /* ---------------------------------------------------------------- persistence (cookies, mirrored to localStorage) */
+  function b64enc(str) {
     try {
-      var s = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
-      if (!s || s.v !== 2 || !Array.isArray(s.coreTaken) || s.coreTaken.length !== 3) return null;
-      return s;
+      var bytes = new TextEncoder().encode(str), bin = "";
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    } catch (e) { return ""; }
+  }
+  function b64dec(str) {
+    try {
+      var bin = atob(str), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
     } catch (e) { return null; }
   }
+  function readCookie(name) {
+    try {
+      var parts = document.cookie ? document.cookie.split("; ") : [];
+      for (var i = 0; i < parts.length; i++) {
+        var eq = parts[i].indexOf("="); if (eq < 0) continue;
+        if (parts[i].slice(0, eq) === name) return b64dec(parts[i].slice(eq + 1));
+      }
+    } catch (e) {}
+    return null;
+  }
+  function writeCookie(name, value, days) {
+    try {
+      var enc = b64enc(String(value));
+      if (!enc) return;
+      document.cookie = name + "=" + enc + "; max-age=" + Math.round((days || 180) * 86400) + "; path=/; SameSite=Lax";
+    } catch (e) {}
+  }
+  function removeCookie(name) {
+    try { document.cookie = name + "=; max-age=0; path=/; SameSite=Lax"; } catch (e) {}
+  }
+  function loadBest() {
+    return readStored(BEST_KEY, COOKIE_BEST, function (b) { return b && typeof b === "object" && b.time > 0; });
+  }
+  function loadSave() {
+    return readStored(SAVE_KEY, COOKIE_RUN, function (s) { return s && s.v === 2 && Array.isArray(s.coreTaken) && s.coreTaken.length === 3; });
+  }
+  function readStored(key, cookieName, ok) {
+    var raw = readCookie(cookieName), val = null;
+    if (raw != null) { try { val = JSON.parse(raw); } catch (e) { val = null; } }
+    if (val != null && (!ok || ok(val))) return val;
+    try {
+      var ls = localStorage.getItem(key);
+      if (ls) {
+        val = JSON.parse(ls);
+        if (val != null && (!ok || ok(val))) { writeCookie(cookieName, JSON.stringify(val), 180); return val; }
+      }
+    } catch (e) {}
+    return null;
+  }
+  function writeStored(key, cookieName, val) {
+    var raw = JSON.stringify(val);
+    writeCookie(cookieName, raw, 180);
+    try { localStorage.setItem(key, raw); } catch (e) {}
+  }
+  function removeStored(key, cookieName) {
+    removeCookie(cookieName);
+    try { localStorage.removeItem(key); } catch (e) {}
+  }
   function saveRun() {
-    if (state.mode !== "playing") return;
+    if (state.mode !== "playing" && state.mode !== "paused") return;
     var sv = {
       v: 2, coreTaken: state.coreTaken.slice(), resources: { scrap: state.resources.scrap, quartz: state.resources.quartz, kelp: state.resources.kelp },
       upgrades: { tank: !!state.upgrades.tank, fins: !!state.upgrades.fins, seaglide: !!state.upgrades.seaglide, prod: !!state.upgrades.prod },
       scans: JSON.parse(JSON.stringify(state.scans)), runTime: state.runTime, repelled: state.repelled,
       nodeTaken: nodes.map(function (n) { return !!n.taken; }), visited: JSON.parse(JSON.stringify(state.visited))
     };
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); } catch (e) {}
+    writeStored(SAVE_KEY, COOKIE_RUN, sv);
   }
-  function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+  function clearSave() { removeStored(SAVE_KEY, COOKIE_RUN); }
   function scanCount() { var n = 0; for (var i = 0; i < SPECIES.length; i++) if (state.scans[SPECIES[i]]) n++; return n; }
   function saveBestIfBetter() {
     var cur = state.best, cand = { time: Math.round(state.runTime * 10) / 10, scans: scanCount(), repelled: state.repelled };
     if (!cur || cand.time < cur.time) {
       state.best = cand;
-      try { localStorage.setItem(BEST_KEY, JSON.stringify(cand)); } catch (e) {}
+      writeStored(BEST_KEY, COOKIE_BEST, cand);
       return { improved: true, best: cand };
     }
     return { improved: false, best: cur };
@@ -517,7 +574,7 @@
       var cr = creatures[i];
       if (cr.outer && cr.outer.parent) cr.outer.parent.remove(cr.outer);
       if (cr.mat) { cr.mat.dispose(); perf.resourceTotals.matsDisposed++; }
-      /* rig part geometries are cached once in TLRigs and shared; keep them */
+      /* species geometries are cached once in TLFauna and shared; keep them */
     }
     creatures.length = 0;
     perf.resourceTotals.nodesDisposed += n;
@@ -552,7 +609,6 @@
   }
   function initAmbient() {
     ambient.length = 0;
-    var fishMat = ML.makeMaterial({ glow: 2.1, roughness: 0.6, metalness: 0.16, flatShading: true });
     var softTex = FX.glowTexture("rgba(210,252,255,0.9)", "rgba(110,190,255,0.12)");
     function addGlowSprite(group, color, scale, opacity) {
       var mat = new THREE.SpriteMaterial({ map: softTex, color: color, transparent: true, opacity: opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
@@ -560,57 +616,65 @@
     }
     // Glowmoth swarms over the kelp beds and one near the shelf
     var swarms = [
-      { x: -67, z: 12, lift: 5.2, n: 5, col: 0x9effc9, ph: 0.4 },
-      { x: -91, z: 15, lift: 6.0, n: 5, col: 0xffd98a, ph: 2.2 },
-      { x: 9, z: 30, lift: 4.6, n: 4, col: 0x9effc9, ph: 4.1 }
+      { x: -67, z: 12, lift: 5.2, col: 0x9effc9, ph: 0.4, tint: 0xffffff },
+      { x: -91, z: 15, lift: 6.0, col: 0xffd98a, ph: 2.2, tint: 0xffe8b8 },
+      { x: 24, z: 14, lift: 4.8, col: 0x9effc9, ph: 4.1, tint: 0xc0ffe8 }
     ];
     for (var s = 0; s < swarms.length; s++) {
-      var sw = swarms[s], g = new THREE.Group();
-      var moths = [];
-      for (var m = 0; m < sw.n; m++) {
-        var mm = centeredMesh("glowmoth", fishMat, 0.24 + (m % 2) * 0.05, false);
-        if (mm) { g.add(mm); moths.push(mm); }
-      }
-      var mg = addGlowSprite(g, sw.col, 4.6, 0.32); mg.position.y = 0.1;
+      var sw = swarms[s], mrig = FA.creature("glowmoth_swarm", { tint: sw.tint, seed: sw.ph });
+      if (!mrig) continue;
+      var g = mrig.root;
+      var mg = addGlowSprite(g, sw.col, 4.6, 0.30); mg.position.y = 0.1;
       var cy = WD.floorY(sw.x, sw.z) + sw.lift;
       g.position.set(sw.x, cy, sw.z); scene.add(g);
-      ambient.push({ species: "glowmoth", kind: "moth", group: g, moths: moths, glow: mg, cx: sw.x, cy: cy, cz: sw.z, phase: sw.ph, x: sw.x, y: cy, z: sw.z, col: sw.col, gl: 4.6 });
+      ambient.push({ species: "glowmoth", kind: "moth", group: g, rig: mrig, glow: mg, cx: sw.x, cy: cy, cz: sw.z, phase: sw.ph, x: sw.x, y: cy, z: sw.z, col: sw.col, gl: 4.6 });
     }
-    // Tiderays gliding over the coral gardens and the shelf edge
+    // Tiderays gliding over the shelf, the coral gardens and the edge
     var rays = [
-      { cx: 70, cy: -13.5, cz: 30, rx: 22, rz: 16, spd: 0.25, ph: 0.4, scale: 0.46 },
-      { cx: 97, cy: -17.0, cz: -6, rx: 16, rz: 22, spd: -0.22, ph: 2.1, scale: 0.4 },
-      { cx: -30, cy: -12.0, cz: -18, rx: 24, rz: 18, spd: 0.2, ph: 4.0, scale: 0.42 },
-      { cx: 22, cy: -21.0, cz: 58, rx: 20, rz: 16, spd: -0.18, ph: 1.2, scale: 0.5 }
+      { cx: 10, cy: -11.8, cz: 24, rx: 18, rz: 11, spd: 0.23, ph: 0.8, scale: 0.42 },
+      { cx: 84, cy: -15.5, cz: 22, rx: 22, rz: 16, spd: 0.25, ph: 2.4, scale: 0.46 },
+      { cx: 97, cy: -17.0, cz: -6, rx: 16, rz: 22, spd: -0.22, ph: 3.1, scale: 0.40 },
+      { cx: -30, cy: -12.0, cz: -18, rx: 24, rz: 18, spd: 0.20, ph: 4.0, scale: 0.42 },
+      { cx: 22, cy: -21.0, cz: 58, rx: 20, rz: 16, spd: -0.18, ph: 1.2, scale: 0.50 }
     ];
     for (var r = 0; r < rays.length; r++) {
-      var rd = rays[r], grp = new THREE.Group(); grp.rotation.order = "YXZ";
-      var mesh = centeredMesh("tideray", fishMat, rd.scale, true);
-      grp.add(mesh); scene.add(grp);
-      ambient.push({ species: "tideray", kind: "ray", group: grp, mesh: mesh, cx: rd.cx, cy: rd.cy, cz: rd.cz, rx: rd.rx, rz: rd.rz, spd: rd.spd, phase: rd.ph, x: rd.cx, y: rd.cy, z: rd.cz });
+      var rd = rays[r], rrig = FA.creature("tideray", { seed: rd.ph });
+      if (!rrig) continue;
+      var grp = rrig.root; grp.rotation.order = "YXZ"; grp.scale.setScalar(rd.scale);
+      grp.position.set(rd.cx, rd.cy, rd.cz); scene.add(grp);
+      ambient.push({ species: "tideray", kind: "ray", group: grp, rig: rrig, cx: rd.cx, cy: rd.cy, cz: rd.cz, rx: rd.rx, rz: rd.rz, spd: rd.spd, phase: rd.ph, x: rd.cx, y: rd.cy, z: rd.cz });
     }
     // Bloom Drifters hanging in the cold water
     var jellies = [
-      { x: -104, z: -22, lift: 11, scale: 0.3, ph: 0.6, col: 0x8fc8ff },
+      { x: -104, z: -22, lift: 11, scale: 0.30, ph: 0.6, col: 0x8fc8ff },
       { x: -20, z: -92, lift: 12, scale: 0.34, ph: 2.8, col: 0xb59cff }
     ];
     for (var j = 0; j < jellies.length; j++) {
-      var jd = jellies[j], jg = new THREE.Group();
-      var jm = centeredMesh("bloom_drifter", fishMat, jd.scale, true);
-      jg.add(jm);
-      var gj = addGlowSprite(jg, jd.col, 9.5, 0.26); gj.position.y = 0.8;
+      var jd = jellies[j], jrig = FA.creature("bloom_drifter", { seed: jd.ph });
+      if (!jrig) continue;
+      var jg = jrig.root; jg.scale.setScalar(jd.scale);
+      var gj = addGlowSprite(jg, jd.col, 9.5, 0.24); gj.position.y = 0.8;
       var jy = WD.floorY(jd.x, jd.z) + jd.lift;
       jg.position.set(jd.x, jy, jd.z); scene.add(jg);
-      ambient.push({ species: "bloom_drifter", kind: "jelly", group: jg, mesh: jm, glow: gj, cx: jd.x, cy: jy, cz: jd.z, phase: jd.ph, x: jd.x, y: jy, z: jd.z, gl: 9.5 });
+      ambient.push({ species: "bloom_drifter", kind: "jelly", group: jg, rig: jrig, glow: gj, cx: jd.x, cy: jy, cz: jd.z, phase: jd.ph, x: jd.x, y: jy, z: jd.z, gl: 9.5 });
     }
     // The old Warden of the basin: a distant silhouette, not a target
-    var wMat = ML.makeMaterial({ glow: 2.3, roughness: 0.64, metalness: 0.14, flatShading: true });
-    var wg = new THREE.Group(); wg.rotation.order = "YXZ";
-    var wRig = RG.warden(wMat);
-    if (wRig) wg.add(wRig.root);
-    wg.scale.setScalar(0.68);
-    scene.add(wg);
-    leviathan = { group: wg, rig: wRig, mat: wMat, cx: 46, cy: -25, cz: 116, rx: 46, rz: 34, spd: 0.03, phase: 1.0 };
+    var wRig = FA.creature("warden", { seed: 0.7 });
+    if (wRig) {
+      var wg = wRig.root; wg.rotation.order = "YXZ"; wg.scale.setScalar(0.56); scene.add(wg);
+      leviathan = { group: wg, rig: wRig, mat: wRig.mat, cx: 46, cy: -25, cz: 116, rx: 46, rz: 34, spd: 0.03, phase: 1.0 };
+    }
+    // Small reef fish schools (decorative, not scan targets)
+    var schools = [
+      { x: 10, y: -12.4, z: 25, col: 0xc8ecff, ph: 0.4 },
+      { x: 82, y: -15.4, z: 22, col: 0xffe0b0, ph: 2.3 }
+    ];
+    for (var sc = 0; sc < schools.length; sc++) {
+      var sd = schools[sc], srig = FA.creature("school", { seed: sd.ph, tint: sd.col });
+      if (!srig) continue;
+      var sg = srig.root; sg.position.set(sd.x, sd.y, sd.z); scene.add(sg);
+      ambient.push({ species: "school", kind: "school", noScan: true, group: sg, rig: srig, cx: sd.x, cy: sd.y, cz: sd.z, phase: sd.ph, x: sd.x, y: sd.y, z: sd.z });
+    }
   }
   function updateAmbient(dt) {
     for (var i = 0; i < ambient.length; i++) {
@@ -618,12 +682,8 @@
       if (e.kind === "moth") {
         var gx = e.cx + Math.sin(time * 0.24 + e.phase) * 2.2, gy = e.cy + Math.sin(time * 0.5 + e.phase) * 0.9, gz = e.cz + Math.cos(time * 0.2 + e.phase) * 2.4;
         g.position.set(gx, gy, gz); e.x = gx; e.y = gy; e.z = gz;
-        for (var m = 0; m < e.moths.length; m++) {
-          var mm = e.moths[m], a = time * (0.62 + m * 0.09) + e.phase + m * TAU / e.moths.length;
-          mm.position.set(Math.cos(a) * 1.9, Math.sin(time * 2.1 + m * 1.3) * 0.56, Math.sin(a) * 1.4);
-          mm.rotation.set(Math.sin(time * 3 + m) * 0.3, -a + 1.57, Math.sin(time * 4.1 + m) * 0.26);
-        }
-        if (e.glow) e.glow.material.opacity = 0.24 + 0.1 * Math.sin(time * 1.8 + e.phase);
+        if (e.rig) { e.rig.u.uTime.value = time; e.rig.u.uSeed.value = e.phase; }
+        if (e.glow) e.glow.material.opacity = 0.22 + 0.09 * Math.sin(time * 1.8 + e.phase);
       } else if (e.kind === "ray") {
         var a2 = time * e.spd + e.phase;
         var px = e.cx + Math.cos(a2) * e.rx, pz = e.cz + Math.sin(a2) * e.rz, py = e.cy + Math.sin(time * 0.45 + e.phase) * 1.5;
@@ -631,16 +691,26 @@
         var tx = -Math.sin(a2) * e.rx * sgn, tz = Math.cos(a2) * e.rz * sgn;
         var yaw = Math.atan2(-tx, -tz);
         g.position.set(px, py, pz);
-        g.rotation.x = Math.sin(time * 0.6 + e.phase) * 0.07;
+        g.rotation.x = Math.sin(time * 0.6 + e.phase) * 0.07 - 0.03;
         g.rotation.y = yaw;
         g.rotation.z = -0.34 * Math.sin(a2) * sgn;
+        if (e.rig) { e.rig.u.uTime.value = time; e.rig.u.uSeed.value = e.phase; e.rig.u.uWalk.value = 0.35 + 0.35 * Math.sin(a2 * 2.0 + e.phase); }
+        if (dt > 0 && Math.random() < dt * 2.4 && dist3(player.x, player.y, player.z, px, py, pz) < 46) {
+          bubbles(px + tx / (Math.hypot(tx, tz) || 1) * 2.4 + rand(-0.5, 0.5), py - 0.3 + rand(-0.3, 0.3), pz + tz / (Math.hypot(tx, tz) || 1) * 2.4 + rand(-0.5, 0.5), 1, { size: 0.10, life: 1.6, up: 0.9, jitter: 0.15, alpha: 0.45 });
+        }
         e.x = px; e.y = py; e.z = pz;
       } else if (e.kind === "jelly") {
-        var jx = e.cx + Math.sin(time * 0.09 + e.phase) * 3, jy = e.cy + Math.sin(time * 0.17 + e.phase) * 2.2, jz = e.cz + Math.cos(time * 0.08 + e.phase) * 3;
+        var pulse = Math.sin(time * 1.55 + e.phase);
+        var jx = e.cx + Math.sin(time * 0.09 + e.phase) * 3, jy = e.cy + Math.sin(time * 0.17 + e.phase) * 1.9 + pulse * 0.38, jz = e.cz + Math.cos(time * 0.08 + e.phase) * 3;
         g.position.set(jx, jy, jz);
-        g.rotation.y = time * 0.06 + e.phase; g.rotation.z = Math.sin(time * 0.3 + e.phase) * 0.06;
+        g.rotation.y = time * 0.06 + e.phase; g.rotation.z = Math.sin(time * 0.3 + e.phase) * 0.07; g.rotation.x = Math.sin(time * 0.22 + e.phase) * 0.05;
+        if (e.rig) { e.rig.u.uTime.value = time; e.rig.u.uSeed.value = e.phase; }
         e.x = jx; e.y = jy; e.z = jz;
-        if (e.glow) e.glow.material.opacity = 0.2 + 0.08 * Math.sin(time * 0.9 + e.phase);
+        if (e.glow) e.glow.material.opacity = 0.17 + 0.09 * Math.sin(time * 1.55 + e.phase * 1.4);
+      } else if (e.kind === "school") {
+        var sx = e.cx + Math.sin(time * 0.085 + e.phase) * 2.4, sy = e.cy + Math.sin(time * 0.21 + e.phase) * 0.7, sz = e.cz + Math.cos(time * 0.075 + e.phase) * 2.4;
+        g.position.set(sx, sy, sz); e.x = sx; e.y = sy; e.z = sz;
+        if (e.rig) { e.rig.u.uTime.value = time; e.rig.u.uSeed.value = e.phase; }
       }
     }
     if (leviathan) {
@@ -651,33 +721,39 @@
       leviathan.group.rotation.x = Math.sin(time * 0.2) * 0.04;
       leviathan.group.rotation.y = Math.atan2(-ltx, -ltz);
       leviathan.group.rotation.z = Math.sin(la) * 0.05;
-      if (leviathan.rig) RG.wardenPose(leviathan.rig, { phase: 2, t: time, state: "cycle", stateT: 0 }, time);
+      if (leviathan.rig) {
+        var wu = leviathan.rig.u;
+        wu.uTime.value = time; wu.uSeed.value = 0.7; wu.uWalk.value = 0.35;
+        wu.uJaw.value = 0.12 + 0.08 * Math.sin(time * 0.65) + (state.beaconLit ? 0.18 : 0);
+        wu.uState.value = 0;
+      }
     }
   }
   function getScanTargets() {
     var list = [];
-    for (var i = 0; i < ambient.length; i++) list.push(ambient[i]);
+    for (var i = 0; i < ambient.length; i++) if (!ambient[i].noScan) list.push(ambient[i]);
     for (var c = 0; c < creatures.length; c++) if (creatures[c] && !creatures[c].dead) list.push(creatures[c]);
     return list;
   }
   /* ---------------------------------------------------------------- predators */
   var PRED_DEFS = [
-    { species: "gulp_eel", rig: "gulp_eel", scale: 0.5, centerLocal: 1.0, floorOff: 1.15, lift: 0.5, glow: 3.0, hp: 42, speed: 4.4, aggro: 15, attackRange: 6.4, r: 2.5, dmg: 8, windup: 0.55, lungeSpeed: 12.0, lungeT: 0.42, recover: 1.0, attackCd: 2.0, pitchLimit: 0.42, home: { x: -72, z: 12, r: 12 } },
-    { species: "gulp_eel", rig: "gulp_eel", scale: 0.52, centerLocal: 1.0, floorOff: 1.15, lift: 0.5, glow: 3.0, hp: 42, speed: 4.4, aggro: 15, attackRange: 6.4, r: 2.5, dmg: 8, windup: 0.55, lungeSpeed: 12.0, lungeT: 0.42, recover: 1.0, attackCd: 2.0, pitchLimit: 0.42, home: { x: -90, z: -5, r: 11 } },
-    { species: "reef_stalker", rig: "ridge_stalker", scale: 0.78, centerLocal: 3.8, floorOff: 0.35, lift: 0, glow: 3.1, hp: 56, speed: 5.4, aggro: 17, attackRange: 6.2, r: 2.2, dmg: 12, windup: 0.55, lungeSpeed: 15.5, lungeT: 0.42, recover: 0.95, attackCd: 1.8, pitchLimit: 0.2, floorHug: true, home: { x: 80, z: 10, r: 14 } },
-    { species: "reef_stalker", rig: "ridge_stalker", scale: 0.8, centerLocal: 3.8, floorOff: 0.35, lift: 0, glow: 3.1, hp: 56, speed: 5.4, aggro: 17, attackRange: 6.2, r: 2.2, dmg: 12, windup: 0.55, lungeSpeed: 15.5, lungeT: 0.42, recover: 0.95, attackCd: 1.8, pitchLimit: 0.2, floorHug: true, home: { x: 97, z: 28, r: 12 } },
-    { species: "brinejaw", rig: "brinejaw", scale: 0.55, centerLocal: 3.2, floorOff: 0.55, lift: 0.3, glow: 3.0, hp: 90, speed: 4.2, aggro: 19, attackRange: 7.4, r: 3.2, dmg: 18, windup: 0.8, lungeSpeed: 14.0, lungeT: 0.55, recover: 1.25, attackCd: 2.4, pitchLimit: 0.38, home: { x: -12, z: -97, r: 15 } },
-    { species: "brinejaw", rig: "brinejaw", scale: 0.58, centerLocal: 3.2, floorOff: 0.55, lift: 0.3, glow: 3.0, hp: 90, speed: 4.2, aggro: 19, attackRange: 7.4, r: 3.2, dmg: 18, windup: 0.8, lungeSpeed: 14.0, lungeT: 0.55, recover: 1.25, attackCd: 2.4, pitchLimit: 0.38, home: { x: 44, z: 94, r: 16 } }
+    { species: "gulp_eel", rig: "gulp_eel", scale: 0.5, centerLocal: 0, floorOff: 2.0, lift: 0.4, glow: 3.0, hp: 42, speed: 4.4, aggro: 15, attackRange: 6.4, r: 2.5, dmg: 8, windup: 0.55, lungeSpeed: 12.0, lungeT: 0.42, recover: 1.0, attackCd: 2.0, pitchLimit: 0.42, home: { x: -72, z: 12, r: 12 } },
+    { species: "gulp_eel", rig: "gulp_eel", scale: 0.52, centerLocal: 0, floorOff: 2.0, lift: 0.4, glow: 3.0, hp: 42, speed: 4.4, aggro: 15, attackRange: 6.4, r: 2.5, dmg: 8, windup: 0.55, lungeSpeed: 12.0, lungeT: 0.42, recover: 1.0, attackCd: 2.0, pitchLimit: 0.42, home: { x: -90, z: -5, r: 11 } },
+    { species: "reef_stalker", rig: "ridge_stalker", scale: 0.78, centerLocal: 0, floorOff: 1.76, lift: 0, glow: 3.1, hp: 56, speed: 5.4, aggro: 17, attackRange: 6.2, r: 2.2, dmg: 12, windup: 0.55, lungeSpeed: 15.5, lungeT: 0.42, recover: 0.95, attackCd: 1.8, pitchLimit: 0.2, floorHug: true, home: { x: 80, z: 10, r: 14 } },
+    { species: "reef_stalker", rig: "ridge_stalker", scale: 0.8, centerLocal: 0, floorOff: 1.80, lift: 0, glow: 3.1, hp: 56, speed: 5.4, aggro: 17, attackRange: 6.2, r: 2.2, dmg: 12, windup: 0.55, lungeSpeed: 15.5, lungeT: 0.42, recover: 0.95, attackCd: 1.8, pitchLimit: 0.2, floorHug: true, home: { x: 97, z: 28, r: 12 } },
+    { species: "brinejaw", rig: "brinejaw", scale: 0.55, centerLocal: 0, floorOff: 1.90, lift: 0.3, glow: 3.0, hp: 90, speed: 4.2, aggro: 19, attackRange: 7.4, r: 3.2, dmg: 18, windup: 0.8, lungeSpeed: 14.0, lungeT: 0.55, recover: 1.25, attackCd: 2.4, pitchLimit: 0.38, home: { x: -12, z: -97, r: 15 } },
+    { species: "brinejaw", rig: "brinejaw", scale: 0.58, centerLocal: 0, floorOff: 1.95, lift: 0.3, glow: 3.0, hp: 90, speed: 4.2, aggro: 19, attackRange: 7.4, r: 3.2, dmg: 18, windup: 0.8, lungeSpeed: 14.0, lungeT: 0.55, recover: 1.25, attackCd: 2.4, pitchLimit: 0.38, home: { x: 44, z: 94, r: 16 } }
   ];
   function initCreatures() {
     creatures.length = 0;
     for (var i = 0; i < PRED_DEFS.length; i++) {
       var def = PRED_DEFS[i];
-      var mat = ML.makeMaterial({ glow: def.glow, roughness: 0.6, metalness: 0.16, flatShading: true });
-      var rig = RG.enemy(def.rig, mat);
+      var rig = FA.creature(def.rig, { seed: i * 1.73 + 0.4 });
+      if (!rig) continue;
+      var mat = rig.mat;
       var outer = new THREE.Group(); outer.rotation.order = "YXZ";
       var inner = new THREE.Group(); inner.scale.setScalar(def.scale);
-      if (rig) inner.add(rig.root);
+      inner.add(rig.root);
       outer.add(inner); scene.add(outer);
       var c = {
         idx: i, def: Object.assign({}, def), species: def.species, mat: mat, rig: rig, outer: outer, inner: inner,
@@ -710,9 +786,9 @@
     c.atkCd = rand(0.6, 1.6); c.walk = 0; c.biteT = 0; c.alertCd = 0; c.hit = false; c.lungeDist = 0; c.fireT = 0;
     c.seed = Math.random() * 10; c.t = Math.random() * 9;
     c.outer.visible = true; c.outer.position.set(c.x, c.y, c.z); c.outer.rotation.set(0, c.yaw, 0);
-    c.inner.position.set(0, -d.centerLocal * d.scale, 0);
+    c.inner.position.set(0, -(c.rig && c.rig.centered ? 0 : d.centerLocal * d.scale), 0);
     if (c.rig && c.rig.reset) c.rig.reset();
-    ML.setFlash(c.mat, 0);
+    if (c.rig && c.rig.u) { c.rig.u.uFlash.value = 0; c.rig.u.uJaw.value = 0.1; c.rig.u.uState.value = 0; }
     choosePatrol(c);
   }
   function resetCreatures() {
@@ -816,29 +892,35 @@
     if (c.state === "windup") { e.state = "windup"; e.stateT = Math.max(0.001, c.stateT); }
     else if (c.state === "lunge") { e.state = "charge"; e.stateT = c.stateT; }
     else if (c.state === "recover") { e.state = "recover"; e.stateT = c.stateT; }
-    else if (c.stunT > 0) { e.state = "stun"; e.stateT = c.stateT = 0; }
+    else if (c.stunT > 0) { e.state = "stun"; e.stateT = 0; }
     else { e.state = "move"; e.stateT = c.stateT; }
-    e.atkT = c.biteT;
-    if (c.rig && c.rig.pose) {
-      if (c.rig.root === c.inner.children[0]) {
-        // rigs are authored around their own local origin; shift inner once below
-      }
-      c.rig.pose(e, dt, time, player);
-    }
-    var rigOffY = d.centerLocal * d.scale;
-    c.inner.position.set(0, -rigOffY, c.rig && c.rig.offZ ? c.rig.offZ : 0);
-    c.inner.rotation.x = c.rig && c.rig.poseRX ? c.rig.poseRX : 0;
+    e.atkT = c.biteT; e.flash = c.flash;
+    e.alert = (c.state === "chase" || c.state === "windup" || c.state === "lunge") ? 1 : 0;
+    var jaw = 0.10 + 0.05 * Math.sin(c.t * 1.7 + c.seed * 5);
+    if (c.state === "windup") jaw = 0.22 + 0.70 * clamp(c.stateT / d.windup, 0, 1);
+    else if (c.state === "lunge") {
+      var lk = clamp(c.stateT / d.lungeT, 0, 1);
+      jaw = lk < 0.42 ? 1.0 : 1.0 - ((lk - 0.42) / 0.58) * 0.88;
+    } else if (c.state === "recover") jaw = clamp(1 - c.stateT / 0.34, 0, 1) * 0.88 + 0.10;
+    else if (c.stunT > 0) jaw = 0.44 + 0.08 * Math.sin(c.t * 20);
+    e.jaw = jaw;
+    if (c.rig && c.rig.pose) c.rig.pose(e, dt, time, player);
+    var rigOffY = c.rig && c.rig.centered ? 0 : d.centerLocal * d.scale;
+    c.inner.position.set(0, -rigOffY, 0);
+    c.inner.rotation.x = 0;
     c.outer.position.set(c.x, c.y, c.z);
-    var wig = d.rig === "gulp_eel" ? Math.sin(c.t * 5.2 + c.seed) * 0.11 : Math.sin(c.t * 2.4 + c.seed) * 0.04;
-    c.outer.rotation.x = c.pitch + Math.sin(c.t * 1.7 + c.seed) * 0.035 + (c.stunT > 0 ? Math.sin(c.t * 18) * 0.06 : 0);
+    var wig = d.rig === "gulp_eel" ? Math.sin(c.t * 2.2 + c.seed) * 0.06 : Math.sin(c.t * 1.4 + c.seed) * 0.025;
+    c.outer.rotation.x = c.pitch + Math.sin(c.t * 1.7 + c.seed) * 0.03 + (c.stunT > 0 ? Math.sin(c.t * 18) * 0.05 : 0);
     c.outer.rotation.y = c.yaw + wig;
-    c.outer.rotation.z = Math.sin(c.t * 2.9 + c.seed) * 0.06;
-    var fl = c.flash;
+    c.outer.rotation.z = Math.sin(c.t * 2.9 + c.seed) * (c.state === "lunge" ? 0.10 : 0.05);
+    // wake bubbles while moving fast
+    if (dt > 0 && c.walk > 0.55 && dist < 48 && Math.random() < dt * (c.state === "lunge" ? 16 : 2.2)) {
+      bubbles(c.x - Math.sin(c.yaw) * 2.0 + rand(-0.6, 0.6), c.y - Math.sin(c.pitch) * 1.4 + rand(-0.5, 0.5), c.z - Math.cos(c.yaw) * 2.0 + rand(-0.6, 0.6), 1, { size: c.state === "lunge" ? 0.20 : 0.12, life: 1.5, up: 1.3, jitter: 0.2, alpha: 0.5 });
+    }
     if (c.flash > 0.02) {
       spark(c.x + rand(-0.9, 0.9), c.y + rand(-0.6, 0.6), c.z + rand(-0.9, 0.9), 0xfff0c8, 1, true);
       c.flash = Math.max(0, c.flash - dt * 5);
     }
-    ML.setFlash(c.mat, fl * 1.2);
   }
   function damageCreature(c, amt, o) {
     if (!c || c.dead) return;
@@ -1914,6 +1996,7 @@
   }
   function togglePerfReadout() {
     perf.readoutOn = !perf.readoutOn;
+    writeCookie(COOKIE_FPS, perf.readoutOn ? "1" : "0", 365);
     try { localStorage.setItem("tidelock.perf.readout", perf.readoutOn ? "1" : "0"); } catch (e) {}
     updatePerfBadge(); updatePausePerfUI();
     if (audio && audio.ok) sfx("click", 0.5);
@@ -2222,10 +2305,12 @@
     window.addEventListener("resize", resize);
     window.addEventListener("orientationchange", function () { setTimeout(resize, 120); });
     document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden" && state.mode === "playing") saveRun();
       lastT = performance.now();
       perf.dispStart = 0; perf.dispFrames = 0; perf.dispMs = 0;
       perf.windowActive = false; perf.windowFrames = 0; perf.badWindows = 0;
     });
+    window.addEventListener("pagehide", function () { if (state.mode === "playing") saveRun(); });
     lastT = performance.now();
     D.loader.classList.add("gone");
     setTimeout(function () { if (D.loader && D.loader.parentNode) D.loader.style.display = "none"; }, 700);
@@ -2270,6 +2355,7 @@
       readout: function (v) {
         if (v == null) { togglePerfReadout(); return perf.readoutOn; }
         perf.readoutOn = !!v;
+        writeCookie(COOKIE_FPS, perf.readoutOn ? "1" : "0", 365);
         try { localStorage.setItem("tidelock.perf.readout", perf.readoutOn ? "1" : "0"); } catch (e) {}
         updatePerfBadge(); updatePausePerfUI();
         return perf.readoutOn;

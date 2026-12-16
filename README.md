@@ -9,9 +9,12 @@ Dog House, Cupcake Corner, Donut Dash, Cheese Please, Taco Truck, Baker's Dozen,
 Scoop Shop, Mocha Bar, Wing King, The Cluckery, Sushi Sprint, Paleteria), plus Poly Circuit,
 Canyon Flip, Deepstone, Skyward Ascent, Neon Ridge, Stonewatch and Tidelock Forge — were written
 for this site. They use no third-party art. The four 3D games use the local three.js engine (MIT).
-Tidelock Forge is a first-person underwater survival game. Its 3D models come from the Tidelock
-Forge model kit supplied with the project (`files.zip`); its code, shaders, UI and sound are
-original. Progress saves in the browser on the device. During play the game measures its own
+Tidelock Forge is a first-person underwater survival game. Its world models come from the Tidelock
+Forge model kit supplied with the project (`files.zip`); its wildlife (eel, stalker, brinejaw,
+tideray, bloom drifter, glowmoth swarms, reef fish schools and the Warden) is built at runtime as
+multi-part lofted meshes with PBR materials and skinned in the vertex shader. Its code, UI and
+sound are original. Progress and best times save in browser cookies, with a localStorage mirror.
+During play the game measures its own
 frame rate and steps rendering down through four quality tiers (pixels, shadows, bloom,
 particles, view distance) if it stays below 30 fps; steps are sticky, have a cooldown, and
 never change gameplay. The pause menu has an optional FPS and tier readout. Add
