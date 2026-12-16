@@ -59,6 +59,7 @@
     ending: $("ending"), endingKicker: $("endingKicker"), endingTitle: $("endingTitle"), endingText: $("endingText"),
     endingStep: $("endingStep"), endingDots: $("endingDots"), endingNext: $("endingNext"), endingSkip: $("endingSkip"),
     pause: $("pause"), resumeBtn: $("resumeBtn"), pauseHowBtn: $("pauseHowBtn"), pauseRestartBtn: $("pauseRestartBtn"), pauseQuitBtn: $("pauseQuitBtn"),
+    pausePerfLine: $("pausePerfLine"), pausePerfBtn: $("pausePerfBtn"), perfBadge: $("perfBadge"),
     fab: $("fab"), fabScrap: $("fabScrap"), fabQuartz: $("fabQuartz"), fabKelp: $("fabKelp"), fabGrid: $("fabGrid"), fabClose: $("fabClose"),
     log: $("log"), logTabObj: $("logTabObj"), logTabDossier: $("logTabDossier"), logBody: $("logBody"), logClose: $("logClose"),
     results: $("results"), resKicker: $("resKicker"), resTitle: $("resTitle"), resTag: $("resTag"),
@@ -90,8 +91,8 @@
   /* ---------------------------------------------------------------- runtime */
   var renderer, scene, camera, post, world, audio, fx, glows;
   var viewGroup, knifeTool, scannerTool, knifeArm, scanArm, scannerGlow, scanBeam, scanBeamMat, scanHitSprite, spotLight, cameraRig;
-  var nodes = [], creatures = [], ambient = [], leviathan = null;
-  var time = 0, lastT = 0, fpsAvg = 60, lowWins = 0, qTier = 0, fpsT = 0, fpsN = 0, adaptiveOff = false;
+  var nodes = [], creatures = [], ambient = [], leviathan = null, nodeAssets = null;
+  var time = 0, lastT = 0;
   var keys = {}, scanHeldMouse = false, mouseDrag = null, lookDrag = null;
   var stick = { id: null, x: 0, y: 0 };
   var touch = { up: false, down: false, boost: false, scan: false };
@@ -107,7 +108,8 @@
     best: null, introSlide: 0, endingBeat: 0, endingT: 0, storyAuto: 0, resultsWin: false, deathCause: "drowned",
     howReturn: "title", logTab: "obj", beaconLit: false, flagFirstRes: false, flagFirstCraft: false,
     flagPred: false, lowO2Warned: false, danger: false, hintT: 22, prodHintT: 0, autoSaveT: 0, snowT: 0, ventT: 0, bubbleT: 0,
-    locked: false, lastRadioCore: -1, combatT: 0
+    locked: false, lastRadioCore: -1, combatT: 0,
+    fps: 0, frameMs: 0, qualityTier: 0, qualityName: "HIGH", qualityKey: "high", qualityManual: "auto", qualityBase: 0, adaptive: true, lastDrop: null
   };
   var player = {
     x: 0, y: -13.5, z: 16, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.04,
@@ -116,6 +118,46 @@
     bob: 0, moving: 0, speed: 0, fovKick: 0, trauma: 0, kickPitch: 0, kickYaw: 0, toolRaise: 0,
     lampOn: true, scanning: false, boostT: 0, dead: false
   };
+
+  /* ---------------------------------------------------------------- quality tiers and frame budget */
+  /* Each tier trades only rendering cost, never gameplay: pixel ratio ceiling,
+     shadow map size and distance, bloom passes, particle caps, decorative glow/
+     shaft draw calls, fog density and far clip distance. */
+  var TIERS = [
+    { key: "high", label: "HIGH", pixel: 1.5, shadows: true, shadowMap: 1024, shadowExtent: 46, shadowFar: 160, postLevel: 3, pCapA: 1100, pCapN: 900, pMul: 1.0, snowEvery: 0.12, ventMul: 1.0 },
+    { key: "balanced", label: "BALANCED", pixel: 0.9, shadows: true, shadowMap: 512, shadowExtent: 34, shadowFar: 130, postLevel: 2, pCapA: 700, pCapN: 560, pMul: 0.75, snowEvery: 0.17, ventMul: 0.75 },
+    { key: "low", label: "LOW", pixel: 0.75, shadows: true, shadowMap: 256, shadowExtent: 24, shadowFar: 100, postLevel: 1, pCapA: 400, pCapN: 320, pMul: 0.48, snowEvery: 0.25, ventMul: 0.48 },
+    { key: "minimal", label: "MINIMAL", pixel: 0.6, shadows: false, shadowMap: 256, shadowExtent: 18, shadowFar: 80, postLevel: 0, pCapA: 180, pCapN: 140, pMul: 0.28, snowEvery: 0.36, ventMul: 0.28 }
+  ];
+  var qTier = 0, manualQuality = "auto", manualTier = null;
+  var perf = {
+    floorFps: 30, windowMs: 2500, requiredBad: 2, warmupMs: 1100, cooldownMs: 8000,
+    windowStart: 0, windowFrames: 0, badWindows: 0, goodWindows: 0,
+    cooldownUntil: 0, lastDropAt: 0, baseTier: 0,
+    fps: 0, frameMs: 0, emaMs: 16.7, lastRawMs: 0, maxFrameMs: 0,
+    dispStart: 0, dispFrames: 0, dispMs: 0,
+    windows: [], drops: [], dropCount: 0, upgrades: 0, windowsMeasured: 0,
+    lastWindowFps: 0, lastWindowMs: 0, lastWindowAt: 0, lastDrop: null,
+    adaptiveEnabled: true, readoutOn: false, simSlowMs: 0, pixelRatio: 1,
+    windowActive: false, warmupUntil: 0,
+    cost: { sceneCalls: 0, sceneTris: 0, frameCalls: 0, frameTris: 0, shadowCalls: 0, shadowTris: 0, totalCalls: 0, totalTris: 0 },
+    resourceTotals: { nodesBuilt: 0, nodesDisposed: 0, creaturesBuilt: 0, creaturesDisposed: 0, geosDisposed: 0, matsDisposed: 0, texDisposed: 0 }
+  };
+  (function initQualityChoice() {
+    var q = (QS.get("quality") || "").toLowerCase();
+    if (q === "high" || q === "full") { manualQuality = "high"; manualTier = 0; }
+    else if (q === "medium" || q === "med" || q === "balanced") { manualQuality = "medium"; manualTier = 1; }
+    else if (q === "low") { manualQuality = "low"; manualTier = 2; }
+    else if (q === "min" || q === "minimal") { manualQuality = "minimal"; manualTier = 3; }
+    else { manualQuality = "auto"; manualTier = null; }
+    perf.baseTier = manualTier == null ? 0 : manualTier;
+    qTier = perf.baseTier;
+    if (QS.get("adaptive") === "0") perf.adaptiveEnabled = false;
+    var fpsQ = QS.get("fps");
+    if (fpsQ === "1") perf.readoutOn = true;
+    else if (fpsQ === "0") perf.readoutOn = false;
+    else { try { perf.readoutOn = localStorage.getItem("tidelock.perf.readout") === "1"; } catch (e) {} }
+  })();
 
   /* ---------------------------------------------------------------- persistence */
   function loadBest() {
@@ -381,6 +423,7 @@
       quartz: new THREE.SpriteMaterial({ map: tex, color: 0x8fefff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
       kelp: new THREE.SpriteMaterial({ map: tex, color: 0xa9ef7d, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
     };
+    nodeAssets = { geos: geos, mats: mats, tex: tex, smats: smats };
     var scales = { scrap: 1.25, quartz: 1.1, kelp: 1.35 };
     var labels = { scrap: "Metal Salvage", quartz: "Quartz Cluster", kelp: "Kelp Pod" };
     var r = rng(8841), used = [];
@@ -447,6 +490,45 @@
       n.group.visible = !n.taken;
       n.group.position.y = n.baseY;
     }
+  }
+  /* Gameplay-only meshes (salvage nodes, predators) are rebuilt when a dive
+     starts and disposed when the player returns to the title, so the menu
+     keeps none of their geometry, materials or textures alive. */
+  function ensureGameplay() {
+    if (!nodes.length) { initNodes(); perf.resourceTotals.nodesBuilt += nodes.length; }
+    if (!creatures.length) { initCreatures(); perf.resourceTotals.creaturesBuilt += creatures.length; }
+  }
+  function disposeGameplay() {
+    var i, n = nodes.length, cN = creatures.length;
+    for (i = 0; i < nodes.length; i++) {
+      var ng = nodes[i].group;
+      if (ng && ng.parent) ng.parent.remove(ng);
+    }
+    nodes.length = 0;
+    if (nodeAssets) {
+      var k;
+      for (k in nodeAssets.geos) { nodeAssets.geos[k].dispose(); perf.resourceTotals.geosDisposed++; }
+      for (k in nodeAssets.mats) { nodeAssets.mats[k].dispose(); perf.resourceTotals.matsDisposed++; }
+      for (k in nodeAssets.smats) { nodeAssets.smats[k].dispose(); perf.resourceTotals.matsDisposed++; }
+      if (nodeAssets.tex) { nodeAssets.tex.dispose(); perf.resourceTotals.texDisposed++; }
+      nodeAssets = null;
+    }
+    for (i = 0; i < creatures.length; i++) {
+      var cr = creatures[i];
+      if (cr.outer && cr.outer.parent) cr.outer.parent.remove(cr.outer);
+      if (cr.mat) { cr.mat.dispose(); perf.resourceTotals.matsDisposed++; }
+      /* rig part geometries are cached once in TLRigs and shared; keep them */
+    }
+    creatures.length = 0;
+    perf.resourceTotals.nodesDisposed += n;
+    perf.resourceTotals.creaturesDisposed += cN;
+    if (fx) {
+      fx.pA.clear(); fx.pN.clear();
+      if (fx.bolts) for (var b = 0; b < fx.bolts.pool.length; b++) { fx.bolts.pool[b].on = false; fx.bolts.pool[b].line.visible = false; }
+      if (fx.popups && fx.popups.clear) fx.popups.clear();
+    }
+    state.scanCandidate = null; state.scanProgress = 0; state.scanId = "";
+    return { nodes: n, creatures: cN };
   }
   function updateNodes(dt) {
     for (var i = 0; i < nodes.length; i++) {
@@ -1364,7 +1446,7 @@
   function openFab() {
     if (state.mode !== "playing" || state.overlay) return;
     state.overlay = "fab"; clearInputs(); exitLock(); renderFab();
-    D.fab.classList.remove("hidden"); sfx("click", 0.5);
+    D.fab.classList.remove("hidden"); updatePerfBadge(); sfx("click", 0.5);
   }
   function renderLog() {
     if (!D.logBody) return;
@@ -1405,12 +1487,12 @@
     if (state.mode !== "playing" || (state.overlay && state.overlay !== "log")) return;
     if (state.overlay === "log" && (!tab || tab === state.logTab)) { closeOverlay(); return; }
     state.overlay = "log"; state.logTab = tab || "obj"; clearInputs(); exitLock(); renderLog();
-    D.log.classList.remove("hidden"); sfx("click", 0.5);
+    D.log.classList.remove("hidden"); updatePerfBadge(); sfx("click", 0.5);
   }
   function closeOverlay() {
     if (!state.overlay) return;
     state.overlay = null; D.fab.classList.add("hidden"); D.log.classList.add("hidden");
-    sfx("click", 0.45);
+    updatePerfBadge(); sfx("click", 0.45);
     if (state.mode === "playing" && !IS_TOUCH && !state.lockFailed) lockPointer();
   }
   function doKnife() {
@@ -1576,16 +1658,17 @@
     updateCompass(); updateWaypoint();
   }
   function updatePlayFx(dt) {
-    // bubble vents send up steady streams
+    var tcfg = TIERS[qTier];
+    // bubble vents send up steady streams (thinned at lower tiers)
     for (var i = 0; i < world.vents.length; i++) {
       var v = world.vents[i];
       var d = dist3(player.x, player.y, player.z, v.x, v.y, v.z);
-      if (d < 55 && Math.random() < dt * 7.5) bubbles(v.x + rand(-0.3, 0.3), v.y, v.z + rand(-0.3, 0.3), 1, { size: 0.22, life: 2.4, up: 2.7, jitter: 0.1, alpha: 0.5 });
+      if (d < 55 && Math.random() < dt * 7.5 * tcfg.ventMul) bubbles(v.x + rand(-0.3, 0.3), v.y, v.z + rand(-0.3, 0.3), 1, { size: 0.22, life: 2.4, up: 2.7, jitter: 0.1, alpha: 0.5 });
     }
     // ambient marine snow near the camera
     state.snowT -= dt;
     if (state.snowT <= 0) {
-      state.snowT = 0.12;
+      state.snowT = tcfg.snowEvery;
       var fwd = tmpV.set(0, 0, -1).applyQuaternion(camera.quaternion);
       fx.pN.emit(player.x + fwd.x * rand(3, 10) + rand(-6, 6), player.y + rand(-4, 4), player.z + fwd.z * rand(3, 10) + rand(-6, 6), { n: 1, color: 0xbfe4ff, size: 0.07, life: 4.5, spread: 0.1, up: -0.15, gravity: 0, drag: 0.2, alpha: 0.32, jitter: 0.2 });
     }
@@ -1645,6 +1728,7 @@
   function enterPlaying() {
     state.mode = "playing"; state.overlay = null;
     hideScreens(); D.hud.classList.remove("hidden");
+    updatePerfBadge();
     if (IS_TOUCH) D.touch.classList.remove("hidden");
     document.body.classList.add("playing"); document.body.classList.remove("locked");
     lastT = performance.now(); audio.setMusic("explore"); state.hintT = 26; cls(D.hintBar, "fade", false);
@@ -1661,7 +1745,8 @@
     for (var i = 0; i < slides.length; i++) { var d = document.createElement("i"); if (i === state.introSlide) d.className = "on"; D.introDots.appendChild(d); }
   }
   function startNewFromTitle() {
-    unlockAudio(); resetRunState();     state.mode = "intro"; state.introSlide = 0; hideTools();
+    unlockAudio(); ensureGameplay(); resetRunState();     state.mode = "intro"; state.introSlide = 0; hideTools();
+    updatePerfBadge();
     D.title.classList.add("hidden"); D.results.classList.add("hidden"); D.hud.classList.add("hidden"); D.touch.classList.add("hidden");
     document.body.classList.remove("playing", "locked"); D.intro.classList.remove("hidden"); renderIntro();
     audio.setMusic("title"); sfx("story", 0.5);
@@ -1681,21 +1766,22 @@
   function continueFromTitle() {
     unlockAudio(); var sv = loadSave();
     if (!sv) { startNewFromTitle(); return; }
-    resetRunState(); applySave(sv);
+    ensureGameplay(); resetRunState(); applySave(sv);
     D.title.classList.add("hidden"); D.results.classList.add("hidden");
     enterPlaying();
     banner("DIVE RESUMED", ST.zones[state.zone].name, "Dive time " + fmtTime(state.runTime), "gold");
     addTimer(1.0, function () { radio(ST.sextant.start, true); });
   }
   function freshFromResults() {
-    unlockAudio(); resetRunState(); enterPlaying();
+    unlockAudio(); ensureGameplay(); resetRunState(); enterPlaying();
     banner("DAY 01 · DROP POD 7", ST.zones.shelf.name, "Find the three drive cores", "");
     addTimer(1.3, function () { radio(ST.sextant.start, true); });
   }
   function goTitle() {
     unlockAudio(); clearInputs(); exitLock();
     state.mode = "title"; state.overlay = null; hideTools();
-    resetRunState(); hideScreens(); D.hud.classList.add("hidden"); D.touch.classList.add("hidden");
+    resetRunState(); disposeGameplay(); hideScreens(); D.hud.classList.add("hidden"); D.touch.classList.add("hidden");
+    updatePerfBadge();
     document.body.classList.remove("playing", "locked");
     D.title.classList.remove("hidden"); refreshTitle(); audio.setMusic("title");
     updateMuteUI();
@@ -1763,6 +1849,7 @@
   function finishRun(win, cause) {
     if (state.mode === "results") return;
     state.mode = "results"; state.resultsWin = !!win; state.overlay = null;
+    updatePerfBadge();
     if (cause) state.deathCause = cause;
     hideTools(); clearInputs(); exitLock(); clearSave();
     if (win) saveBestIfBetter();
@@ -1776,17 +1863,18 @@
   function pauseGame() {
     if (state.mode !== "playing") return;
     state.mode = "paused"; state.overlay = null; hideTools(); clearInputs(); exitLock(); saveRun();
+    updatePerfBadge(); updatePausePerfUI();
     D.fab.classList.add("hidden"); D.log.classList.add("hidden"); D.how.classList.add("hidden"); D.pause.classList.remove("hidden");
     document.body.classList.remove("playing", "locked"); sfx("click", 0.5); audio.setMusic("off");
   }
   function resumeGame() {
     if (state.mode !== "paused") return;
     D.pause.classList.add("hidden"); D.how.classList.add("hidden"); state.mode = "playing"; lastT = performance.now();
-    document.body.classList.add("playing"); audio.setMusic(state.danger ? "danger" : "explore");
+    document.body.classList.add("playing"); updatePerfBadge(); audio.setMusic(state.danger ? "danger" : "explore");
     if (!IS_TOUCH && !state.lockFailed) lockPointer();
   }
   function restartFromPause() {
-    unlockAudio(); resetRunState(); enterPlaying();
+    unlockAudio(); ensureGameplay(); resetRunState(); enterPlaying();
     banner("DAY 01 · DROP POD 7", ST.zones.shelf.name, "Find the three drive cores", "");
     addTimer(1.3, function () { radio(ST.sextant.start, true); });
   }
@@ -1808,6 +1896,28 @@
     var m = !audio.isMuted(); audio.setMuted(m); updateMuteUI();
     if (!m) { unlockAudio(); sfx("click", 0.5); }
   }
+  function updatePerfBadge() {
+    if (!D.perfBadge) return;
+    var on = !!perf.readoutOn && state.mode === "playing" && !state.overlay;
+    cls(D.perfBadge, "hidden", !on);
+    if (on) {
+      var fpsTxt = perf.fps > 0 ? Math.round(perf.fps) + " FPS" : "-- FPS";
+      txt(D.perfBadge, fpsTxt + " · Q" + qTier + " " + TIERS[qTier].label);
+    }
+  }
+  function updatePausePerfUI() {
+    if (D.pausePerfLine) {
+      var fpsTxt = perf.fps > 0 ? Math.round(perf.fps) + " fps measured" : "measuring frame rate";
+      txt(D.pausePerfLine, "Quality " + TIERS[qTier].label + " (tier " + qTier + " / " + (TIERS.length - 1) + ") · " + fpsTxt + (perf.adaptiveEnabled ? " · frame guard on" : " · frame guard off"));
+    }
+    if (D.pausePerfBtn) txt(D.pausePerfBtn, "FPS readout: " + (perf.readoutOn ? "On" : "Off"));
+  }
+  function togglePerfReadout() {
+    perf.readoutOn = !perf.readoutOn;
+    try { localStorage.setItem("tidelock.perf.readout", perf.readoutOn ? "1" : "0"); } catch (e) {}
+    updatePerfBadge(); updatePausePerfUI();
+    if (audio && audio.ok) sfx("click", 0.5);
+  }
   function initScreens() {
     D.startBtn.addEventListener("click", startNewFromTitle);
     D.continueBtn.addEventListener("click", continueFromTitle);
@@ -1827,6 +1937,7 @@
     D.endingNext.addEventListener("click", advanceEnding); D.endingSkip.addEventListener("click", skipEnding);
     D.resumeBtn.addEventListener("click", resumeGame);
     D.pauseHowBtn.addEventListener("click", function () { showHow("pause"); });
+    D.pausePerfBtn.addEventListener("click", togglePerfReadout);
     D.pauseRestartBtn.addEventListener("click", restartFromPause);
     D.pauseQuitBtn.addEventListener("click", quitToTitle);
     D.resAgain.addEventListener("click", freshFromResults); D.resTitleBtn.addEventListener("click", goTitle);
@@ -1840,7 +1951,6 @@
     for (var i = 0; i < hoverable.length; i++) hoverable[i].addEventListener("pointerenter", function () { if (audio && audio.ok) sfx("hover", 0.16); });
   }
   /* ---------------------------------------------------------------- boot, loop, resize */
-  adaptiveOff = QS.get("quality") === "high";
   function updateLoader(p) {
     if (D.loadBar) D.loadBar.style.width = Math.round(clamp(p, 0, 1) * 100) + "%";
     if (D.loadTxt) txt(D.loadTxt, p < 0.14 ? "Charting the atoll…" : p < 0.55 ? "Raising the drop pod…" : p < 0.9 ? "Waking the reef life…" : "Flooding the atoll…");
@@ -1850,21 +1960,163 @@
     if (D.loadTxt) { D.loadTxt.classList.add("err"); D.loadTxt.textContent = "Could not load the dive pack. Check your connection and reload."; }
     if (window.console && console.error) console.error("[tidelock] load failed", err);
   }
+  function currentPixelRatio() {
+    var cap = (TIERS[qTier] || TIERS[0]).pixel;
+    return Math.min(window.devicePixelRatio || 1, cap);
+  }
   function resize() {
     var w = Math.max(320, window.innerWidth), h = Math.max(240, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    var ratio = currentPixelRatio();
+    renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
-    if (post) post.setSize(w, h);
+    if (post) post.setSize(Math.floor(w * ratio), Math.floor(h * ratio));
+    perf.pixelRatio = ratio;
   }
-  function applyQualityTier(t) {
-    if (!world) return;
-    if (t >= 1 && world.sun && world.sun.shadow) {
-      world.sun.shadow.mapSize.set(512, 512);
-      if (world.sun.shadow.map) { world.sun.shadow.map.dispose(); world.sun.shadow.map = null; }
+  /* Apply one of the four rendering tiers. Gameplay values (damage, oxygen,
+     speeds, resources, loot) never read this, so difficulty is unchanged. */
+  function applyQualityTier(t, opts) {
+    opts = opts || {};
+    if (!world || !renderer) return qTier;
+    t = Math.max(0, Math.min(TIERS.length - 1, t | 0));
+    qTier = t;
+    var cfg = TIERS[t];
+    var w = Math.max(320, window.innerWidth), h = Math.max(240, window.innerHeight);
+    var ratio = Math.min(window.devicePixelRatio || 1, cfg.pixel);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    perf.pixelRatio = ratio;
+    if (camera) {
+      camera.aspect = w / h;
+      camera.far = WD.PERF_TIERS[t].far;
+      camera.updateProjectionMatrix();
     }
-    if (t >= 2 && post) post.lowQuality();
-    if (t >= 3 && post) { post.bypass = true; post.applyRendererMode(); }
+    if (world.sun && world.sun.shadow) {
+      var sun = world.sun, sh = sun.shadow;
+      sun.castShadow = !!cfg.shadows;
+      if (sh.mapSize.x !== cfg.shadowMap || sh.mapSize.y !== cfg.shadowMap) sh.mapSize.set(cfg.shadowMap, cfg.shadowMap);
+      sh.camera.left = -cfg.shadowExtent; sh.camera.right = cfg.shadowExtent;
+      sh.camera.top = cfg.shadowExtent; sh.camera.bottom = -cfg.shadowExtent;
+      sh.camera.far = cfg.shadowFar; sh.camera.updateProjectionMatrix();
+      if (sh.map) { sh.map.dispose(); sh.map = null; world._disposedMaps = (world._disposedMaps || 0) + 1; }
+      sh.needsUpdate = true;
+    }
+    if (post) post.setLevel(cfg.postLevel, Math.floor(w * ratio), Math.floor(h * ratio));
+    if (fx && fx.pA) { fx.pA.setBudget(cfg.pCapA, cfg.pMul); fx.pN.setBudget(cfg.pCapN, cfg.pMul); }
+    if (world.setPerfTier) world.setPerfTier(t);
+    state.qualityTier = t; state.qualityName = cfg.label; state.qualityKey = cfg.key;
+    state.qualityManual = manualQuality; state.qualityBase = perf.baseTier; state.adaptive = perf.adaptiveEnabled;
+    var settle = Math.max(250, Math.min(1100, perf.windowMs * 0.5));
+    var now = opts.now != null ? opts.now : performance.now();
+    perf.windowStart = now + settle; perf.warmupUntil = perf.windowStart; perf.windowFrames = 0; perf.badWindows = 0;
+    updatePerfBadge(); updatePausePerfUI();
+    return qTier;
+  }
+  function stepDownTier(reason, now, fps, ms) {
+    if (qTier >= TIERS.length - 1) return false;
+    var from = qTier, to = from + 1;
+    applyQualityTier(to, { now: now });
+    var rec = { t: Math.round(now), from: from, to: to, reason: reason, fps: fps, ms: ms };
+    perf.drops.push(rec); if (perf.drops.length > 20) perf.drops.shift();
+    perf.dropCount++; perf.lastDrop = rec; perf.lastDropAt = now;
+    perf.cooldownUntil = now + perf.cooldownMs;
+    state.lastDrop = rec;
+    return true;
+  }
+  function perfSyncWindow(now) {
+    var eligible = state.mode === "playing" && !state.overlay && perf.adaptiveEnabled && qTier < TIERS.length - 1;
+    if (eligible) {
+      if (!perf.windowActive) {
+        perf.windowActive = true;
+        perf.windowStart = now + Math.max(0, perf.warmupMs); perf.windowFrames = 0; perf.badWindows = 0;
+      }
+    } else if (perf.windowActive) {
+      perf.windowActive = false; perf.windowFrames = 0; perf.badWindows = 0;
+    }
+  }
+  /* Called once per animation frame with the real elapsed time between frames. */
+  function perfMeasureFrame(now, rawMs) {
+    if (!(rawMs > 0)) return;
+    perf.lastRawMs = rawMs;
+    if (rawMs > perf.maxFrameMs) perf.maxFrameMs = rawMs;
+    perf.emaMs = perf.emaMs * 0.9 + Math.min(rawMs, 250) * 0.1;
+    // readout bucket: report the measured rate twice a second
+    if (!perf.dispStart) { perf.dispStart = now; perf.dispFrames = 0; perf.dispMs = 0; }
+    perf.dispFrames++; perf.dispMs += rawMs;
+    var del = now - perf.dispStart;
+    if (del >= 500) {
+      var inst = perf.dispFrames * 1000 / del;
+      perf.fps = Math.round(inst * 10) / 10;
+      perf.frameMs = Math.round((perf.dispMs / perf.dispFrames) * 10) / 10;
+      state.fps = Math.round(inst); state.frameMs = perf.frameMs;
+      perf.dispStart = now; perf.dispFrames = 0; perf.dispMs = 0;
+      updatePerfBadge();
+      if (state.mode === "paused") updatePausePerfUI();
+    }
+    // gameplay guard: sustained windows below the floor, sticky steps, cooldown between steps
+    perfSyncWindow(now);
+    if (!perf.windowActive) return;
+    if (now < perf.windowStart) return;
+    perf.windowFrames++;
+    if (now - perf.windowStart < perf.windowMs) return;
+    var el = now - perf.windowStart, frames = perf.windowFrames;
+    var fps = frames * 1000 / el, ms = el / frames;
+    perf.lastWindowFps = Math.round(fps * 10) / 10;
+    perf.lastWindowMs = Math.round(ms * 10) / 10;
+    perf.lastWindowAt = now; perf.windowsMeasured++;
+    var bad = fps < perf.floorFps;
+    perf.windows.push({ t: Math.round(now), fps: perf.lastWindowFps, ms: perf.lastWindowMs, tier: qTier, bad: bad });
+    if (perf.windows.length > 40) perf.windows.shift();
+    if (bad) perf.badWindows++; else { perf.badWindows = 0; perf.goodWindows++; }
+    perf.windowStart = now; perf.windowFrames = 0;
+    if (perf.badWindows >= perf.requiredBad) {
+      if (qTier < TIERS.length - 1) {
+        if (now >= perf.cooldownUntil) {
+          var wfps = perf.lastWindowFps, wms = perf.lastWindowMs;
+          stepDownTier("sustained-low-fps", now, wfps, wms);
+          perf.badWindows = 0;
+        }
+      } else perf.badWindows = 0;
+    }
+  }
+  function perfSnapshot() {
+    var cfg = TIERS[qTier];
+    var activeTargets = 0;
+    if (post) { if (post.sceneRT) activeTargets++; if (post.b0a) activeTargets += 2; if (post.b1a) activeTargets += 2; if (post.b2a) activeTargets += 2; }
+    var glowsVisible = 0, i;
+    if (world && world.decorGlows) for (i = 0; i < world.decorGlows.length; i++) if (world.decorGlows[i].sp.visible) glowsVisible++;
+    var shaftsVisible = 0;
+    if (world && world.shafts) for (i = 0; i < world.shafts.length; i++) if (world.shafts[i].visible) shaftsVisible++;
+    var sh = world && world.sun ? world.sun.shadow : null;
+    return {
+      fps: perf.fps, frameMs: perf.frameMs, emaFrameMs: Math.round(perf.emaMs * 100) / 100, lastRawMs: Math.round(perf.lastRawMs * 100) / 100, maxFrameMs: Math.round(perf.maxFrameMs * 10) / 10,
+      tier: qTier, tierName: cfg.label, tierKey: cfg.key, manualQuality: manualQuality, baseTier: perf.baseTier, adaptive: perf.adaptiveEnabled,
+      thresholds: { floorFps: perf.floorFps, windowMs: perf.windowMs, requiredBad: perf.requiredBad, warmupMs: perf.warmupMs, cooldownMs: perf.cooldownMs },
+      badWindows: perf.badWindows, lastWindowFps: perf.lastWindowFps, lastWindowMs: perf.lastWindowMs, windowsMeasured: perf.windowsMeasured,
+      cooldownRemainingMs: Math.max(0, Math.round(perf.cooldownUntil - performance.now())),
+      drops: perf.drops.slice(), dropCount: perf.dropCount, autoUpgrades: perf.upgrades, readout: perf.readoutOn, simSlowMs: perf.simSlowMs,
+      window: { active: perf.windowActive, start: Math.round(perf.windowStart), frames: perf.windowFrames },
+      pixelRatio: Math.round((renderer.getPixelRatio ? renderer.getPixelRatio() : perf.pixelRatio) * 100) / 100,
+      canvas: [renderer.domElement.width, renderer.domElement.height],
+      post: post ? {
+        enabled: post.enabled, level: post.level, passes: post.enabled ? (post.level === 0 ? 1 : post.passes) : 1,
+        bypass: post.bypass, msaa: post.enabled && post.level >= 3 && !post.noMSAA, activeTargets: activeTargets,
+        disposedTargets: post.disposedTargets, rtSize: post.sceneRT ? [post.sceneRT.width, post.sceneRT.height] : [0, 0]
+      } : null,
+      shadow: sh ? { enabled: !!world.sun.castShadow, mapSize: [sh.mapSize.x, sh.mapSize.y], extent: Math.round(sh.camera.right - sh.camera.left), far: sh.camera.far } : null,
+      fogMul: world ? world.fogMul : 1, cameraFar: camera ? camera.far : 0,
+      decor: { glowsVisible: glowsVisible, shaftsVisible: shaftsVisible, glowsTotal: world && world.decorGlows ? world.decorGlows.length : 0, shaftsTotal: world && world.shafts ? world.shafts.length : 0 },
+      particles: fx ? { pA: { count: fx.pA.count, cap: fx.pA.cap, mul: fx.pA.mul }, pN: { count: fx.pN.count, cap: fx.pN.cap, mul: fx.pN.mul } } : null,
+      cost: { sceneCalls: perf.cost.sceneCalls, sceneTris: perf.cost.sceneTris, frameCalls: perf.cost.frameCalls, frameTris: perf.cost.frameTris, shadowCalls: perf.cost.shadowCalls, shadowTris: perf.cost.shadowTris, totalCalls: perf.cost.totalCalls, totalTris: perf.cost.totalTris, postPasses: post ? (post.enabled ? (post.level === 0 ? 1 : post.passes) : 1) : 0 },
+      resources: {
+        nodes: nodes.length, creatures: creatures.length, ambient: ambient.length,
+        nodesBuilt: perf.resourceTotals.nodesBuilt, nodesDisposed: perf.resourceTotals.nodesDisposed,
+        creaturesBuilt: perf.resourceTotals.creaturesBuilt, creaturesDisposed: perf.resourceTotals.creaturesDisposed,
+        geometriesDisposed: perf.resourceTotals.geosDisposed, materialsDisposed: perf.resourceTotals.matsDisposed, texturesDisposed: perf.resourceTotals.texDisposed,
+        renderTargetsDisposed: post ? post.disposedTargets : 0, shadowMapsDisposed: world ? (world._disposedMaps || 0) : 0
+      },
+      history: perf.windows.slice()
+    };
   }
   function tickFx(dt) {
     fx.pA.update(dt); fx.pN.update(dt); fx.bolts.update(dt);
@@ -1874,7 +2126,15 @@
     var ph = renderer.domElement.height || 720;
     var sc = ph / (2 * Math.tan(camera.fov * Math.PI / 360));
     fx.pA.setScale(sc); fx.pN.setScale(sc);
+    renderer.info.reset();
+    perf.cost.shadowCalls = 0; perf.cost.shadowTris = 0;
     post.render(dt);
+    perf.cost.sceneCalls = post.lastSceneCalls || 0;
+    perf.cost.sceneTris = post.lastSceneTris || 0;
+    perf.cost.frameCalls = renderer.info.render.calls;
+    perf.cost.frameTris = renderer.info.render.triangles;
+    perf.cost.totalCalls = perf.cost.frameCalls + perf.cost.shadowCalls;
+    perf.cost.totalTris = perf.cost.frameTris + perf.cost.shadowTris;
   }
   function simulatePlay(dt) {
     var p = player;
@@ -1900,6 +2160,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     var raw = Math.max(0.0001, (now - lastT) / 1000); lastT = now;
+    var rawMs = raw * 1000;
     var dt = Math.min(0.05, raw);
     var mode = state.mode;
     if (mode === "title" || mode === "intro") {
@@ -1927,30 +2188,44 @@
       if (state.resultsWin) { state.endingT += dt; updateEndingCamera(dt); updateAmbient(dt); tickFx(dt); world.update(dt, camera, post, time); }
       renderFrame(dt);
     }
-    // adaptive quality: sample frame rate while playing
-    if (mode === "playing" && !state.overlay && !adaptiveOff) {
-      if (state.fpsT == null) { state.fpsT = now; state.fpsN = 0; state.runTime >= 3.5 && (state.fpsN = 0); }
-      state.fpsN++;
-      var el = now - state.fpsT;
-      if (el >= 2500) {
-        var fps = state.fpsN * 1000 / el; state.fps = Math.round(fps);
-        state.fpsT = now; state.fpsN = 0;
-        if (fps < 26 && qTier < 3 && state.runTime > 4) { qTier++; applyQualityTier(qTier); state.qualityTier = qTier; }
-      }
-    } else if (state.fpsT != null) { state.fpsT = null; state.fpsN = 0; }
+    // real frame time is sampled every frame; the guard only acts during live, un-paused gameplay
+    perfMeasureFrame(now, rawMs);
+    // debug-only slow frame simulation (used to prove the guard; zero in normal play)
+    if (perf.simSlowMs > 0) {
+      var hold = performance.now() + perf.simSlowMs;
+      while (performance.now() < hold) { /* busy wait */ }
+    }
   }
   function bootWorld() {
+    // Keep the main scene cost separate from the shadow pass: reset the render
+    // counters after each real shadow pass so scene draw calls / triangles match
+    // the pre-tier baseline, and report shadow cost as its own number.
+    var shadowRender = renderer.shadowMap.render;
+    renderer.shadowMap.render = function (shadows, sc, cam) {
+      if (!shadows || !shadows.length) return shadowRender.call(this, shadows, sc, cam);
+      var info = renderer.info, c0 = info.render.calls, t0 = info.render.triangles;
+      var res = shadowRender.call(this, shadows, sc, cam);
+      perf.cost.shadowCalls += info.render.calls - c0;
+      perf.cost.shadowTris += info.render.triangles - t0;
+      info.reset();
+      return res;
+    };
     world = WD.build(scene, renderer);
     post = new FX.PostFX(renderer, scene, camera);
     fx = { pA: new FX.Particles(1100, true), pN: new FX.Particles(1100, false), bolts: new FX.Bolts(scene), popups: new FX.Popups(D.dmgLayer) };
     scene.add(fx.pA.points); scene.add(fx.pN.points);
-    buildTools(); initNodes(); initAmbient(); initCreatures(); initHudDom(); initInput(); initScreens();
+    buildTools(); initAmbient(); initHudDom(); initInput(); initScreens();
     state.best = loadBest();
     updateMuteUI();
     goTitle();
-    resize();
+    applyQualityTier(perf.baseTier, { now: performance.now() });
     window.addEventListener("resize", resize);
     window.addEventListener("orientationchange", function () { setTimeout(resize, 120); });
+    document.addEventListener("visibilitychange", function () {
+      lastT = performance.now();
+      perf.dispStart = 0; perf.dispFrames = 0; perf.dispMs = 0;
+      perf.windowActive = false; perf.windowFrames = 0; perf.badWindows = 0;
+    });
     lastT = performance.now();
     D.loader.classList.add("gone");
     setTimeout(function () { if (D.loader && D.loader.parentNode) D.loader.style.display = "none"; }, 700);
@@ -1959,7 +2234,7 @@
       creatures: creatures, nodes: nodes, ambient: ambient, gear: GEAR,
       get mode() { return state.mode; },
       start: startNewFromTitle, advanceIntro: advanceIntro, finishIntro: finishIntro, continueRun: continueFromTitle,
-      restart: function () { resetRunState(); enterPlaying(); addTimer(1.2, function () { radio(ST.sextant.start, true); }); },
+      restart: function () { ensureGameplay(); resetRunState(); enterPlaying(); addTimer(1.2, function () { radio(ST.sextant.start, true); }); },
       goTitle: goTitle, pause: pauseGame, resume: resumeGame,
       openFab: function () { state.overlay = null; openFab(); }, closeOverlay: closeOverlay, renderFab: renderFab,
       openLog: function (t) { state.overlay = null; openLog(t || "obj"); }, renderLog: renderLog,
@@ -1976,7 +2251,29 @@
       },
       scanAll: function () { for (var i = 0; i < SPECIES.length; i++) state.scans[SPECIES[i]] = true; },
       forceCore: function (i) { if (world.cores[i] && !state.coreTaken[i]) takeCore(world.cores[i]); },
-      quality: applyQualityTier, adaptive: function (v) { adaptiveOff = !v; },
+      quality: function (t) { return applyQualityTier(t); },
+      adaptive: function (v) { perf.adaptiveEnabled = !!v; state.adaptive = perf.adaptiveEnabled; perf.windowActive = false; perf.badWindows = 0; return perf.adaptiveEnabled; },
+      perf: perfSnapshot,
+      perfTune: function (o) {
+        o = o || {};
+        if (o.floorFps != null) perf.floorFps = +o.floorFps;
+        if (o.fpsFloor != null) perf.floorFps = +o.fpsFloor;
+        if (o.windowMs != null) perf.windowMs = Math.max(80, +o.windowMs);
+        if (o.requiredBad != null) perf.requiredBad = Math.max(1, o.requiredBad | 0);
+        if (o.warmupMs != null) perf.warmupMs = Math.max(0, +o.warmupMs);
+        if (o.cooldownMs != null) perf.cooldownMs = Math.max(0, +o.cooldownMs);
+        if (o.simSlowMs != null) perf.simSlowMs = Math.max(0, +o.simSlowMs);
+        perf.windowActive = false; perf.windowFrames = 0; perf.badWindows = 0;
+        return perfSnapshot();
+      },
+      perfSlow: function (ms) { perf.simSlowMs = Math.max(0, +ms || 0); return perf.simSlowMs; },
+      readout: function (v) {
+        if (v == null) { togglePerfReadout(); return perf.readoutOn; }
+        perf.readoutOn = !!v;
+        try { localStorage.setItem("tidelock.perf.readout", perf.readoutOn ? "1" : "0"); } catch (e) {}
+        updatePerfBadge(); updatePausePerfUI();
+        return perf.readoutOn;
+      },
       render: function () { world.update(0.016, camera, post, time); renderFrame(0.016); }
     };
     requestAnimationFrame(frame);
@@ -1988,6 +2285,7 @@
     } catch (e) { loadFail(e); return; }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.info.autoReset = false;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;

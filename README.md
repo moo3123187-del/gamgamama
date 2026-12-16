@@ -11,7 +11,12 @@ Canyon Flip, Deepstone, Skyward Ascent, Neon Ridge, Stonewatch and Tidelock Forg
 for this site. They use no third-party art. The four 3D games use the local three.js engine (MIT).
 Tidelock Forge is a first-person underwater survival game. Its 3D models come from the Tidelock
 Forge model kit supplied with the project (`files.zip`); its code, shaders, UI and sound are
-original. Progress saves in the browser on the device.
+original. Progress saves in the browser on the device. During play the game measures its own
+frame rate and steps rendering down through four quality tiers (pixels, shadows, bloom,
+particles, view distance) if it stays below 30 fps; steps are sticky, have a cooldown, and
+never change gameplay. The pause menu has an optional FPS and tier readout. Add
+`?quality=high`, `medium`, `low` or `min` to start at a chosen tier (the guard only steps down
+from it), or `?adaptive=0` to turn the guard off.
 
 ## Layout
 

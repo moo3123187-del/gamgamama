@@ -43,12 +43,12 @@
   ].join("\n");
   var COMP_FS = [
     "varying vec2 vUv; uniform sampler2D tScene, tB0, tB1, tB2;",
-    "uniform float uBloom, uExposure, uHurt, uFade, uFlash, uVig, uTime, uSat;",
+    "uniform float uBloom, uExposure, uHurt, uFade, uFlash, uVig, uTime, uSat, uW0, uW1, uW2;",
     "vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }",
     "float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 79.233))) * 43758.5453); }",
     "void main(){",
     "  vec3 c = texture2D(tScene, vUv).rgb;",
-    "  vec3 b = texture2D(tB0, vUv).rgb * 0.50 + texture2D(tB1, vUv).rgb * 0.58 + texture2D(tB2, vUv).rgb * 0.66;",
+    "  vec3 b = texture2D(tB0, vUv).rgb * uW0 + texture2D(tB1, vUv).rgb * uW1 + texture2D(tB2, vUv).rgb * uW2;",
     "  c += b * uBloom;",
     "  c *= uExposure;",
     "  c = aces(c);",
@@ -70,8 +70,10 @@
 
   function PostFX(renderer, scene, camera) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
-    this.w = 2; this.h = 2;
-    this.enabled = false; this.bypass = false;
+    this.w = 0; this.h = 0; this.level = 3; this.builtLevel = -1;
+    this.enabled = false; this.bypass = false; this.noMSAA = false;
+    this.passes = 12; this.disposedTargets = 0; this.disposedAll = 0;
+    this.lastSceneCalls = 0; this.lastSceneTris = 0;
     this.u = {
       uBloom: { value: 0.95 }, uExposure: { value: 1.08 }, uHurt: { value: 0 },
       uFade: { value: 0 }, uFlash: { value: 0 }, uVig: { value: 0.42 }, uTime: { value: 0 }, uSat: { value: 1.06 }
@@ -98,13 +100,53 @@
     this.mCopy = mat(COPY_FS, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } });
     this.mComp = mat(COMP_FS, {
       tScene: { value: null }, tB0: { value: null }, tB1: { value: null }, tB2: { value: null },
+      uW0: { value: 0.50 }, uW1: { value: 0.58 }, uW2: { value: 0.66 },
       uBloom: this.u.uBloom, uExposure: this.u.uExposure, uHurt: this.u.uHurt, uFade: this.u.uFade,
       uFlash: this.u.uFlash, uVig: this.u.uVig, uTime: this.u.uTime, uSat: this.u.uSat
     });
+    this.applyLevel(this.level);
     var s = renderer.getSize(new THREE.Vector2());
     this.setSize(s.x, s.y);
-    this.applyRendererMode();
   }
+  /* Quality levels: 3 = full (MSAA + three bloom mips), 2 = two bloom mips and no MSAA,
+     1 = half-res bloom only, 0 = direct render (post bypassed). Dropped render targets
+     are disposed at once so lower tiers do not keep GPU memory. */
+  PostFX.prototype.disposeTargets = function () {
+    var ids = ["sceneRT", "b0a", "b0b", "b1a", "b1b", "b2a", "b2b"], n = 0;
+    for (var i = 0; i < ids.length; i++) {
+      var rt = this[ids[i]];
+      if (rt) { rt.dispose(); this[ids[i]] = null; n++; }
+    }
+    this.sz = null; this.builtLevel = -1;
+    this.disposedTargets += n;
+    return n;
+  };
+  PostFX.prototype.applyLevel = function (level, w, h) {
+    level = Math.max(0, Math.min(3, level | 0));
+    var sizeGiven = w != null && h != null;
+    if (sizeGiven) { this.w = Math.max(2, w | 0); this.h = Math.max(2, h | 0); }
+    var changed = this.level !== level || sizeGiven;
+    this.level = level;
+    this.noMSAA = level < 3;
+    this.bypass = level === 0;
+    if (this.mComp) {
+      var w = this.mComp.uniforms;
+      w.uW0.value = level === 1 ? 0.88 : 0.50;
+      w.uW1.value = level === 2 ? 0.66 : level >= 3 ? 0.58 : 0.0;
+      w.uW2.value = level >= 3 ? 0.66 : 0.0;
+    }
+    this.applyRendererMode();
+    if (!changed && this.builtLevel === level) return;
+    if (level === 0) { this.disposeTargets(); this.passes = 1; return; }
+    this.passes = level === 3 ? 11 : level === 2 ? 8 : 5;
+    if ((this.w > 2 || this.h > 2) && (sizeGiven || changed || this.builtLevel !== level)) {
+      var cw = this.w, ch = this.h;
+      this.disposeTargets();
+      this.setSize(cw, ch);
+    } else if (!changed && this.builtLevel === level) return;
+    else this.builtLevel = -1;
+  };
+  PostFX.prototype.setLevel = function (level, w, h) { this.applyLevel(level, w, h); };
   PostFX.prototype.applyRendererMode = function () {
     var r = this.renderer;
     if (this.enabled && !this.bypass) {
@@ -116,10 +158,10 @@
   };
   PostFX.prototype.setSize = function (w, h) {
     w = Math.max(2, w | 0); h = Math.max(2, h | 0);
-    if (w === this.w && h === this.h && this.sceneRT) return;
+    if (w === this.w && h === this.h && this.sceneRT && this.builtLevel === this.level) return;
     this.w = w; this.h = h;
-    if (!this.enabled) return;
-    var self = this;
+    if (!this.enabled || this.level === 0) return;
+    this.disposeTargets();
     function rt(w2, h2, opts) {
       var r = new THREE.WebGLRenderTarget(Math.max(1, w2), Math.max(1, h2), Object.assign({
         type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
@@ -128,22 +170,19 @@
       r.texture.generateMipmaps = false;
       return r;
     }
-    if (this.sceneRT) { this.sceneRT.dispose(); this.b0a.dispose(); this.b0b.dispose(); this.b1a.dispose(); this.b1b.dispose(); this.b2a.dispose(); this.b2b.dispose(); }
-    var samples = this.renderer.capabilities.isWebGL2 && !this.noMSAA ? 4 : 0;
+    var lv = this.level;
+    var samples = (lv >= 3 && this.renderer.capabilities.isWebGL2 && !this.noMSAA) ? 4 : 0;
     this.sceneRT = rt(w, h, { depthBuffer: true, samples: samples });
     var w0 = Math.max(2, w >> 1), h0 = Math.max(2, h >> 1);
     var w1 = Math.max(2, w >> 2), h1 = Math.max(2, h >> 2);
     var w2 = Math.max(2, w >> 3), h2 = Math.max(2, h >> 3);
-    this.b0a = rt(w0, h0); this.b0b = rt(w0, h0);
-    this.b1a = rt(w1, h1); this.b1b = rt(w1, h1);
-    this.b2a = rt(w2, h2); this.b2b = rt(w2, h2);
+    if (lv >= 1) { this.b0a = rt(w0, h0); this.b0b = rt(w0, h0); }
+    if (lv >= 2) { this.b1a = rt(w1, h1); this.b1b = rt(w1, h1); }
+    if (lv >= 3) { this.b2a = rt(w2, h2); this.b2b = rt(w2, h2); }
     this.sz = { w0: w0, h0: h0, w1: w1, h1: h1, w2: w2, h2: h2 };
+    this.builtLevel = lv;
   };
-  PostFX.prototype.lowQuality = function () {
-    // drop MSAA and the widest bloom level for slow machines
-    this.noMSAA = true;
-    var w = this.w, h = this.h; this.w = 0; this.h = 0; this.setSize(w, h);
-  };
+  PostFX.prototype.lowQuality = function () { this.applyLevel(2); };
   PostFX.prototype.pass = function (material, target) {
     this.fsQuad.material = material;
     this.renderer.setRenderTarget(target || null);
@@ -152,32 +191,47 @@
   PostFX.prototype.render = function (dt) {
     var r = this.renderer;
     this.u.uTime.value += dt;
-    if (!this.enabled || this.bypass) {
+    if (!this.enabled || this.bypass || this.level === 0 || !this.sceneRT) {
       r.setRenderTarget(null);
       r.render(this.scene, this.camera);
+      this.lastSceneCalls = r.info.render.calls; this.lastSceneTris = r.info.render.triangles;
       return;
     }
     r.setRenderTarget(this.sceneRT);
     r.render(this.scene, this.camera);
-    var sz = this.sz;
+    this.lastSceneCalls = r.info.render.calls; this.lastSceneTris = r.info.render.triangles;
+    var sz = this.sz, lv = this.level;
     // bright pass -> half res
     this.mBright.uniforms.tSrc.value = this.sceneRT.texture;
     this.pass(this.mBright, this.b0a);
     // blur half
     this.mBlur.uniforms.tSrc.value = this.b0a.texture; this.mBlur.uniforms.uDir.value.set(1 / sz.w0, 0); this.pass(this.mBlur, this.b0b);
     this.mBlur.uniforms.tSrc.value = this.b0b.texture; this.mBlur.uniforms.uDir.value.set(0, 1 / sz.h0); this.pass(this.mBlur, this.b0a);
-    // downsample + blur quarter
-    this.mCopy.uniforms.tSrc.value = this.b0a.texture; this.mCopy.uniforms.uTexel.value.set(1 / sz.w0, 1 / sz.h0); this.pass(this.mCopy, this.b1a);
-    this.mBlur.uniforms.tSrc.value = this.b1a.texture; this.mBlur.uniforms.uDir.value.set(1 / sz.w1, 0); this.pass(this.mBlur, this.b1b);
-    this.mBlur.uniforms.tSrc.value = this.b1b.texture; this.mBlur.uniforms.uDir.value.set(0, 1 / sz.h1); this.pass(this.mBlur, this.b1a);
-    // downsample + blur eighth
-    this.mCopy.uniforms.tSrc.value = this.b1a.texture; this.mCopy.uniforms.uTexel.value.set(1 / sz.w1, 1 / sz.h1); this.pass(this.mCopy, this.b2a);
-    this.mBlur.uniforms.tSrc.value = this.b2a.texture; this.mBlur.uniforms.uDir.value.set(1 / sz.w2, 0); this.pass(this.mBlur, this.b2b);
-    this.mBlur.uniforms.tSrc.value = this.b2b.texture; this.mBlur.uniforms.uDir.value.set(0, 1 / sz.h2); this.pass(this.mBlur, this.b2a);
+    if (lv >= 2) {
+      // downsample + blur quarter
+      this.mCopy.uniforms.tSrc.value = this.b0a.texture; this.mCopy.uniforms.uTexel.value.set(1 / sz.w0, 1 / sz.h0); this.pass(this.mCopy, this.b1a);
+      this.mBlur.uniforms.tSrc.value = this.b1a.texture; this.mBlur.uniforms.uDir.value.set(1 / sz.w1, 0); this.pass(this.mBlur, this.b1b);
+      this.mBlur.uniforms.tSrc.value = this.b1b.texture; this.mBlur.uniforms.uDir.value.set(0, 1 / sz.h1); this.pass(this.mBlur, this.b1a);
+    }
+    if (lv >= 3) {
+      // downsample + blur eighth
+      this.mCopy.uniforms.tSrc.value = this.b1a.texture; this.mCopy.uniforms.uTexel.value.set(1 / sz.w1, 1 / sz.h1); this.pass(this.mCopy, this.b2a);
+      this.mBlur.uniforms.tSrc.value = this.b2a.texture; this.mBlur.uniforms.uDir.value.set(1 / sz.w2, 0); this.pass(this.mBlur, this.b2b);
+      this.mBlur.uniforms.tSrc.value = this.b2b.texture; this.mBlur.uniforms.uDir.value.set(0, 1 / sz.h2); this.pass(this.mBlur, this.b2a);
+    }
     // composite to screen
     var m = this.mComp.uniforms;
-    m.tScene.value = this.sceneRT.texture; m.tB0.value = this.b0a.texture; m.tB1.value = this.b1a.texture; m.tB2.value = this.b2a.texture;
+    m.tScene.value = this.sceneRT.texture; m.tB0.value = this.b0a.texture;
+    m.tB1.value = (lv >= 2 && this.b1a) ? this.b1a.texture : this.b0a.texture;
+    m.tB2.value = (lv >= 3 && this.b2a) ? this.b2a.texture : this.b0a.texture;
     this.pass(this.mComp, null);
+  };
+  PostFX.prototype.destroy = function () {
+    this.disposedAll += this.disposeTargets();
+    var keys = ["mBright", "mBlur", "mCopy", "mComp"];
+    for (var i = 0; i < keys.length; i++) if (this[keys[i]]) this[keys[i]].dispose();
+    if (this.fsQuad && this.fsQuad.geometry) this.fsQuad.geometry.dispose();
+    this.enabled = false;
   };
   FX.PostFX = PostFX;
 
@@ -212,7 +266,7 @@
 
   /* ============================================================ particles */
   function Particles(max, additive) {
-    this.max = max; this.count = 0;
+    this.max = max; this.cap = max; this.mul = 1; this.count = 0;
     this.p = new Float32Array(max * 3); this.v = new Float32Array(max * 3);
     this.c = new Float32Array(max * 3); this.a = new Float32Array(max);
     this.s = new Float32Array(max); this.life = new Float32Array(max); this.life0 = new Float32Array(max);
@@ -244,9 +298,25 @@
     this.col = new THREE.Color();
   }
   Particles.prototype.setScale = function (px) { this.mat.uniforms.uScale.value = px; };
+  Particles.prototype.setBudget = function (cap, mul) {
+    this.cap = Math.max(16, Math.min(this.max, cap | 0));
+    this.mul = mul == null ? 1 : Math.max(0, mul);
+    if (this.count > this.cap) {
+      this.count = this.cap;
+      this.geo.setDrawRange(0, this.cap);
+      this.geo.attributes.position.needsUpdate = true;
+      this.geo.attributes.aAlpha.needsUpdate = true;
+    }
+  };
   Particles.prototype.emit = function (x, y, z, o) {
     o = o || {};
-    var n = Math.min(o.n || 1, this.max - this.count);
+    var room = this.cap - this.count;
+    if (room <= 0) return;
+    var req = o.n || 1, n;
+    if (req > 1) n = Math.max(1, Math.round(req * this.mul));
+    else n = (this.mul < 0.98 && Math.random() > this.mul + 0.25) ? 0 : 1;
+    n = Math.min(n, room);
+    if (n <= 0) return;
     var spread = o.spread == null ? 0.4 : o.spread;
     var jit = o.jitter == null ? 0.15 : o.jitter;
     var life = o.life == null ? 0.6 : o.life;
@@ -294,7 +364,8 @@
   };
   Particles.prototype.update = function (dt) {
     var w = 0, p = this.p, v = this.v, a = this.a, s = this.s;
-    for (var i = 0; i < this.count; i++) {
+    var lim = Math.min(this.count, this.cap);
+    for (var i = 0; i < lim; i++) {
       var l = this.life[i] - dt;
       if (l <= 0) continue;
       var j = i * 3, wj = w * 3;

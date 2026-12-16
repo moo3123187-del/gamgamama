@@ -10,6 +10,15 @@
 
   W.SURFACE_Y = 0;
   W.WORLD_R = 194;
+  /* Cost knobs the adaptive guard uses: kept decorative glow sprites / light
+     shafts, extra fog density and far clip plane. Fixed glows (beacon, pod, fab,
+     cores, vents, gems) always stay visible so the scene keeps its identity. */
+  W.PERF_TIERS = [
+    { glows: 24, shafts: 13, fogMul: 1.0, far: 620 },
+    { glows: 17, shafts: 9, fogMul: 1.08, far: 540 },
+    { glows: 9, shafts: 5, fogMul: 1.18, far: 460 },
+    { glows: 4, shafts: 2, fogMul: 1.32, far: 380 }
+  ];
 
   /* ---------------------------------------------------------------- helpers */
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -347,7 +356,7 @@
     world.hemi = hemi; world.sun = sun;
 
     /* ---------- terrain ---------- */
-    var TSIZE = 500, TSEG = 128;
+    var TSIZE = 500, TSEG = 112; // 25k terrain triangles (was 32.8k at 128), same silhouette and collision
     var tg = new THREE.PlaneGeometry(TSIZE, TSIZE, TSEG, TSEG);
     tg.rotateX(-Math.PI / 2);
     var tp = tg.attributes.position, tuv = tg.attributes.uv;
@@ -824,9 +833,11 @@
         else { var a2 = r() * TAU, rad2 = 18 + r() * 62; x = Math.cos(a2) * rad2; z = Math.sin(a2) * rad2; }
         y = W.floorY(x, z) + 1.0 + r() * 5.5;
         var col = zone === "rift" ? (r() < 0.5 ? 0x7fd8ff : 0x9b8cff) : zone === "kelp" ? (r() < 0.5 ? 0x9effc4 : 0xffd27a) : 0x8feaff;
-        makeGlow(x, y, z, col, 1.1 + r() * 1.4, 1.1 + r() * 1.4, 0.36 + r() * 0.2, glowTexSoft);
+        var decorGlow = makeGlow(x, y, z, col, 1.1 + r() * 1.4, 1.1 + r() * 1.4, 0.36 + r() * 0.2, glowTexSoft);
+        decorGlow.userData.decor = true;
       }
     })();
+    world.decorGlows = world.glows.filter(function (g) { return g.sp.userData.decor; });
 
     /* ---------- caustic light shafts ---------- */
     var shaftMat = new THREE.ShaderMaterial({
@@ -935,7 +946,7 @@
       cFog.lerp(cFogCoral, clamp(w.coral * 0.2, 0, 0.2));
       cFog.lerp(cFogRift, clamp(w.rift * 0.65, 0, 0.65) * (0.4 + 0.6 * u));
       scene.fog.color.copy(cFog);
-      scene.fog.density = lerp(0.0092, 0.0205, u) + w.rift * 0.0035 * (1 - u * 0.3);
+      scene.fog.density = (lerp(0.0092, 0.0205, u) + w.rift * 0.0035 * (1 - u * 0.3)) * (world.fogMul || 1);
       if (scene.background && scene.background.isColor) scene.background.copy(cFog);
 
       // lights
@@ -960,7 +971,7 @@
       surfMat.uniforms.uFog.value.copy(cFog);
       surfMat.uniforms.uFogD.value = scene.fog.density;
       swayMat.userData.uTime.value = time;
-      for (var s = 0; s < world.shafts.length; s++) world.shafts[s].material.uniforms.uTime.value = time;
+      for (var s = 0; s < world.shafts.length; s++) if (world.shafts[s].visible) world.shafts[s].material.uniforms.uTime.value = time;
 
       // core crystals bob and glow
       for (var i = 0; i < world.cores.length; i++) {
@@ -979,6 +990,7 @@
       // pulsing glow sprites
       for (var k = 0; k < world.glows.length; k++) {
         var gl = world.glows[k];
+        if (!gl.sp.visible) continue;
         if (gl.sp.userData.fixed && !gl.sp.userData.bgem) continue;
         if (gl.sp.userData.bgem) { gl.sp.material.opacity = gl.op; continue; }
         var pulse = 0.76 + 0.24 * Math.sin(time * gl.rate + gl.phase);
@@ -995,6 +1007,20 @@
     world.vents = world.vents || [];
     world.wreckCenter = world.wreckCenter || {};
     world.pf = pf;
+    world.perfTier = -1;
+    world.setPerfTier = function (t) {
+      t = Math.max(0, Math.min(W.PERF_TIERS.length - 1, t | 0));
+      var cfg = W.PERF_TIERS[t];
+      world.fogMul = cfg.fogMul; world.perfTier = t;
+      var i, n = 0;
+      for (i = 0; i < world.decorGlows.length; i++) {
+        var on = i < cfg.glows;
+        world.decorGlows[i].sp.visible = on;
+        if (on) n++;
+      }
+      for (i = 0; i < world.shafts.length; i++) world.shafts[i].visible = i < cfg.shafts;
+      return { glows: n, shafts: Math.min(world.shafts.length, cfg.shafts), fogMul: cfg.fogMul, far: cfg.far };
+    };
     world.snap = function () { world.update(0, { position: new THREE.Vector3(0, pf + 4, 24) }, null, 0); };
     world.snap();
     return world;
