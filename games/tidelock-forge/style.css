@@ -505,6 +505,26 @@ body.touch #wpDist{font-size:8.5px}
   body:not(.touch) #hudBL{bottom:10px}
   #banner{top:24%}
 }
+/* short viewports and small embedded frames: keep the title fully visible */
+@media (max-height:560px){
+  .screen{align-items:flex-start;padding:10px}
+  .screen>.panel{margin:auto;max-height:none}
+  #title{align-items:center;justify-content:center;padding:10px 16px 12px;
+    background:linear-gradient(180deg,rgba(2,10,18,.34) 0%,rgba(2,10,18,.68) 55%,rgba(2,10,18,.94) 100%)}
+  .titleWrap{justify-content:center;margin:auto 0}
+  .titlePanel{max-width:440px;text-align:center}
+  #title .kicker{margin-bottom:4px;font-size:9px;letter-spacing:3px}
+  #title h1{font-size:clamp(32px,8vh,54px);line-height:.86}
+  .tagline{font-size:12.5px;line-height:1.42;margin:8px auto 0;max-width:360px}
+  .titleBtns{margin-top:10px;gap:8px;justify-content:center}
+  .titleBtns .btn{padding:9px 16px;font-size:13px}
+  .bestLine{margin-top:8px;font-size:11px}
+  .titleFoot{display:none}
+  #titleMute{position:fixed;top:8px;right:10px}
+  .storyPanel{padding:16px 18px 14px}
+  .storyText{min-height:0;font-size:13px !important;margin-bottom:8px !important}
+  .storyBtns{margin-top:12px}
+}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
