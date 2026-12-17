@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1220">
+<meta name="description" content="Crownbreakers — an original storybook beat 'em up. Pick a knight, brawl through four hand-painted stages, topple four bosses and rebuild your camp.">
+<title>Crownbreakers</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231a1220'/%3E%3Cpath d='M18 66l8-34 16 16 8-24 8 24 16-16 8 34z' fill='%23f6c453' stroke='%232b1a12' stroke-width='5' stroke-linejoin='round'/%3E%3Crect x='18' y='66' width='64' height='12' rx='4' fill='%23f6c453' stroke='%232b1a12' stroke-width='5'/%3E%3Ccircle cx='50' cy='72' r='4' fill='%23d6453d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body data-screen="title">
+<div id="app">
+  <canvas id="game" width="1280" height="720" aria-label="Crownbreakers game world"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="flash" aria-hidden="true"></div>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden" aria-label="Game status">
+    <div class="hud-left">
+      <div class="hud-knight" id="hudKnight"><canvas id="hudEmblem" width="72" height="72" aria-hidden="true"></canvas></div>
+      <div class="hud-vitals">
+        <div class="hud-name-row"><b id="hudKnightName">Bramble</b><span id="hudLevel">Lv 1</span></div>
+        <div class="bar hp"><i id="hpFill"></i><span id="hpText">110 / 110</span></div>
+        <div class="bar mana"><i id="manaFill"></i><span id="manaText">100</span></div>
+        <div class="xp-track"><i id="xpFill"></i></div>
+      </div>
+    </div>
+    <div class="hud-center">
+      <div class="hud-stage" id="stageName">Thornwood Trail</div>
+      <div class="hud-objective" id="objectiveText">Reach the tollgate</div>
+      <div class="zone-pips" id="zonePips" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-gold"><span class="coin-ico">●</span><b id="goldText">0</b></div>
+      <div class="hud-score"><span>SCORE</span><b id="scoreText">0</b></div>
+      <div class="combo-wrap" id="comboWrap"><b id="comboNum">0</b><span>HIT COMBO</span><div class="combo-track"><i id="comboFill"></i></div></div>
+    </div>
+    <div id="bossBar" class="boss-bar hidden">
+      <div class="boss-top"><span id="bossTitle">Tollkeeper of Thornwood</span><b id="bossName">The Gilded Taxman</b></div>
+      <div class="boss-track"><i id="bossFill"></i></div>
+    </div>
+    <div id="goPrompt" class="go-prompt hidden"><span>AREA CLEAR</span><b>GO</b><i>→</i></div>
+    <div id="hintBar" class="hint-bar">WASD move · J light · K heavy · L magic · Space jump · Shift dodge · E interact · Esc pause</div>
+  </div>
+
+  <div id="banner" class="banner" aria-live="polite"><b id="bannerTitle"></b><span id="bannerSub"></span></div>
+
+  <!-- ============ TOUCH ============ -->
+  <div id="touch" class="touch hidden" aria-hidden="true">
+    <div id="stick" class="stick"><div id="stickKnob" class="stick-knob"></div></div>
+    <div class="touch-buttons">
+      <button id="tDodge" class="tbtn small" type="button">DODGE</button>
+      <button id="tJump" class="tbtn small" type="button">JUMP</button>
+      <button id="tMagic" class="tbtn magic" type="button">MAGIC</button>
+      <button id="tHeavy" class="tbtn heavy" type="button">HEAVY</button>
+      <button id="tLight" class="tbtn light" type="button">LIGHT</button>
+    </div>
+  </div>
+
+  <button id="muteBtn" class="mute-fixed" type="button" title="Mute sound" aria-label="Mute sound" aria-pressed="false">🔊</button>
+
+  <!-- ============ TITLE ============ -->
+  <section id="title" class="screen title-screen">
+    <div class="title-shade" aria-hidden="true"></div>
+    <div class="title-panel">
+      <p class="kicker">A STORYBOOK BRAWLER</p>
+      <h1 class="logo"><span class="logo-top">CROWN</span><span class="logo-bottom">BREAKERS</span></h1>
+      <p class="tagline">Four brave knights. Four rotten rulers.<br>One very long road to the throne.</p>
+      <div class="title-btns">
+        <button id="startBtn" class="btn primary big" type="button">Start Adventure <span>→</span></button>
+        <button id="continueBtn" class="btn ghost hidden" type="button">Continue</button>
+        <button id="howBtn" class="btn ghost" type="button">How to Play</button>
+      </div>
+      <p class="title-best" id="titleBest">No tale written yet. Pick a knight and make some trouble.</p>
+      <div class="title-feats"><span>◆ 4 knights</span><span>◆ 4 stages</span><span>◆ 4 bosses</span><span>◆ camp upgrades</span></div>
+    </div>
+    <p class="title-foot">Original game · art, sound and code made in your browser · progress saves locally</p>
+  </section>
+
+  <!-- ============ KNIGHT SELECT ============ -->
+  <section id="select" class="screen overlay-screen hidden">
+    <div class="select-head">
+      <div>
+        <p class="kicker">CHOOSE YOUR CHAMPION</p>
+        <h2>Who takes the road?</h2>
+      </div>
+      <p class="select-sub">Each knight has a different reach, rhythm and special move. You can replay any stage from the camp.</p>
+    </div>
+    <div id="knightCards" class="knight-cards"></div>
+    <div class="select-foot">
+      <button id="selectBack" class="btn ghost" type="button">← Back</button>
+      <p id="selectHint" class="select-hint">Pick a knight to see their style.</p>
+      <button id="confirmKnight" class="btn primary big" type="button">Take Up Arms →</button>
+    </div>
+  </section>
+
+  <!-- ============ MAP / CAMP ============ -->
+  <section id="map" class="screen overlay-screen map-screen hidden">
+    <div class="map-head">
+      <div>
+        <p class="kicker">CAMP &amp; ROAD</p>
+        <h2>The Road to the Ashen Keep</h2>
+      </div>
+      <div class="map-head-right">
+        <div class="map-gold"><span class="coin-ico">●</span><b id="mapGold">0</b><span>gold</span></div>
+        <button id="mapBackBtn" class="btn ghost small" type="button">Title</button>
+      </div>
+    </div>
+    <div class="map-layout">
+      <div class="map-board">
+        <div class="map-parchment">
+          <svg class="map-art" viewBox="0 0 700 470" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <radialGradient id="mapGlow" cx="50%" cy="45%" r="65%"><stop offset="0" stop-color="#f8e6b8"/><stop offset="1" stop-color="#d8b477"/></radialGradient>
+              <pattern id="mapDots" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1.2" fill="#9a6b3c" opacity=".25"/></pattern>
+            </defs>
+            <rect width="700" height="470" fill="url(#mapGlow)"/>
+            <rect width="700" height="470" fill="url(#mapDots)"/>
+            <path d="M-20 360 Q90 300 170 330 T360 300 T540 250 T720 280 L720 490 L-20 490Z" fill="#8aa86a" opacity=".55"/>
+            <path d="M-20 400 Q120 350 250 380 T500 340 T720 370 L720 490 L-20 490Z" fill="#6f8f58" opacity=".6"/>
+            <path d="M-20 90 Q120 40 230 80 T470 60 T720 110 L720 -10 L-20 -10Z" fill="#b7c7a0" opacity=".45"/>
+            <g fill="#5c7a4c" opacity=".75">
+              <path d="M70 330l14-34 14 34zM96 340l11-26 11 26zM590 300l16-38 16 38zM622 312l12-28 12 28zM500 400l14-32 14 32zM530 410l10-24 10 24z"/>
+            </g>
+            <g stroke="#7a5230" stroke-width="3" fill="none" opacity=".8">
+              <path d="M40 250 q30 -18 60 0 q30 18 60 0"/><path d="M560 150 q26 -14 52 0 q26 14 52 0"/>
+            </g>
+            <g transform="translate(600 70)" opacity=".85">
+              <path d="M0 70V22l14-10v10l14-10v10l14-10v10l14-10v48z" fill="#6b4a3a"/>
+              <path d="M-6 24h62v10H-6zM14 0l4-14 4 14 4-8 4 8 4-14 4 14" fill="none" stroke="#6b4a3a" stroke-width="4" stroke-linejoin="round"/>
+              <rect x="24" y="42" width="14" height="28" rx="7" fill="#3a241c"/>
+            </g>
+            <g transform="translate(52 70)" opacity=".7">
+              <circle cx="30" cy="30" r="26" fill="none" stroke="#7a5230" stroke-width="3"/>
+              <path d="M30 8l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="#7a5230"/>
+            </g>
+            <path id="mapTrailPath" d="M95 365 C170 300 210 405 300 335 S430 250 505 305 S590 205 625 150" fill="none" stroke="#5a3a22" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 16"/>
+            <path d="M95 365 C170 300 210 405 300 335 S430 250 505 305 S590 205 625 150" fill="none" stroke="#f6e2b0" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 16"/>
+          </svg>
+          <div id="mapNodes" class="map-nodes"></div>
+          <div id="mapMarker" class="map-marker" aria-hidden="true"><span class="marker-knight">⚔</span></div>
+        </div>
+        <div class="map-legend"><span><i class="dot cleared"></i> cleared</span><span><i class="dot open"></i> open</span><span><i class="dot locked"></i> locked</span></div>
+      </div>
+      <aside class="camp-panel">
+        <div class="camp-head">
+          <div>
+            <p class="kicker">BASE CAMP</p>
+            <h3>Sharpen up</h3>
+          </div>
+          <div class="camp-knight" id="campKnight"><canvas id="campPortrait" width="96" height="96" aria-hidden="true"></canvas><div><b id="campKnightName">Bramble</b><span id="campKnightTitle">The Briar Blade</span></div></div>
+        </div>
+        <div id="upgradeList" class="upgrade-list"></div>
+        <button id="toBattleBtn" class="btn primary big battle-btn" type="button">To Battle →</button>
+        <p class="camp-note">Gold is kept between runs. Upgrades apply to every knight.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ HOW TO PLAY ============ -->
+  <section id="how" class="screen overlay-screen how-screen hidden">
+    <div class="how-panel">
+      <div class="how-head">
+        <div>
+          <p class="kicker">FIELD GUIDE</p>
+          <h2>How to brawl</h2>
+        </div>
+        <button id="howClose" class="btn ghost small" type="button">Close ✕</button>
+      </div>
+      <div class="how-grid">
+        <div class="how-col">
+          <h3>Controls</h3>
+          <ul class="key-list">
+            <li><kbd>W A S D</kbd> / <kbd>Arrows</kbd><span>Move along the lane</span></li>
+            <li><kbd>J</kbd> / <kbd>Z</kbd> / <kbd>Left click</kbd><span>Light attack — tap three times for a combo</span></li>
+            <li><kbd>K</kbd> / <kbd>X</kbd> / <kbd>Right click</kbd><span>Heavy attack — breaks guards and launches</span></li>
+            <li><kbd>L</kbd> / <kbd>C</kbd><span>Magic special — spends mana</span></li>
+            <li><kbd>Space</kbd><span>Jump</span></li>
+            <li><kbd>Shift</kbd> / <kbd>Q</kbd><span>Dodge roll — briefly invulnerable</span></li>
+            <li><kbd>E</kbd><span>Confirm / interact</span></li>
+            <li><kbd>Esc</kbd> / <kbd>P</kbd><span>Pause</span></li>
+          </ul>
+          <p class="how-note">On a phone or tablet: use the stick and the LIGHT, HEAVY, MAGIC, DODGE and JUMP buttons.</p>
+        </div>
+        <div class="how-col">
+          <h3>Fight well</h3>
+          <ul class="tips">
+            <li><b>Finish the combo.</b> The third light hit launches enemies and hits harder than the first two.</li>
+            <li><b>Watch the wind-up.</b> Every enemy and boss flashes or crouches before it strikes. Roll through big hits with <kbd>Shift</kbd>.</li>
+            <li><b>Break the shield.</b> Bulwarks shrug off light attacks from the front. Use a heavy attack or magic, then punish.</li>
+            <li><b>Keep the combo alive.</b> Hits within two seconds build your combo, score and rank.</li>
+            <li><b>Smash props.</b> Crates, barrels and bushes hide food, mana and extra gold.</li>
+            <li><b>Spend gold at camp.</b> Damage, Vitality, Focus and Fortune make every knight stronger.</li>
+          </ul>
+        </div>
+        <div class="how-col">
+          <h3>The road</h3>
+          <ul class="tips">
+            <li><b>Thornwood Trail</b> — the Gilded Taxman and his tollgate.</li>
+            <li><b>Moonshade Bridge</b> — the Mirewitch and her lantern-lit crossing.</li>
+            <li><b>Siege Courtyard</b> — the Boar Baron and his battering crew.</li>
+            <li><b>Throne of Ashes</b> — the Ashen Regent and the stolen crown.</li>
+          </ul>
+          <p class="how-note">Clear a zone to drop its rune barrier, then walk right. Defeat the boss to finish the stage. Your progress saves in this browser.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PAUSE ============ -->
+  <section id="pause" class="screen overlay-screen pause-screen hidden">
+    <div class="pause-panel">
+      <p class="kicker">PAUSED</p>
+      <h2>The tale waits.</h2>
+      <p class="pause-sub" id="pauseSub">Thornwood Trail · Zone 1</p>
+      <div class="pause-btns">
+        <button id="resumeBtn" class="btn primary big" type="button">Resume</button>
+        <button id="pauseHowBtn" class="btn ghost" type="button">How to Play</button>
+        <button id="restartBtn" class="btn ghost" type="button">Restart Stage</button>
+        <button id="quitBtn" class="btn ghost" type="button">Save &amp; Quit to Title</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="results" class="screen overlay-screen result-screen hidden">
+    <div class="result-panel">
+      <p class="kicker">STAGE CLEAR</p>
+      <h2 id="resTitle">Thornwood Trail</h2>
+      <div class="result-rank-row">
+        <div class="rank-badge" id="resRank">S</div>
+        <div class="result-quip" id="resQuip">The road is a little safer tonight.</div>
+      </div>
+      <div class="result-stats">
+        <div><span>Time</span><b id="resTime">0:00</b></div>
+        <div><span>Knockouts</span><b id="resKos">0</b></div>
+        <div><span>Max combo</span><b id="resCombo">0</b></div>
+        <div><span>Gold earned</span><b id="resGold">0</b></div>
+        <div><span>Score</span><b id="resScore">0</b></div>
+      </div>
+      <div class="result-btns">
+        <button id="resNextBtn" class="btn primary big" type="button">Continue Journey →</button>
+        <button id="resReplayBtn" class="btn ghost" type="button">Replay Stage</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GAME OVER ============ -->
+  <section id="gameover" class="screen overlay-screen over-screen hidden">
+    <div class="over-panel">
+      <p class="kicker">DOWN, BUT NOT DONE</p>
+      <h2>Your story isn't over.</h2>
+      <p class="over-sub" id="overSub">The road got the better of you this time. The campfire is still warm.</p>
+      <div class="over-btns">
+        <button id="retryBtn" class="btn primary big" type="button">Retry Stage</button>
+        <button id="goQuitBtn" class="btn ghost" type="button">Quit to Title</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VICTORY ============ -->
+  <section id="victory" class="screen overlay-screen victory-screen hidden">
+    <div class="victory-panel">
+      <p class="kicker">THE CROWN IS BROKEN</p>
+      <h2>The Ashen Regent falls.</h2>
+      <p class="victory-text">The throne room goes quiet. Somewhere below, four small knights are already arguing about who gets the last slice of pie.</p>
+      <div class="victory-stats" id="vicStats"></div>
+      <div class="victory-btns">
+        <button id="vicCampBtn" class="btn primary big" type="button">Return to Camp</button>
+        <button id="vicTitleBtn" class="btn ghost" type="button">Title</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="js/audio.js?v=1"></script>
+<script src="js/art.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+</body>
+</html>

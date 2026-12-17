@@ -1,0 +1,206 @@
+/* Blockreach — synthesized audio. Every sound is made with Web Audio oscillators and noise.
+   No audio files. Mute state is shared with the arcade's sound guard. */
+(function () {
+  "use strict";
+  var LS_MUTE = "ug.mute";
+  function readMuted() { try { return localStorage.getItem(LS_MUTE) === "true"; } catch (e) { return false; } }
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+
+  function AudioSys() {
+    this.ctx = null;
+    this.master = null;
+    this.noiseBuf = null;
+    this.muted = readMuted();
+    this.padT = 0.25;
+    this.pluckT = 0.18;
+    this.birdT = 2.2;
+    this.seq = 0;
+    this.lastPickup = -10;
+    this.lastHurt = -10;
+  }
+
+  AudioSys.prototype.unlock = function () {
+    if (!this.ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try {
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.62;
+        this.master.connect(this.ctx.destination);
+        this.noiseBuf = this.makeNoise();
+      } catch (e) { this.ctx = null; this.master = null; return; }
+    }
+    if (this.ctx.state === "suspended" && !this.muted) { try { var p = this.ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+  };
+
+  AudioSys.prototype.setMuted = function (m) {
+    this.muted = !!m;
+    if (this.ctx && this.master) { try { this.master.gain.setTargetAtTime(this.muted ? 0 : 0.62, this.ctx.currentTime, 0.02); } catch (e) { this.master.gain.value = this.muted ? 0 : 0.62; } }
+  };
+
+  AudioSys.prototype.makeNoise = function () {
+    var len = Math.floor(this.ctx.sampleRate * 1.0);
+    var buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  };
+
+  AudioSys.prototype.live = function () { return !!(this.ctx && !this.muted); };
+
+  AudioSys.prototype.tone = function (freq, dur, type, vol, when, slideTo) {
+    if (!this.live()) return;
+    var c = this.ctx, t = when == null ? c.currentTime : when;
+    if (t < c.currentTime - 0.05) t = c.currentTime;
+    try {
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(Math.max(20, freq), t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + dur + 0.04);
+    } catch (e) {}
+  };
+
+  AudioSys.prototype.noise = function (dur, vol, filter, freq, q, when, type) {
+    if (!this.live() || !this.noiseBuf) return;
+    var c = this.ctx, t = when == null ? c.currentTime : when;
+    if (t < c.currentTime - 0.05) t = c.currentTime;
+    try {
+      var s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
+      var f = c.createBiquadFilter(); f.type = filter || "lowpass"; f.frequency.setValueAtTime(freq || 800, t); f.Q.value = q || 0.8;
+      var g = c.createGain(); g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      s.connect(f); f.connect(g); g.connect(this.master);
+      s.start(t, Math.random() * 0.4); s.stop(t + dur + 0.04);
+    } catch (e) {}
+  };
+
+  AudioSys.prototype.pad = function (freq, dur, vol, when, cutoff) {
+    if (!this.live()) return;
+    var c = this.ctx;
+    try {
+      var g = c.createGain(), f = c.createBiquadFilter();
+      f.type = "lowpass"; f.frequency.value = cutoff || 760; f.Q.value = 0.4;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(vol, when + 0.9);
+      g.gain.setValueAtTime(vol, when + Math.max(1.0, dur - 1.3));
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      var types = ["sine", "triangle"];
+      for (var i = 0; i < 2; i++) {
+        var o = c.createOscillator(); o.type = types[i];
+        o.frequency.value = freq * (i === 0 ? 1 : 2.003);
+        var og = c.createGain(); og.gain.value = i === 0 ? 0.75 : 0.16;
+        o.connect(og); og.connect(g); o.start(when); o.stop(when + dur + 0.05);
+      }
+      g.connect(f); f.connect(this.master);
+    } catch (e) {}
+  };
+
+  AudioSys.prototype.pluck = function (freq, vol, when, dur) {
+    if (!this.live()) return;
+    var c = this.ctx;
+    try {
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = "triangle"; o.frequency.setValueAtTime(freq, when);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), when + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + (dur || 0.55));
+      o.connect(g); g.connect(this.master); o.start(when); o.stop(when + (dur || 0.55) + 0.05);
+    } catch (e) {}
+  };
+
+  AudioSys.prototype.chirp = function (when) {
+    if (!this.live()) return;
+    var n = 2 + Math.floor(Math.random() * 2);
+    for (var i = 0; i < n; i++) {
+      var t = when + i * 0.105;
+      var a = rnd(1700, 2300), b = rnd(2300, 3000);
+      this.tone(a, 0.075, "sine", 0.022, t, b);
+    }
+  };
+
+  AudioSys.prototype.sfx = function (name, extra) {
+    if (!this.live()) return;
+    var c = this.ctx, t = c.currentTime;
+    switch (name) {
+      case "click": this.tone(540, 0.05, "triangle", 0.08, t); break;
+      case "select": this.tone(720, 0.045, "sine", 0.06, t, 820); break;
+      case "error": this.tone(190, 0.12, "square", 0.045, t, 130); break;
+      case "pickup":
+        if (t - this.lastPickup < 0.06) break; this.lastPickup = t;
+        this.tone(700, 0.065, "sine", 0.075, t, 940); this.tone(1040, 0.09, "sine", 0.055, t + 0.045);
+        break;
+      case "craft":
+        [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { this.tone(f, 0.14, "triangle", 0.07, t + i * 0.065); }, this);
+        break;
+      case "swing": this.noise(0.09, 0.075, "bandpass", 900, 1.2, t); break;
+      case "hit": this.noise(0.1, 0.13, "lowpass", 800, 0.8, t); this.tone(170, 0.1, "sawtooth", 0.075, t, 80); break;
+      case "hurt":
+        if (t - this.lastHurt < 0.12) break; this.lastHurt = t;
+        this.tone(160, 0.24, "sawtooth", 0.15, t, 70); this.noise(0.11, 0.1, "lowpass", 520, 0.7, t);
+        break;
+      case "jump": this.tone(250, 0.13, "sine", 0.065, t, 420); break;
+      case "step": this.noise(0.05, 0.035, "lowpass", 380 + (this.seq % 2) * 70, 0.7, t); break;
+      case "break_grass": case "break_sand": case "break_snow":
+        this.noise(0.12, 0.11, "lowpass", name === "break_sand" ? 1100 : 650, 0.8, t); this.tone(95, 0.09, "sine", 0.075, t, 60); break;
+      case "break_stone":
+        this.noise(0.11, 0.13, "lowpass", 1500, 1.0, t); this.tone(82, 0.12, "square", 0.055, t, 55); break;
+      case "break_wood":
+        this.noise(0.11, 0.11, "bandpass", 480, 1.4, t); this.tone(132, 0.1, "triangle", 0.085, t, 85); break;
+      case "break_leaves": this.noise(0.14, 0.06, "highpass", 2300, 0.7, t); break;
+      case "break_glass":
+        this.tone(1520, 0.08, "triangle", 0.065, t); this.tone(2140, 0.12, "sine", 0.045, t + 0.03); this.noise(0.1, 0.07, "highpass", 2500, 0.8, t); break;
+      case "place": this.tone(112, 0.09, "triangle", 0.105, t, 74); this.noise(0.065, 0.075, "lowpass", 880, 0.8, t); break;
+      case "mobdie": this.tone(260, 0.28, "sawtooth", 0.08, t, 70); this.noise(0.16, 0.07, "lowpass", 600, 0.7, t); break;
+      case "gloam": this.tone(310, 0.22, "sine", 0.038, t, 235); break;
+      case "husk": this.tone(118, 0.35, "sawtooth", 0.032, t, 82); break;
+      case "night": this.tone(196, 0.9, "triangle", 0.07, t); this.tone(146.8, 1.1, "sine", 0.065, t + 0.35); this.tone(110, 1.4, "sine", 0.06, t + 0.8); break;
+      case "dawn": [392, 523.25, 659.25, 783.99].forEach(function (f, i) { this.tone(f, 0.6, "sine", 0.055, t + i * 0.14); }, this); break;
+      case "death": this.tone(220, 0.5, "sawtooth", 0.09, t, 110); this.tone(164.8, 0.8, "triangle", 0.075, t + 0.3, 82); break;
+      case "respawn": [392, 523.25, 659.25].forEach(function (f, i) { this.tone(f, 0.25, "triangle", 0.065, t + i * 0.08); }, this); break;
+      case "warn": this.tone(330, 0.15, "square", 0.035, t); this.tone(330, 0.15, "square", 0.035, t + 0.18); break;
+      default: break;
+    }
+  };
+
+  /* Gentle generative music. Called once per frame while the world is live. */
+  AudioSys.prototype.updateMusic = function (dt, night, active) {
+    if (!active || !this.live() || this.ctx.state !== "running") return;
+    this.padT -= dt; this.pluckT -= dt; this.birdT -= dt;
+    var c = this.ctx, now = c.currentTime;
+    if (this.padT <= 0) {
+      this.padT = 2.75;
+      var root, chord;
+      if (night) {
+        root = (this.seq % 2 === 0) ? 110 : 98;
+        chord = [1, 1.1892, 1.4983];
+      } else {
+        var roots = [130.81, 146.83, 174.61, 130.81];
+        root = roots[this.seq % roots.length];
+        chord = [1, 1.2599, 1.4983, 2];
+      }
+      for (var i = 0; i < chord.length; i++) this.pad(root * chord[i], 4.4, night ? 0.02 : 0.017, now + 0.02, night ? 480 : 800);
+    }
+    if (this.pluckT <= 0) {
+      this.pluckT = night ? 0.62 : 0.45;
+      this.seq++;
+      var dayScale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
+      var nightScale = [220.0, 246.94, 261.63, 329.63, 392.0, 440.0];
+      var arr = night ? nightScale : dayScale;
+      var pat = [1, 2, 4, 3, 2, 5, 4, 2, 0, 2, 4, 6, 5, 3, 2, 1];
+      var note = arr[pat[(this.seq + (night ? 5 : 0)) % pat.length] % arr.length];
+      if (Math.random() < (night ? 0.52 : 0.7)) this.pluck(note * (night ? 0.5 : 1), 0.032, now + 0.02, 0.55);
+    }
+    if (!night && this.birdT <= 0) { this.birdT = rnd(3.6, 7.4); this.chirp(now + rnd(0, 0.9)); }
+  };
+
+  AudioSys.prototype.resetMusic = function () { this.padT = 0.3; this.pluckT = 0.2; this.birdT = 2.4; };
+
+  window.BRAudio = { create: function () { return new AudioSys(); } };
+})();

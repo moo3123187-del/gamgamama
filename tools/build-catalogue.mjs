@@ -82,7 +82,7 @@ const dataVersion = crypto.createHash('sha256').update(fs.readFileSync(dataPath)
 // Hub page numbers and script version.
 const hubPath = 'index.html';
 let hub = fs.readFileSync(hubPath, 'utf8');
-const made = 23;
+const made = 29;
 let versioned = 0;
 hub = hub
   .replace(/\d+ free browser games/, `${total} free browser games`)

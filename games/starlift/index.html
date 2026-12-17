@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b18">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Starlift Program — build a rocket from original parts, launch it from Verdant, reach orbit and land on the moon Cinder in this 2D orbital flight simulator.">
+<title>Starlift Program</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b1226'/%3E%3Cpath d='M50 12c14 12 18 30 14 50H36c-4-20 0-38 14-50z' fill='%23f4f1e6'/%3E%3Cpath d='M50 12c8 8 13 19 14 30H36c1-11 6-22 14-30z' fill='%23ffb454'/%3E%3Ccircle cx='50' cy='44' r='7' fill='%2322d3ee' stroke='%230b1226' stroke-width='3'/%3E%3Cpath d='M36 62l-12 16 14-4zM64 62l12 16-14-4z' fill='%23ff6b4a'/%3E%3Cpath d='M44 66h12l-6 22z' fill='%23ffd166'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body class="mode-loading">
+<canvas id="scene" aria-label="Starlift Program launch and flight view"></canvas>
+<div id="vignette" aria-hidden="true"></div>
+
+<!-- ======================= TITLE ======================= -->
+<section id="title" class="screen title-screen hidden" aria-label="Title">
+  <div class="title-shade"></div>
+  <div class="title-inner">
+    <p class="eyebrow"><span class="dot"></span> VERDANT SPACE AGENCY · FLIGHT DIRECTORATE</p>
+    <h1 class="logo"><span>STARLIFT</span><b>PROGRAM</b></h1>
+    <p class="tagline">Build it. Light it. Leave the ground behind.</p>
+    <p class="lede">A hands-on rocket programme: snap together a ship in the hangar, fly it through the atmosphere, reach orbit around Verdant and land a crew on the pale moon Cinder.</p>
+    <div class="title-actions">
+      <button id="titleNewBtn" class="btn primary" type="button">New Career <span>→</span></button>
+      <button id="titleContinueBtn" class="btn ghost hidden" type="button">Continue</button>
+      <button id="titleSandboxBtn" class="btn ghost" type="button">Sandbox</button>
+      <button id="titleHowBtn" class="btn ghost" type="button">How to Play</button>
+    </div>
+    <p id="titleSaveLine" class="save-line">No career on file yet. Start with the Kestrel I on the pad.</p>
+    <div class="title-badges">
+      <span><i class="bi cyan"></i> Real gravity &amp; orbits</span>
+      <span><i class="bi amber"></i> 12 original parts</span>
+      <span><i class="bi coral"></i> 5 contracts</span>
+    </div>
+  </div>
+  <button id="titleMute" class="icon-btn title-mute" type="button" title="Sound on" aria-label="Mute sound" aria-pressed="false">♪</button>
+  <p class="title-foot">Original game · art, physics, sound and code made in your browser · progress saves locally</p>
+</section>
+
+<!-- ======================= VAB ======================= -->
+<section id="vab" class="screen vab-screen hidden" aria-label="Vehicle Assembly Building">
+  <header class="vab-top">
+    <div class="vab-brand">
+      <span class="brand-mark">▲</span>
+      <div><b>STARLIFT</b><small>VEHICLE ASSEMBLY</small></div>
+    </div>
+    <div class="vab-meta">
+      <span class="pill funds"><i>◈</i> <b id="vabFunds">6,000</b> funds</span>
+      <span class="pill" id="vabModePill">CAREER</span>
+      <button id="vabContractsBtn" class="btn tiny ghost" type="button">Contracts</button>
+      <button id="vabHowBtn" class="btn tiny ghost" type="button">How to Play</button>
+      <button id="vabMute" class="icon-btn" type="button" title="Sound on" aria-label="Mute sound" aria-pressed="false">♪</button>
+      <button id="vabTitleBtn" class="btn tiny ghost" type="button">Title</button>
+    </div>
+  </header>
+  <div class="vab-grid">
+    <aside class="vab-palette panel" aria-label="Parts catalogue">
+      <div class="panel-head"><span>PARTS</span><small>Tap to add below the stack</small></div>
+      <div id="vabPalette" class="palette-list"></div>
+    </aside>
+    <main class="vab-stage">
+      <canvas id="vabCanvas" aria-label="Rocket under construction"></canvas>
+      <div class="vab-stage-top">
+        <div class="stage-title"><b id="vabRocketName">KESTREL I</b><span id="vabRocketSub">Crewed suborbital hop</span></div>
+        <div class="vab-quick">
+          <button id="vabUndoBtn" class="btn tiny ghost" type="button">Undo</button>
+          <button id="vabClearBtn" class="btn tiny ghost" type="button">Clear</button>
+          <button id="vabStarterBtn" class="btn tiny ghost" type="button">Load Starter</button>
+        </div>
+      </div>
+      <div id="vabHint" class="vab-hint">Pick a part from the catalogue. Stack parts top to bottom; boosters and fins strap on to the sides.</div>
+    </main>
+    <aside class="vab-side panel" aria-label="Rocket details">
+      <div class="panel-head"><span>FLIGHT DATA</span><small id="vabStageCount">1 stage</small></div>
+      <div class="stat-grid">
+        <div><span>Δv</span><b id="statDv">0 m/s</b></div>
+        <div><span>Liftoff TWR</span><b id="statTwr">0.00</b></div>
+        <div><span>Mass</span><b id="statMass">0.0 t</b></div>
+        <div><span>Cost</span><b id="statCost">0</b></div>
+      </div>
+      <div id="vabWarn" class="vab-warn hidden"></div>
+      <div class="stack-head"><span>STACK &amp; STAGES</span><small>top → bottom</small></div>
+      <div id="vabStack" class="stack-list"></div>
+      <div class="vab-launch-wrap">
+        <button id="vabLaunchBtn" class="btn primary launch-btn" type="button">Launch <span>▲</span></button>
+        <p id="vabLaunchNote" class="launch-note">Ready on the pad.</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ======================= FLIGHT HUD ======================= -->
+<div id="hud" class="hud hidden" aria-label="Flight instruments">
+  <div class="hud-top">
+    <div class="contract-chip">
+      <span class="cc-tag">ACTIVE CONTRACT</span>
+      <b id="hudContractName">First Flight</b>
+      <small id="hudContractGoal">Reach 5,000 m and recover safely.</small>
+    </div>
+    <div class="hud-top-btns">
+      <button id="hudContractsBtn" class="hud-btn" type="button" title="Contracts (C)">CONTRACTS</button>
+      <button id="hudMapBtn" class="hud-btn" type="button" title="Orbit map (M)">MAP</button>
+      <button id="hudMute" class="icon-btn" type="button" title="Sound on" aria-label="Mute sound" aria-pressed="false">♪</button>
+      <button id="hudPauseBtn" class="icon-btn" type="button" title="Pause (Esc)" aria-label="Pause">II</button>
+    </div>
+  </div>
+
+  <div class="telemetry panel">
+    <div class="tele-row big"><span>ALTITUDE</span><b id="tAlt">0 m</b></div>
+    <div class="tele-row"><span>SPEED</span><b id="tSpeed">0 m/s</b></div>
+    <div class="tele-row"><span>VERT SPEED</span><b id="tVs">0 m/s</b></div>
+    <div class="tele-sep"></div>
+    <div class="tele-row"><span>APOAPSIS</span><b id="tApo">—</b></div>
+    <div class="tele-row"><span>PERIAPSIS</span><b id="tPe">—</b></div>
+    <div class="tele-row"><span>G-FORCE</span><b id="tG">0.0 g</b></div>
+    <div class="tele-row"><span>MISSION</span><b id="tTime">T+ 00:00</b></div>
+    <div class="tele-body" id="tBody">VERDANT AIRSPACE</div>
+  </div>
+
+  <div class="stage-panel panel">
+    <div class="sp-head"><span id="tStage">STAGE 1 / 1</span><small id="tSas">SAS ON</small></div>
+    <div class="fuel-label"><span>STAGE FUEL</span><b id="tFuel">100%</b></div>
+    <div class="meter"><i id="fuelFill"></i></div>
+    <div class="fuel-label"><span>THROTTLE</span><b id="tThrottle">100%</b></div>
+    <div class="meter amber"><i id="throttleFill"></i></div>
+    <div class="sp-dv"><span>Δv LEFT</span><b id="tDv">0 m/s</b></div>
+    <div class="sp-btns">
+      <button id="btnStage" class="hud-btn wide" type="button">STAGE <kbd>Space</kbd></button>
+      <button id="btnSas" class="hud-btn" type="button">SAS <kbd>T</kbd></button>
+      <button id="btnChute" class="hud-btn" type="button">CHUTE <kbd>P</kbd></button>
+      <button id="btnAssist" class="hud-btn" type="button">LAND ASSIST</button>
+      <button id="btnWarpDown" class="hud-btn" type="button" title="Slower time">«</button>
+      <button id="btnWarpUp" class="hud-btn" type="button" title="Faster time">»</button>
+    </div>
+    <div class="warp-line"><span>TIME WARP</span><b id="tWarp">1×</b></div>
+  </div>
+
+  <div class="hud-hint" id="hudHint">W/S throttle · A/D tilt · Space stage · T SAS · P chute · M map · C contracts · Esc pause</div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="banner" class="banner" aria-live="polite"><b id="bannerTitle"></b><span id="bannerSub"></span></div>
+
+  <div id="touchFlight" class="touch-flight hidden" aria-hidden="true">
+    <div class="tf-left">
+      <button id="tfLeft" class="tbtn" type="button" aria-label="Rotate left">↺</button>
+      <button id="tfRight" class="tbtn" type="button" aria-label="Rotate right">↻</button>
+    </div>
+    <div class="tf-right">
+      <button id="tfStage" class="tbtn wide" type="button">STAGE</button>
+      <button id="tfSas" class="tbtn" type="button">SAS</button>
+      <button id="tfChute" class="tbtn" type="button">CHUTE</button>
+      <button id="tfMap" class="tbtn" type="button">MAP</button>
+    </div>
+    <div class="tf-throttle">
+      <button id="tfDown" class="tbtn" type="button" aria-label="Less throttle">−</button>
+      <input id="tfThrottle" type="range" min="0" max="100" value="100" aria-label="Throttle">
+      <button id="tfUp" class="tbtn" type="button" aria-label="More throttle">+</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= HOW TO PLAY ======================= -->
+<section id="how" class="screen modal-screen hidden" aria-label="How to play">
+  <div class="modal panel wide">
+    <div class="modal-head"><div><p class="eyebrow">FLIGHT MANUAL</p><h2>How to run the programme</h2></div><button id="howClose" class="icon-btn" type="button" aria-label="Close">✕</button></div>
+    <div class="how-grid">
+      <div>
+        <h3>1 · Build in the hangar</h3>
+        <p>Pick parts from the catalogue to add them below the stack. A <b>command pod</b> and an <b>engine</b> are required. Tanks hold fuel. A <b>Clamp Decoupler</b> splits the stack into stages. <b>Alder Boosters</b> and <b>Kestrel Fins</b> strap to the sides.</p>
+        <p>Watch <b>Δv</b> (how much speed the rocket can change), <b>TWR</b> (liftoff thrust vs weight — it must be above 1.05) and <b>cost</b>. Load the Starter if you want a proven design.</p>
+        <h3>2 · Fly it</h3>
+        <p>Launch starts at full throttle. Climb, then cut the throttle with <kbd>X</kbd> or <kbd>S</kbd>. Press <kbd>P</kbd> near the ground to open the Canopy Chute. Touch down slower than 10 m/s to recover the crew.</p>
+        <p>To reach orbit, climb above the thick air, tilt over with <kbd>A</kbd>/<kbd>D</kbd> and burn sideways. Watch the map: when both <b>apoapsis</b> and <b>periapsis</b> are above 70 km, coast for a moment to prove the orbit.</p>
+      </div>
+      <div>
+        <h3>Flight controls</h3>
+        <ul class="keys">
+          <li><kbd>W</kbd> / <kbd>S</kbd> <span>Throttle up / down</span></li>
+          <li><kbd>Z</kbd> / <kbd>X</kbd> <span>Full throttle / cut</span></li>
+          <li><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> <span>Tilt rocket</span></li>
+          <li><kbd>Space</kbd> <span>Next stage / drop boosters</span></li>
+          <li><kbd>T</kbd> <span>Stability assist (hold prograde)</span></li>
+          <li><kbd>P</kbd> <span>Deploy Canopy Chute</span></li>
+          <li><kbd>M</kbd> <span>Orbit map</span></li>
+          <li><kbd>C</kbd> <span>Contracts</span></li>
+          <li><kbd>.</kbd> / <kbd>,</kbd> <span>Time warp faster / slower</span></li>
+          <li><kbd>Esc</kbd> <span>Pause</span></li>
+        </ul>
+        <h3>Contracts</h3>
+        <p>Five contracts lead from a first hop to a crewed landing on Cinder. Each one pays funds and unlocks new parts. Landing Assist can hold a gentle powered descent near Cinder if you have fuel.</p>
+        <p class="small">On a phone, use the on-screen buttons and throttle slider. Progress saves in this browser.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= PAUSE ======================= -->
+<section id="pause" class="screen modal-screen hidden" aria-label="Paused">
+  <div class="modal panel narrow">
+    <p class="eyebrow">FLIGHT PAUSED</p>
+    <h2>The countdown waits.</h2>
+    <p id="pauseSub" class="modal-sub">Take a breath. Your rocket is frozen exactly where you left it.</p>
+    <div class="btn-col">
+      <button id="pauseResumeBtn" class="btn primary" type="button">Resume</button>
+      <button id="pauseHowBtn" class="btn ghost" type="button">How to Play</button>
+      <button id="pauseRevertBtn" class="btn ghost" type="button">Revert to Hangar</button>
+      <button id="pauseQuitBtn" class="btn ghost" type="button">Quit to Title</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= CONTRACTS ======================= -->
+<section id="contracts" class="screen modal-screen hidden" aria-label="Contracts">
+  <div class="modal panel wide">
+    <div class="modal-head"><div><p class="eyebrow">VERDANT SPACE AGENCY</p><h2>Programme contracts</h2></div><button id="contractsClose" class="icon-btn" type="button" aria-label="Close">✕</button></div>
+    <div id="contractsList" class="contracts-list"></div>
+  </div>
+</section>
+
+<!-- ======================= RESULTS ======================= -->
+<section id="results" class="screen modal-screen hidden" aria-label="Flight results">
+  <div class="modal panel narrow results-panel">
+    <p class="eyebrow" id="resultsEyebrow">FLIGHT REPORT</p>
+    <h2 id="resultsTitle">Recovered</h2>
+    <p id="resultsSub" class="modal-sub">The crew is home and the data is in.</p>
+    <div id="resultsStats" class="results-stats"></div>
+    <div id="resultsContract" class="results-contract hidden"></div>
+    <div class="btn-row">
+      <button id="resultsPrimaryBtn" class="btn primary" type="button">Return to Hangar</button>
+      <button id="resultsSecondaryBtn" class="btn ghost" type="button">Title</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= VICTORY ======================= -->
+<section id="victory" class="screen modal-screen hidden" aria-label="Campaign complete">
+  <div class="modal panel narrow victory-panel">
+    <p class="eyebrow">CAMPAIGN COMPLETE · STARLIFT PROGRAMME</p>
+    <h2>Cinder touched down.</h2>
+    <p class="modal-sub">A crewed Kestrel pod is standing on the pale moon, the flag is planted, and the whole of Verdant is looking up. The programme has its headline.</p>
+    <div id="victoryStats" class="results-stats"></div>
+    <div class="btn-row">
+      <button id="victoryContinueBtn" class="btn primary" type="button">Keep Flying</button>
+      <button id="victoryTitleBtn" class="btn ghost" type="button">Title</button>
+    </div>
+  </div>
+</section>
+
+<div id="loading" class="loading"><div class="load-box"><div class="load-mark">▲</div><b>STARLIFT PROGRAM</b><span>Rolling out the rocket…</span></div></div>
+
+<script src="js/data.js?v=1"></script>
+<script src="js/physics.js?v=1"></script>
+<script src="js/audio.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+</body>
+</html>

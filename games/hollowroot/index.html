@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1410">
+<meta name="description" content="Hollowroot — an original pixel-art sandbox adventure. Explore a living grove, mine and build, craft gear, delve into torch-lit caves and face the Rootbound Warden.">
+<title>Hollowroot</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1a13'/%3E%3Cpath d='M32 54V26' stroke='%23e9c46a' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M32 32C20 32 14 24 14 14c11 0 18 7 18 18z' fill='%235fbf6b'/%3E%3Cpath d='M32 38c12 0 18-8 18-18-11 0-18 7-18 18z' fill='%238bd267'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<canvas id="game" aria-label="Hollowroot pixel world"></canvas>
+<div id="hurtFlash" aria-hidden="true"></div>
+<div id="underwaterTint" aria-hidden="true"></div>
+
+<!-- ======================= HUD ======================= -->
+<div id="hud" class="hidden">
+  <div id="hudLeft">
+    <div id="hearts" aria-label="Health"></div>
+    <div class="hudChips">
+      <div class="chip" id="clockChip"><span class="chipIcon" id="clockIcon">☀</span><span id="clockTxt">Day 1 · 08:00</span></div>
+      <div class="chip" id="depthChip"><span class="chipIcon" aria-hidden="true">▾</span><span id="depthTxt">Meadow</span></div>
+    </div>
+  </div>
+
+  <div id="hudRight">
+    <div class="hudBtns">
+      <button id="muteBtn" class="iconBtn" type="button" title="Sound" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9c1.4 1.6 1.4 4.4 0 6M19 6.5c3 3.2 3 7.8 0 11"/></svg></button>
+      <button id="bagBtn" class="iconBtn" type="button" title="Inventory &amp; crafting (E / Tab)" aria-label="Open inventory and crafting"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8V6a4 4 0 0 1 8 0v2"/><rect x="4" y="8" width="16" height="13" rx="4"/><path d="M8 13h8v4H8zM4 12h16"/></svg></button>
+      <button id="pauseBtn" class="iconBtn" type="button" title="Pause (Esc)" aria-label="Pause game"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="5" y="5" width="5" height="14" rx="1.6"/><rect x="14" y="5" width="5" height="14" rx="1.6"/></svg></button>
+    </div>
+    <div id="quests">
+      <div class="questHead"><span>GROVE GOALS</span><b id="questCount">0/5</b></div>
+      <ul id="questList"></ul>
+    </div>
+  </div>
+
+  <div id="bossBar" class="hidden" aria-live="polite">
+    <div class="bossName"><span>THE ROOTBOUND WARDEN</span><em id="bossPhase">AWAKENED</em></div>
+    <div class="bossTrack"><i id="bossFill"></i></div>
+  </div>
+
+  <div id="prompt" class="hidden"><kbd id="promptKey">E</kbd><span id="promptTxt">Take the Sunken Rootheart</span></div>
+  <div id="tileTip" class="hidden"></div>
+  <div id="toast" aria-live="polite"></div>
+
+  <div id="hotbarWrap">
+    <div id="itemName"></div>
+    <div id="hotbar" role="toolbar" aria-label="Hotbar"></div>
+  </div>
+  <div id="hintBar">A/D move · Space jump · LMB mine / swing<br>RMB place / use · E bag · Esc pause</div>
+</div>
+
+<!-- ======================= TOUCH ======================= -->
+<div id="touch" class="hidden" aria-hidden="true">
+  <div id="stick"><div id="stickBase"><i id="stickKnob"></i></div></div>
+  <div id="touchBtns">
+    <button id="tPlace" class="tbtn small" type="button">PLACE</button>
+    <button id="tUse" class="tbtn small" type="button">USE</button>
+    <button id="tSwing" class="tbtn" type="button" aria-label="Attack"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4.5L20 3l-1.5 5.5L9 18l-3-3z"/><path d="M6.5 14.5L3 21M5 12l7 7"/></svg></button>
+    <button id="tJump" class="tbtn big" type="button">JUMP</button>
+  </div>
+</div>
+
+<!-- ======================= TITLE ======================= -->
+<section id="title" class="screen titleScreen">
+  <div class="titleShade" aria-hidden="true"></div>
+  <div class="titlePanel">
+    <div class="logoMark" aria-hidden="true">
+      <svg viewBox="0 0 120 120" width="92" height="92">
+        <circle cx="60" cy="60" r="52" fill="rgba(8,20,14,.72)" stroke="#e9c46a" stroke-width="3"/>
+        <path d="M60 96V48" stroke="#e9c46a" stroke-width="7" stroke-linecap="round"/>
+        <path d="M60 58C38 58 27 44 27 26c20 0 33 13 33 32z" fill="#5fbf6b"/>
+        <path d="M60 68c22 0 33-14 33-32-20 0-33 13-33 32z" fill="#8bd267"/>
+        <path d="M60 82c-14 0-23-8-25-20 14 1 23 8 25 20z" fill="#3f8f5a"/>
+        <circle cx="60" cy="47" r="4" fill="#ffe9a8"/>
+      </svg>
+    </div>
+    <p class="kicker">A PIXEL-ART SANDBOX ADVENTURE</p>
+    <h1 class="logo"><span>HOLLOW</span><b>ROOT</b></h1>
+    <p class="tagline">The grove is quiet. Too quiet. Delve beneath the old trees, wake what sleeps in the earth, and give the forest its song back.</p>
+    <div class="titleBtns">
+      <button id="startBtn" class="btn primary" type="button"><span class="btnIc">✦</span> New World</button>
+      <button id="continueBtn" class="btn gold hidden" type="button">Continue</button>
+      <button id="howBtn" class="btn ghost" type="button">How to Play</button>
+    </div>
+    <p class="bestLine" id="bestLine">No grove has been healed yet.</p>
+    <p class="titleFoot">Original game · art, sound and code made in your browser · progress saves locally</p>
+  </div>
+  <button id="titleMute" class="iconBtn titleMute" type="button" title="Sound" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9c1.4 1.6 1.4 4.4 0 6M19 6.5c3 3.2 3 7.8 0 11"/></svg></button>
+  <div class="titleHint">← → explore by playing &nbsp;·&nbsp; Procedurally generated every world</div>
+</section>
+
+<!-- ======================= HOW TO PLAY ======================= -->
+<section id="how" class="screen hidden" aria-label="How to play">
+  <div class="panel wide">
+    <button class="closeX" id="howClose" type="button" aria-label="Close">✕</button>
+    <p class="kicker">FIELD NOTES</p>
+    <h2>How to survive the grove</h2>
+    <div class="howGrid">
+      <div class="howCard">
+        <h3><span>01</span> Gather &amp; craft</h3>
+        <p>Chop trees with your <b>Worn Pickaxe</b> (hold <b>LMB</b> on a trunk) and break tall herbs. Press <b>E</b> or <b>Tab</b> for your bag and recipes.</p>
+        <p>Wood becomes <b>Planks</b>. Place a <b>Workbench</b>, stand near it, then forge a <b>Copper Pickaxe</b>. A Copper Pickaxe mines iron; an Iron Pickaxe mines gold and deep crystal.</p>
+        <p><b>Torches</b> keep caves readable. Bramblelings drop gel; herbs and gel make <b>Healing Salve</b>.</p>
+      </div>
+      <div class="howCard">
+        <h3><span>02</span> Fight &amp; delve</h3>
+        <p>Use a sword to swing a wide arc toward your cursor. Pickaxes hit softer, fists hit softest. Jump over shockwaves and side-step flying seed pods.</p>
+        <p>Follow the old torch trail down the winding cave near your camp. At the bottom sleeps the <b>Sunken Rootheart</b>. Lifting it wakes <b>The Rootbound Warden</b>.</p>
+        <p>Duskwings haunt dark tunnels. Husks telegraph a lunge — back off, then punish. You respawn at camp and keep your things.</p>
+      </div>
+      <div class="howCard">
+        <h3><span>03</span> Controls</h3>
+        <ul class="keys">
+          <li><kbd>A</kbd><kbd>D</kbd><span>Move</span></li>
+          <li><kbd>Space</kbd>/<kbd>W</kbd><span>Jump · swim up</span></li>
+          <li><kbd>Mouse</kbd><span>Aim cursor &amp; target tiles</span></li>
+          <li><kbd>LMB</kbd><span>Hold to mine · swing weapon</span></li>
+          <li><kbd>RMB</kbd><span>Place selected block</span></li>
+          <li><kbd>1</kbd>–<kbd>0</kbd> / wheel<span>Choose hotbar slot</span></li>
+          <li><kbd>E</kbd>/<kbd>Tab</kbd><span>Bag &amp; crafting (pauses)</span></li>
+          <li><kbd>E</kbd> near heart<span>Take the Rootheart</span></li>
+          <li><kbd>Esc</kbd>/<kbd>P</kbd><span>Pause menu</span></li>
+        </ul>
+        <p class="small">On touch: use the left stick, the four action buttons, and tap tiles to mine or place (toggle <b>PLACE</b>).</p>
+      </div>
+    </div>
+    <div class="howFoot"><span>Tip: The cave trail begins just east of your camp, marked by a worn signpost and warm torches.</span><button id="howClose2" class="btn primary" type="button">Back to the grove</button></div>
+  </div>
+</section>
+
+<!-- ======================= PAUSE ======================= -->
+<section id="pause" class="screen hidden" aria-label="Paused">
+  <div class="panel narrow">
+    <p class="kicker">PAUSED</p>
+    <h2 id="pauseTitle">The grove waits</h2>
+    <p class="tag" id="pauseTag">Everything is still. Your progress is safe.</p>
+    <div class="pauseStats" id="pauseStats"></div>
+    <div class="btnCol">
+      <button id="resumeBtn" class="btn primary" type="button">Resume</button>
+      <button id="pauseHowBtn" class="btn ghost" type="button">How to Play</button>
+      <button id="pauseSaveBtn" class="btn ghost" type="button">Save Now</button>
+      <button id="pauseQuitBtn" class="btn ghost danger" type="button">Save &amp; Quit to Title</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= INVENTORY / CRAFTING ======================= -->
+<section id="inventory" class="screen hidden" aria-label="Inventory and crafting">
+  <div class="panel wide invPanel">
+    <button class="closeX" id="invClose" type="button" aria-label="Close inventory">✕</button>
+    <div class="invHead">
+      <div>
+        <p class="kicker">TRAVELER'S PACK</p>
+        <h2>Bag &amp; Workbench</h2>
+      </div>
+      <div class="invHeadRight">
+        <span class="pill" id="wbStatus">No workbench nearby</span>
+        <span class="pill gold" id="invCoins">◎ 0</span>
+      </div>
+    </div>
+    <div class="invBody">
+      <div class="invCol">
+        <div class="colHead"><h3>Items</h3><span>Click an item to set it in your selected hotbar slot</span></div>
+        <div id="invGrid" class="invGrid"></div>
+        <div id="invEmpty" class="invEmpty hidden">Your pack is empty. Go and gather something!</div>
+        <div class="invSelNote" id="invSelNote"></div>
+      </div>
+      <div class="invCol craftCol">
+        <div class="colHead"><h3>Recipes</h3><span id="craftHint">Craft what you can. Workbench recipes need one within 5 tiles.</span></div>
+        <div id="craftList" class="craftList"></div>
+      </div>
+    </div>
+    <div class="invFoot"><span>Tip: Crafted tools and blocks jump into your first free hotbar slot.</span><span><kbd>E</kbd> / <kbd>Esc</kbd> close</span></div>
+  </div>
+</section>
+
+<!-- ======================= DEATH ======================= -->
+<section id="dead" class="screen hidden" aria-label="You fell">
+  <div class="panel narrow dangerPanel">
+    <p class="kicker">THE GROVE CALLS YOU BACK</p>
+    <h2>You fell in the dark</h2>
+    <p class="tag" id="deadTag">But roots remember. You wake at camp with your pack, a little lighter in coin.</p>
+    <div class="btnCol">
+      <button id="respawnBtn" class="btn primary" type="button">Wake at Camp</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= VICTORY ======================= -->
+<section id="victory" class="screen hidden" aria-label="Victory">
+  <div class="panel wide victoryPanel">
+    <div class="victoryLeaves" aria-hidden="true">✦ ❧ ✦</div>
+    <p class="kicker">THE HEART RETURNS</p>
+    <h2>The grove breathes again</h2>
+    <p class="tag">The Rootbound Warden settles into sleep, its roots flowering gold. Light runs down every vine, and somewhere above, the old forest begins to sing.</p>
+    <div id="vicStats" class="stats4"></div>
+    <p class="bestLine" id="vicBest"></p>
+    <div class="btnRow">
+      <button id="vicContinue" class="btn primary" type="button">Keep Exploring</button>
+      <button id="vicNew" class="btn ghost" type="button">New World</button>
+      <button id="vicTitle" class="btn ghost" type="button">Title</button>
+    </div>
+  </div>
+</section>
+
+<div id="fade" aria-hidden="true"></div>
+<div id="boot" class="screen"><div class="bootBox"><div class="bootSprout">❧</div><h1>HOLLOWROOT</h1><p id="bootTxt">Waking the grove…</p></div></div>
+
+<script src="js/audio.js?v=1"></script>
+<script src="js/world.js?v=1"></script>
+<script src="js/art.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+</body>
+</html>

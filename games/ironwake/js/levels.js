@@ -1,0 +1,322 @@
+/* Ironwake — level geometry, collision grid, props and exit portals. */
+(function () {
+  "use strict";
+  var IW = window.IW = window.IW || {};
+  var L = IW.Levels = IW.Levels || {};
+  var T = IW.Tex, THREE = window.THREE;
+  var CELL = 3.2, WALL_H = 5.4;
+  L.CELL = CELL; L.WALL_H = WALL_H;
+
+  function batch() { return { p: [], n: [], u: [], i: [], vc: 0 }; }
+  function addQuad(b, v, n, uvs) {
+    var base = b.vc;
+    for (var i = 0; i < 4; i++) {
+      b.p.push(v[i][0], v[i][1], v[i][2]);
+      b.n.push(n[0], n[1], n[2]);
+      b.u.push(uvs[i][0], uvs[i][1]);
+    }
+    b.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    b.vc += 4;
+  }
+  function off(v, nx, ny, nz, d) {
+    return v.map(function (p) { return [p[0] + nx * d, p[1] + ny * d, p[2] + nz * d]; });
+  }
+
+  L.build = function (index, scene) {
+    var def = L.defs[index];
+    var cols = def.cols, rows = def.rows, pal = def.palette;
+    var grid = new Uint8Array(cols * rows);
+    var floorTag = { A: 1, B: 2, H: 3 };
+    function carve(rc) {
+      var tag = floorTag[rc.floor || "A"] || 1;
+      for (var r = rc.z0; r <= rc.z1; r++) for (var c = rc.x0; c <= rc.x1; c++) {
+        if (c >= 0 && r >= 0 && c < cols && r < rows) grid[r * cols + c] = tag;
+      }
+    }
+    def.rooms.forEach(carve);
+    def.corridors.forEach(carve);
+    (def.extras || []).forEach(carve);
+    (def.solids || []).forEach(function (s) { if (s[0] >= 0 && s[1] >= 0 && s[0] < cols && s[1] < rows) grid[s[1] * cols + s[0]] = 0; });
+
+    function isFloorCell(c, r) { return c >= 0 && r >= 0 && c < cols && r < rows && grid[r * cols + c] !== 0; }
+    function cellCenter(c, r) { return { x: (c + 0.5 - cols / 2) * CELL, z: (r + 0.5 - rows / 2) * CELL }; }
+    function edgeToWorld(px, pz) { return { x: (px - cols / 2) * CELL, z: (pz - rows / 2) * CELL }; }
+
+    var group = new THREE.Group(); group.name = "level-" + def.id;
+    var batches = {};
+    function B(key) { return batches[key] || (batches[key] = batch()); }
+    var bx, bz, x0, z0, x1, z1;
+
+    for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
+      var tag = grid[r * cols + c]; if (!tag) continue;
+      bx = (c - cols / 2) * CELL; bz = (r - rows / 2) * CELL;
+      x0 = bx; z0 = bz; x1 = bx + CELL; z1 = bz + CELL;
+      var fKey = tag === 1 ? pal.floorA : tag === 2 ? pal.floorB : pal.hazard;
+      var fb = B(fKey);
+      addQuad(fb, [[x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0]], [0, 1, 0],
+        [[x0 / CELL, z1 / CELL], [x1 / CELL, z1 / CELL], [x1 / CELL, z0 / CELL], [x0 / CELL, z0 / CELL]]);
+      var cb = B(pal.ceiling);
+      addQuad(cb, [[x0, WALL_H, z0], [x1, WALL_H, z0], [x1, WALL_H, z1], [x0, WALL_H, z1]], [0, -1, 0],
+        [[x0 / CELL, z0 / CELL], [x1 / CELL, z0 / CELL], [x1 / CELL, z1 / CELL], [x0 / CELL, z1 / CELL]]);
+
+      var wb = B(pal.wall), tb = B(pal.trim);
+      var vTop = WALL_H / 3.0, vTrim = 0.34;
+      // North wall (neighbour row r-1)
+      if (!isFloorCell(c, r - 1)) {
+        var n = [0, 0, 1];
+        addQuad(wb, [[x0, 0, z0], [x1, 0, z0], [x1, WALL_H, z0], [x0, WALL_H, z0]], n, [[0, 0], [1, 0], [1, vTop], [0, vTop]]);
+        addQuad(tb, off([[x0, 0, z0], [x1, 0, z0], [x1, 0.95, z0], [x0, 0.95, z0]], 0, 0, 1, 0.03), n, [[0, 0], [1, 0], [1, vTrim], [0, vTrim]]);
+      }
+      // South wall (neighbour row r+1)
+      if (!isFloorCell(c, r + 1)) {
+        var n2 = [0, 0, -1];
+        addQuad(wb, [[x1, 0, z1], [x0, 0, z1], [x0, WALL_H, z1], [x1, WALL_H, z1]], n2, [[0, 0], [1, 0], [1, vTop], [0, vTop]]);
+        addQuad(tb, off([[x1, 0, z1], [x0, 0, z1], [x0, 0.95, z1], [x1, 0.95, z1]], 0, 0, -1, 0.03), n2, [[0, 0], [1, 0], [1, vTrim], [0, vTrim]]);
+      }
+      // West wall (neighbour col c-1)
+      if (!isFloorCell(c - 1, r)) {
+        var n3 = [1, 0, 0];
+        addQuad(wb, [[x0, 0, z1], [x0, 0, z0], [x0, WALL_H, z0], [x0, WALL_H, z1]], n3, [[0, 0], [1, 0], [1, vTop], [0, vTop]]);
+        addQuad(tb, off([[x0, 0, z1], [x0, 0, z0], [x0, 0.95, z0], [x0, 0.95, z1]], 1, 0, 0, 0.03), n3, [[0, 0], [1, 0], [1, vTrim], [0, vTrim]]);
+      }
+      // East wall (neighbour col c+1)
+      if (!isFloorCell(c + 1, r)) {
+        var n4 = [-1, 0, 0];
+        addQuad(wb, [[x1, 0, z0], [x1, 0, z1], [x1, WALL_H, z1], [x1, WALL_H, z0]], n4, [[0, 0], [1, 0], [1, vTop], [0, vTop]]);
+        addQuad(tb, off([[x1, 0, z0], [x1, 0, z1], [x1, 0.95, z1], [x1, 0.95, z0]], -1, 0, 0, 0.03), n4, [[0, 0], [1, 0], [1, vTrim], [0, vTrim]]);
+      }
+    }
+    for (var key in batches) {
+      var b = batches[key], g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(b.p), 3));
+      g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(b.n), 3));
+      g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(b.u), 2));
+      g.setIndex(b.i);
+      g.computeBoundingSphere();
+      var mesh = new THREE.Mesh(g, T.mat(key));
+      mesh.name = "batch-" + key; group.add(mesh);
+    }
+
+    /* ---------- lighting ---------- */
+    var hemi = new THREE.HemisphereLight(pal.hemiSky, pal.hemiGround, pal.hemiInt); group.add(hemi);
+    var amb = new THREE.AmbientLight(pal.ambient, pal.ambientInt); group.add(amb);
+    var sun = new THREE.DirectionalLight(pal.dir, pal.dirInt);
+    sun.position.set(pal.dirPos[0] * 20, pal.dirPos[1] * 20, pal.dirPos[2] * 20); group.add(sun); group.add(sun.target);
+    var ownedMats = [], animated = [], lights = [];
+
+    function lm(key, def2) {
+      var o = { userData: { owned: true } };
+      for (var k in def2) if (Object.prototype.hasOwnProperty.call(def2, k)) o[k] = def2[k];
+      var m = new THREE.MeshStandardMaterial(o); m.userData = { owned: true }; ownedMats.push(m); return m;
+    }
+    function localMat(name, opts) {
+      for (var i = 0; i < ownedMats.length; i++) if (ownedMats[i].name === name) return ownedMats[i];
+      var m = new THREE.MeshStandardMaterial(opts); m.name = name; m.userData = { owned: true }; ownedMats.push(m); return m;
+    }
+    var mats = {
+      vatMetal: localMat("vatMetal", { map: T.get("gunMetal"), color: 0x7b8c8a, roughness: 0.5, metalness: 0.55 }),
+      crateWood: localMat("crateWood", { map: T.get("grip"), color: 0xb08b62, roughness: 0.86, metalness: 0.05 }),
+      darkIron: localMat("darkIron", { map: T.get("gunMetal"), color: 0x5d5a58, roughness: 0.62, metalness: 0.6 }),
+      flameCore: localMat("flameCore", { map: T.get("energy"), color: 0xffffff, emissive: 0xffffff, emissiveMap: T.get("energy"), emissiveIntensity: 1.6, roughness: 0.3 })
+    };
+    var sharedGeos = {};
+
+    def.lights.forEach(function (ld, li) {
+      var w = edgeToWorld(ld.x, ld.z);
+      if (li < 2) {
+        var pl = new THREE.PointLight(ld.color, ld.intensity * 1.15, ld.distance * 1.1, 1.6);
+        pl.position.set(w.x, ld.y, w.z); group.add(pl);
+        lights.push({ light: pl, base: ld.intensity * 1.15, phase: Math.random() * 6.28, flicker: 0.06 });
+      }
+      // lamp fixture hanging from the ceiling
+      var fg = new THREE.Group(); fg.position.set(w.x, 0, w.z);
+      var shade = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0.16, 0.42), new THREE.Vector2(0.34, 0.34), new THREE.Vector2(0.58, 0.05), new THREE.Vector2(0.62, 0.0), new THREE.Vector2(0.5, 0.0), new THREE.Vector2(0.26, 0.3), new THREE.Vector2(0.12, 0.4)
+      ], 10), mats.darkIron);
+      shade.position.y = ld.y - 0.1; fg.add(shade);
+      var sp = T.sprite(ld.color, 2.2, 0.62); sp.position.y = ld.y - 0.03; sp.material.userData = { owned: true }; ownedMats.push(sp.material); fg.add(sp);
+      group.add(fg);
+    });
+
+    /* ---------- props ---------- */
+    var blockers = [], propLightCount = 0;
+    function addBlocker(x, z, rad) { blockers.push({ x: x, z: z, r: rad }); }
+    function propWorld(pr) { return edgeToWorld(pr.x, pr.z); }
+
+    function makeCrate(pr, w) {
+      var s = pr.scale || 1, stack = pr.stack || 1;
+      for (var st = 0; st < stack; st++) {
+        var g = new THREE.Group(); var size = 1.0 * s * (1 - st * 0.1);
+        var sh = new THREE.Shape(); var h = size / 2, cut = 0.07 * s;
+        sh.moveTo(-h + cut, -h); sh.lineTo(h - cut, -h); sh.lineTo(h, -h + cut); sh.lineTo(h, h - cut); sh.lineTo(h - cut, h); sh.lineTo(-h + cut, h); sh.lineTo(-h, h - cut); sh.lineTo(-h, -h + cut); sh.closePath();
+        var eg = new THREE.ExtrudeGeometry(sh, { depth: size, bevelEnabled: true, bevelSize: 0.035 * s, bevelThickness: 0.035 * s, bevelSegments: 1, steps: 1 });
+        eg.translate(0, 0, -size / 2);
+        var body = new THREE.Mesh(eg, mats.crateWood); body.position.y = size / 2 + 0.035; g.add(body);
+        // two iron cross-braces (kept light on draw calls)
+        for (var side = -1; side <= 1; side += 2) {
+          var diag = new THREE.Mesh(new THREE.BoxGeometry(size * 1.1, 0.075 * s, 0.05 * s), mats.darkIron);
+          diag.position.set(0, size / 2, side * (size / 2 + 0.02)); diag.rotation.z = side * 0.72; g.add(diag);
+        }
+        g.position.y = st * size * 0.93;
+        var holder = new THREE.Group(); holder.add(g);
+        w = edgeToWorld(pr.x, pr.z);
+        holder.position.set(w.x + (st ? 0.06 : 0), 0, w.z + (st ? -0.05 : 0)); holder.rotation.y = (pr.yaw || 0) + (st ? 0.3 : 0);
+        group.add(holder);
+      }
+      w = edgeToWorld(pr.x, pr.z); addBlocker(w.x, w.z, 0.62 * s);
+    }
+
+    function makeCrucible(pr) {
+      var s = pr.scale || 1, w = edgeToWorld(pr.x, pr.z);
+      var g = new THREE.Group(); g.position.set(w.x, 0, w.z); g.scale.setScalar(s);
+      var prof = [[0.2, 0], [0.78, 0], [0.96, 0.16], [1.06, 0.55], [0.99, 0.95], [0.84, 1.08], [0.73, 0.98], [0.73, 0.62]];
+      var pts = prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); });
+      var pot = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), T.mat("bossIron")); g.add(pot);
+      var lava = new THREE.Mesh(new THREE.CircleGeometry(0.75, 16), T.mat("lava")); lava.rotation.x = -Math.PI / 2; lava.position.y = 0.94; g.add(lava);
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.045, 5, 16), T.mat("brass")); rim.rotation.x = Math.PI / 2; rim.position.y = 0.99; g.add(rim);
+      for (var sx = -1; sx <= 1; sx += 2) {
+        var handle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.04, 5, 10, Math.PI), T.mat("brass"));
+        handle.position.set(sx * 1.04, 0.62, 0); handle.rotation.z = sx * -Math.PI / 2; g.add(handle);
+      }
+      var sp = T.sprite(0xff7c2c, 2.7, 0.55); sp.position.y = 1.15; sp.material.userData = { owned: true }; ownedMats.push(sp.material); g.add(sp);
+      if (pr.light && propLightCount < 1) {
+        propLightCount++;
+        var pl = new THREE.PointLight(0xff7b2e, 1.6, 13.5, 1.7); pl.position.set(0, 1.5, 0); g.add(pl);
+        lights.push({ light: pl, base: 1.6, phase: Math.random() * 6.28, flicker: 0.16 });
+      }
+      group.add(g); addBlocker(w.x, w.z, 0.88 * s);
+    }
+    function latheShape(radii, h) {
+      var sh = new THREE.Shape(); var n = radii.length;
+      for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; if (i === 0) sh.moveTo(Math.cos(a) * radii[i], Math.sin(a) * radii[i]); else sh.lineTo(Math.cos(a) * radii[i], Math.sin(a) * radii[i]); }
+      sh.closePath(); return sh;
+    }
+
+    function makeVat(pr) {
+      var s = pr.scale || 1, w = edgeToWorld(pr.x, pr.z);
+      var g = new THREE.Group(); g.position.set(w.x, 0, w.z); g.scale.setScalar(s);
+      var prof = [[0.24, 0], [0.82, 0], [0.92, 0.18], [0.92, 1.38], [0.86, 1.52], [0.82, 1.6], [0.82, 1.44], [0.84, 0.3]];
+      var tank = new THREE.Mesh(new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 14), mats.vatMetal); g.add(tank);
+      var liq = new THREE.Mesh(new THREE.CircleGeometry(0.83, 16), T.mat("toxic")); liq.rotation.x = -Math.PI / 2; liq.position.y = 1.46; g.add(liq);
+      var band = new THREE.Mesh(new THREE.TorusGeometry(0.935, 0.055, 5, 16), T.mat("brass")); band.rotation.x = Math.PI / 2; band.position.y = 0.95; g.add(band);
+      var sp = T.sprite(0x59f0a8, 2.9, 0.45); sp.position.y = 1.72; sp.material.userData = { owned: true }; ownedMats.push(sp.material); g.add(sp);
+      if (pr.light && propLightCount < 1) {
+        propLightCount++;
+        var pl = new THREE.PointLight(0x40e6a2, 1.35, 12, 1.7); pl.position.set(0, 1.9, 0); g.add(pl);
+        lights.push({ light: pl, base: 1.35, phase: Math.random() * 6.28, flicker: 0.08 });
+      }
+      group.add(g); addBlocker(w.x, w.z, 1.0 * s);
+    }
+
+    function makeBrazier(pr) {
+      var w = edgeToWorld(pr.x, pr.z), col = pr.color || 0xff9a3c;
+      var g = new THREE.Group(); g.position.set(w.x, 0, w.z);
+      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.78, 6), T.mat("bossIron")); stem.position.y = 0.38; g.add(stem);
+      var bowl = new THREE.Mesh(new THREE.LatheGeometry([
+        new THREE.Vector2(0.12, 0.72), new THREE.Vector2(0.3, 0.78), new THREE.Vector2(0.44, 0.93), new THREE.Vector2(0.48, 1.04), new THREE.Vector2(0.4, 1.02), new THREE.Vector2(0.24, 0.9), new THREE.Vector2(0.08, 0.84)
+      ], 10), T.mat("bossIron")); g.add(bowl);
+      var emberMat = lm("brazierGlow", { color: col, emissive: col, emissiveIntensity: 2.2, roughness: 0.5 });
+      var ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), emberMat); ember.position.y = 1.01; g.add(ember);
+      var sp = T.sprite(col, 2.0, 0.55); sp.position.y = 1.12; sp.material.userData = { owned: true }; ownedMats.push(sp.material); g.add(sp);
+      if (pr.light && propLightCount < 1) {
+        propLightCount++;
+        var pl = new THREE.PointLight(col, 1.25, 10, 1.7); pl.position.set(0, 1.4, 0); g.add(pl);
+        lights.push({ light: pl, base: 1.25, phase: Math.random() * 6.28, flicker: 0.12 });
+      }
+      group.add(g); addBlocker(w.x, w.z, 0.38);
+    }
+
+    function makePipe(pr) {
+      var a = edgeToWorld(pr.a[0], pr.a[1]), b = edgeToWorld(pr.b[0], pr.b[1]), y = pr.y || 4.0;
+      var mid = new THREE.Vector3((a.x + b.x) / 2, y + 0.12, (a.z + b.z) / 2);
+      var curve = new THREE.CatmullRomCurve3([new THREE.Vector3(a.x, y, a.z), mid, new THREE.Vector3(b.x, y, b.z)]);
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.105, 6, false), T.mat("brass")); group.add(tube);
+      [0.06, 0.94].forEach(function (t) {
+        var p = curve.getPoint(t);
+        var fl = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.05, 5, 8), mats.darkIron);
+        fl.position.copy(p); fl.lookAt(curve.getTangent(t).add(p)); group.add(fl);
+      });
+    }
+
+    (def.props || []).forEach(function (pr) {
+      if (pr.type === "crate") makeCrate(pr);
+      else if (pr.type === "crucible") makeCrucible(pr);
+      else if (pr.type === "vat") makeVat(pr);
+      else if (pr.type === "brazier") makeBrazier(pr);
+      else if (pr.type === "pipe") makePipe(pr);
+    });
+
+    /* ---------- exit portal ---------- */
+    var ex = cellCenter(def.exit.c, def.exit.r);
+    var pg = new THREE.Group(); pg.position.set(ex.x, 0, ex.z);
+    var portalMat = T.mat("energy").clone(); portalMat.name = "portalMat"; portalMat.userData = { owned: true }; ownedMats.push(portalMat);
+    var pad = new THREE.Mesh(new THREE.CircleGeometry(1.18, 24), portalMat); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.035; pg.add(pad);
+    var padRing = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 24), T.mat("brass")); padRing.rotation.x = Math.PI / 2; padRing.position.y = 0.05; pg.add(padRing);
+    var pylonGeo = new THREE.LatheGeometry([
+      new THREE.Vector2(0.28, 0), new THREE.Vector2(0.22, 0.12), new THREE.Vector2(0.17, 0.5), new THREE.Vector2(0.2, 1.3), new THREE.Vector2(0.14, 2.2), new THREE.Vector2(0.2, 2.45), new THREE.Vector2(0.1, 2.55)
+    ], 8);
+    [-1.35, 1.35].forEach(function (sx) {
+      var py = new THREE.Mesh(pylonGeo, T.mat("bossIron")); py.position.x = sx; pg.add(py);
+      var gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), portalMat); gem.position.set(sx, 2.85, 0); pg.add(gem);
+    });
+    var arc = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.35, 2.7, 0), new THREE.Vector3(-0.62, 3.35, 0), new THREE.Vector3(0.62, 3.35, 0), new THREE.Vector3(1.35, 2.7, 0)
+    ]), 12, 0.09, 6, false), portalMat); pg.add(arc);
+    var ray = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.12, 3.3, 14, 1, true), portalMat);
+    ray.position.y = 1.68; ray.material = portalMat; ray.material.side = THREE.DoubleSide; ray.material.transparent = true; ray.material.opacity = 0.22; ray.material.depthWrite = false; pg.add(ray);
+    var portalSprite = T.sprite(0xffffff, 4.6, 0.35); portalSprite.position.y = 1.5; portalSprite.material.userData = { owned: true }; ownedMats.push(portalSprite.material); pg.add(portalSprite);
+    group.add(pg);
+    var portalOpen = false;
+    function setPortal(open) {
+      portalOpen = !!open;
+      portalMat.color.setHex(open ? 0xffffff : 0x4a4542);
+      portalMat.emissive.setHex(open ? pal.accentB : 0x4a1f12);
+      portalMat.emissiveIntensity = open ? 1.9 : 0.55;
+      portalMat.opacity = open ? 1 : 0.55; portalMat.transparent = true;
+      ray.material.opacity = open ? 0.22 : 0.06;
+      portalSprite.material.color.setHex(open ? pal.accentB : 0x8a3a22);
+      portalSprite.material.opacity = open ? 0.55 : 0.25;
+    }
+    setPortal(false);
+
+    /* ---------- return API ---------- */
+    var level = {
+      index: index, def: def, name: def.name, tag: def.tag, objective: def.objective, theme: def.theme,
+      cols: cols, rows: rows, grid: grid, group: group, blockers: blockers, lights: lights, portal: { group: pg, setOpen: setPortal },
+      exitOpen: false, time: 0,
+      isFloorCell: isFloorCell, cellCenter: cellCenter, edgeToWorld: edgeToWorld,
+      worldToCell: function (x, z) { return { c: Math.floor(x / CELL + cols / 2), r: Math.floor(z / CELL + rows / 2) }; },
+      cellAt: function (x, z) { var cc = Math.floor(x / CELL + cols / 2), rr = Math.floor(z / CELL + rows / 2); return { c: cc, r: rr, tag: isFloorCell(cc, rr) ? grid[rr * cols + cc] : 0 }; },
+      isSolid: function (x, z) { var cc = Math.floor(x / CELL + cols / 2), rr = Math.floor(z / CELL + rows / 2); return !isFloorCell(cc, rr); },
+      startPos: cellCenter(def.start.c, def.start.r), startYaw: def.start.yaw,
+      exitPos: { x: ex.x, z: ex.z },
+      setExitOpen: function (open) { level.exitOpen = !!open; setPortal(!!open); },
+      dispose: function () {
+        if (group.parent) group.parent.remove(group);
+        group.traverse(function (o) {
+          if (o.geometry) o.geometry.dispose();
+          if (o.material && o.material.userData && o.material.userData.owned) { if (o.material.map && o.material.userData.disposeMap) o.material.map.dispose(); o.material.dispose(); }
+        });
+        for (var i = 0; i < ownedMats.length; i++) if (!ownedMats[i].disposed) { ownedMats[i].dispose(); ownedMats[i].disposed = true; }
+      }
+    };
+    scene.add(group); setPortal(false);
+    return level;
+  };
+
+  L.update = function (level, dt) {
+    if (!level) return;
+    level.time += dt;
+    var t = level.time;
+    // scroll flowing surfaces
+    var lava = T.get("lava"), toxic = T.get("toxic"), energy = T.get("energy"), rune = T.get("runeGlow"), hazardTex = null;
+    if (lava) { lava.offset.x = (t * 0.035) % 1; lava.offset.y = (t * 0.05) % 1; }
+    if (toxic) { toxic.offset.x = (t * 0.04) % 1; toxic.offset.y = (t * 0.022) % 1; }
+    if (energy) { energy.offset.x = (t * 0.16) % 1; energy.offset.y = (t * 0.11) % 1; }
+    if (rune) { rune.offset.y = (-t * 0.06) % 1; }
+    for (var i = 0; i < level.lights.length; i++) {
+      var l = level.lights[i], fl = 1 + l.flicker * (Math.sin(t * 9.1 + l.phase) * 0.55 + Math.sin(t * 21.7 + l.phase * 2.1) * 0.3 + Math.sin(t * 3.3 + l.phase) * 0.15);
+      l.light.intensity = l.base * fl;
+    }
+  };
+})();

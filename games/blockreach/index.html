@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../../js/game-audio.js?v=841"></script>
+<script src="../../js/game-perf.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1511">
+<meta name="color-scheme" content="dark">
+<title>Blockreach</title>
+<meta name="description" content="Blockreach — an original first-person voxel sandbox. Mine, build, craft and survive the night in a living block island.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b1511'/%3E%3Cpath d='M14 50 50 28l36 22v26L50 98 14 76z' fill='%2384502f'/%3E%3Cpath d='M14 50 50 28l36 22L50 72z' fill='%237dbb49'/%3E%3Cpath d='M50 72v26L14 76V50z' fill='%2363422a'/%3E%3Cpath d='M50 72 86 50v26L50 98z' fill='%23523520'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="app">
+  <canvas id="game" tabindex="0" aria-label="Blockreach voxel world"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="waterTint" aria-hidden="true"></div>
+  <div id="hurtFlash" aria-hidden="true"></div>
+  <div id="sunWash" aria-hidden="true"></div>
+
+  <!-- ======================= in-game HUD ======================= -->
+  <div id="hud" class="hidden">
+    <div id="hudTL">
+      <div class="dayCard">
+        <span class="dayBadge" id="dayBadge">DAY 1</span>
+        <span class="clock" id="clockTime">08:00</span>
+        <span class="phase" id="phaseTxt">MORNING</span>
+      </div>
+      <div id="guide">
+        <div class="guideHead"><span>TRAIL NOTES</span><b id="guideCount">0/3</b></div>
+        <ul id="guideList">
+          <li data-step="wood"><i></i><span>Punch a tree for logs</span></li>
+          <li data-step="bench"><i></i><span>Make a workbench &amp; wooden pick</span></li>
+          <li data-step="night"><i></i><span>Survive until morning</span></li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="hudTR">
+      <div id="hearts" aria-label="Health"></div>
+      <div class="hudButtons">
+        <button id="muteBtn" class="roundBtn" type="button" title="Sound" aria-label="Mute sound">♪</button>
+        <button id="pauseBtn" class="roundBtn" type="button" title="Pause (P)" aria-label="Pause">II</button>
+      </div>
+    </div>
+
+    <div id="crosshair" aria-hidden="true"><i></i></div>
+    <div id="breakRing" aria-hidden="true"><i id="breakFill"></i></div>
+    <div id="targetLabel"></div>
+    <div id="mouseHint" class="hidden">Click the world to look &amp; mine</div>
+    <div id="banner" aria-live="polite"><small id="bannerSmall"></small><b id="bannerBig"></b></div>
+    <div id="pickupFeed" aria-live="polite"></div>
+    <div id="hintBar">WASD move · Space jump · Shift sprint · LMB mine · RMB place · E pack · 1–9 slots · P pause</div>
+    <div id="hotbarWrap">
+      <div id="itemName"></div>
+      <div id="hotbar" role="toolbar" aria-label="Hotbar"></div>
+    </div>
+  </div>
+
+  <!-- ======================= touch controls ======================= -->
+  <div id="touchUI" class="hidden" aria-hidden="true">
+    <div id="stickBase"><div id="stickKnob"></div></div>
+    <div id="touchBtns">
+      <button id="tMine" class="tBtn mine" type="button" aria-label="Mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 20 14 10.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7.8 5.6c4-2.2 9.4-1.3 12.6 2.5-3.1-1.1-6.2-1.1-8.9.2-1.5.7-2.8 1.8-3.7 3.1z" fill="currentColor"/></svg></button>
+      <button id="tPlace" class="tBtn place" type="button" aria-label="Place block"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8v8l-9 5-9-5V8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3.4 8 12 13l8.6-5M12 13v7.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button id="tJump" class="tBtn jump" type="button" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 4.5 14H9v6.5h6V14h4.5z" fill="currentColor"/></svg></button>
+      <button id="tInv" class="tBtn tiny" type="button" aria-label="Pack"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    </div>
+  </div>
+
+  <!-- ======================= title screen ======================= -->
+  <section id="titleScreen" class="screen">
+    <div class="titleShade" aria-hidden="true"></div>
+    <div class="titleBar">
+      <div class="titleMark"><span class="markCube"></span><span>BLOCKREACH <em>· WORLD BUILDER</em></span></div>
+      <button id="titleMute" class="roundBtn dark" type="button" title="Sound" aria-label="Mute sound">♪</button>
+    </div>
+    <div class="titleContent">
+      <p class="kicker"><span></span> AN ORIGINAL VOXEL SANDBOX</p>
+      <h1 class="logo" aria-label="Blockreach"><span class="logoBlock">BLOCK</span><span class="logoReach">REACH</span></h1>
+      <p class="tagline">Break the crust. Raise a world.<br><b>Stay alive until dawn.</b></p>
+      <div class="titleBtns">
+        <button id="btnNew" class="btn primary" type="button"><span class="btnIcon">✦</span><span>New World</span></button>
+        <button id="btnContinue" class="btn cream hidden" type="button"><span class="btnIcon">▸</span><span id="btnContinueTxt">Continue</span></button>
+        <button id="btnHow" class="btn glass" type="button">How to Play</button>
+      </div>
+      <p id="titleSaveLine" class="titleSaveLine"></p>
+      <div class="titleChips">
+        <span><i class="chipDot green"></i>Living island</span>
+        <span><i class="chipDot amber"></i>Day &amp; night</span>
+        <span><i class="chipDot cyan"></i>Build anything</span>
+      </div>
+    </div>
+    <div class="titleFoot">Original game · textures, models &amp; sound made in code · Progress saves in this browser</div>
+  </section>
+
+  <!-- ======================= how to play ======================= -->
+  <section id="howScreen" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+    <div class="panel howPanel">
+      <div class="panelHead">
+        <div><p class="kicker">FIELD GUIDE</p><h2 id="howTitle">How to survive Blockreach</h2></div>
+        <button id="howClose" class="closeBtn" type="button" aria-label="Close guide">✕</button>
+      </div>
+      <div class="howGrid">
+        <div class="howCol">
+          <h3>Controls</h3>
+          <ul class="keyList">
+            <li><kbd>W A S D</kbd><span>Move</span></li>
+            <li><kbd>Mouse</kbd><span>Look (click world to capture)</span></li>
+            <li><kbd>Space</kbd><span>Jump / swim up</span></li>
+            <li><kbd>Shift</kbd><span>Sprint</span></li>
+            <li><kbd>LMB</kbd><span>Hold to mine · click a creature to strike</span></li>
+            <li><kbd>RMB</kbd><span>Place held block</span></li>
+            <li><kbd>F</kbd><span>Swing at a creature in front of you</span></li>
+            <li><kbd>E</kbd> / <kbd>Tab</kbd><span>Pack &amp; crafting</span></li>
+            <li><kbd>1–9</kbd> / <kbd>Wheel</kbd><span>Choose hotbar slot</span></li>
+            <li><kbd>Arrow keys</kbd><span>Turn and look without the mouse</span></li>
+            <li><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause</span></li>
+          </ul>
+          <p class="smallNote">On a touch screen: left stick moves, drag the world to look, and the buttons mine, place, jump and open your pack.</p>
+        </div>
+        <div class="howCol">
+          <h3>Your first day</h3>
+          <ol class="stepsList">
+            <li><b>Punch trees.</b> Hold your mining button on a trunk to collect logs. Leaves sometimes drop apples.</li>
+            <li><b>Craft.</b> Open your pack. Turn logs into planks and sticks, make a workbench, then craft a wooden pickaxe.</li>
+            <li><b>Place the workbench</b> on the ground and keep it nearby to unlock stone tools and a sword.</li>
+            <li><b>Find stone and coal.</b> A rocky outcrop sits east of the trailhead, and a cave mouth opens in the hillside behind it.</li>
+            <li><b>Light the dark.</b> One stick and one coal make four torches. Place them on the ground — the night is much safer in the light.</li>
+            <li><b>Survive.</b> Gloamlings hop and Husks walk when the sun goes down. Strike them with your tool or sword, or stand your ground until sunrise.</li>
+          </ol>
+        </div>
+        <div class="howCol">
+          <h3>Field notes</h3>
+          <ul class="tipsList">
+            <li><b>Tools matter.</b> Stone and coal need a pickaxe. Iron needs a stone pickaxe. Bedrock cannot be broken.</li>
+            <li><b>Water is friendly.</b> Swim with Space. Your breath is fine, so cross the pond for the far shore.</li>
+            <li><b>Heal up.</b> Hold an apple and right-click to eat it: it restores two hearts. Health also creeps back when nothing has hurt you for a while.</li>
+            <li><b>Caves hold iron.</b> The hillside cave is lit at its far end and has richer ore in its walls.</li>
+            <li><b>Your world is yours.</b> Every block you break or place, your pack, position and clock save automatically. Use Continue at the title to pick the world back up.</li>
+          </ul>
+          <p class="smallNote">New World makes a fresh island from a new seed. Your current world is replaced when you start it.</p>
+        </div>
+      </div>
+      <div class="panelFoot"><button id="howDone" class="btn primary" type="button">Back to it</button></div>
+    </div>
+  </section>
+
+  <!-- ======================= pause ======================= -->
+  <section id="pauseScreen" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+    <div class="panel pausePanel">
+      <p class="kicker">PAUSED</p>
+      <h2 id="pauseTitle">Catch your breath.</h2>
+      <p class="panelTag" id="pauseTag">The island waits. The sun will not move until you do.</p>
+      <div class="pauseStats">
+        <div><span>World</span><b id="pauseDay">Day 1</b></div>
+        <div><span>Mined</span><b id="pauseMined">0</b></div>
+        <div><span>Placed</span><b id="pausePlaced">0</b></div>
+      </div>
+      <div class="btnCol">
+        <button id="resumeBtn" class="btn primary" type="button">Resume</button>
+        <button id="pauseHowBtn" class="btn glass" type="button">How to Play</button>
+        <button id="qualityBtn" class="btn glass" type="button">Quality: High</button>
+        <button id="newFromPause" class="btn glass" type="button">New World</button>
+        <button id="quitBtn" class="btn glass" type="button">Save &amp; Quit to Title</button>
+      </div>
+      <p class="smallNote center">Progress saves automatically. Esc or P resumes.</p>
+    </div>
+  </section>
+
+  <!-- ======================= pack & crafting ======================= -->
+  <section id="invScreen" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="invTitle">
+    <div class="panel invPanel">
+      <div class="panelHead">
+        <div><p class="kicker">TRAIL PACK</p><h2 id="invTitle">Pack &amp; crafting</h2></div>
+        <div class="invTarget">Assigning to slot <b id="invSlotNum">1</b></div>
+        <button id="invClose" class="closeBtn" type="button" aria-label="Close pack">✕</button>
+      </div>
+      <div class="invGrid">
+        <div class="invLeft">
+          <div class="sectionLabel"><span>PACK</span><small>Click an item to put it in the highlighted hotbar slot</small></div>
+          <div id="packGrid" class="packGrid"></div>
+          <p id="packEmpty" class="packEmpty hidden">Your pack is empty. Hold LMB on a tree trunk to gather logs.</p>
+        </div>
+        <div class="invRight">
+          <div class="sectionLabel"><span>WORKBENCH</span><small>Click a recipe to craft it</small></div>
+          <div id="craftList" class="craftList"></div>
+        </div>
+      </div>
+      <p class="invFoot"><kbd>E</kbd> / <kbd>Tab</kbd> / <kbd>Esc</kbd> close · click a hotbar slot to choose where new items go · everything you own is listed on the left.</p>
+    </div>
+  </section>
+
+  <!-- ======================= death ======================= -->
+  <section id="deadScreen" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="deadTitle">
+    <div class="panel deadPanel">
+      <p class="kicker red">THE NIGHT TOOK YOU</p>
+      <h2 id="deadTitle">You wake at the trailhead.</h2>
+      <p class="panelTag">Your pack is intact. The island has moved on to morning.</p>
+      <div class="pauseStats">
+        <div><span>Survived</span><b id="deadDays">1 day</b></div>
+        <div><span>Mined</span><b id="deadMined">0</b></div>
+        <div><span>Repelled</span><b id="deadKills">0</b></div>
+      </div>
+      <div class="btnCol">
+        <button id="respawnBtn" class="btn primary" type="button">Respawn</button>
+        <button id="deadQuitBtn" class="btn glass" type="button">Quit to Title</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="loader" aria-live="polite">
+    <div class="loaderBox">
+      <div class="loaderCube"><i></i><i></i><i></i></div>
+      <p id="loaderTxt">Shaping the island…</p>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/three.min.js"></script>
+<script src="js/audio.js?v=1"></script>
+<script src="js/world.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+</body>
+</html>

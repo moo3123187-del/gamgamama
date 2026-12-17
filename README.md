@@ -1,14 +1,19 @@
 # Unblocked Arcade
 
-A static site with a games hub and **845 browser games**. No framework, no build step,
+A static site with a games hub and **851 browser games**. No framework, no build step,
 no ads, no trackers, and no accounts. Every game plays as a guest right away.
 
 822 of the games are imported from nineteen MIT-licensed collections and are credited in
-[`CREDITS.md`](CREDITS.md). The other 23 — the sixteen restaurant games (Pizza Papa, Sundae Station, Burger Baron,
+[`CREDITS.md`](CREDITS.md). The other 29 — the sixteen restaurant games (Pizza Papa, Sundae Station, Burger Baron,
 Dog House, Cupcake Corner, Donut Dash, Cheese Please, Taco Truck, Baker's Dozen, Pancake Palace,
 Scoop Shop, Mocha Bar, Wing King, The Cluckery, Sushi Sprint, Paleteria), plus Poly Circuit,
-Canyon Flip, Deepstone, Skyward Ascent, Neon Ridge, Stonewatch and Tidelock Forge — were written
-for this site. They use no third-party art. The four 3D games use the local three.js engine (MIT).
+Canyon Flip, Deepstone, Skyward Ascent, Neon Ridge, Stonewatch, Tidelock Forge, Blockreach,
+Hollowroot, Driftdeep, Ironwake, Crownbreakers and Starlift Program — were written for this site.
+They use no third-party art and use no commercial game assets. Seven of the 3D games use the local
+three.js engine (MIT). Blockreach, Hollowroot, Driftdeep, Ironwake, Crownbreakers and Starlift
+Program are six original games in the sandbox, survival, shooter, brawler and space-simulation
+genres. Each has synthesized Web Audio sound, pause and how-to-play screens, touch controls and a
+local progress save (localStorage).
 Tidelock Forge is a first-person underwater survival game. Its world models come from the Tidelock
 Forge model kit supplied with the project (`files.zip`); its wildlife (eel, stalker, brinejaw,
 tideray, bloom drifter, glowmoth swarms, reef fish schools and the Warden) is built at runtime as

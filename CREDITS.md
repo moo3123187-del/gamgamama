@@ -1,6 +1,6 @@
 # Credits and licences
 
-822 of the 841 games in this arcade were not written for this site. They are imported, mostly
+822 of the 851 games in this arcade were not written for this site. They are imported, mostly
 unchanged, from nineteen open-source collections. All of them use the MIT licence, which allows
 copying, changing and re-publishing as long as the copyright notice is kept. One game also uses the
 Twemoji font, which is CC-BY 4.0. Full licence texts are in [`licenses/`](licenses).
@@ -63,6 +63,34 @@ from sunken wrecks to light the rescue beacon. It uses the same local three.js e
 supplied with the project (`files.zip`) into one compact binary file
 (`games/tidelock-forge/models/tidelock.bin`). The game code, shaders, post-processing, UI,
 particle effects and synthesized Web Audio sound are original.
+
+**Blockreach** (`games/blockreach/`) is an original first-person voxel sandbox. It generates a
+96 × 96 × 48 block island in code, meshes it in chunks with ambient occlusion and a procedural
+tile atlas, and adds mining, building, crafting, a day/night cycle and night creatures. It uses
+the local three.js engine (`games/assets/three.min.js`); all art, UI, code and synthesized sound
+are original.
+
+**Hollowroot** (`games/hollowroot/`) is an original 2D pixel-art sandbox. It generates a seeded
+tile world with caves, light, ore, trees, creatures and a multi-phase boss. Tile art, characters,
+lighting, UI, code and synthesized sound are made in the browser with Canvas 2D and Web Audio.
+
+**Driftdeep** (`games/driftdeep/`) is an original first-person underwater survival game. It builds
+an alien reef, wrecks, kelp, corals and animated creatures in code with three.js from
+`games/assets/three.min.js`, and adds gathering, scanning, crafting, a free-swim camera and a
+beacon rescue objective. All art, models, UI, code and synthesized sound are original.
+
+**Ironwake** (`games/ironwake/`) is an original retro first-person arena shooter. Its three levels,
+three weapons, three enemy types and a boss, textures, effects, UI, code and synthesized sound are
+made in code with the local three.js engine (`games/assets/three.min.js`).
+
+**Crownbreakers** (`games/crownbreakers/`) is an original side-scrolling cartoon beat 'em up.
+Its four knights, enemies, bosses, stages, animated rigs, backgrounds, UI, code and synthesized
+sound are drawn and generated in the browser with Canvas 2D and Web Audio.
+
+**Starlift Program** (`games/starlift/`) is an original rocket-building and orbital-flight
+simulation. Its parts, crew, vector art, interface, code and synthesized sound are made in the
+browser with Canvas 2D and Web Audio. The flight uses inverse-square gravity, atmospheric drag
+and Tsiolkovsky rocket staging computed in code.
 
 ## Fonts
 
