@@ -199,5 +199,96 @@
     };
   }
 
-  return { parse: parse, load: load, player: player };
+  /* ---- static light baking ----
+     bakeLit(model, T, rig, opts) swaps each MeshStandardMaterial (except those rejected by
+     opts.skip(mat, mesh)) for a MeshBasicMaterial with the light rig baked into a vertex colour
+     attribute. The model keeps its base colour, a roughness/metalness approximation and its
+     emissive glow, but draws without the per-fragment light loop. That loop is the main cost of
+     PBR models in software renderers (SwiftShader) and with several point lights.
+       rig = { ambient: [r,g,b], hemiSky: [r,g,b], hemiGround: [r,g,b],
+               dirs: [{ dir: [x,y,z], color: [r,g,b] }] }   // linear colours, dir points to the light */
+  function bakeLit(model, T, rig, opts) {
+    opts = opts || {};
+    rig = rig || {};
+    var amb = rig.ambient || [0, 0, 0];
+    var hs = rig.hemiSky || [0, 0, 0], hg = rig.hemiGround || [0, 0, 0];
+    var dirs = rig.dirs || [];
+    var invPi = 1 / Math.PI;
+    var VX = 0, VY = 0.28, VZ = 0.96;
+    model.group.updateMatrixWorld(true);
+    var matMap = {}, geoDone = {}, nMat = new T.Matrix3();
+    function bakedMat(mat) {
+      if (matMap[mat.uuid]) return matMap[mat.uuid];
+      var b = new T.MeshBasicMaterial({
+        color: 0xffffff, vertexColors: true, map: mat.map || null,
+        transparent: mat.transparent, opacity: mat.opacity,
+        side: mat.side, depthWrite: mat.depthWrite, fog: true
+      });
+      b.name = mat.name;
+      matMap[mat.uuid] = b;
+      return b;
+    }
+    function bakeGeometry(mesh, mat) {
+      var geo = mesh.geometry, key = geo.uuid + "|" + mat.uuid;
+      if (geoDone[key]) return;
+      geoDone[key] = true;
+      var pos = geo.attributes.position, nor = geo.attributes.normal;
+      var colors = new Float32Array(pos.count * 3);
+      var cr = mat.color ? mat.color.r : 1, cg = mat.color ? mat.color.g : 1, cb = mat.color ? mat.color.b : 1;
+      var er = mat.emissive ? mat.emissive.r : 0, eg = mat.emissive ? mat.emissive.g : 0, eb = mat.emissive ? mat.emissive.b : 0;
+      var emI = mat.emissiveIntensity === undefined ? 1 : mat.emissiveIntensity;
+      var metal = mat.metalness || 0, rough = mat.roughness === undefined ? 0.7 : mat.roughness;
+      var gloss = 6 + (1 - rough) * 90;
+      nMat.getNormalMatrix(mesh.matrixWorld);
+      var e = nMat.elements;
+      for (var i = 0; i < pos.count; i++) {
+        var nx = 0, ny = 1, nz = 0;
+        if (nor) {
+          nx = nor.getX(i); ny = nor.getY(i); nz = nor.getZ(i);
+          var tx = e[0] * nx + e[3] * ny + e[6] * nz;
+          var ty = e[1] * nx + e[4] * ny + e[7] * nz;
+          var tz = e[2] * nx + e[5] * ny + e[8] * nz;
+          nx = tx; ny = ty; nz = tz;
+          var nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+          nx /= nl; ny /= nl; nz /= nl;
+        }
+        var hy = ny * 0.5 + 0.5;
+        var lr = amb[0] + hg[0] + (hs[0] - hg[0]) * hy;
+        var lg = amb[1] + hg[1] + (hs[1] - hg[1]) * hy;
+        var lb = amb[2] + hg[2] + (hs[2] - hg[2]) * hy;
+        var sr = 0, sg = 0, sb = 0;
+        for (var d = 0; d < dirs.length; d++) {
+          var dir = dirs[d].dir, col = dirs[d].color;
+          var dd = nx * dir[0] + ny * dir[1] + nz * dir[2];
+          if (dd > 0) { lr += col[0] * dd; lg += col[1] * dd; lb += col[2] * dd; }
+          var hx = dir[0] + VX, hy2 = dir[1] + VY, hz = dir[2] + VZ;
+          var hl = Math.sqrt(hx * hx + hy2 * hy2 + hz * hz) || 1;
+          var ndh = (nx * hx + ny * hy2 + nz * hz) / hl;
+          if (ndh > 0) {
+            var sp = Math.pow(ndh, gloss) * (0.05 + metal * 0.6) * (0.4 + (1 - rough) * 0.6);
+            sr += col[0] * sp; sg += col[1] * sp; sb += col[2] * sp;
+          }
+        }
+        var kd = (1 - metal * 0.8) * invPi;
+        var r = cr * (lr * kd + 0.12 * metal) + sr + er * emI;
+        var g = cg * (lg * kd + 0.12 * metal) + sg + eg * emI;
+        var b = cb * (lb * kd + 0.12 * metal) + sb + eb * emI;
+        colors[i * 3] = r > 4 ? 4 : (r < 0 ? 0 : r);
+        colors[i * 3 + 1] = g > 4 ? 4 : (g < 0 ? 0 : g);
+        colors[i * 3 + 2] = b > 4 ? 4 : (b < 0 ? 0 : b);
+      }
+      geo.setAttribute("color", new T.BufferAttribute(colors, 3));
+    }
+    model.group.traverse(function (o) {
+      if (!o.isMesh || !o.material || o.material.isMeshBasicMaterial) return;
+      var mat = o.material;
+      if (!mat.isMeshStandardMaterial) return;
+      if (opts.skip && opts.skip(mat, o)) return;
+      bakeGeometry(o, mat);
+      o.material = bakedMat(mat);
+    });
+    return model;
+  }
+
+  return { parse: parse, load: load, player: player, bakeLit: bakeLit };
 });

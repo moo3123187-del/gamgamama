@@ -130,13 +130,21 @@ ModelForgeRuntime.load("../models/thing.glb", THREE).then(function (model) {
   `KHR_mesh_quantization` normals and UVs.
 - Repeated static props should use one `THREE.InstancedMesh` per mesh of the model (see the crags
   in Neon Ridge and the pillars and braziers in Stonewatch) instead of cloning the group N times.
+- `ModelForgeRuntime.bakeLit(model, THREE, rig)` bakes a light rig into per-vertex colors and swaps
+every material to `MeshBasicMaterial` (options: `{ skip: function (material) { ... } }`). `rig` has
+`ambient`, `hemiSky`, `hemiGround` and `dirs: [{ dir, color }]` in linear color. Bake distant fill
+heavy props and scenes with point lights: per-fragment PBR costs several times more than baked
+vertex color in software WebGL (SwiftShader). Neon Ridge and Stonewatch draw every Forge model
+baked; their fallback primitives and the Studio keep the PBR `MeshStandardMaterial` path.
 - Models load with `fetch`, so keep a fallback model in the game until the promise resolves, then
   swap it in. Never leave the game broken if a load fails.
 
 ## Budget and quality rules
 
-- Keep models light: roughly 300–6000 triangles each, 3–7 materials, total model weight per game
-  under about 250 KiB. The runtime shares geometry across cloned instances.
+- Keep models light: roughly 300–3000 triangles each, 3–7 materials, total model weight per game
+  under about 500 KiB (Neon Ridge is about 185 KiB, Stonewatch about 430 KiB; the instanced props
+  pillar, brazier and drone multiply their triangle counts, so keep those under about 1500
+triangles each). The runtime shares geometry across cloned instances.
 - No raw unedited boxes/spheres/cylinders for main characters, vehicles or props. Start from
   primitives, then bevel/inset/extrude/loft/lathe so shapes have layered sub-components.
 - Every hero model needs at least one action: idle plus locomotion or the core action, with

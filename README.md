@@ -33,7 +33,10 @@ nodes export and animate through the runtime. Neon Ridge (hover bike, barriers, 
 crags) and Stonewatch (arc rifle, drones, brutes, pillars, braziers, Core, pickups) load these
 `.glb` models with `games/lib/model-forge-runtime.js` and play their animation clips. The
 exported GLBs use indexed, quantized vertex data, and repeated static props (crags, pillars,
-braziers) are drawn with instancing.
+braziers) are drawn with instancing. Both games bake the scene light rig into vertex colors
+(`ModelForgeRuntime.bakeLit`) so Forge models draw with `MeshBasicMaterial`; this keeps the
+lit PBR look while avoiding per-fragment PBR shading in software WebGL. Stonewatch uses one
+beacon point light and additive glow sprites at the braziers instead of four extra point lights.
 Tidelock Forge is a first-person underwater survival game. Its world models come from the Tidelock
 Forge model kit supplied with the project (`files.zip`); its wildlife (eel, stalker, brinejaw,
 tideray, bloom drifter, glowmoth swarms, reef fish schools and the Warden) is built at runtime as

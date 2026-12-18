@@ -40,6 +40,19 @@
   rimLight.position.set(7, 6, -10);
   scene.add(rimLight);
 
+  /* Light rig for ModelForgeRuntime.bakeLit: the same hemisphere and key lights, in
+     linear colour space, so far background props can draw with baked vertex shading. */
+  function forgeRig() {
+    function lin(c, k) { return [c.r * k, c.g * k, c.b * k]; }
+    function dirOf(l) { var v = l.position.clone().normalize(); return { dir: [v.x, v.y, v.z], color: lin(l.color, l.intensity) }; }
+    return {
+      ambient: [0, 0, 0],
+      hemiSky: lin(hemi.color, hemi.intensity),
+      hemiGround: lin(hemi.groundColor, hemi.intensity),
+      dirs: [dirOf(keyLight), dirOf(rimLight)]
+    };
+  }
+
   /* ---------------- sky ---------------- */
   var sky = new T.Mesh(new T.SphereGeometry(320, 32, 16), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
@@ -112,11 +125,12 @@
   ];
   var mountGeo = new T.ConeGeometry(1, 1, 4, 1);
   var mountains = [];
-  for (var mi = 0; mi < 40; mi++) {
+  /* 34 crags fill the ridge without extra overdraw; the old cone path used 40. */
+  for (var mi = 0; mi < 34; mi++) {
     var mh = 12 + Math.random() * 30;
     var mw = 8 + Math.random() * 18;
     var mg = new T.Group();
-    mg.position.set((Math.random() < 0.5 ? -1 : 1) * (38 + Math.random() * 38), -2.5, 30 - Math.random() * 330);
+    mg.position.set((Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 38), -2.5, 30 - Math.random() * 330);
     mg.rotation.y = Math.random() * Math.PI;
     /* fallback silhouette until the Forge crag model arrives */
     var cone = new T.Mesh(mountGeo, mountMats[mi % mountMats.length]);
@@ -520,7 +534,7 @@
     }
   }
 
-  /* All 40 crags share one InstancedMesh: one draw call instead of 40. */
+  /* All crags share one InstancedMesh: one draw call instead of 34. */
   var _cragM = new T.Matrix4(), _cragQ = new T.Quaternion(), _cragP = new T.Vector3(), _cragS = new T.Vector3(), _cragUp = new T.Vector3(0, 1, 0);
   function updateCragInstances() {
     if (!cragInst) return;
@@ -544,18 +558,32 @@
     cragLocal = src.matrixWorld.clone();
     cragInst = new T.InstancedMesh(src.geometry, src.material, mountains.length);
     cragInst.frustumCulled = false;
+    /* Background fill: draw after other opaque objects so the early depth test rejects
+       crag pixels hidden by the floor and track (one instanced sort key sits at the origin). */
+    cragInst.renderOrder = 2;
     cragInst.name = "crag_instances";
     scene.add(cragInst);
     for (var i = 0; i < mountains.length; i++) {
       var mg = mountains[i], h = mg.userData.h, w = mg.userData.w;
-      mg.userData.cragXform = { rotY: Math.random() * Math.PI * 2, sx: w / 1.5, sy: h / 7.2, sz: (w / 1.5) * (0.82 + Math.random() * 0.34) };
+      /* 0.92 footprint: the shoulder spire makes the crag silhouette a little wider than the
+         old cone, so trim it to stay inside the cone's screen fill. */
+      mg.userData.cragXform = { rotY: Math.random() * Math.PI * 2, sx: (w / 1.5) * 0.92, sy: (h / 7.2) * 0.96, sz: (w / 1.5) * (0.82 + Math.random() * 0.34) * 0.92 };
       mg.userData.cone.visible = false;
       mg.userData.crag = cragInst;
     }
     updateCragInstances();
   }
 
-  loadForgeModel("hoverbike", function (model) {
+  /* All Forge models, the hero hover bike included, bake the light rig into their vertex
+     colours and draw with MeshBasicMaterial. PBR Standard shading on the bike alone cost
+     about 2.3 ms per frame in software WebGL (SwiftShader). */
+  function loadBakedModel(file, onReady) {
+    loadForgeModel(file, function (model) {
+      if (MFR.bakeLit) MFR.bakeLit(model, T, forgeRig());
+      onReady(model);
+    });
+  }
+  loadBakedModel("hoverbike", function (model) {
     bikeModel = model;
     bikePlayer = MFR.player(model, T);
     model.group.name = "hoverbike_model";
@@ -564,12 +592,16 @@
     bikeLoaded = true;
     bikePlayer.play(S.mode === "playing" ? "Ride" : "Idle");
   });
-  loadForgeModel("block", function (model) { attachModel(blocks, model, "block"); });
-  loadForgeModel("bar", function (model) { attachModel(barriers, model, "bar"); });
-  loadForgeModel("gate", function (model) { attachModel(gates, model, "gate"); });
-  loadForgeModel("orb", function (model) { attachModel(orbs, model, "orb"); });
+  loadBakedModel("block", function (model) { attachModel(blocks, model, "block"); });
+  loadBakedModel("bar", function (model) { attachModel(barriers, model, "bar"); });
+  loadBakedModel("gate", function (model) { attachModel(gates, model, "gate"); });
+  loadBakedModel("orb", function (model) { attachModel(orbs, model, "orb"); });
   loadForgeModel("crag", function (model) {
     cragModel = model;
+    /* 40 large background crags: bake the light rig into vertex colours and draw with
+       MeshBasicMaterial. Per-fragment PBR over the whole mountain range is the most
+       expensive fill in this scene under software WebGL (SwiftShader). */
+    if (MFR.bakeLit) MFR.bakeLit(model, T, forgeRig());
     mountCrags(model);
   });
 

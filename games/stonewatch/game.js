@@ -173,7 +173,8 @@
   var droneMesh, eyeMesh, droneRing, boltMesh, dummy = new THREE.Object3D();
   var tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
   var crystal, ringA, ringB, beaconLight, moon;
-  var flames = [], dust, stars, weapon, muzzle;
+  var flames = [], brazierGlows = [], dust, stars, weapon, muzzle;
+  var ambLight = null, hemiLight = null, dirLight = null;
   var healGeo, rapidGeo, healMat, rapidMat, shockGeo, tracerGeo;
   var weaponKick = 0, muzzleFlash = 0;
 
@@ -186,9 +187,24 @@
   var beaconFallback = null;
   var bruteFallback = null, brutePlayer = null, bruteClip = '', bruteCoreMats = [];
 
+  /* Light rig for ModelForgeRuntime.bakeLit: the arena ambient, hemisphere and key
+     direction in linear colour space. Baked models keep their colour and glow but draw
+     without the per-fragment light loop (the main cost with several point lights). */
+  function forgeRig() {
+    function lin(c, k) { return [c.r * k, c.g * k, c.b * k]; }
+    var d = dirLight.position.clone().normalize();
+    return {
+      ambient: lin(ambLight.color, ambLight.intensity),
+      hemiSky: lin(hemiLight.color, hemiLight.intensity),
+      hemiGround: lin(hemiLight.groundColor, hemiLight.intensity),
+      dirs: [{ dir: [d.x, d.y, d.z], color: lin(dirLight.color, dirLight.intensity) }]
+    };
+  }
   function loadForge(name, file, onReady) {
     if (!MF || !MF.load) return;
     MF.load('models/' + file, THREE).then(function (model) {
+      /* Bake the whole model, core included: the core pulse only scales the baked colour. */
+      if (MF.bakeLit) MF.bakeLit(model, THREE, forgeRig());
       forgeModels[name] = model;
       forgeLoaded[name] = true;
       if (onReady) { try { onReady(model); } catch (e) { if (window.console) console.warn('forge ' + name, e); } }
@@ -268,12 +284,13 @@
     camera.position.copy(playerPos);
     scene.add(camera);
 
-    scene.add(new THREE.AmbientLight(0x4a5f7a, 1.15));
-    var hemi = new THREE.HemisphereLight(0x7d9ac0, 0x171b22, 1.15);
-    scene.add(hemi);
-    var dir = new THREE.DirectionalLight(0xaec6ff, 0.85);
-    dir.position.set(-18, 30, 12);
-    scene.add(dir);
+    ambLight = new THREE.AmbientLight(0x4a5f7a, 1.15);
+    scene.add(ambLight);
+    hemiLight = new THREE.HemisphereLight(0x7d9ac0, 0x171b22, 1.15);
+    scene.add(hemiLight);
+    dirLight = new THREE.DirectionalLight(0xaec6ff, 0.85);
+    dirLight.position.set(-18, 30, 12);
+    scene.add(dirLight);
   }
 
   function shade(hex, amt) {
@@ -382,6 +399,19 @@
     }
 
     // braziers (fallback primitives until brazier.glb loads)
+    /* Warm glow sprites replace the four brazier point lights: the lights forced the PBR
+       shader of every lit surface to loop over five point lights each fragment. */
+    var glowCanvas = document.createElement('canvas');
+    glowCanvas.width = glowCanvas.height = 64;
+    var ggc = glowCanvas.getContext('2d');
+    var ggrad = ggc.createRadialGradient(32, 32, 2, 32, 32, 31);
+    ggrad.addColorStop(0, 'rgba(255,188,104,0.95)');
+    ggrad.addColorStop(0.4, 'rgba(255,128,48,0.42)');
+    ggrad.addColorStop(1, 'rgba(255,90,20,0)');
+    ggc.fillStyle = ggrad;
+    ggc.fillRect(0, 0, 64, 64);
+    var brazierGlowTex = new THREE.CanvasTexture(glowCanvas);
+    if ('colorSpace' in brazierGlowTex && THREE.SRGBColorSpace) brazierGlowTex.colorSpace = THREE.SRGBColorSpace;
     var postGeo = new THREE.CylinderGeometry(0.16, 0.22, 1.7, 8);
     var bowlGeo = new THREE.CylinderGeometry(0.52, 0.34, 0.42, 10);
     var flameGeo = new THREE.ConeGeometry(0.34, 1.0, 8);
@@ -403,11 +433,15 @@
       scene.add(bfb);
       flames.push({ mesh: flame, phase: Math.random() * 6.28 });
       brazierSlots.push({ x: bx, z: bz, fallback: bfb });
-      if (b < 4) {
-        var pl = new THREE.PointLight(0xff8a3d, 3.4, 20, 1.6);
-        pl.position.set(bx, 2.9, bz);
-        scene.add(pl);
-      }
+      var glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: brazierGlowTex, color: 0xffb060, transparent: true, opacity: 0.55,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      glow.position.set(bx, 2.55, bz);
+      glow.scale.set(4.0, 4.0, 1);
+      glow.userData.phase = b * 1.7;
+      scene.add(glow);
+      brazierGlows.push(glow);
     }
 
     // beacon (fallback primitives until core.glb loads)
@@ -1307,8 +1341,9 @@
         if (bruteClip !== wantClip) { brutePlayer.play(wantClip, { fade: 0.2 }); bruteClip = wantClip; }
       }
     }
-    var coreL = 0.5 + Math.sin(elapsed * 5) * 0.12;
-    for (var ci = 0; ci < bruteCoreMats.length; ci++) bruteCoreMats[ci].color.setHSL(0.06, 1, coreL);
+    /* Baked coreGlow uses vertex colours, so pulse with a neutral brightness scale. */
+    var coreK = 0.78 + Math.sin(elapsed * 5) * 0.22;
+    for (var ci = 0; ci < bruteCoreMats.length; ci++) bruteCoreMats[ci].color.setRGB(coreK, coreK, coreK);
 
     brute.shootCd -= dt;
     if (brute.shootCd <= 0) {
@@ -1674,6 +1709,12 @@
       f.mesh.rotation.y += dt * 1.2;
     }
     updateBrazierFlames(elapsed);
+    for (var gi = 0; gi < brazierGlows.length; gi++) {
+      var gl = brazierGlows[gi];
+      gl.material.opacity = 0.5 + Math.sin(elapsed * 7.3 + gl.userData.phase) * 0.09;
+      var gs = 4.0 + Math.sin(elapsed * 6.1 + gl.userData.phase) * 0.25;
+      gl.scale.set(gs, gs, 1);
+    }
     for (var fi = 0; fi < forgeTick.length; fi++) forgeTick[fi].update(dt);
     if (dust) dust.rotation.y += dt * 0.018;
     if (stars) stars.rotation.y += dt * 0.004;

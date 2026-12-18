@@ -614,34 +614,26 @@ function buildCrag(F, writeGLB) {
     return F.loft(rings, { close: true });
   }
 
-  /* main spire: 7.1 tall, base 3 wide (kept low-poly: 40 crags share the mesh) */
+  /* main spire: 7.1 tall, base 3 wide. Kept to 5 sides x 4 rings: 40 crags share
+     this mesh and fill a large part of the screen, so triangles and overdraw cost real
+     software-renderer fill time. Two spires give the same jagged ridge silhouette. */
   const main = spire(0, 0, [
     [0.0, 1.5, 1.25, 0, 0],
-    [1.35, 1.36, 1.14, 0.06, 0.03],
-    [2.8, 1.04, 0.88, -0.09, 0.05],
-    [4.25, 0.66, 0.58, 0.07, -0.04],
-    [5.55, 0.34, 0.31, -0.04, 0.03],
-    [6.45, 0.14, 0.13, 0.02, 0.0],
+    [1.9, 1.22, 1.02, 0.05, 0.02],
+    [3.8, 0.82, 0.7, -0.05, 0.04],
+    [5.5, 0.38, 0.34, 0.04, -0.02],
     [7.1, 0.0, 0.0, 0.16, -0.05]
-  ], 7, 5121);
+  ], 5, 5121);
 
   /* shoulder spire */
   const shoulder = spire(0.95, -0.25, [
     [0.0, 0.74, 0.66, 0, 0],
-    [1.7, 0.55, 0.5, 0.04, 0.03],
-    [3.0, 0.34, 0.3, -0.04, -0.02],
-    [4.25, 0.0, 0.0, 0.08, -0.02]
-  ], 5, 8842);
-
-  /* low outcrop on the other side */
-  const outcrop = spire(-0.95, 0.35, [
-    [0.0, 0.66, 0.58, 0, 0],
-    [1.1, 0.46, 0.4, -0.03, 0.02],
-    [2.3, 0.0, 0.0, 0.1, 0.02]
-  ], 5, 3391);
+    [2.0, 0.48, 0.44, 0.03, 0.02],
+    [4.0, 0.0, 0.0, 0.08, -0.02]
+  ], 4, 8842);
 
   s.add({ name: "crag", parts: [
-    { mesh: F.merge([main, shoulder, outcrop]), material: "rock" }
+    { mesh: F.merge([main, shoulder]), material: "rock" }
   ] });
   writeGLB("games/neon-ridge/models/crag.glb", s);
 }
