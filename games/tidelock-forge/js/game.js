@@ -131,6 +131,27 @@
     { key: "low", label: "LOW", pixel: 0.75, shadows: true, shadowMap: 256, shadowExtent: 24, shadowFar: 100, postLevel: 1, pCapA: 400, pCapN: 320, pMul: 0.48, snowEvery: 0.25, ventMul: 0.48 },
     { key: "minimal", label: "MINIMAL", pixel: 0.6, shadows: false, shadowMap: 256, shadowExtent: 18, shadowFar: 80, postLevel: 0, pCapA: 180, pCapN: 140, pMul: 0.28, snowEvery: 0.36, ventMul: 0.28 }
   ];
+  /* Software WebGL (SwiftShader / llvmpipe) renders PBR shading, the multi-pass
+     bloom chain and 4x MSAA on the CPU, so the default tier switches to baked
+     vertex-lit materials, a lite composite (ACES + vignette + hurt/flash/fade)
+     with no bloom chain, no shadow pass, and a bounded internal resolution
+     upscaled by the browser. Real GPUs keep the full PBR + bloom + shadow path. */
+  var SOFT_GL = false;
+  var SOFT_TIERS = [
+    { postLevel: 1, shadows: false },
+    { postLevel: 1, shadows: false },
+    { postLevel: 1, shadows: false },
+    { postLevel: 0, shadows: false }
+  ];
+  /* Software-GL tier: bounded internal pixel budget (~461x259 on a 1280x720
+     viewport), CSS-upscaled by the browser; portrait viewports get a taller
+     buffer for the same pixel budget. */
+  var SOFT_PIXELS = [120000, 92000, 74000, 60000];
+  function calcPixelRatio(t, w, h) {
+    t = Math.max(0, Math.min(TIERS.length - 1, t | 0));
+    if (SOFT_GL) return Math.max(0.15, Math.min(window.devicePixelRatio || 1, 0.85, Math.sqrt(SOFT_PIXELS[t] / Math.max(1, w * h))));
+    return Math.min(window.devicePixelRatio || 1, TIERS[t].pixel);
+  }
   var qTier = 0, manualQuality = "auto", manualTier = null;
   var perf = {
     floorFps: 30, windowMs: 2500, requiredBad: 2, warmupMs: 1100, cooldownMs: 8000,
@@ -1624,6 +1645,10 @@
     state.overlay = "log"; state.logTab = tab || "obj"; clearInputs(); exitLock(); renderLog();
     D.log.classList.remove("hidden"); updatePerfBadge(); sfx("click", 0.5);
   }
+  function toggleLog() {
+    if (state.overlay === "log") closeOverlay();
+    else if (state.mode === "playing" && !state.overlay) openLog("obj");
+  }
   function closeOverlay() {
     if (!state.overlay) return;
     state.overlay = null; D.fab.classList.add("hidden"); D.log.classList.add("hidden");
@@ -2137,8 +2162,7 @@
     if (window.console && console.error) console.error("[tidelock] load failed", err);
   }
   function currentPixelRatio() {
-    var cap = (TIERS[qTier] || TIERS[0]).pixel;
-    return Math.min(window.devicePixelRatio || 1, cap);
+    return calcPixelRatio(qTier, Math.max(320, window.innerWidth), Math.max(240, window.innerHeight));
   }
   function resize() {
     var w = Math.max(320, window.innerWidth), h = Math.max(240, window.innerHeight);
@@ -2157,8 +2181,9 @@
     t = Math.max(0, Math.min(TIERS.length - 1, t | 0));
     qTier = t;
     var cfg = TIERS[t];
+    var scfg = SOFT_GL ? SOFT_TIERS[t] : null;
     var w = Math.max(320, window.innerWidth), h = Math.max(240, window.innerHeight);
-    var ratio = Math.min(window.devicePixelRatio || 1, cfg.pixel);
+    var ratio = calcPixelRatio(t, w, h);
     renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     perf.pixelRatio = ratio;
@@ -2169,15 +2194,17 @@
     }
     if (world.sun && world.sun.shadow) {
       var sun = world.sun, sh = sun.shadow;
-      sun.castShadow = !!cfg.shadows;
-      if (sh.mapSize.x !== cfg.shadowMap || sh.mapSize.y !== cfg.shadowMap) sh.mapSize.set(cfg.shadowMap, cfg.shadowMap);
-      sh.camera.left = -cfg.shadowExtent; sh.camera.right = cfg.shadowExtent;
-      sh.camera.top = cfg.shadowExtent; sh.camera.bottom = -cfg.shadowExtent;
-      sh.camera.far = cfg.shadowFar; sh.camera.updateProjectionMatrix();
-      if (sh.map) { sh.map.dispose(); sh.map = null; world._disposedMaps = (world._disposedMaps || 0) + 1; }
-      sh.needsUpdate = true;
+      sun.castShadow = scfg ? scfg.shadows : !!cfg.shadows;
+      if (!SOFT_GL) {
+        if (sh.mapSize.x !== cfg.shadowMap || sh.mapSize.y !== cfg.shadowMap) sh.mapSize.set(cfg.shadowMap, cfg.shadowMap);
+        sh.camera.left = -cfg.shadowExtent; sh.camera.right = cfg.shadowExtent;
+        sh.camera.top = cfg.shadowExtent; sh.camera.bottom = -cfg.shadowExtent;
+        sh.camera.far = cfg.shadowFar; sh.camera.updateProjectionMatrix();
+        if (sh.map) { sh.map.dispose(); sh.map = null; world._disposedMaps = (world._disposedMaps || 0) + 1; }
+        sh.needsUpdate = true;
+      }
     }
-    if (post) post.setLevel(cfg.postLevel, Math.floor(w * ratio), Math.floor(h * ratio));
+    if (post) { post.lite = SOFT_GL; post.setLevel(scfg ? scfg.postLevel : cfg.postLevel, Math.floor(w * ratio), Math.floor(h * ratio)); }
     if (fx && fx.pA) { fx.pA.setBudget(cfg.pCapA, cfg.pMul); fx.pN.setBudget(cfg.pCapN, cfg.pMul); }
     if (world.setPerfTier) world.setPerfTier(t);
     state.qualityTier = t; state.qualityName = cfg.label; state.qualityKey = cfg.key;
@@ -2272,11 +2299,12 @@
       cooldownRemainingMs: Math.max(0, Math.round(perf.cooldownUntil - performance.now())),
       drops: perf.drops.slice(), dropCount: perf.dropCount, autoUpgrades: perf.upgrades, readout: perf.readoutOn, simSlowMs: perf.simSlowMs,
       window: { active: perf.windowActive, start: Math.round(perf.windowStart), frames: perf.windowFrames },
+      softGL: SOFT_GL,
       pixelRatio: Math.round((renderer.getPixelRatio ? renderer.getPixelRatio() : perf.pixelRatio) * 100) / 100,
       canvas: [renderer.domElement.width, renderer.domElement.height],
       post: post ? {
         enabled: post.enabled, level: post.level, passes: post.enabled ? (post.level === 0 ? 1 : post.passes) : 1,
-        bypass: post.bypass, msaa: post.enabled && post.level >= 3 && !post.noMSAA, activeTargets: activeTargets,
+        bypass: post.bypass, lite: !!post.lite, msaa: post.enabled && post.level >= 3 && !post.noMSAA, activeTargets: activeTargets,
         disposedTargets: post.disposedTargets, rtSize: post.sceneRT ? [post.sceneRT.width, post.sceneRT.height] : [0, 0]
       } : null,
       shadow: sh ? { enabled: !!world.sun.castShadow, mapSize: [sh.mapSize.x, sh.mapSize.y], extent: Math.round(sh.camera.right - sh.camera.left), far: sh.camera.far } : null,
@@ -2400,6 +2428,7 @@
     };
     world = WD.build(scene, renderer);
     post = new FX.PostFX(renderer, scene, camera);
+    post.lite = SOFT_GL; post.setLevel(SOFT_GL ? 1 : 3, Math.floor(window.innerWidth * currentPixelRatio()), Math.floor(window.innerHeight * currentPixelRatio()));
     fx = { pA: new FX.Particles(1100, true), pN: new FX.Particles(1100, false), bolts: new FX.Bolts(scene), popups: new FX.Popups(D.dmgLayer) };
     scene.add(fx.pA.points); scene.add(fx.pN.points);
     buildTools(); initAmbient(); initHudDom(); initInput(); initScreens();
@@ -2475,10 +2504,19 @@
     try {
       renderer = new THREE.WebGLRenderer({ canvas: D.canvas, antialias: false, powerPreference: "high-performance", alpha: false, stencil: false });
     } catch (e) { loadFail(e); return; }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    try {
+      var glc = renderer.getContext(), dbg = glc.getExtension("WEBGL_debug_renderer_info");
+      var glName = String(dbg ? glc.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : glc.getParameter(glc.RENDERER) || "");
+      SOFT_GL = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(glName);
+    } catch (e) { SOFT_GL = false; }
+    var softQ = QS.get("soft");
+    if (softQ === "1") SOFT_GL = true; else if (softQ === "0") SOFT_GL = false;
+    window.TL_SOFT = SOFT_GL;
+    if (SOFT_GL && document.documentElement) document.documentElement.className += " soft-render";
+    renderer.setPixelRatio(calcPixelRatio(qTier, window.innerWidth, window.innerHeight));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.info.autoReset = false;
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = !SOFT_GL; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
     scene = new THREE.Scene();

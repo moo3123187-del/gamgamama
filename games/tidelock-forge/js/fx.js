@@ -68,10 +68,34 @@
     "}"
   ].join("\n");
 
+  var COMP_LITE_FS = [
+    "varying vec2 vUv; uniform sampler2D tScene;",
+    "uniform float uExposure, uHurt, uFade, uFlash, uVig, uTime, uSat;",
+    "vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }",
+    "float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 79.233))) * 43758.5453); }",
+    "void main(){",
+    "  vec3 c = texture2D(tScene, vUv).rgb;",
+    "  c *= uExposure;",
+    "  c = aces(c);",
+    "  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));",
+    "  c = mix(vec3(l), c, uSat);",
+    "  float r = length((vUv - 0.5) * vec2(1.12, 1.0));",
+    "  c *= 1.0 - uVig * smoothstep(0.34, 1.02, r);",
+    "  float edge = smoothstep(0.30, 0.95, r);",
+    "  c += vec3(1.0, 0.10, 0.06) * uHurt * edge * edge;",
+    "  c = mix(c, vec3(1.0, 0.95, 0.86), clamp(uFlash, 0.0, 1.0) * (0.35 + 0.65 * edge));",
+    "  c = max(c, 0.0);",
+    "  vec3 lo = c * 12.92; vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;",
+    "  c = mix(lo, hi, step(vec3(0.0031308), c));",
+    "  c += (hash(vUv * vec2(1733.0, 977.0) + floor(uTime * 24.0)) - 0.5) * 0.016;",
+    "  c = mix(c, vec3(0.015, 0.022, 0.04), clamp(uFade, 0.0, 1.0));",
+    "  gl_FragColor = vec4(c, 1.0);",
+    "}"
+  ].join("\n");
   function PostFX(renderer, scene, camera) {
     this.renderer = renderer; this.scene = scene; this.camera = camera;
     this.w = 0; this.h = 0; this.level = 3; this.builtLevel = -1;
-    this.enabled = false; this.bypass = false; this.noMSAA = false;
+    this.enabled = false; this.bypass = false; this.noMSAA = false; this.lite = false;
     this.passes = 12; this.disposedTargets = 0; this.disposedAll = 0;
     this.lastSceneCalls = 0; this.lastSceneTris = 0;
     this.u = {
@@ -104,6 +128,11 @@
       uBloom: this.u.uBloom, uExposure: this.u.uExposure, uHurt: this.u.uHurt, uFade: this.u.uFade,
       uFlash: this.u.uFlash, uVig: this.u.uVig, uTime: this.u.uTime, uSat: this.u.uSat
     });
+    this.mCompLite = mat(COMP_LITE_FS, {
+      tScene: { value: null },
+      uExposure: this.u.uExposure, uHurt: this.u.uHurt, uFade: this.u.uFade,
+      uFlash: this.u.uFlash, uVig: this.u.uVig, uTime: this.u.uTime, uSat: this.u.uSat
+    });
     this.applyLevel(this.level);
     var s = renderer.getSize(new THREE.Vector2());
     this.setSize(s.x, s.y);
@@ -123,11 +152,12 @@
   };
   PostFX.prototype.applyLevel = function (level, w, h) {
     level = Math.max(0, Math.min(3, level | 0));
+    if (this.lite) level = 1;
     var sizeGiven = w != null && h != null;
     if (sizeGiven) { this.w = Math.max(2, w | 0); this.h = Math.max(2, h | 0); }
     var changed = this.level !== level || sizeGiven;
     this.level = level;
-    this.noMSAA = level < 3;
+    this.noMSAA = level < 3 || this.lite;
     this.bypass = level === 0;
     if (this.mComp) {
       var w = this.mComp.uniforms;
@@ -136,14 +166,14 @@
       w.uW2.value = level >= 3 ? 0.66 : 0.0;
     }
     this.applyRendererMode();
-    if (!changed && this.builtLevel === level) return;
+    if (!changed && this.builtLevel === (this.lite ? -2 : level)) return;
     if (level === 0) { this.disposeTargets(); this.passes = 1; return; }
-    this.passes = level === 3 ? 11 : level === 2 ? 8 : 5;
-    if ((this.w > 2 || this.h > 2) && (sizeGiven || changed || this.builtLevel !== level)) {
+    this.passes = this.lite ? 2 : level === 3 ? 11 : level === 2 ? 8 : 5;
+    if ((this.w > 2 || this.h > 2) && (sizeGiven || changed || this.builtLevel !== (this.lite ? -2 : level))) {
       var cw = this.w, ch = this.h;
       this.disposeTargets();
       this.setSize(cw, ch);
-    } else if (!changed && this.builtLevel === level) return;
+    } else if (!changed && this.builtLevel === (this.lite ? -2 : level)) return;
     else this.builtLevel = -1;
   };
   PostFX.prototype.setLevel = function (level, w, h) { this.applyLevel(level, w, h); };
@@ -158,7 +188,7 @@
   };
   PostFX.prototype.setSize = function (w, h) {
     w = Math.max(2, w | 0); h = Math.max(2, h | 0);
-    if (w === this.w && h === this.h && this.sceneRT && this.builtLevel === this.level) return;
+    if (w === this.w && h === this.h && this.sceneRT && this.builtLevel === (this.lite ? -2 : this.level)) return;
     this.w = w; this.h = h;
     if (!this.enabled || this.level === 0) return;
     this.disposeTargets();
@@ -171,6 +201,12 @@
       return r;
     }
     var lv = this.level;
+    if (this.lite) {
+      this.sceneRT = rt(w, h, { depthBuffer: true, samples: 0 });
+      this.sz = { w0: 2, h0: 2, w1: 2, h1: 2, w2: 2, h2: 2 };
+      this.builtLevel = -2;
+      return;
+    }
     var samples = (lv >= 3 && this.renderer.capabilities.isWebGL2 && !this.noMSAA) ? 4 : 0;
     this.sceneRT = rt(w, h, { depthBuffer: true, samples: samples });
     var w0 = Math.max(2, w >> 1), h0 = Math.max(2, h >> 1);
@@ -200,6 +236,11 @@
     r.setRenderTarget(this.sceneRT);
     r.render(this.scene, this.camera);
     this.lastSceneCalls = r.info.render.calls; this.lastSceneTris = r.info.render.triangles;
+    if (this.lite) {
+      this.mCompLite.uniforms.tScene.value = this.sceneRT.texture;
+      this.pass(this.mCompLite, null);
+      return;
+    }
     var sz = this.sz, lv = this.level;
     // bright pass -> half res
     this.mBright.uniforms.tSrc.value = this.sceneRT.texture;
@@ -228,7 +269,7 @@
   };
   PostFX.prototype.destroy = function () {
     this.disposedAll += this.disposeTargets();
-    var keys = ["mBright", "mBlur", "mCopy", "mComp"];
+    var keys = ["mBright", "mBlur", "mCopy", "mComp", "mCompLite"];
     for (var i = 0; i < keys.length; i++) if (this[keys[i]]) this[keys[i]].dispose();
     if (this.fsQuad && this.fsQuad.geometry) this.fsQuad.geometry.dispose();
     this.enabled = false;

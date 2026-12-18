@@ -236,6 +236,31 @@
   }
 
   function makeStdMat(o) {
+    if (window.TL_SOFT) {
+      /* software-GL tier: keep the deform/rig animation, replace PBR shading with
+         baked vertex light + emissive glow + fresnel rim (no lights, no maps). */
+      var ms = new THREE.MeshBasicMaterial({
+        vertexColors: true, side: THREE.DoubleSide,
+        transparent: !!o.transparent, opacity: o.opacity != null ? o.opacity : 1,
+        depthWrite: o.depthWrite !== false, fog: true
+      });
+      if (o.tint != null) ms.color.setHex(o.tint);
+      var us = stdUniforms(o);
+      ms.userData.u = us;
+      ms.userData.u.uJaw.value = 0.1;
+      ms.onBeforeCompile = function (sh) {
+        var k; for (k in us) sh.uniforms[k] = us[k];
+        sh.uniforms.uSunDir = { value: new THREE.Vector3(0.32, 0.86, 0.38).normalize() };
+        sh.vertexShader = "uniform vec3 uSunDir;\nvarying vec3 vTlN;\nvarying vec3 vTlV;\nvarying float vTlLit;\n" + STD_HEAD_V + o.deform + "\n" + sh.vertexShader
+          .replace("#include <begin_vertex>", "vec3 tlP = position; vec3 tlN = normal; tlDeform(tlP, tlN); vec3 transformed = tlP; vTlGlow = aGlow; vTlPh = aRig.z; vTlN = normalize(normalMatrix * tlN); vec4 tlMv = modelViewMatrix * vec4(tlP, 1.0); vTlV = normalize(-tlMv.xyz); vec3 tlNw = normalize(mat3(modelMatrix) * tlN); vTlLit = 0.70 + 0.55 * max(dot(tlNw, uSunDir), 0.0);");
+        sh.fragmentShader = "uniform float uTime, uGlow, uFlash, uRim;\nuniform vec3 uRimCol, uFlashCol;\nvarying float vTlGlow; varying float vTlPh; varying vec3 vTlN; varying vec3 vTlV; varying float vTlLit;\n" +
+          sh.fragmentShader.replace("outgoingLight = diffuseColor.rgb;",
+            "float tlPulse = 0.74 + 0.26 * sin(uTime * 2.1 + vTlPh * 6.283);\n  float tlRim = pow(1.0 - clamp(dot(normalize(vTlN), normalize(vTlV)), 0.0, 1.0), 2.2);\n  outgoingLight = diffuseColor.rgb * vTlLit + diffuseColor.rgb * vTlGlow * uGlow * tlPulse * 0.5 + uRimCol * tlRim * uRim * (0.55 + 0.45 * vTlGlow) + uFlashCol * uFlash;");
+        ms.userData.shader = sh;
+      };
+      ms.customProgramCacheKey = function () { return "tl-fa-soft-" + o.key; };
+      return ms;
+    }
     var m = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: o.roughness != null ? o.roughness : 0.46,
@@ -268,6 +293,28 @@
 
   /* Swarm/school material: each vertex carries its own centre + phase, animated in the shader. */
   function makeSwarmMat(o) {
+    if (window.TL_SOFT) {
+      var mw = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
+      if (o.tint != null) mw.color.setHex(o.tint);
+      var uw = {
+        uTime: { value: 0 }, uSeed: { value: 0 }, uGlow: { value: o.glow != null ? o.glow : 2.7 }, uRim: { value: o.rim != null ? o.rim : 0.45 },
+        uRimCol: { value: new THREE.Color(o.rimCol != null ? o.rimCol : 0x8fffe0) }
+      };
+      mw.userData.u = uw;
+      var headW = "attribute vec4 aRig;\nattribute vec3 aCenter;\nattribute float aPhase;\nattribute float aGlow;\nuniform float uTime, uSeed, uGlow, uRim;\nuniform vec3 uRimCol;\nuniform vec3 uSunDir;\nvarying float vTlGlow;\nvarying float vTlPh;\nvarying vec3 vTlN;\nvarying vec3 vTlV;\nvarying float vTlLit;\n" + ROT_GLSL;
+      var fragW = "uniform float uTime, uGlow, uRim;\nuniform vec3 uRimCol;\nvarying float vTlGlow;\nvarying float vTlPh;\nvarying vec3 vTlN;\nvarying vec3 vTlV;\nvarying float vTlLit;\n";
+      mw.onBeforeCompile = function (sh) {
+        var k; for (k in uw) sh.uniforms[k] = uw[k];
+        sh.uniforms.uSunDir = { value: new THREE.Vector3(0.32, 0.86, 0.38).normalize() };
+        sh.vertexShader = headW + o.deform + "\n" + sh.vertexShader
+          .replace("#include <begin_vertex>", "vec3 tlP = position; vec3 tlN = normal; tlDeform(tlP, tlN); vec3 transformed = tlP; vTlGlow = aGlow; vTlPh = aPhase; vTlN = normalize(normalMatrix * tlN); vec4 tlMv = modelViewMatrix * vec4(tlP, 1.0); vTlV = normalize(-tlMv.xyz); vec3 tlNw = normalize(mat3(modelMatrix) * tlN); vTlLit = 0.72 + 0.52 * max(dot(tlNw, uSunDir), 0.0);");
+        sh.fragmentShader = fragW + sh.fragmentShader.replace("outgoingLight = diffuseColor.rgb;",
+          "float tlPulse = 0.72 + 0.28 * sin(uTime * 2.4 + vTlPh * 6.283);\n  float tlRim = pow(1.0 - clamp(dot(normalize(vTlN), normalize(vTlV)), 0.0, 1.0), 2.2);\n  outgoingLight = diffuseColor.rgb * vTlLit + diffuseColor.rgb * vTlGlow * uGlow * tlPulse * 0.5 + uRimCol * tlRim * uRim * (0.5 + 0.5 * vTlGlow);");
+        mw.userData.shader = sh;
+      };
+      mw.customProgramCacheKey = function () { return "tl-fa-soft-" + o.key; };
+      return mw;
+    }
     var m = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: o.roughness != null ? o.roughness : 0.5, metalness: o.metalness != null ? o.metalness : 0.08,
       side: THREE.DoubleSide, normalMap: ML && ML.tex ? ML.tex.normal : null, normalScale: new THREE.Vector2(0.3, 0.3),

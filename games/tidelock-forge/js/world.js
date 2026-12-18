@@ -142,7 +142,147 @@
     return m;
   };
 
+  /* Software-GL tier: split a merged batch into spatial chunks so the view
+     frustum and a distance limit can skip vertex processing + fill for the
+     kelp, props and rocks that are out of view. Same triangles, same colours. */
+  function chunkMesh(batch, mat, cell, cast, receive) {
+    var triCount = batch.p.length / 9, i, t, b;
+    var cellOf = new Int32Array(triCount), index = {}, count = 0;
+    for (t = 0; t < triCount; t++) {
+      b = t * 9;
+      var kx = Math.floor((batch.p[b] + batch.p[b + 3] + batch.p[b + 6]) / (3 * cell));
+      var ky = Math.floor((batch.p[b + 1] + batch.p[b + 4] + batch.p[b + 7]) / (3 * cell));
+      var kz = Math.floor((batch.p[b + 2] + batch.p[b + 5] + batch.p[b + 8]) / (3 * cell));
+      var key = kx + "_" + ky + "_" + kz;
+      var id = index[key];
+      if (id === undefined) { id = index[key] = count++; }
+      cellOf[t] = id;
+    }
+    var cnt = new Int32Array(count);
+    for (t = 0; t < triCount; t++) cnt[cellOf[t]]++;
+    var lists = new Array(count);
+    for (i = 0; i < count; i++) { lists[i] = new Int32Array(cnt[i]); cnt[i] = 0; }
+    for (t = 0; t < triCount; t++) { var li = cellOf[t], la = cnt[li]++; lists[li][la] = t; }
+    var sway = !!batch.s;
+    var group = new THREE.Group();
+    for (i = 0; i < count; i++) {
+      var tlist = lists[i], nTri = tlist.length;
+      var map = {}, np = [], nc = [], ng = [], nu = [], ns = sway ? [] : null, idx = new Uint32Array(nTri * 3), nv = 0;
+      for (var q = 0; q < nTri * 3; q++) {
+        var tt = tlist[(q / 3) | 0], vv3 = q % 3;
+        var s9 = tt * 9 + vv3 * 3, s3 = tt * 3 + vv3, s6 = tt * 6 + vv3 * 2;
+        var px = batch.p[s9], py = batch.p[s9 + 1], pz = batch.p[s9 + 2];
+        var cr = batch.c[s9], cg = batch.c[s9 + 1], cb = batch.c[s9 + 2];
+        var gl = batch.g[s3], uu = batch.u[s6], vv = batch.u[s6 + 1];
+        var swv = sway ? batch.s[s3] : 0;
+        // Merge vertices shared by neighbouring triangles so SwiftShader shades
+        // roughly a third of the vertices (indexed geometry, smooth normals).
+        var vk = Math.round(px * 64) + "_" + Math.round(py * 64) + "_" + Math.round(pz * 64) + "_" +
+          Math.round(cr * 40) + "_" + Math.round(cg * 40) + "_" + Math.round(cb * 40) + "_" +
+          Math.round(gl * 16) + "_" + Math.round(uu * 16) + "_" + Math.round(vv * 16) + (sway ? "_" + Math.round(swv * 32) : "");
+        var vi = map[vk];
+        if (vi === undefined) {
+          vi = map[vk] = nv++;
+          np.push(px, py, pz); nc.push(cr, cg, cb); ng.push(gl); nu.push(uu, vv);
+          if (sway) ns.push(swv);
+        }
+        idx[q] = vi;
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(np, 3));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(nc, 3));
+      geo.setAttribute("aGlow", new THREE.Float32BufferAttribute(ng, 1));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(nu, 2));
+      if (sway) geo.setAttribute("aSway", new THREE.Float32BufferAttribute(ns, 1));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      if (sway && geo.boundingSphere) geo.boundingSphere.radius += 2.5;
+      var m = new THREE.Mesh(geo, mat);
+      m.castShadow = !!cast; m.receiveShadow = !!receive;
+      m.frustumCulled = true;
+      group.add(m);
+    }
+    return group;
+  }
+
+  /* Indexed variant for the terrain grid: same triangles/normals, split so the
+     frustum can skip off-screen tiles on the software-GL tier. */
+  function chunkIndexed(geo, mat, cell, cast, receive) {
+    var pos = geo.attributes.position, nor = geo.attributes.normal, col = geo.attributes.color, glow = geo.attributes.aGlow, uv = geo.attributes.uv;
+    var idx = geo.index ? geo.index.array : null, triCount = idx ? idx.length / 3 : pos.count / 3;
+    var i, t;
+    var cellOf = new Int32Array(triCount), index = {}, count = 0;
+    for (t = 0; t < triCount; t++) {
+      var a = idx ? idx[t * 3] : t * 3, b = idx ? idx[t * 3 + 1] : t * 3 + 1, c = idx ? idx[t * 3 + 2] : t * 3 + 2;
+      var kx = Math.floor((pos.getX(a) + pos.getX(b) + pos.getX(c)) / (3 * cell));
+      var kz = Math.floor((pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / (3 * cell));
+      var key = kx + "_" + kz;
+      var id = index[key]; if (id === undefined) id = index[key] = count++;
+      cellOf[t] = id;
+    }
+    var cnt = new Int32Array(count);
+    for (t = 0; t < triCount; t++) cnt[cellOf[t]]++;
+    var tris = new Array(count);
+    for (i = 0; i < count; i++) tris[i] = new Uint32Array(cnt[i] * 3);
+    cnt = new Int32Array(count);
+    for (t = 0; t < triCount; t++) {
+      var cid = cellOf[t], at = cnt[cid]++;
+      tris[cid][at * 3] = idx ? idx[t * 3] : t * 3;
+      tris[cid][at * 3 + 1] = idx ? idx[t * 3 + 1] : t * 3 + 1;
+      tris[cid][at * 3 + 2] = idx ? idx[t * 3 + 2] : t * 3 + 2;
+    }
+    var group = new THREE.Group();
+    var map = new Int32Array(pos.count);
+    for (i = 0; i < count; i++) {
+      var tri = tris[i];
+      map.fill(-1);
+      var np = [], nn = [], nc = [], ng = [], nu = uv ? [] : null, nv = 0;
+      for (t = 0; t < tri.length; t++) {
+        var oi = tri[t], ni = map[oi];
+        if (ni < 0) {
+          ni = map[oi] = nv++;
+          np.push(pos.getX(oi), pos.getY(oi), pos.getZ(oi));
+          if (nor) nn.push(nor.getX(oi), nor.getY(oi), nor.getZ(oi));
+          if (col) nc.push(col.getX(oi), col.getY(oi), col.getZ(oi));
+          if (glow) ng.push(glow.getX(oi));
+          if (uv) nu.push(uv.getX(oi), uv.getY(oi));
+        }
+        tri[t] = ni;
+      }
+      var cg = new THREE.BufferGeometry();
+      cg.setAttribute("position", new THREE.Float32BufferAttribute(np, 3));
+      if (nor) cg.setAttribute("normal", new THREE.Float32BufferAttribute(nn, 3));
+      if (col) cg.setAttribute("color", new THREE.Float32BufferAttribute(nc, 3));
+      if (glow) cg.setAttribute("aGlow", new THREE.Float32BufferAttribute(ng, 1));
+      if (uv) cg.setAttribute("uv", new THREE.Float32BufferAttribute(nu, 2));
+      cg.setIndex(new THREE.BufferAttribute(tri, 1));
+      cg.computeBoundingSphere();
+      var m = new THREE.Mesh(cg, mat);
+      m.castShadow = !!cast; m.receiveShadow = !!receive;
+      m.frustumCulled = true;
+      group.add(m);
+    }
+    return group;
+  }
+
   function makeSwayMat() {
+    if (window.TL_SOFT) {
+      var sm = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true });
+      sm.userData.uTime = { value: 0 };
+      sm.onBeforeCompile = function (sh) {
+        sh.uniforms.uTime = sm.userData.uTime;
+        sh.uniforms.uSunDir = { value: new THREE.Vector3(0.32, 0.86, 0.38).normalize() };
+        sh.vertexShader = "uniform float uTime;\nuniform vec3 uSunDir;\nattribute float aSway;\nvarying float vLit;\n" + sh.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\n  float tlPh = position.x * 0.19 + position.z * 0.15 + position.y * 0.16;\n  transformed.x += sin(uTime * 0.82 + tlPh) * aSway;\n  transformed.z += cos(uTime * 0.61 + tlPh * 1.3) * aSway * 0.62;\n  transformed.y += sin(uTime * 1.25 + tlPh * 1.7) * aSway * 0.16;\n  vec3 tlNw = normalize(normal);\n  vLit = 0.74 + 0.5 * abs(dot(tlNw, uSunDir));"
+        );
+        sh.fragmentShader = "varying float vLit;\n" + sh.fragmentShader.replace("outgoingLight = diffuseColor.rgb;", "outgoingLight = diffuseColor.rgb * vLit;");
+        sm.userData.shader = sh;
+      };
+      sm.customProgramCacheKey = function () { return "tl-sway-soft-v1"; };
+      return sm;
+    }
     var m = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.84, metalness: 0.02, side: THREE.DoubleSide,
       flatShading: false, fog: true
@@ -161,7 +301,8 @@
 
   /* ---------------------------------------------------------------- flora builders */
   function addKelp(sb, x, z, fy, yaw, height, swayAmp, seed, cBase, cTip) {
-    var segs = 6, i, j;
+    var soft = !!window.TL_SOFT;
+    var segs = soft ? 4 : 6, i, j;
     var ca = Math.cos(yaw), sa = Math.sin(yaw);
     var stalkCol = mixc(cBase, cTip, 0.22);
     function stalkAt(u) {
@@ -184,7 +325,7 @@
       }
     }
     // gas bladders and long golden blades
-    var leaves = 7;
+    var leaves = soft ? 5 : 7;
     for (i = 0; i < leaves; i++) {
       var lu = 0.2 + 0.78 * (i / (leaves - 1));
       var la = yaw + i * 2.35 + seed * 0.7;
@@ -193,7 +334,7 @@
       var pa = stalkAt(lu);
       var ox = Math.cos(la), oz = Math.sin(la);
       var tx = -oz, tz = ox;
-      var lsegs = 4;
+      var lsegs = soft ? 3 : 4;
       var swBase = Math.pow(lu, 1.4) * swayAmp;
       var prevC = null, prevL = null, prevR = null, prevCol = null;
       for (j = 0; j <= lsegs; j++) {
@@ -230,7 +371,7 @@
       var h = 1.0 + r() * 2.1, w = 0.09 + r() * 0.06;
       var la = r() * TAU, lx = Math.cos(la) * w, lz = Math.sin(la) * w;
       var bendX = Math.sin(ga + 1.1) * 0.45 * h, bendZ = Math.cos(ga + 0.4) * 0.45 * h;
-      var segs = 3, prev = null;
+      var segs = window.TL_SOFT ? 2 : 3, prev = null;
       var baseCol = mixc(cA, cB, 0.15 + r() * 0.25), tipCol = mixc(cB, [0.65, 0.75, 0.3], 0.25);
       for (var j = 0; j <= segs; j++) {
         var t = j / segs;
@@ -250,12 +391,12 @@
   function addCoralFan(sb, x, y, z, yaw, size, seed, cBase, cTip) {
     var side = [Math.cos(yaw), 0, Math.sin(yaw)];
     var nrm = [-Math.sin(yaw), 0, Math.cos(yaw)];
-    var arms = 7;
+    var arms = window.TL_SOFT ? 5 : 7;
     for (var a = 0; a < arms; a++) {
       var ang = -1.15 + 2.3 * (a / (arms - 1)) + Math.sin(seed + a) * 0.08;
       var len = size * (0.66 + 0.34 * Math.cos(ang * 0.9) + 0.08 * Math.sin(seed * 2 + a));
       var lx = Math.sin(ang), ly = Math.cos(ang);
-      var segs = 4, prev = null;
+      var segs = window.TL_SOFT ? 3 : 4, prev = null;
       for (var j = 0; j <= segs; j++) {
         var t = j / segs;
         var out = len * t, rise = len * (Math.cos(ang) * t + 0.08 * Math.sin(t * 3 + a));
@@ -290,7 +431,7 @@
       var bx = x + (r() - 0.5) * size * 1.1, bz = z + (r() - 0.5) * size * 1.1;
       var h = size * (1.1 + r() * 0.9), rad = size * (0.22 + r() * 0.1);
       var leanX = (r() - 0.5) * 0.42 * h, leanZ = (r() - 0.5) * 0.42 * h;
-      var sides = 8, rings = 5;
+      var sides = window.TL_SOFT ? 6 : 8, rings = window.TL_SOFT ? 4 : 5;
       var prev = [];
       for (var j = 0; j <= rings; j++) {
         var t = j / rings;
@@ -385,13 +526,62 @@
     tg.setAttribute("color", new THREE.BufferAttribute(tcol, 3));
     tg.setAttribute("aGlow", new THREE.BufferAttribute(tglow, 1));
     tg.computeVertexNormals();
-    var terrainMat = ML.makeMaterial({ flatShading: false, roughness: 0.96, metalness: 0.02, normalScale: 0.55, glow: 0 });
-    var terrain = new THREE.Mesh(tg, terrainMat);
-    terrain.receiveShadow = true; terrain.castShadow = false;
+    var terrainMat = ML.makeMaterial({ flatShading: false, roughness: 0.96, metalness: 0.02, normalScale: 0.55, glow: 0, worldSpace: true });
+    var terrain;
+    if (window.TL_SOFT) terrain = chunkIndexed(tg, terrainMat, 126, false, true);
+    else {
+      terrain = new THREE.Mesh(tg, terrainMat);
+      terrain.receiveShadow = true; terrain.castShadow = false;
+    }
     world.group.add(terrain);
     world.terrain = terrain;
 
     /* ---------- underwater surface seen from below ---------- */
+    var surfFrag = window.TL_SOFT ? [
+      "varying vec3 vWorld;",
+      "uniform float uTime, uFogD; uniform vec3 uFog, uSunDir, uShallow, uDeep;",
+      "void main(){",
+      "  vec3 V = normalize(cameraPosition - vWorld);",
+      "  float vy = clamp(V.y, 0.0, 1.0);",
+      "  float win = vy * vy * (3.0 - 2.0 * vy);",
+      "  float sd = max(dot(-V, uSunDir), 0.0);",
+      "  float sd2 = sd * sd; float sd4 = sd2 * sd2; float sd8 = sd4 * sd4; float sd16 = sd8 * sd8; float sd32 = sd16 * sd16; float sd64 = sd32 * sd32;",
+      "  vec3 sky = mix(uDeep, uShallow, win);",
+      "  sky += vec3(0.86, 0.97, 1.0) * (sd8 * 1.1 + sd64 * 2.8);",
+      "  float rip = 0.5 + 0.5 * sin(vWorld.x * 0.34 + uTime * 0.9 + vWorld.z * 0.21);",
+      "  sky += vec3(0.62, 0.95, 0.96) * rip * 0.16 * (0.35 + 0.85 * win);",
+      "  vec3 dv = cameraPosition - vWorld;",
+      "  float ff = clamp(uFogD * uFogD * dot(dv, dv), 0.0, 1.0);",
+      "  vec3 col = mix(sky, uFog * 0.8, ff);",
+      "  gl_FragColor = vec4(col, 1.0);",
+      "}"
+    ].join("\n") : [
+      "varying vec3 vWorld;",
+      "uniform float uTime, uFogD; uniform vec3 uFog, uSunDir, uShallow, uDeep;",
+      "float h21(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }",
+      "float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1.0,0.0)), f.x), mix(h21(i+vec2(0.0,1.0)), h21(i+vec2(1.0,1.0)), f.x), f.y); }",
+      "void main(){",
+      "  vec2 p = vWorld.xz * 0.085;",
+      "  float t = uTime * 0.42;",
+      "  vec3 V = normalize(cameraPosition - vWorld);",
+      "  vec3 dir = -V;",
+      "  // rippling bright surface seen through Snell's window",
+      "  float w1 = vn(p + vec2(t * 0.35, t * 0.21));",
+      "  float w2 = vn(p * 2.1 + vec2(-t * 0.52, t * 0.4) + w1 * 1.4);",
+      "  float w3 = vn(p * 4.3 + vec2(t * 0.8, -t * 0.31) + w2 * 1.1);",
+      "  float caust = smoothstep(0.50, 0.92, w1 * 0.56 + w2 * 0.34 + w3 * 0.2);",
+      "  float sd = max(dot(dir, uSunDir), 0.0);",
+      "  float win = pow(clamp(V.y, 0.0, 1.0), 1.55);",
+      "  vec3 sky = mix(uDeep, uShallow, win);",
+      "  sky += vec3(0.86, 0.97, 1.0) * (pow(sd, 8.0) * 1.1 + pow(sd, 64.0) * 2.8);",
+      "  sky += vec3(0.62, 0.95, 0.96) * caust * (0.35 + 0.85 * win);",
+      "  vec3 col = sky;",
+      "  float dist = length(cameraPosition - vWorld);",
+      "  float ff = 1.0 - exp(-uFogD * uFogD * dist * dist);",
+      "  col = mix(col, uFog * 0.8, clamp(ff, 0.0, 1.0));",
+      "  gl_FragColor = vec4(col, 1.0);",
+      "}"
+    ].join("\n");
     var surfMat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, fog: false, depthWrite: false, transparent: false,
       uniforms: {
@@ -403,33 +593,7 @@
         "varying vec3 vWorld;",
         "void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWorld = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }"
       ].join("\n"),
-      fragmentShader: [
-        "varying vec3 vWorld;",
-        "uniform float uTime, uFogD; uniform vec3 uFog, uSunDir, uShallow, uDeep;",
-        "float h21(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }",
-        "float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1.0,0.0)), f.x), mix(h21(i+vec2(0.0,1.0)), h21(i+vec2(1.0,1.0)), f.x), f.y); }",
-        "void main(){",
-        "  vec2 p = vWorld.xz * 0.085;",
-        "  float t = uTime * 0.42;",
-        "  vec3 V = normalize(cameraPosition - vWorld);",
-        "  vec3 dir = -V;",
-        "  // rippling bright surface seen through Snell's window",
-        "  float w1 = vn(p + vec2(t * 0.35, t * 0.21));",
-        "  float w2 = vn(p * 2.1 + vec2(-t * 0.52, t * 0.4) + w1 * 1.4);",
-        "  float w3 = vn(p * 4.3 + vec2(t * 0.8, -t * 0.31) + w2 * 1.1);",
-        "  float caust = smoothstep(0.50, 0.92, w1 * 0.56 + w2 * 0.34 + w3 * 0.2);",
-        "  float sd = max(dot(dir, uSunDir), 0.0);",
-        "  float win = pow(clamp(V.y, 0.0, 1.0), 1.55);",
-        "  vec3 sky = mix(uDeep, uShallow, win);",
-        "  sky += vec3(0.86, 0.97, 1.0) * (pow(sd, 8.0) * 1.1 + pow(sd, 64.0) * 2.8);",
-        "  sky += vec3(0.62, 0.95, 0.96) * caust * (0.35 + 0.85 * win);",
-        "  vec3 col = sky;",
-        "  float dist = length(cameraPosition - vWorld);",
-        "  float ff = 1.0 - exp(-uFogD * uFogD * dist * dist);",
-        "  col = mix(col, uFog * 0.8, clamp(ff, 0.0, 1.0));",
-        "  gl_FragColor = vec4(col, 1.0);",
-        "}"
-      ].join("\n")
+      fragmentShader: surfFrag
     });
     var surfGeo = new THREE.PlaneGeometry(620, 620, 1, 1);
     surfGeo.rotateX(Math.PI / 2);
@@ -680,9 +844,10 @@
     if (!world.vents) world.vents = [];
 
     /* ---------- merged props mesh ---------- */
-    var propMat = ML.makeMaterial({ flatShading: true, roughness: 0.72, metalness: 0.2, normalScale: 0.42, glow: 1.25 });
-    var propMesh = props.build(propMat);
-    propMesh.frustumCulled = false;
+    var propMat = ML.makeMaterial({ flatShading: true, roughness: 0.72, metalness: 0.2, normalScale: 0.42, glow: 1.25, worldSpace: true });
+    var propMesh;
+    if (window.TL_SOFT) { propMesh = chunkMesh(props, propMat, 72, true, true); propMesh.userData.cullDist = 105; }
+    else { propMesh = props.build(propMat); propMesh.frustumCulled = false; }
     world.group.add(propMesh);
     world.propMesh = propMesh;
 
@@ -732,7 +897,7 @@
         }
       }
     })();
-    var rockMat = ML.makeMaterial({ flatShading: true, roughness: 0.94, metalness: 0.03, normalScale: 0.6, glow: 1.0 });
+    var rockMat = ML.makeMaterial({ flatShading: true, roughness: 0.94, metalness: 0.03, normalScale: 0.6, glow: 1.0, worldSpace: true });
     var rockMesh = rockBatch.build(rockMat);
     rockMesh.frustumCulled = false;
     world.group.add(rockMesh);
@@ -774,7 +939,9 @@
         var gx = Math.cos(ga) * gr, gz = Math.sin(ga) * gr;
         if (Math.hypot(gx - fabSite.x, gz - fabSite.z) < 6.5 || Math.hypot(gx - bx, gz - bz) < 5.5) continue;
         if (W.biomeAt(gx, gz) !== "shelf" && W.biomeAt(gx, gz) !== "kelp") { if (r() < 0.75) continue; }
-        addGrass(swayBatch, gx, gz, W.floorY(gx, gz) + 0.02, g + 3, 3 + Math.floor(r() * 3), grassColA, grassColB);
+        var gcount = 3 + Math.floor(r() * 3);
+        if (window.TL_SOFT) gcount = Math.max(2, gcount - 1);
+        addGrass(swayBatch, gx, gz, W.floorY(gx, gz) + 0.02, g + 3, gcount, grassColA, grassColB);
       }
       // coral gardens
       var coralCols = [
@@ -816,8 +983,10 @@
         addTubeCoral(swayBatch, tx3, W.floorY(tx3, tz3), tz3, 0.55 + r() * 0.65, t2 + 17, tc2[0], tc2[1]);
       }
     })();
-    var floraMesh = swayBatch.build(swayMat);
-    floraMesh.frustumCulled = false;
+    var floraMesh;
+    if (window.TL_SOFT) { floraMesh = chunkMesh(swayBatch, swayMat, 56, false, true); floraMesh.userData.cullDist = 82; }
+    else { floraMesh = swayBatch.build(swayMat); floraMesh.frustumCulled = false; }
+    if (window.TL_SOFT) world.softChunkGroups = [propMesh, floraMesh];
     world.group.add(floraMesh);
     world.floraMat = swayMat;
     world.floraMesh = floraMesh;
@@ -964,6 +1133,19 @@
         post.u.uExposure.value = lerp(1.07, 1.0, u) + (world.exposureAdd || 0);
         post.u.uBloom.value = lerp(0.52, 0.92, u) + (world.bloomAdd || 0);
         post.u.uVig.value = lerp(0.32, 0.52, u);
+      }
+
+      // software-GL tier: skip out-of-range props, rocks and kelp chunks
+      if (world.softChunkGroups) {
+        for (var ci = 0; ci < world.softChunkGroups.length; ci++) {
+          var grp = world.softChunkGroups[ci], lim = grp.userData.cullDist, chunks = grp.children;
+          for (var cj = 0; cj < chunks.length; cj++) {
+            var ch = chunks[cj], bs = ch.geometry.boundingSphere;
+            var ddx = cx - bs.center.x, ddy = cy - bs.center.y, ddz = cz - bs.center.z;
+            var rr = lim + bs.radius;
+            ch.visible = (ddx * ddx + ddy * ddy + ddz * ddz) <= rr * rr;
+          }
+        }
       }
 
       // plane shaders

@@ -77,8 +77,37 @@
     return { normal: tex(nc, false), rough: tex(rc, false) };
   }
 
+  /* ---------- software-GL material: unlit vertex colours + per-vertex sun term + glow + flash ---------- */
+  ML.makeSoftMaterial = function (opts) {
+    opts = opts || {};
+    var o = { vertexColors: true, fog: opts.fog !== false };
+    if (opts.color) o.color = new THREE.Color(opts.color);
+    if (opts.side != null) o.side = opts.side;
+    if (opts.transparent) { o.transparent = true; o.opacity = opts.opacity != null ? opts.opacity : 1; }
+    var m = new THREE.MeshBasicMaterial(o);
+    var glow = opts.glow != null ? opts.glow : 2.6;
+    m.userData.uGlow = glow;
+    m.userData.uFlash = 0;
+    m.onBeforeCompile = function (sh) {
+      sh.uniforms.uGlow = { value: m.userData.uGlow };
+      sh.uniforms.uFlash = { value: m.userData.uFlash || 0 };
+      sh.uniforms.uFlashCol = { value: new THREE.Color(1.0, 0.78, 0.5) };
+      sh.uniforms.uSunDir = { value: new THREE.Vector3(0.32, 0.86, 0.38).normalize() };
+      var nExpr = opts.worldSpace ? "normal" : "mat3(modelMatrix) * normal";
+      sh.vertexShader = "attribute float aGlow;\nvarying float vGlow;\nvarying float vLit;\nuniform vec3 uSunDir;\n" +
+        sh.vertexShader.replace("#include <begin_vertex>",
+          "#include <begin_vertex>\n  vGlow = aGlow;\n  vec3 tlNw = normalize(" + nExpr + ");\n  vLit = 0.70 + 0.55 * max(dot(tlNw, uSunDir), 0.0) + 0.16 * max(-tlNw.y, 0.0);");
+      sh.fragmentShader = "varying float vGlow;\nvarying float vLit;\nuniform float uGlow;\nuniform float uFlash;\nuniform vec3 uFlashCol;\n" +
+        sh.fragmentShader.replace("outgoingLight = diffuseColor.rgb;",
+          "outgoingLight = diffuseColor.rgb * vLit + diffuseColor.rgb * vGlow * uGlow * 0.5 + uFlashCol * uFlash;");
+      m.userData.shader = sh;
+    };
+    m.customProgramCacheKey = function () { return opts.worldSpace ? "tl-soft-ws-v1" : "tl-soft-v1"; };
+    return m;
+  };
   /* ---------- patched standard material (vertex colour + glow + hit flash) ---------- */
   ML.makeMaterial = function (opts) {
+    if (window.TL_SOFT) return ML.makeSoftMaterial(opts || {});
     opts = opts || {};
     var o = {
       vertexColors: true,
