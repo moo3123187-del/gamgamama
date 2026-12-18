@@ -693,10 +693,11 @@
       gltf.materials.push(gm);
     }
 
-    function addAccessor(typed, type, componentType, count, minmax, target) {
+    function addAccessor(typed, type, componentType, count, minmax, target, normalized) {
       var view = buf.push(typed);
       gltf.bufferViews.push({ buffer: 0, byteOffset: view.offset, byteLength: view.length, target: target });
       var acc = { bufferView: gltf.bufferViews.length - 1, componentType: componentType, count: count, type: type };
+      if (normalized) acc.normalized = true;
       if (minmax) { acc.min = minmax.min; acc.max = minmax.max; }
       gltf.accessors.push(acc);
       return gltf.accessors.length - 1;
@@ -709,6 +710,8 @@
       var normals = computeNormals(m, md.flat ? 0.01 : scene.smoothAngle);
       var cornerBase = [], nb = 0;
       for (var cb = 0; cb < m.faces.length; cb++) { cornerBase.push(nb); nb += m.faces[cb].length; }
+      /* Positions stay float32. Normals are normalised int16 and UVs are normalised uint16
+         (KHR_mesh_quantization): 22 bytes per vertex instead of 32, same shading. */
       var pos = [], nor = [], uv = [], idx = [], ci = 0, seen = {}, ring = [];
       for (var fi = 0; fi < m.faces.length; fi++) {
         var f = m.faces[fi], fn = faceNormal(m, f);
@@ -721,13 +724,18 @@
           else if (ay >= ax && ay >= az) { u = v[0]; w = v[2]; }
           else { u = v[0]; w = v[1]; }
           u *= 0.5; w *= 0.5;
-          var key = v[0].toFixed(4) + "," + v[1].toFixed(4) + "," + v[2].toFixed(4) + "|" + n[0].toFixed(3) + "," + n[1].toFixed(3) + "," + n[2].toFixed(3) + "|" + u.toFixed(3) + "," + w.toFixed(3);
+          u -= Math.floor(u); w -= Math.floor(w);
+          var nq0 = Math.round(Math.max(-1, Math.min(1, n[0])) * 32767);
+          var nq1 = Math.round(Math.max(-1, Math.min(1, n[1])) * 32767);
+          var nq2 = Math.round(Math.max(-1, Math.min(1, n[2])) * 32767);
+          var uq0 = Math.round(u * 65535), uq1 = Math.round(w * 65535);
+          var key = v[0].toFixed(4) + "," + v[1].toFixed(4) + "," + v[2].toFixed(4) + "|" + nq0 + "," + nq1 + "," + nq2 + "|" + uq0 + "," + uq1;
           var vi = seen[key];
           if (vi === undefined) {
             vi = ci; seen[key] = vi; ci++;
             pos.push(v[0], v[1], v[2]);
-            nor.push(n[0], n[1], n[2]);
-            uv.push(u, w);
+            nor.push(nq0, nq1, nq2);
+            uv.push(uq0, uq1);
           }
           ring.push(vi);
         }
@@ -741,8 +749,8 @@
       var iacc = ci < 65536 ? addAccessor(new Uint16Array(idx), "SCALAR", 5123, idx.length, null, 34963)
         : addAccessor(new Uint32Array(idx), "SCALAR", 5125, idx.length, null, 34963);
       var pacc = addAccessor(new Float32Array(pos), "VEC3", 5126, pos.length / 3, { min: mn, max: mx }, 34962);
-      var nacc = addAccessor(new Float32Array(nor), "VEC3", 5126, nor.length / 3, null, 34962);
-      var uacc = addAccessor(new Float32Array(uv), "VEC2", 5126, uv.length / 2, null, 34962);
+      var nacc = addAccessor(new Int16Array(nor), "VEC3", 5122, nor.length / 3, null, 34962, true);
+      var uacc = addAccessor(new Uint16Array(uv), "VEC2", 5123, uv.length / 2, null, 34962, true);
       return { attributes: { POSITION: pacc, NORMAL: nacc, TEXCOORD_0: uacc }, indices: iacc, material: matIndex[matName] || 0, mode: 4 };
     }
 
@@ -815,7 +823,9 @@
 
     var bin = buf.bytes();
     gltf.buffers.push({ byteLength: bin.length });
-    if (useEmissiveExt) gltf.extensionsUsed = ["KHR_materials_emissive_strength"];
+    gltf.extensionsUsed = ["KHR_mesh_quantization"];
+    if (useEmissiveExt) gltf.extensionsUsed.push("KHR_materials_emissive_strength");
+    gltf.extensionsRequired = ["KHR_mesh_quantization"];
     var jsonText = JSON.stringify(gltf);
     var enc = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
     var jsonBytes = enc ? enc.encode(jsonText) : Buffer.from(jsonText, "utf8");

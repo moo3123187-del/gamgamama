@@ -181,6 +181,7 @@
   var MF = window.ModelForgeRuntime || null;
   var forgeModels = {}, forgeLoaded = {}, forgeTick = [];
   var pillarSlots = [], brazierSlots = [];
+  var pillarInst = null, brazierInst = null, brazierFlameInst = null, brazierFlameLocal = null, brazierFlameSlots = null;
   var weaponBase = null, weaponModel = null, weaponPlayer = null, weaponClip = '', weaponClipT = 0;
   var beaconFallback = null;
   var bruteFallback = null, brutePlayer = null, bruteClip = '', bruteCoreMats = [];
@@ -201,6 +202,55 @@
     return inst;
   }
   function addForgeTick(player) { if (player) forgeTick.push(player); return player; }
+  /* One InstancedMesh per mesh in a Forge model: N copies cost N*prims draws -> prims draws. */
+  function instanceForgeModel(name, slots, rotOf) {
+    var tpl = forgeModels[name];
+    if (!tpl) return null;
+    tpl.group.updateMatrixWorld(true);
+    var meshes = [];
+    tpl.group.traverse(function (o) { if (o.isMesh) meshes.push(o); });
+    var out = [], m4 = new THREE.Matrix4(), sm = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+    for (var m = 0; m < meshes.length; m++) {
+      var mesh = meshes[m];
+      var im = new THREE.InstancedMesh(mesh.geometry, mesh.material, slots.length);
+      im.frustumCulled = false;
+      im.name = name + '_inst_' + m;
+      for (var i = 0; i < slots.length; i++) {
+        var s = slots[i];
+        q.setFromAxisAngle(up, rotOf ? rotOf(s, i) : (s.rotY || 0));
+        p.set(s.x, 0, s.z);
+        sm.compose(p, q, sc);
+        m4.multiplyMatrices(sm, mesh.matrixWorld);
+        im.setMatrixAt(i, m4);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      scene.add(im);
+      out.push(im);
+    }
+    return out;
+  }
+  var _bfM = new THREE.Matrix4(), _bfS = new THREE.Matrix4(), _bfQ = new THREE.Quaternion(), _bfP = new THREE.Vector3(), _bfSc = new THREE.Vector3(), _bfUp = new THREE.Vector3(0, 1, 0), _bfE = new THREE.Euler();
+  function updateBrazierFlames(t) {
+    if (!brazierFlameInst) return;
+    var n = brazierFlameSlots.length;
+    for (var i = 0; i < n; i++) {
+      var s = brazierFlameSlots[i], ph = i * 1.7;
+      _bfP.set(s.x, 0, s.z);
+      _bfQ.setFromAxisAngle(_bfUp, i * 1.1);
+      _bfSc.set(1, 1, 1);
+      _bfM.compose(_bfP, _bfQ, _bfSc);
+      _bfM.multiply(brazierFlameLocal);
+      var k = 1 + Math.sin(t * 5.2 + ph) * 0.1;
+      _bfP.set(0, 0, 0);
+      _bfE.set(0, t * 0.8 + ph, -0.05 + Math.sin(t * 3.1 + ph) * 0.06);
+      _bfQ.setFromEuler(_bfE);
+      _bfSc.set(1 - (k - 1) * 0.5, k, 1 - (k - 1) * 0.5);
+      _bfS.compose(_bfP, _bfQ, _bfSc);
+      _bfM.multiply(_bfS);
+      brazierFlameInst.setMatrixAt(i, _bfM);
+    }
+    brazierFlameInst.instanceMatrix.needsUpdate = true;
+  }
 
   function initThree() {
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
@@ -1623,6 +1673,7 @@
       f.mesh.material.opacity = 0.78 + Math.sin(elapsed * 11 + f.phase) * 0.15;
       f.mesh.rotation.y += dt * 1.2;
     }
+    updateBrazierFlames(elapsed);
     for (var fi = 0; fi < forgeTick.length; fi++) forgeTick[fi].update(dt);
     if (dust) dust.rotation.y += dt * 0.018;
     if (stars) stars.rotation.y += dt * 0.004;
@@ -1704,24 +1755,45 @@
     });
   }
   function onPillarModel() {
-    for (var i = 0; i < pillarSlots.length; i++) {
-      var slot = pillarSlots[i], inst = forgeInstance('pillar', true);
-      if (!inst) return;
-      if (slot.fallback) slot.fallback.visible = false;
-      inst.group.position.set(slot.x, 0, slot.z);
-      inst.group.rotation.y = slot.rotY;
-      scene.add(inst.group);
-    }
+    for (var i = 0; i < pillarSlots.length; i++) if (pillarSlots[i].fallback) pillarSlots[i].fallback.visible = false;
+    pillarInst = instanceForgeModel('pillar', pillarSlots);
   }
   function onBrazierModel() {
-    for (var i = 0; i < brazierSlots.length; i++) {
-      var slot = brazierSlots[i], inst = forgeInstance('brazier', true);
-      if (!inst) return;
-      if (slot.fallback) slot.fallback.visible = false;
-      inst.group.position.set(slot.x, 0, slot.z);
-      inst.group.rotation.y = i * 1.1;
-      scene.add(inst.group);
-      if (inst.player) { inst.player.play('Idle', { restart: true }); addForgeTick(inst.player); }
+    var tpl = forgeModels['brazier'];
+    if (!tpl) return;
+    for (var i = 0; i < brazierSlots.length; i++) if (brazierSlots[i].fallback) brazierSlots[i].fallback.visible = false;
+    tpl.group.updateMatrixWorld(true);
+    var flameMesh = null, bodyMesh = null;
+    tpl.group.traverse(function (o) {
+      if (!o.isMesh) return;
+      var p = o, isFlame = false;
+      while (p) { if (p.name === 'flame') { isFlame = true; break; } p = p.parent; }
+      if (isFlame) flameMesh = o; else if (!bodyMesh) bodyMesh = o;
+    });
+    var n = brazierSlots.length, m4 = new THREE.Matrix4(), sm = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+    if (bodyMesh) {
+      brazierInst = new THREE.InstancedMesh(bodyMesh.geometry, bodyMesh.material, n);
+      brazierInst.frustumCulled = false;
+      brazierInst.name = 'brazier_inst';
+      for (var i = 0; i < n; i++) {
+        var s = brazierSlots[i];
+        q.setFromAxisAngle(up, i * 1.1);
+        p.set(s.x, 0, s.z);
+        sm.compose(p, q, sc);
+        m4.multiplyMatrices(sm, bodyMesh.matrixWorld);
+        brazierInst.setMatrixAt(i, m4);
+      }
+      brazierInst.instanceMatrix.needsUpdate = true;
+      scene.add(brazierInst);
+    }
+    if (flameMesh) {
+      brazierFlameLocal = flameMesh.matrixWorld.clone();
+      brazierFlameSlots = brazierSlots;
+      brazierFlameInst = new THREE.InstancedMesh(flameMesh.geometry, flameMesh.material, n);
+      brazierFlameInst.frustumCulled = false;
+      brazierFlameInst.name = 'brazier_flame_inst';
+      scene.add(brazierFlameInst);
+      updateBrazierFlames(0);
     }
   }
   function onCoreModel() {

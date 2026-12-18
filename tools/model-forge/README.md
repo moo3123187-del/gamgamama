@@ -19,6 +19,7 @@ outliner, properties, edit tools, timeline and GLB export.
 | `tools/model-forge/build-assets.mjs` | Build runner: runs every `models/*.mjs` and writes `.glb` files |
 | `tools/model-forge/models/*.mjs` | Model definitions, one file per game |
 | `tools/model-forge/studio.html` | In-browser modeling studio (viewport, outliner, edit tools, timeline) |
+| `tools/model-forge/test.mjs` | Regression test: parts-only nodes round-trip through export and runtime |
 | `games/<game>/models/*.glb` | Built model files |
 
 ## Build
@@ -26,7 +27,13 @@ outliner, properties, edit tools, timeline and GLB export.
 ```
 node tools/model-forge/build-assets.mjs              # build every model group
 node tools/model-forge/build-assets.mjs neon-ridge   # build one group
+node tools/model-forge/test.mjs                      # parts-only node regression test
 ```
+
+`test.mjs` builds a scene with parts-only nodes, exports it to GLB, reloads it through
+`model-forge-runtime.js` with three.js, and checks that every part is present and that the
+animation clip moves the nodes. Set `MODEL_FORGE_ENGINE=/path/to/engine.js` to run it against
+another engine build.
 
 A model definition exports a default function. It receives `{ Forge, writeGLB, root }`:
 
@@ -87,14 +94,18 @@ angle is 0.7 rad (~40°). Avoid relying only on flat colour: vary roughness, met
 **Scene, nodes, animation**
 
 - `s.add({ name, mesh | parts:[{mesh, material}], material, parent, position, rotation, scale })`.
-  Node names must be unique in one scene. `rotation` is Euler radians `[x,y,z]` or a quaternion
+  A node can be parts-only (`parts` with no `mesh` key): every part is kept and exported. Node
+  names must be unique in one scene. `rotation` is Euler radians `[x,y,z]` or a quaternion
   `[x,y,z,w]`. `parent` is another node's name; children pivot around their own origin.
 - `s.action(name, [{ node, path: "translation"|"rotation"|"scale", keys: [[t, v], ...] }])`.
   `rotation` keys are Euler radians (3 numbers) or quaternions (4 numbers). Time is seconds.
   Linear interpolation. Looping clips should start and end on the same pose, e.g.
   `[[0, rest], [0.5, peak], [1, rest]]`.
 - `F.exportGLB(scene)` returns a `Uint8Array`; `writeGLB(relPath, scene)` writes it (build runner).
+  Vertices are deduped and indexed. Positions are float32; normals are normalised int16 and UVs
+  are normalised uint16 (`KHR_mesh_quantization`), which cuts vertex data from 32 to 22 bytes.
 - Parts with the same material are merged into one primitive, so keep 3–7 materials per model.
+  Fewer materials per node means fewer draw calls in the game.
 
 ## Runtime API (`games/lib/model-forge-runtime.js`)
 
@@ -115,7 +126,10 @@ ModelForgeRuntime.load("../models/thing.glb", THREE).then(function (model) {
 - `model.group.clone(true)` makes another instance and shares geometry and materials. If an instance
   needs its own colour/emission, clone the material: `mesh.material = mesh.material.clone()`.
 - Loader creates `MeshStandardMaterial` from the GLB PBR values, including
-  `KHR_materials_emissive_strength` as `emissiveIntensity`.
+  `KHR_materials_emissive_strength` as `emissiveIntensity`, and decodes normalised
+  `KHR_mesh_quantization` normals and UVs.
+- Repeated static props should use one `THREE.InstancedMesh` per mesh of the model (see the crags
+  in Neon Ridge and the pillars and braziers in Stonewatch) instead of cloning the group N times.
 - Models load with `fetch`, so keep a fallback model in the game until the promise resolves, then
   swap it in. Never leave the game broken if a load fails.
 

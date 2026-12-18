@@ -99,6 +99,23 @@
     return m;
   }
 
+  /* Two-part totem: a beveled stone plinth with a lathed glowing crystal above it.
+     Stored as parts (no single mesh) and exported as a parts-only node. */
+  function buildTotemParts() {
+    var base = F.box(0.95, 0.24, 0.95);
+    F.bevel(base, 0.055);
+    F.transform(base, { t: [0, 0.12, 0] });
+    var stem = F.lathe([[0.34, 0], [0.36, 0.05], [0.24, 0.14], [0.19, 0.3], [0.27, 0.4], [0.25, 0.46], [0, 0.46]], 14);
+    F.transform(stem, { t: [0, 0.24, 0] });
+    var baseMesh = F.merge([base, stem]);
+    var crystal = F.lathe([[0, -0.46], [0.17, -0.22], [0.25, 0.02], [0.19, 0.28], [0.09, 0.44], [0, 0.52]], 6);
+    F.transform(crystal, { t: [0, 1.2, 0] });
+    return [
+      { mesh: baseMesh, material: { color: [0.46, 0.47, 0.52], metalness: 0.08, roughness: 0.85, emissive: [0, 0, 0], emissiveStrength: 0, flat: false } },
+      { mesh: crystal, material: { color: [0.12, 0.62, 0.8], metalness: 0.25, roughness: 0.2, emissive: [0.16, 0.72, 1.0], emissiveStrength: 1.4, flat: true } }
+    ];
+  }
+
   var TYPE_INFO = {
     box: { label: "Cube", y: 0.5, mat: { color: [0.68, 0.7, 0.75], metalness: 0.35, roughness: 0.38 }, build: function () { var m = F.box(1, 1, 1); F.bevel(m, 0.06); return m; } },
     sphere: { label: "Sphere", y: 0.55, mat: { color: [0.3, 0.52, 0.82], metalness: 0.45, roughness: 0.32 }, build: function () { return F.uvSphere(0.55, 18, 12); } },
@@ -111,8 +128,31 @@
         return F.lathe([[0.15, 0.0], [0.22, 0.02], [0.36, 0.12], [0.44, 0.3], [0.4, 0.48], [0.3, 0.62], [0.2, 0.7], [0.19, 0.8], [0.26, 0.86], [0.235, 0.885], [0.185, 0.865], [0.165, 0.78], [0.0, 0.78]], 20, { capStart: true, capEnd: false });
       }
     },
-    wing: { label: "Wing", y: 0.0, mat: { color: [0.34, 0.54, 0.84], metalness: 0.72, roughness: 0.28 }, build: buildWing }
+    wing: { label: "Wing", y: 0.0, mat: { color: [0.34, 0.54, 0.84], metalness: 0.72, roughness: 0.28 }, build: buildWing },
+    totem: { label: "Totem", y: 0.0, mat: { color: [0.46, 0.47, 0.52], metalness: 0.08, roughness: 0.85 }, buildParts: buildTotemParts }
   };
+
+  function cloneMatDef(m) {
+    return {
+      color: m.color.slice(), metalness: m.metalness, roughness: m.roughness,
+      emissive: (m.emissive || [0, 0, 0]).slice(), emissiveStrength: m.emissiveStrength || 0, flat: !!m.flat
+    };
+  }
+  function isMulti(o) { return !!(o.parts && o.parts.length); }
+  function meshList(o) { return isMulti(o) ? o.parts.map(function (p) { return p.mesh; }) : [o.mesh]; }
+  function totalVerts(o) { return meshList(o).reduce(function (n, m) { return n + m.verts.length; }, 0); }
+  function totalFaces(o) { return meshList(o).reduce(function (n, m) { return n + m.faces.length; }, 0); }
+  function totalTris(o) {
+    if (isMulti(o)) return o.parts.reduce(function (n, p) { return n + (p.tris || 0); }, 0);
+    return (o.obj3d && o.obj3d.geometry && o.obj3d.geometry.userData.tris) || 0;
+  }
+  function disposeObject3d(obj) {
+    if (!obj) return;
+    obj.traverse(function (n) {
+      if (n.geometry) n.geometry.dispose();
+      if (n.material && n.material.dispose) n.material.dispose();
+    });
+  }
 
   function createObject(type, opts) {
     opts = opts || {};
@@ -121,7 +161,7 @@
     var o = {
       id: nextId++, type: type,
       name: uniqueName(opts.name || info.label),
-      mesh: opts.mesh || info.build(),
+      mesh: null, parts: null,
       material: {
         color: info.mat.color.slice(), metalness: info.mat.metalness, roughness: info.mat.roughness,
         emissive: [0, 0, 0], emissiveStrength: 0, flat: false
@@ -131,6 +171,13 @@
       scale: (opts.scale || [1, 1, 1]).slice(),
       keys: [], obj3d: null
     };
+    if (info.buildParts) {
+      var parts = opts.parts || info.buildParts();
+      o.parts = parts.map(function (p) { return { mesh: p.mesh, material: cloneMatDef(p.material), tris: 0 }; });
+      o.material = o.parts[0].material;
+    } else {
+      o.mesh = opts.mesh || info.build();
+    }
     if (opts.material) {
       for (var k in opts.material) {
         if (!opts.material.hasOwnProperty(k)) continue;
@@ -170,14 +217,24 @@
     return geo;
   }
 
-  function applyMaterial(o) {
-    var m = o.obj3d.material, d = o.material;
+  function applyMatDef(m, d) {
     m.color.setRGB(d.color[0], d.color[1], d.color[2]);
     m.metalness = d.metalness;
     m.roughness = d.roughness;
     m.emissive.setRGB(d.emissive[0], d.emissive[1], d.emissive[2]);
     m.emissiveIntensity = Math.max(0, d.emissiveStrength);
     m.needsUpdate = true;
+  }
+
+  function applyMaterial(o) {
+    if (isMulti(o)) {
+      for (var i = 0; i < o.parts.length; i++) {
+        var child = o.obj3d.children[i];
+        if (child && child.material) applyMatDef(child.material, o.parts[i].material);
+      }
+      return;
+    }
+    applyMatDef(o.obj3d.material, o.material);
   }
 
   function syncTransform(o) {
@@ -189,6 +246,33 @@
   }
 
   function rebuildObject(o) {
+    if (isMulti(o)) {
+      if (!o.obj3d) {
+        o.obj3d = new T.Group();
+        o.obj3d.userData.studioId = o.id;
+        o.obj3d.name = o.name;
+        scene.add(o.obj3d);
+      }
+      for (var i = 0; i < o.parts.length; i++) {
+        var part = o.parts[i];
+        var pgeo = buildPreviewGeometry(part.mesh, part.material.flat);
+        part.tris = pgeo.userData.tris || 0;
+        var child = o.obj3d.children[i];
+        if (!child) {
+          child = new T.Mesh(pgeo, new T.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.1, roughness: 0.5 }));
+          child.userData.studioId = o.id;
+          child.userData.partIndex = i;
+          child.name = o.name + "_part" + i;
+          o.obj3d.add(child);
+        } else {
+          child.geometry.dispose();
+          child.geometry = pgeo;
+        }
+      }
+      applyMaterial(o);
+      syncTransform(o);
+      return;
+    }
     var geo = buildPreviewGeometry(o.mesh, o.material.flat);
     if (!o.obj3d) {
       var mat = new T.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.1, roughness: 0.5 });
@@ -246,7 +330,7 @@
       row.dataset.id = String(o.id);
       var dot = document.createElement("span"); dot.className = "otype"; dot.style.background = rgbToHex(o.material.color); row.appendChild(dot);
       var nm = document.createElement("span"); nm.className = "oname"; nm.textContent = o.name; row.appendChild(nm);
-      var meta = document.createElement("span"); meta.className = "ometa"; meta.textContent = o.mesh.verts.length + "v"; row.appendChild(meta);
+      var meta = document.createElement("span"); meta.className = "ometa"; meta.textContent = isMulti(o) ? o.parts.length + " parts · " + totalVerts(o) + "v" : o.mesh.verts.length + "v"; row.appendChild(meta);
       var del = document.createElement("button"); del.className = "odel"; del.title = "Delete " + o.name; del.textContent = "×";
       del.addEventListener("click", function (e) { e.stopPropagation(); deleteObject(o.id); });
       row.appendChild(del);
@@ -259,8 +343,7 @@
     var o = byId(selectedId);
     $("infoSel").textContent = o ? o.name : "No selection";
     if (o) {
-      var tris = o.obj3d.geometry.userData.tris || 0;
-      $("infoStats").textContent = o.mesh.verts.length + " verts · " + o.mesh.faces.length + " faces · " + tris + " tris";
+      $("infoStats").textContent = (isMulti(o) ? o.parts.length + " parts · " : "") + totalVerts(o) + " verts · " + totalFaces(o) + " faces · " + totalTris(o) + " tris";
     } else {
       $("infoStats").textContent = "—";
     }
@@ -271,9 +354,13 @@
     var o = byId(selectedId);
     $("noSel").style.display = o ? "none" : "block";
     $("propsBody").style.display = o ? "block" : "none";
-    $("propSub").textContent = o ? o.name : "—";
+    $("propSub").textContent = o ? o.name + (isMulti(o) ? " · " + o.parts.length + " parts" : "") : "—";
     if (!o) return;
     syncing = true;
+    if ($("partsRow")) {
+      $("partsRow").style.display = isMulti(o) ? "flex" : "none";
+      $("partsCount").textContent = isMulti(o) ? String(o.parts.length) : "1";
+    }
     $("pName").value = o.name;
     $("pPosX").value = fmt(o.position[0]); $("pPosY").value = fmt(o.position[1]); $("pPosZ").value = fmt(o.position[2]);
     $("pRotX").value = fmt(o.rotation[0] / DEG); $("pRotY").value = fmt(o.rotation[1] / DEG); $("pRotZ").value = fmt(o.rotation[2] / DEG);
@@ -284,9 +371,9 @@
     $("mEmis").value = rgbToHex(o.material.emissive);
     $("mEmisStr").value = o.material.emissiveStrength; $("mEmisStrVal").textContent = o.material.emissiveStrength.toFixed(2);
     $("mFlat").checked = !!o.material.flat;
-    $("statVerts").textContent = o.mesh.verts.length + " verts";
-    $("statFaces").textContent = o.mesh.faces.length + " faces";
-    $("statTris").textContent = (o.obj3d.geometry.userData.tris || 0) + " tris";
+    $("statVerts").textContent = totalVerts(o) + " verts";
+    $("statFaces").textContent = totalFaces(o) + " faces";
+    $("statTris").textContent = totalTris(o) + " tris";
     syncing = false;
   }
 
@@ -303,8 +390,7 @@
     if (!o) return false;
     if (helper) { scene.remove(helper); helper = null; }
     scene.remove(o.obj3d);
-    o.obj3d.geometry.dispose();
-    o.obj3d.material.dispose();
+    disposeObject3d(o.obj3d);
     objects = objects.filter(function (x) { return x.id !== id; });
     if (selectedId === id) selectedId = objects.length ? objects[objects.length - 1].id : null;
     select(selectedId);
@@ -315,8 +401,23 @@
 
   /* ---------------- edit operators & undo ---------------- */
 
+  function snapshotObject(o) {
+    if (isMulti(o)) {
+      return { id: o.id, name: o.name, parts: o.parts.map(function (p) { return { mesh: F.clone(p.mesh), material: cloneMatDef(p.material) }; }) };
+    }
+    return { id: o.id, name: o.name, mesh: F.clone(o.mesh) };
+  }
+  function restoreSnapshot(o, snap) {
+    if (snap.parts) {
+      o.parts = snap.parts.map(function (p) { return { mesh: F.clone(p.mesh), material: cloneMatDef(p.material), tris: 0 }; });
+      o.mesh = null;
+      o.material = o.parts[0].material;
+    } else {
+      o.mesh = F.clone(snap.mesh);
+    }
+  }
   function pushUndo(o) {
-    undoStack.push({ id: o.id, name: o.name, mesh: F.clone(o.mesh) });
+    undoStack.push(snapshotObject(o));
     if (undoStack.length > 40) undoStack.shift();
   }
 
@@ -343,16 +444,16 @@
     if (!o) { setStatus("Select an object first.", true); return false; }
     var op = OPS[name];
     if (!op) return false;
-    if (name === "inset" && o.mesh.faces.length > 700) { setStatus("Mesh too dense for Inset (" + o.mesh.faces.length + " faces).", true); return false; }
-    if ((name === "subdivide" || name === "mirror") && o.mesh.faces.length > 2500) { setStatus("Mesh too dense for " + OP_LABEL[name] + " (" + o.mesh.faces.length + " faces).", true); return false; }
+    var faces = totalFaces(o);
+    if (name === "inset" && faces > 700) { setStatus("Mesh too dense for Inset (" + faces + " faces).", true); return false; }
+    if ((name === "subdivide" || name === "mirror") && faces > 2500) { setStatus("Mesh too dense for " + OP_LABEL[name] + " (" + faces + " faces).", true); return false; }
     pushUndo(o);
-    var backup = F.clone(o.mesh);
+    var backup = snapshotObject(o);
     try {
-      op(o.mesh);
-      F.cleanup(o.mesh);
+      meshList(o).forEach(function (m) { op(m); F.cleanup(m); });
       rebuildObject(o);
     } catch (err) {
-      o.mesh = backup;
+      restoreSnapshot(o, backup);
       rebuildObject(o);
       undoStack.pop();
       setStatus(OP_LABEL[name] + " failed: " + (err && err.message ? err.message : err), true);
@@ -360,7 +461,7 @@
     }
     if (helper) helper.update();
     syncProps(); renderOutliner(); updateInfoBar(); updateTimelineUI();
-    setStatus(OP_LABEL[name] + " applied to " + o.name + " — " + o.mesh.verts.length + " verts, " + o.mesh.faces.length + " faces");
+    setStatus(OP_LABEL[name] + " applied to " + o.name + " — " + totalVerts(o) + " verts, " + totalFaces(o) + " faces");
     return true;
   }
 
@@ -369,7 +470,7 @@
     if (!snap) { setStatus("Nothing to undo."); return false; }
     var o = byId(snap.id);
     if (!o) return false;
-    o.mesh = snap.mesh;
+    restoreSnapshot(o, snap);
     rebuildObject(o);
     if (helper) helper.update();
     syncProps(); renderOutliner(); updateInfoBar(); updateTimelineUI();
@@ -472,7 +573,7 @@
     var o = byId(selectedId);
     if (!o) { cam.target.set(0, 0.9, 0); cam.radius = 7.6; updateCamera(); return; }
     o.obj3d.updateMatrixWorld(true);
-    if (!o.obj3d.geometry.boundingBox) o.obj3d.geometry.computeBoundingBox();
+    if (o.obj3d.geometry && !o.obj3d.geometry.boundingBox) o.obj3d.geometry.computeBoundingBox();
     var box = new T.Box3().setFromObject(o.obj3d);
     var c = new T.Vector3(), size = new T.Vector3();
     box.getCenter(c); box.getSize(size);
@@ -533,25 +634,44 @@
     ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
     raycaster.setFromCamera(ndc, camera);
     var meshes = objects.map(function (o) { return o.obj3d; });
-    var hits = raycaster.intersectObjects(meshes, false);
-    if (hits.length) select(hits[0].object.userData.studioId);
-    else select(null);
+    var hits = raycaster.intersectObjects(meshes, true);
+    if (hits.length) {
+      var hit = hits[0].object, sid = hit.userData ? hit.userData.studioId : null;
+      while (sid == null && hit.parent) { hit = hit.parent; sid = hit.userData ? hit.userData.studioId : null; }
+      select(sid);
+    } else select(null);
   }
 
   /* ---------------- export / import / demo ---------------- */
 
   function safeName(s) { return String(s).replace(/[^A-Za-z0-9_]/g, "_"); }
 
+  function matDefForExport(m) {
+    return {
+      color: m.color.slice(), metalness: m.metalness, roughness: m.roughness,
+      emissive: m.emissive.slice(), emissiveStrength: m.emissiveStrength, flat: !!m.flat
+    };
+  }
+
   function buildScene() {
     var s = new F.Scene();
     objects.forEach(function (o) {
-      var mname = "mat_" + o.id + "_" + safeName(o.name);
-      s.material(mname, {
-        color: o.material.color.slice(), metalness: o.material.metalness, roughness: o.material.roughness,
-        emissive: o.material.emissive.slice(), emissiveStrength: o.material.emissiveStrength, flat: !!o.material.flat
-      });
+      /* Every studio object exports as a parts-only node (no `mesh` key): single-mesh
+         objects get one part, multi-part objects (e.g. Totem) get one part per material. */
+      var parts;
+      if (isMulti(o)) {
+        parts = o.parts.map(function (p, i) {
+          var pname = "mat_" + o.id + "_" + i + "_" + safeName(o.name);
+          s.material(pname, matDefForExport(p.material));
+          return { mesh: p.mesh, material: pname };
+        });
+      } else {
+        var mname = "mat_" + o.id + "_" + safeName(o.name);
+        s.material(mname, matDefForExport(o.material));
+        parts = [{ mesh: o.mesh, material: mname }];
+      }
       s.add({
-        name: o.name, mesh: o.mesh, material: mname,
+        name: o.name, parts: parts,
         position: o.position.slice(), rotation: o.rotation.slice(), scale: o.scale.slice()
       });
     });
@@ -615,7 +735,7 @@
   function loadDemo() {
     if (playing) pause();
     if (helper) { scene.remove(helper); helper = null; }
-    objects.forEach(function (o) { scene.remove(o.obj3d); o.obj3d.geometry.dispose(); o.obj3d.material.dispose(); });
+    objects.forEach(function (o) { scene.remove(o.obj3d); disposeObject3d(o.obj3d); });
     objects = []; undoStack = []; selectedId = null; time = 0; duration = 2.4;
     if (importedPreview) { scene.remove(importedPreview); importedPreview = null; }
 
@@ -653,7 +773,7 @@
     var o = createObject(type, { position: [slot[0], info.y, slot[2]] });
     select(o.id);
     updateTimelineUI(); updateInfoBar();
-    setStatus(info.label + " added — " + o.mesh.verts.length + " verts, " + o.mesh.faces.length + " faces");
+    setStatus(info.label + " added — " + (isMulti(o) ? o.parts.length + " parts, " : "") + totalVerts(o) + " verts, " + totalFaces(o) + " faces");
     return o.id;
   }
 
@@ -848,7 +968,7 @@
     state: function () {
       var o = byId(selectedId);
       return {
-        objects: objects.map(function (x) { return { name: x.name, type: x.type, verts: x.mesh.verts.length, faces: x.mesh.faces.length, tris: x.obj3d.geometry.userData.tris || 0, keys: x.keys.length, pos: x.position.slice(), rot: x.rotation.slice(), mat: { color: x.material.color.slice(), metalness: x.material.metalness, roughness: x.material.roughness } }; }),
+        objects: objects.map(function (x) { return { name: x.name, type: x.type, parts: isMulti(x) ? x.parts.length : 1, verts: totalVerts(x), faces: totalFaces(x), tris: totalTris(x), keys: x.keys.length, pos: x.position.slice(), rot: x.rotation.slice(), mat: { color: x.material.color.slice(), metalness: x.material.metalness, roughness: x.material.roughness } }; }),
         selected: o ? o.name : null,
         time: time, duration: duration, playing: playing,
         clip: { name: "Action", keys: totalKeys() },

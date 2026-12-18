@@ -489,6 +489,7 @@
      The primitive stand-ins above stay visible if a load fails. */
   var MFR = window.ModelForgeRuntime;
   var bikeLoaded = false, bikeModel = null, bikePlayer = null, cragModel = null;
+  var cragInst = null, cragLocal = null;
 
   function loadForgeModel(file, onReady) {
     if (!MFR || !MFR.load) return;
@@ -519,15 +520,39 @@
     }
   }
 
-  function mountCrag(mg, model) {
-    if (mg.userData.crag) return;
-    var inst = model.group.clone(true);
-    var h = mg.userData.h, w = mg.userData.w;
-    inst.scale.set(w / 1.5, h / 7.2, (w / 1.5) * (0.82 + Math.random() * 0.34));
-    inst.rotation.y = Math.random() * Math.PI * 2;
-    mg.add(inst);
-    mg.userData.cone.visible = false;
-    mg.userData.crag = inst;
+  /* All 40 crags share one InstancedMesh: one draw call instead of 40. */
+  var _cragM = new T.Matrix4(), _cragQ = new T.Quaternion(), _cragP = new T.Vector3(), _cragS = new T.Vector3(), _cragUp = new T.Vector3(0, 1, 0);
+  function updateCragInstances() {
+    if (!cragInst) return;
+    for (var i = 0; i < mountains.length; i++) {
+      var mg = mountains[i], xf = mg.userData.cragXform;
+      _cragP.copy(mg.position);
+      _cragQ.setFromAxisAngle(_cragUp, xf.rotY);
+      _cragS.set(xf.sx, xf.sy, xf.sz);
+      _cragM.compose(_cragP, _cragQ, _cragS);
+      if (cragLocal) _cragM.multiply(cragLocal);
+      cragInst.setMatrixAt(i, _cragM);
+    }
+    cragInst.instanceMatrix.needsUpdate = true;
+  }
+  function mountCrags(model) {
+    if (cragInst) return;
+    model.group.updateMatrixWorld(true);
+    var src = null;
+    model.group.traverse(function (o) { if (!src && o.isMesh) src = o; });
+    if (!src) return;
+    cragLocal = src.matrixWorld.clone();
+    cragInst = new T.InstancedMesh(src.geometry, src.material, mountains.length);
+    cragInst.frustumCulled = false;
+    cragInst.name = "crag_instances";
+    scene.add(cragInst);
+    for (var i = 0; i < mountains.length; i++) {
+      var mg = mountains[i], h = mg.userData.h, w = mg.userData.w;
+      mg.userData.cragXform = { rotY: Math.random() * Math.PI * 2, sx: w / 1.5, sy: h / 7.2, sz: (w / 1.5) * (0.82 + Math.random() * 0.34) };
+      mg.userData.cone.visible = false;
+      mg.userData.crag = cragInst;
+    }
+    updateCragInstances();
   }
 
   loadForgeModel("hoverbike", function (model) {
@@ -545,7 +570,7 @@
   loadForgeModel("orb", function (model) { attachModel(orbs, model, "orb"); });
   loadForgeModel("crag", function (model) {
     cragModel = model;
-    for (var i = 0; i < mountains.length; i++) mountCrag(mountains[i], model);
+    mountCrags(model);
   });
 
   function pickFree(pool) {
@@ -1022,6 +1047,7 @@
         mm.position.x = (Math.random() < 0.5 ? -1 : 1) * (20 + Math.random() * 30);
       }
     }
+    if (cragInst) updateCragInstances();
 
     /* obstacles */
     for (var oi2 = active.length - 1; oi2 >= 0; oi2--) {

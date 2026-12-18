@@ -38,7 +38,7 @@
       var base = (view.byteOffset || 0) + (acc.byteOffset || 0);
       var stride = view.byteStride || (comps * (acc.componentType === 5123 ? 2 : acc.componentType === 5125 || acc.componentType === 5126 ? 4 : 1));
       var count = acc.count;
-      var Arr = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array, 5121: Uint8Array }[acc.componentType];
+      var Arr = { 5126: Float32Array, 5123: Uint16Array, 5125: Uint32Array, 5121: Uint8Array, 5122: Int16Array }[acc.componentType];
       if (!acc.bufferView && acc.bufferView !== 0) return new Arr(count * comps);
       if (!view.byteStride) return new Arr(bin, base, count * comps);
       var out = new Arr(count * comps);
@@ -81,8 +81,14 @@
         var geo = new T.BufferGeometry();
         var pos = readAccessor(pr.attributes.POSITION);
         geo.setAttribute("position", new T.BufferAttribute(pos, 3));
-        if (pr.attributes.NORMAL !== undefined) geo.setAttribute("normal", new T.BufferAttribute(readAccessor(pr.attributes.NORMAL), 3));
-        if (pr.attributes.TEXCOORD_0 !== undefined) geo.setAttribute("uv", new T.BufferAttribute(readAccessor(pr.attributes.TEXCOORD_0), 2));
+        if (pr.attributes.NORMAL !== undefined) {
+          var nAcc = g.accessors[pr.attributes.NORMAL];
+          geo.setAttribute("normal", new T.BufferAttribute(readAccessor(pr.attributes.NORMAL), 3, !!nAcc.normalized));
+        }
+        if (pr.attributes.TEXCOORD_0 !== undefined) {
+          var uAcc = g.accessors[pr.attributes.TEXCOORD_0];
+          geo.setAttribute("uv", new T.BufferAttribute(readAccessor(pr.attributes.TEXCOORD_0), 2, !!uAcc.normalized));
+        }
         if (pr.indices !== undefined) geo.setIndex(new T.BufferAttribute(readAccessor(pr.indices), 1));
         if (!geo.attributes.normal) geo.computeVertexNormals();
         geo.computeBoundingSphere();

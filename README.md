@@ -28,9 +28,12 @@ meshes, Add primitives, edit operators (extrude, inset, bevel, subdivide, smooth
 lathe), Principled-style PBR materials, keyframe actions and `.glb` export. Its browser studio,
 `tools/model-forge/studio.html`, has a viewport, outliner, properties, edit tools, a timeline and
 GLB export. Run `node tools/model-forge/build-assets.mjs` to rebuild the models from
-`tools/model-forge/models/*.mjs`. Neon Ridge (hover bike, barriers, gates, orbs, crags) and
-Stonewatch (arc rifle, drones, brutes, pillars, braziers, Core, pickups) load these `.glb` models
-with `games/lib/model-forge-runtime.js` and play their animation clips.
+`tools/model-forge/models/*.mjs`, and `node tools/model-forge/test.mjs` to check that parts-only
+nodes export and animate through the runtime. Neon Ridge (hover bike, barriers, gates, orbs,
+crags) and Stonewatch (arc rifle, drones, brutes, pillars, braziers, Core, pickups) load these
+`.glb` models with `games/lib/model-forge-runtime.js` and play their animation clips. The
+exported GLBs use indexed, quantized vertex data, and repeated static props (crags, pillars,
+braziers) are drawn with instancing.
 Tidelock Forge is a first-person underwater survival game. Its world models come from the Tidelock
 Forge model kit supplied with the project (`files.zip`); its wildlife (eel, stalker, brinejaw,
 tideray, bloom drifter, glowmoth swarms, reef fish schools and the Warden) is built at runtime as

@@ -137,3 +137,13 @@ button { cursor: pointer; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #3d3d45; border-radius: 5px; border: 2px solid var(--panel); }
 ::-webkit-scrollbar-thumb:hover { background: #50505a; }
+
+/* Keep the Add bar usable on 1100-1280px laptop screens (Totem button included). */
+@media (max-width: 1280px) {
+  #topbar { gap: 5px; padding: 0 8px; }
+  .brand-text i { display: none; }
+  .add-group { gap: 3px; }
+  .abtn { padding: 0 6px; font-size: 11px; }
+  .mode-chip { padding: 0 8px; }
+  .btn { padding: 0 9px; }
+}
