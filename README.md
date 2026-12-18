@@ -14,6 +14,13 @@ three.js engine (MIT). Blockreach, Hollowroot, Driftdeep, Ironwake, Crownbreaker
 Program are six original games in the sandbox, survival, shooter, brawler and space-simulation
 genres. Each has synthesized Web Audio sound, pause and how-to-play screens, touch controls and a
 local progress save (localStorage).
+
+All 29 games written for the site load `games/lib/arcade-kit.js`. It adds a gear panel with master
+volume, calm motion mode, FPS chip, how-to-play, fullscreen and save reset, and it mirrors every
+save to browser cookies so progress survives a cleared localStorage. The sixteen restaurant games
+have an optional Kitchen bot that cooks each order. Poly Circuit and Canyon Flip race CPU rival
+bots, and Crownbreakers has an AI ally knight. These bots run on your device; the site has no
+online multiplayer server.
 Tidelock Forge is a first-person underwater survival game. Its world models come from the Tidelock
 Forge model kit supplied with the project (`files.zip`); its wildlife (eel, stalker, brinejaw,
 tideray, bloom drifter, glowmoth swarms, reef fish schools and the Warden) is built at runtime as

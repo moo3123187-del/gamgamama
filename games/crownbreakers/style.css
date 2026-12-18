@@ -78,6 +78,8 @@ h2{font-family:var(--serif);font-weight:900;letter-spacing:-.5px;margin:0}
 .kcard .sel-mark{position:absolute;top:-11px;right:-9px;width:34px;height:34px;border-radius:50%;background:var(--gold);border:3px solid var(--ink);display:none;place-items:center;font-weight:900;font-size:17px;color:var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.3)}
 .kcard.sel .sel-mark{display:grid}
 .select-foot{width:100%;max-width:1180px;display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px}
+.ally-toggle{font-size:13px;padding:8px 12px}
+.ally-toggle[aria-pressed="true"]{background:rgba(255,214,120,.28);border-color:#ffd678;color:#fff7e2}
 .select-hint{margin:0;font-size:13px;color:#d9c6a2;text-align:center;flex:1}
 
 /* ---------- map / camp ---------- */

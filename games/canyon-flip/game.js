@@ -24,9 +24,17 @@
   var S = 30;                      /* pixels per metre */
   var input = { gas: false, brake: false, left: false, right: false };
   var muted = false;
+  var rivalOn = true, rival = null;
+  var rivalDistEl = $('rivalDist');
+  var RIVAL_COLORS = {
+    top: '#8ee9ff', mid: '#27b9e8', low: '#0c6f9c', cage: '#16243d', helmet: '#ffe08a',
+    glass: 'rgba(210,246,255,.82)', outline: 'rgba(4,22,36,.55)', rim: '#dcebf3', rimDark: '#7d99aa',
+    tyre: '#10131c', head: '#eaffff'
+  };
   try {
     best = +(localStorage.getItem('canyonFlip.best') || 0);
     muted = localStorage.getItem('canyonFlip.mute') === '1';
+    rivalOn = localStorage.getItem('canyonFlip.rival') !== '0';
   } catch (e) {}
 
   function terrain(x) {
@@ -68,15 +76,90 @@
   }
 
   /* ---------------- game flow ---------------- */
+  function makeRival() {
+    var r = { x: -2.6, y: 0, vx: 3, vy: 0, ang: 0, grounded: true, fuel: 100, wheel: 0, rot: 0, air: 0, topX: 0, done: false, why: '', pk: 0, dustT: 0 };
+    r.y = terrain(r.x) + 1.1;
+    r.ang = slopeAt(r.x);
+    return r;
+  }
   function reset() {
     car.x = 0; car.y = terrain(0) + 1.1; car.vx = 3; car.vy = 0;
     car.ang = slopeAt(0); car.grounded = true; car.fuel = 100; car.wheel = 0; car.rot = 0; car.air = 0;
     score = 0; combo = 0; comboT = 0; topX = 0; particles.length = 0; pops.length = 0;
     pickups = [];
     for (var i = 1; i <= 40; i++) pickups.push({ x: i * 105 + (i % 3) * 22, got: false });
+    rival = makeRival();
+    if (rivalDistEl) { rivalDistEl.textContent = rivalOn ? '0 m' : 'Off'; rivalDistEl.style.color = ''; }
     cam.x = car.x - (W * 0.3) / S;
     cam.y = car.y + (H * 0.2) / S;
     mode = 'play';
+  }
+  /* The rival rider uses the same dunes and physics, driven by a small bot. */
+  function updateRival(dt) {
+    if (!rival || rival.done) return;
+    var r = rival;
+    if (r.grounded) {
+      var sl = slopeAt(r.x);
+      r.ang += (sl - r.ang) * Math.min(1, dt * 9);
+      r.rot = 0; r.air = 0;
+      var gas = r.fuel > 0;
+      if (r.vx > 13 && slopeAt(r.x + 1.1) < -0.4) gas = false;   /* coast into a drop so it lands clean */
+      if (r.vx > 12 && slopeAt(r.x + 0.8) > 0.52) gas = false;    /* keep grip on a steep climb */
+      /* The bot rides a pace line: it hangs a few metres behind, then pushes past. */
+      var gap = car.x - r.x;
+      var want = 7.5 + Math.sin(r.x * 0.018 + 1.3) * 3.2;
+      var push = Math.max(-1, Math.min(1, (gap - want) / 6));
+      if (gas) { r.vx += (12 + push * 6.5) * dt; r.fuel = Math.max(0, r.fuel - 3.2 * dt); }
+      else if (r.fuel <= 0) r.vx += 2 * dt;
+      r.vx -= Math.sin(sl) * 13 * dt;
+      r.vx *= 1 - 0.55 * dt;
+      r.vx = Math.max(-8, Math.min(MAXV * 0.96, r.vx));
+      r.fuel = Math.max(0, r.fuel - 1.1 * dt);
+      r.wheel += r.vx * dt * 2.2;
+      r.dustT -= dt;
+      if (r.vx > 6 && r.dustT <= 0) {
+        r.dustT = 0.08;
+        particles.push({ x: r.x - 1.4, y: r.y - 0.6, vx: -r.vx * 0.12 + (Math.random() - 0.5), vy: 1 + Math.random() * 2.5, life: 0.5 + Math.random() * 0.5, r: 0.22 + Math.random() * 0.3, col: '#cfe4ec' });
+      }
+    } else {
+      r.vy -= GRAV * dt;
+      var look = Math.atan2(terrain(r.x + r.vx * 0.24 + 1.4) - terrain(r.x + r.vx * 0.24 - 1.4), 2.8);
+      var diff = Math.atan2(Math.sin(look - r.ang), Math.cos(look - r.ang));
+      var spinIn = diff > 0.05 ? 1 : diff < -0.05 ? -1 : 0;
+      if (spinIn) { var spin = spinIn * 4.8 * dt; r.ang += spin; r.rot += spin; }
+      r.air += dt;
+      r.wheel += r.vx * dt * 1.4;
+    }
+    r.x += r.vx * dt;
+    r.y += r.vy * dt;
+    var gy = terrain(r.x) + 1.1;
+    if (r.grounded) {
+      var dropY = terrain(r.x + r.vx * dt * 0.5) + 1.1;
+      if (r.y > dropY + 0.35 && r.vx > 6) { r.grounded = false; r.vy = Math.sin(r.ang) * r.vx * 0.85; }
+      else { r.y = gy; r.vy = Math.sin(r.ang) * r.vx; }
+    }
+    if (!r.grounded && r.y <= gy) {
+      r.y = gy;
+      var sl2 = slopeAt(r.x);
+      var d2 = Math.atan2(Math.sin(r.ang - sl2), Math.cos(r.ang - sl2));
+      r.grounded = true; r.vy = 0; r.ang = sl2; r.air = 0; r.rot = 0;
+      if (Math.abs(d2) > 1.45) {
+        r.vx *= 0.2; r.done = true; r.why = 'crashed';
+        if (Math.abs(r.x - car.x) < 22) { popup('Rival crashed!', '#9be7ff'); blip(220, 0.2, 0.05); }
+        r.topX = Math.max(r.topX, r.x);
+        return;
+      }
+    }
+    /* the rival picks up the same fuel cans on its own run */
+    while (r.pk < pickups.length && pickups[r.pk].x < r.x + 1.2) {
+      r.fuel = Math.min(100, r.fuel + 26);
+      r.pk++;
+    }
+    if (r.fuel <= 0 && Math.abs(r.vx) < 1.2) {
+      r.done = true; r.why = 'fuel';
+      if (Math.abs(r.x - car.x) < 26) popup('Rival out of fuel!', '#9be7ff');
+    }
+    r.topX = Math.max(r.topX, r.x);
   }
   function start() {
     initSound(); menuEl.classList.add('hide'); overEl.classList.add('hide');
@@ -86,12 +169,22 @@
   function gameOver(reason) {
     mode = 'over';
     engineSound(0, false);
-    if (Math.round(topX) > best) {
+    var newBest = Math.round(topX) > best;
+    if (newBest) {
       best = Math.round(topX);
       try { localStorage.setItem('canyonFlip.best', best); } catch (e) {}
     }
     $('ovKicker').textContent = reason || 'Run over';
-    $('ovTitle').textContent = Math.round(topX) >= best && topX > 30 ? 'New best ride!' : 'Nice ride';
+    var title;
+    if (rivalOn && rival) {
+      var beat = topX >= rival.topX;
+      title = beat ? (newBest ? 'New best ride!' : 'Rival beaten!') : 'Rival wins';
+      $('rRival').textContent = Math.round(rival.topX) + ' m' + (rival.done ? (rival.why === 'crashed' ? ' · crashed' : ' · out') : '');
+    } else {
+      title = newBest && topX > 30 ? 'New best ride!' : 'Nice ride';
+      $('rRival').textContent = 'Off';
+    }
+    $('ovTitle').textContent = title;
     $('rDist').textContent = Math.round(topX) + ' m';
     $('rScore').textContent = Math.round(score).toLocaleString();
     $('rBest').textContent = best + ' m';
@@ -204,6 +297,18 @@
     }
 
     topX = Math.max(topX, car.x);
+    if (rivalOn) {
+      updateRival(dt);
+      if (rivalDistEl && rival) {
+        if (rival.done) {
+          rivalDistEl.textContent = Math.round(rival.topX) + ' m · out';
+          rivalDistEl.style.color = '#7dffb0';
+        } else {
+          rivalDistEl.textContent = Math.round(rival.topX) + ' m';
+          rivalDistEl.style.color = rival.topX > topX ? '#9be7ff' : '#7dffb0';
+        }
+      }
+    } else if (rivalDistEl) rivalDistEl.textContent = 'Off';
     if (car.fuel <= 0 && Math.abs(car.vx) < 1.2) { gameOver('Out of fuel'); return; }
 
     fuelBar.style.width = Math.max(0, car.fuel) + '%';
@@ -332,21 +437,39 @@
     }
   }
 
-  function drawCar() {
-    var px = (car.x - cam.x) * S, py = screenY(car.y);
+  var PLAYER_COLORS = {
+    top: '#ff6b57', mid: '#ef3b52', low: '#a31734', cage: '#2a2233', helmet: '#ffd166', glass: 'rgba(160,225,255,.75)',
+    outline: 'rgba(30,6,16,.55)', rim: '#c9c2d6', rimDark: '#8b8499', tyre: '#15121b', head: '#fff3c4'
+  };
+  function drawRig(rig, c, shakeAmt, tag) {
+    var px = (rig.x - cam.x) * S, py = screenY(rig.y);
+    var shx = shakeAmt > 0 ? (Math.random() - 0.5) * shakeAmt * 6 : 0;
+    var shy = shakeAmt > 0 ? (Math.random() - 0.5) * shakeAmt * 5 : 0;
+    if (tag) {
+      ctx.save();
+      ctx.font = '800 11px ui-sans-serif,system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      var tw = ctx.measureText(tag).width + 14;
+      ctx.fillStyle = 'rgba(8,18,28,.72)';
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px - tw / 2, py - 2.15 * S, tw, 18, 6) : ctx.rect(px - tw / 2, py - 2.15 * S, tw, 18);
+      ctx.fill();
+      ctx.fillStyle = c.top;
+      ctx.fillText(tag, px, py - 2.15 * S + 13);
+      ctx.restore();
+    }
     ctx.save();
-    ctx.translate(px + (shake > 0 ? (Math.random() - 0.5) * shake * 6 : 0), py + (shake > 0 ? (Math.random() - 0.5) * shake * 5 : 0));
-    ctx.rotate(-car.ang);
+    ctx.translate(px + shx, py + shy);
+    ctx.rotate(-rig.ang);
     var u = S; /* 1 metre */
 
     /* wheels */
     function wheel(wx) {
-      ctx.save(); ctx.translate(wx * u, 0.55 * u); ctx.rotate(-car.wheel);
-      ctx.fillStyle = '#15121b';
+      ctx.save(); ctx.translate(wx * u, 0.55 * u); ctx.rotate(-rig.wheel);
+      ctx.fillStyle = c.tyre;
       ctx.beginPath(); ctx.arc(0, 0, 0.56 * u, 0, 6.283); ctx.fill();
-      ctx.fillStyle = '#c9c2d6';
+      ctx.fillStyle = c.rim;
       ctx.beginPath(); ctx.arc(0, 0, 0.22 * u, 0, 6.283); ctx.fill();
-      ctx.strokeStyle = '#8b8499'; ctx.lineWidth = 2;
+      ctx.strokeStyle = c.rimDark; ctx.lineWidth = 2;
       for (var s = 0; s < 4; s++) {
         var a = s * Math.PI / 2;
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 0.48 * u, Math.sin(a) * 0.48 * u); ctx.stroke();
@@ -369,30 +492,40 @@
     ctx.lineTo(-1.4 * u, 0.42 * u);
     ctx.closePath();
     var bg = ctx.createLinearGradient(0, -1.2 * u, 0, 0.4 * u);
-    bg.addColorStop(0, '#ff6b57');
-    bg.addColorStop(0.55, '#ef3b52');
-    bg.addColorStop(1, '#a31734');
+    bg.addColorStop(0, c.top);
+    bg.addColorStop(0.55, c.mid);
+    bg.addColorStop(1, c.low);
     ctx.fillStyle = bg; ctx.fill();
-    ctx.strokeStyle = 'rgba(30,6,16,.55)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = c.outline; ctx.lineWidth = 2; ctx.stroke();
 
     /* roll cage */
-    ctx.strokeStyle = '#2a2233'; ctx.lineWidth = 0.13 * u;
+    ctx.strokeStyle = c.cage; ctx.lineWidth = 0.13 * u;
     ctx.beginPath();
     ctx.moveTo(-0.2 * u, -0.7 * u); ctx.lineTo(0.4 * u, -1.5 * u);
     ctx.lineTo(0.95 * u, -1.45 * u); ctx.lineTo(1.25 * u, -0.8 * u);
     ctx.stroke();
     /* helmet */
-    ctx.fillStyle = '#ffd166';
+    ctx.fillStyle = c.helmet;
     ctx.beginPath(); ctx.arc(0.6 * u, -1.3 * u, 0.22 * u, 0, 6.283); ctx.fill();
     /* window */
-    ctx.fillStyle = 'rgba(160,225,255,.75)';
+    ctx.fillStyle = c.glass;
     ctx.beginPath();
     ctx.moveTo(0.35 * u, -0.78 * u); ctx.lineTo(0.75 * u, -1.16 * u); ctx.lineTo(1.1 * u, -1.14 * u); ctx.lineTo(1.2 * u, -0.78 * u);
     ctx.closePath(); ctx.fill();
+    /* side stripe */
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 0.07 * u;
+    ctx.beginPath(); ctx.moveTo(-1.5 * u, -0.2 * u); ctx.lineTo(1.25 * u, -0.38 * u); ctx.stroke();
     /* headlight + tail light */
-    ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(1.86 * u, -0.3 * u, 0.13 * u, 0, 6.283); ctx.fill();
+    ctx.fillStyle = c.head; ctx.beginPath(); ctx.arc(1.86 * u, -0.3 * u, 0.13 * u, 0, 6.283); ctx.fill();
     ctx.fillStyle = '#ff5a5a'; ctx.fillRect(-1.9 * u, -0.5 * u, 0.16 * u, 0.28 * u);
     ctx.restore();
+  }
+  function drawCar() {
+    drawRig(car, PLAYER_COLORS, shake, '');
+  }
+  function drawRival() {
+    if (!rivalOn || !rival) return;
+    drawRig(rival, RIVAL_COLORS, 0, rival.done ? 'RIVAL · OUT' : 'RIVAL');
   }
 
   function drawParticles(dt) {
@@ -454,7 +587,7 @@
     drawGround();
     drawMarkers();
     drawPickups();
-    if (mode !== 'menu') drawCar();
+    if (mode !== 'menu') { drawRival(); drawCar(); }
     drawParticles(dt);
     drawPops(dt);
 
@@ -512,8 +645,36 @@
   };
   syncMute();
 
+  /* ---------------- rival toggle ---------------- */
+  var rivalBtns = $('rivalBtns');
+  function renderRivalBtns() {
+    if (!rivalBtns) return;
+    var btns = rivalBtns.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('sel', (btns[i].getAttribute('data-on') === '1') === rivalOn);
+  }
+  if (rivalBtns) {
+    rivalBtns.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-on]') : null;
+      if (!b) return;
+      rivalOn = b.getAttribute('data-on') === '1';
+      try { localStorage.setItem('canyonFlip.rival', rivalOn ? '1' : '0'); } catch (err) {}
+      if (mode === 'menu' && rivalDistEl) rivalDistEl.textContent = rivalOn ? '0 m' : 'Off';
+      renderRivalBtns();
+    });
+  }
+
   resize();
   bestEl.textContent = best + ' m';
-  window.__canyonFlip = { car: car, get mode() { return mode; }, get score() { return score; }, start: start, input: input };
+  renderRivalBtns();
+  window.__canyonFlip = {
+    car: car,
+    get rival() { return rival; },
+    get rivalOn() { return rivalOn; },
+    setRival: function (on) { rivalOn = !!on; try { localStorage.setItem('canyonFlip.rival', rivalOn ? '1' : '0'); } catch (err) {} renderRivalBtns(); },
+    get mode() { return mode; },
+    get score() { return score; },
+    start: start,
+    input: input
+  };
   requestAnimationFrame(frame);
 })();

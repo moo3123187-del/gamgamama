@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="../../js/game-audio.js?v=841"></script>
 <script src="../../js/game-perf.js"></script>
+<script src="../lib/arcade-kit.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Canyon Flip</title>
 <style>
@@ -30,7 +31,12 @@
   .btn.ghost{background:transparent;color:#ffd9c4;border:1px solid rgba(255,200,160,.3);box-shadow:none}
   .keys{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;color:#c79b8a;font-size:12px;margin-top:18px}
   kbd{display:inline-block;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:inherit;font-size:11px;color:#ffe9d8;margin-right:3px}
-  .res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0;text-align:left}
+  .res{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:18px 0;text-align:left}
+  .rivalRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px}
+  .rivalRow>span{color:#e0a97c;font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:800}
+  .rivalBtns{display:flex;gap:6px}
+  .rivalBtns button{border:1px solid rgba(255,214,170,.28);background:rgba(40,18,32,.55);color:#ffe0c8;border-radius:9px;padding:6px 14px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+  .rivalBtns button.sel{background:linear-gradient(100deg,rgba(255,209,102,.3),rgba(255,143,90,.3));border-color:#ffb066;color:#fff}
   .res div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 12px}
   .res span{display:block;color:#c79b8a;font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px}
   .res b{font-size:19px;font-variant-numeric:tabular-nums}
@@ -52,6 +58,7 @@
   <canvas id="c"></canvas>
   <div class="hud" id="hud">
     <div class="pill"><span>Distance</span><b id="dist">0 m</b></div>
+    <div class="pill"><span>Rival</span><b id="rivalDist">0 m</b></div>
     <div class="pill"><span>Score</span><b id="score">0</b><div class="fuel"><i id="fuelBar"></i></div></div>
     <div class="pill"><span>Best</span><b id="best">0 m</b></div>
   </div>
@@ -66,7 +73,8 @@
     <div>
       <div class="kicker">Stunt driving</div>
       <h1>Canyon Flip</h1>
-      <p class="sub">Race the dunes, launch off the crests and spin in the air. Land on your wheels, grab fuel and go as far as you can.</p>
+      <p class="sub">Race the dunes, launch off the crests and spin in the air. Land on your wheels, grab fuel and go as far as you can — and outride your rival.</p>
+      <div class="rivalRow"><span>Rival rider</span><div class="rivalBtns" id="rivalBtns"><button type="button" data-on="1">On</button><button type="button" data-on="0">Off</button></div></div>
       <button class="btn" id="startBtn">Start driving ▶</button>
       <div class="keys">
         <div><kbd>→</kbd><kbd>D</kbd> gas</div>
@@ -83,6 +91,7 @@
       <h1 id="ovTitle">Nice ride</h1>
       <div class="res">
         <div><span>Distance</span><b id="rDist">0 m</b></div>
+        <div><span>Rival</span><b id="rRival">—</b></div>
         <div><span>Score</span><b id="rScore">0</b></div>
         <div><span>Best</span><b id="rBest">0 m</b></div>
       </div>

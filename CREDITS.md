@@ -41,9 +41,13 @@ restaurant games written for this arcade. They share the engine in `games/lib/pa
 the styling in `games/lib/papa-kitchen.css`, and the same four-station shift: build, cook, finish
 (cut or top) and serve. They use no third-party code or art and are not copies of any commercial
 game. The recipes and shop layouts are original; the engine only imitates the general
-"take an order and cook it" genre.
+"take an order and cook it" genre. The title screen and header have a Kitchen bot switch that
+reads the ticket and runs the shift (build, cook, finish, serve) with the same moves a player
+uses.
 
-**Poly Circuit** and **Canyon Flip** are also original games written for this arcade.
+**Poly Circuit** and **Canyon Flip** are also original games written for this arcade. Poly Circuit
+can race up to three CPU rival cars, and Canyon Flip can race a rival rider bot. Crownbreakers
+can call an AI ally knight. All bots are local code; there is no online play.
 
 **Deepstone** (`games/deepstone/`) is an original 2D sandbox written for this arcade: a generated
 world, tile lighting, crafting, creatures and a boss. All of its code, tile art, characters and

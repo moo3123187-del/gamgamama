@@ -107,6 +107,111 @@
   function hasSave() { return !!loadProfile(); }
   function knightArt(i) { var k = KNIGHTS[i] || KNIGHTS[0]; return { id: k.id, weapon: k.weapon }; }
 
+  /* ------------------------------------------------------------ ally bot */
+  var ALLY_KEY = "crownbreakers.ally";
+  var allyOn = true, BOT = null;
+  try { allyOn = localStorage.getItem(ALLY_KEY) !== "0"; } catch (e) {}
+
+  function makeBot() {
+    if (!allyOn || !P) { BOT = null; return; }
+    var pi = KNIGHTS.indexOf(P.k);
+    if (pi < 0) pi = profile.knight || 0;
+    var k = KNIGHTS[(pi + 1) % KNIGHTS.length];
+    BOT = { k: k, id: k.id, isAlly: true, x: clamp(P.x - P.facing * 84, ZONE_W * S.zone + 40, ZONE_W * (S.zone + 1) - 40), y: clamp(P.y + 24, GROUND_TOP + 26, GROUND_BOT - 8), z: 0, facing: P.facing,
+      state: "idle", stateT: 0, attackKind: "light", attackStep: 0, hitDone: false, hitTarget: null, runPhase: 0, seed: 3.4, scale: 0.92, flash: 0,
+      cool: 0.5, combo: 0, vx: 0 };
+  }
+  function updateBot(dt) {
+    if (!allyOn) { BOT = null; return; }
+    if (!P || P.dead) return;
+    if (!BOT) makeBot();
+    if (!BOT) return;
+    var b = BOT;
+    b.stateT += dt; b.flash = Math.max(0, b.flash - dt); b.cool = Math.max(0, b.cool - dt);
+    var zs = S.zone * ZONE_W, left = zs + 40, right = zs + ZONE_W - 40;
+    if ((S.zonePhase === "cleared" || S.finishT > 0) && S.zone < 3) right = zs + ZONE_W + 40;
+
+    var target = null, bestD = 1e9;
+    eachTarget(function (e) {
+      if (!e || e.dead) return;
+      var dx = Math.abs(e.x - b.x), dy = Math.abs(e.y - b.y);
+      if (dy > 150) return;
+      var d = dx + dy * 0.7;
+      if (dx < 640 && d < bestD) { bestD = d; target = e; }
+    });
+
+    if (b.state === "attack") {
+      var heavy = b.attackKind === "heavy";
+      var hitAt = heavy ? 0.33 : 0.115 + b.attackStep * 0.012, dur = heavy ? 0.62 : 0.36;
+      if (!b.hitDone && b.stateT >= hitAt) {
+        b.hitDone = true;
+        var t = b.hitTarget;
+        if (t && !t.dead && Math.abs(t.x - b.x) < (heavy ? 152 : b.k.reach + 22) && Math.abs(t.y - b.y) < 80) {
+          damageEnemy(t, b.k.dmg * 0.6 * (heavy ? 1.75 : 1), { kind: heavy ? "heavy" : "light", dir: b.facing, launch: heavy });
+          slashFx(b.x + b.facing * 26, b.y, b.facing, heavy ? 118 : 92, Art.KSTYLE[b.id].accent, heavy ? 16 : 11);
+          b.flash = 0.06;
+        }
+      }
+      b.x += b.vx * dt; b.vx *= Math.exp(-8 * dt);
+      b.x = clamp(b.x, left, right);
+      if (b.stateT >= dur) {
+        b.combo = (b.combo + 1) % 3;
+        b.state = "idle"; b.stateT = 0;
+        b.cool = heavy ? 0.55 : 0.2;
+      }
+      return;
+    }
+
+    var wantX, wantY, moving = false;
+    if (target) {
+      var side = b.x <= target.x ? -1 : 1;
+      var inReach = Math.abs(target.x - b.x) < (b.k.reach - 4) && Math.abs(target.y - b.y) < 64;
+      b.facing = target.x >= b.x ? 1 : -1;
+      if (inReach) {
+        wantX = b.x; wantY = b.y;
+        if (b.cool <= 0) {
+          b.state = "attack"; b.stateT = 0; b.hitDone = false; b.hitTarget = target;
+          b.attackKind = b.combo === 2 ? "heavy" : "light";
+          b.attackStep = b.combo === 2 ? 0 : b.combo;
+          b.vx = b.facing * (b.attackKind === "heavy" ? 92 : 70);
+          if (A) A.sfx(b.attackKind === "heavy" ? "swing2" : "swing", { pitch: 1.18 });
+          return;
+        }
+      } else {
+        wantX = target.x + side * b.k.reach * 0.72;
+        wantY = clamp(target.y + 10, GROUND_TOP + 26, GROUND_BOT - 10);
+        moving = Math.abs(wantX - b.x) > 5 || Math.abs(wantY - b.y) > 5;
+      }
+    } else {
+      /* follow the player a few steps behind */
+      wantX = clamp(P.x - P.facing * 86, left, right);
+      wantY = clamp(P.y + 22, GROUND_TOP + 26, GROUND_BOT - 10);
+      moving = Math.abs(wantX - b.x) > 6 || Math.abs(wantY - b.y) > 6;
+      if (moving && Math.abs(wantX - b.x) > 12) b.facing = wantX > b.x ? 1 : -1;
+    }
+    if (moving) {
+      var dxm = wantX - b.x, dym = wantY - b.y, dm = Math.hypot(dxm, dym) || 1;
+      if (dm > 560) {
+        b.x = clamp(P.x - P.facing * 86, left, right);
+        b.y = clamp(P.y + 22, GROUND_TOP + 26, GROUND_BOT - 10);
+        burst(b.x, b.y - 30, 26, "#ffe9c4", 6, "star", 0.8); ring(b.x, b.y - 2, Art.KSTYLE[b.id].accent, 50);
+      } else {
+        var sp = b.k.speed * (target ? 1 : 1.1) * Math.min(1, dm / 40 + 0.25);
+        b.x += dxm / dm * sp * dt; b.y += dym / dm * sp * dt;
+      }
+      b.x = clamp(b.x, left, right); b.y = clamp(b.y, GROUND_TOP + 26, GROUND_BOT - 10);
+      b.state = "run"; b.runPhase += dt * 11;
+    } else if (b.state !== "idle") {
+      b.state = "idle"; b.stateT = 0;
+    }
+  }
+  function syncAllyBtn() {
+    var btn = document.getElementById("allyToggle");
+    if (!btn) return;
+    btn.textContent = "Ally bot: " + (allyOn ? "On" : "Off");
+    btn.setAttribute("aria-pressed", allyOn ? "true" : "false");
+  }
+
   /* ------------------------------------------------------------ runtime state */
   var S = {
     ready: false, screen: "title", howReturn: "title", howFromPause: false, paused: false, time: 0,
@@ -354,7 +459,7 @@
     S.zone = 0; S.zonePhase = "idle"; S.stageTime = 0; S.camX = 0; S.camTX = 0; S.runGold = 0; S.score = 0; S.combo = 0; S.comboT = 0;
     S.maxCombo = 0; S.kos = 0; S.hits = 0; S.dealt = 0; S.shake = 0; S.hitStop = 0; S.slowmo = 1; S.slowmoT = 0; S.finishT = 0; S.deadT = 0;
     S.stageCleared = false; S.goT = 0; S.bannerT = 0; S.hintT = 0; S.flashA = 0; S.bossIntro = 0; S.transitionT = 0; S.paused = false; S.results = null;
-    makePlayer();
+    makePlayer(); BOT = null; makeBot();
     showScreen("playing"); resize();
     EL.hintBar.classList.remove("fade"); toggle(EL.bossBar, false); toggle(EL.goPrompt, false); hideBanner();
     try { Art.drawKnightPortrait(EL.hudEmblem, knightArt(profile.knight), 0.2); } catch (e) {}
@@ -452,7 +557,7 @@
   }
   function restartStage() { if (A) A.resumeMusic(); startStage(S.stageIdx); }
   function quitToTitle() {
-    clearInput(); resetStageArrays(); S.paused = false; S.slowmo = 1; S.slowmoT = 0; S.deadT = 0; S.finishT = 0;
+    clearInput(); resetStageArrays(); BOT = null; S.paused = false; S.slowmo = 1; S.slowmoT = 0; S.deadT = 0; S.finishT = 0;
     profile = loadProfile() || profile; saveProfile();
     showScreen("title"); refreshTitle(); music("title"); if (A) A.resume();
   }
@@ -1175,6 +1280,7 @@
     if (S.bossIntro > 0) S.bossIntro -= dt;
     if (S.stageTime > 11 && EL.hintBar && !EL.hintBar.classList.contains("fade")) EL.hintBar.classList.add("fade");
     if (P) updatePlayer(dt);
+    updateBot(dt);
     for (var i = 0; i < enemies.length; i++) updateEnemy(enemies[i], dt);
     for (var j = enemies.length - 1; j >= 0; j--) if (enemies[j].dead && enemies[j].deadT <= 0) enemies.splice(j, 1);
     updateBoss(dt);
@@ -1230,6 +1336,7 @@
     for (var j = 0; j < pickups.length; j++) { var pk = pickups[j]; if (pk.life > 2 || Math.floor(S.time * 8) % 2 === 0) list.push({ y: pk.y, k: 1, o: pk }); }
     for (var e = 0; e < enemies.length; e++) list.push({ y: enemies[e].y, k: 2, o: enemies[e] });
     if (boss && !boss.gone) list.push({ y: boss.y, k: 2, o: boss });
+    if (BOT && allyOn) list.push({ y: BOT.y + 0.04, k: 3, o: BOT });
     if (P) list.push({ y: P.y + (P.state === "dodge" ? 0.1 : 0), k: 3, o: P });
     list.sort(function (a, b) { return a.y - b.y; });
     for (var n = 0; n < list.length; n++) {
@@ -1250,6 +1357,16 @@
         var psc = 0.97, psh = 1 - Math.min(0.5, (o.z || 0) / 360), blink = o.invuln > 0 && o.flash <= 0 && Math.floor(S.time * 22) % 2 === 0;
         Art.drawShadow(ctx, o.x, o.y - 2, 34 * psc * psh, 10 * psc * psh, 0.34);
         if (!blink) Art.drawKnight(ctx, o.k, o, S.time);
+        if (o.isAlly) {
+          /* small marker so the ally is easy to pick out */
+          ctx.save();
+          ctx.fillStyle = Art.KSTYLE[o.id].accent || "#9fe8ff";
+          ctx.strokeStyle = "rgba(20,12,8,.7)"; ctx.lineWidth = 2;
+          var my = o.y - 152 + Math.sin(S.time * 5) * 3;
+          ctx.beginPath(); ctx.moveTo(o.x - 8, my - 7); ctx.lineTo(o.x + 8, my - 7); ctx.lineTo(o.x, my + 5); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
       }
     }
     for (var q = 0; q < projectiles.length; q++) Art.drawProjectile(ctx, projectiles[q], S.time);
@@ -1342,7 +1459,17 @@
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); el.addEventListener("pointerleave", up);
     el.addEventListener("click", function (e) { e.preventDefault(); if (performance.now() - last < 650) return; initAudio(); fn(); });
   }
+  function setAlly(on) {
+    allyOn = !!on;
+    try { localStorage.setItem(ALLY_KEY, allyOn ? "1" : "0"); } catch (e) {}
+    if (!allyOn) BOT = null;
+    else if (P && S.screen === "playing") makeBot();
+    syncAllyBtn();
+  }
   function bindEvents() {
+    syncAllyBtn();
+    var allyBtn = document.getElementById("allyToggle");
+    if (allyBtn) allyBtn.addEventListener("click", function () { initAudio(); setAlly(!allyOn); if (A) A.sfx("click"); });
     window.addEventListener("keydown", onKeyDown); window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", clearInput);
     window.addEventListener("pointerdown", function () { initAudio(); }, true);
@@ -1400,6 +1527,7 @@
           enemyList: enemies.filter(function (e) { return !e.dead; }).map(function (e) { return { type: e.type, x: e.x, y: e.y, hp: e.hp, state: e.state }; }),
           boss: boss ? { hp: boss.hp, maxHp: boss.maxHp, dead: boss.dead, phase: boss.phase, kind: boss.bossKind, x: boss.x, y: boss.y } : null,
           player: P ? { x: P.x, y: P.y, z: P.z, hp: P.hp, maxHp: P.maxHp, mana: P.mana, maxMana: P.maxMana, state: P.state, facing: P.facing, dead: P.dead, level: P.level } : null,
+          allyOn: allyOn, ally: BOT ? { x: BOT.x, y: BOT.y, state: BOT.state, knight: BOT.id, facing: BOT.facing, combo: BOT.combo } : null,
           camX: S.camX, unlocked: profile.unlockedStage, cleared: profile.cleared.slice(), upgrades: { damage: profile.upgrades.damage, vitality: profile.upgrades.vitality, focus: profile.upgrades.focus, fortune: profile.upgrades.fortune },
           results: S.results ? { rank: S.results.rank, time: S.results.time, kos: S.results.kos, combo: S.results.combo, gold: S.results.gold, score: S.results.score } : null };
       },
@@ -1428,6 +1556,7 @@
       buyUpgrade: function (id) { return buyUpgrade(id); }, setGod: function (on) { S.god = !!on; return S.god; },
       hurt: function (n) { if (!P || S.screen !== "playing") return false; P.invuln = 0; return hurtPlayer(parseInt(n, 10) || 10, 1, false); },
       selectKnight: function (i) { S.selKnight = clamp(parseInt(i, 10) || 0, 0, 3); markSelect(); return S.selKnight; },
+      setAlly: function (on) { setAlly(on); return allyOn; },
       confirmKnight: function () { confirmKnight(); return S.screen; }
     };
   }

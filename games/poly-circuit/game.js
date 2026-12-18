@@ -105,6 +105,141 @@
   }
   function saveBest(id, obj) { try { localStorage.setItem('polyCircuit.' + id, JSON.stringify(obj)); } catch (e) {} }
 
+  /* ---------------- rival racers (CPU bots) ---------------- */
+  function trackPointAt(dist, lat, out) {
+    var S = track.S, N = track.N, L = track.length;
+    var pos = ((dist % L) + L) % L;
+    var lo = 0, hi = N - 1, idx = 0;
+    while (lo <= hi) { var mid = (lo + hi) >> 1; if (S[mid].d <= pos) { idx = mid; lo = mid + 1; } else hi = mid - 1; }
+    var a = S[idx], b = S[(idx + 1) % N];
+    var segLen = (idx === N - 1 ? L - a.d : b.d - a.d) || 1;
+    var t = Math.max(0, Math.min(1, (pos - a.d) / segLen));
+    var tx = a.tx + (b.tx - a.tx) * t, tz = a.tz + (b.tz - a.tz) * t;
+    var tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    var nx = tz, nz = -tx;
+    out = out || {};
+    out.x = a.x + (b.x - a.x) * t + nx * lat;
+    out.y = a.y + (b.y - a.y) * t;
+    out.z = a.z + (b.z - a.z) * t + nz * lat;
+    out.ang = Math.atan2(tx, tz);
+    out.idx = idx;
+    return out;
+  }
+  function cornerSlow(idx, look) {
+    var S = track.S, N = track.N;
+    var a = S[idx], b = S[(idx + (look || 10)) % N];
+    var dot = Math.max(-1, Math.min(1, a.tx * b.tx + a.tz * b.tz));
+    return Math.min(0.3, Math.acos(dot) * 0.5);
+  }
+  function playerProgress() {
+    var S = track.S, N = track.N, L = track.length, a = S[car.idx], b = S[(car.idx + 1) % N];
+    var segx = b.x - a.x, segz = b.z - a.z, segl = segx * segx + segz * segz || 1;
+    var t = Math.max(0, Math.min(1, ((car.x - a.x) * segx + (car.z - a.z) * segz) / segl));
+    var segLen = car.idx === N - 1 ? L - a.d : b.d - a.d;
+    return Math.max(0, car.crossings) * L + a.d + t * segLen;
+  }
+  function placeRivals() {
+    rivals = [];
+    if (!track) return;
+    var S = track.S, hw = track.hw;
+    var d0 = S[2].d + (S[3].d - S[2].d) * 0.5;
+    for (var i = 0; i < rivalsCount; i++) {
+      var lane = (i % 2 === 0 ? -1 : 1) * hw * 0.42;
+      var r = {
+        name: RIVAL_NAMES[i], col: RIVAL_COLS[i], dark: RIVAL_DARK[i],
+        total: d0 - 1.4 - i * 2.3, speed: 0, lat: lane, lane: lane,
+        lineBias: (i - 1) * hw * 0.12, base: MAXV * (0.72 + 0.05 * i),
+        phase: i * 2.1 + 0.7, idx: 2, x: 0, y: 0, z: 0, ang: 0,
+        finished: false, time: 0
+      };
+      trackPointAt(r.total, r.lat, r);
+      rivals.push(r);
+    }
+    if (posPill) posPill.style.display = rivals.length ? '' : 'none';
+  }
+  function updateRivals(dt) {
+    if (!rivals.length) return;
+    var L = track.length, hw = track.hw, raceNow = performance.now() - raceT0;
+    var pTotal = playerProgress();
+    for (var i = 0; i < rivals.length; i++) {
+      var r = rivals[i];
+      if (r.finished) {
+        r.speed = Math.max(0, r.speed - 12 * dt);
+        r.total += r.speed * dt * 0.3;
+        r.lane += ((hw * 0.6 * (i % 2 === 0 ? -1 : 1)) - r.lane) * Math.min(1, dt * 2);
+        r.lat += (r.lane - r.lat) * Math.min(1, dt * 2);
+        trackPointAt(r.total, r.lat, r);
+        continue;
+      }
+      var S = track.S, N = track.N;
+      var pos = ((r.total % L) + L) % L;
+      var idx = r.idx || 0;
+      if (pos < S[idx].d - 0.001) idx = 0;
+      for (var k = 0; k < 4; k++) {
+        var nd = (idx + 1) % N, ndD = nd === 0 ? L : S[nd].d;
+        if (pos >= ndD - 0.0001) idx = nd; else break;
+      }
+      r.idx = idx;
+      var slow = cornerSlow(idx, 10);
+      var rubber = Math.max(-0.1, Math.min(0.16, (pTotal - r.total) / 90));
+      for (var j = 0; j < rivals.length; j++) {
+        if (j === i) continue;
+        var o = rivals[j];
+        if (o.total > r.total && o.total - r.total < 4.5 && Math.abs(o.lat - r.lat) < 1.7) { rubber -= 0.08; break; }
+      }
+      var target = r.base * (1 - slow) * (1 + rubber);
+      if (target > r.speed) r.speed = Math.min(target, r.speed + ACCEL * 0.85 * dt);
+      else r.speed = Math.max(target, r.speed - BRAKE * 0.5 * dt);
+      r.total += r.speed * dt;
+      if (r.total >= RACE_LAPS * L) {
+        r.total = RACE_LAPS * L; r.finished = true; r.time = raceNow; r.speed = Math.max(0, r.speed * 0.5);
+      }
+      var want = r.lineBias + Math.sin(r.total * 0.045 + r.phase) * hw * 0.22;
+      var dxp = car.x - r.x, dzp = car.z - r.z, dp = Math.sqrt(dxp * dxp + dzp * dzp);
+      if (dp < 6 && dp > 0.01) want += (r.lat >= 0 ? -1 : 1) * hw * 0.3 * (1 - dp / 6);
+      want = Math.max(-(hw - 1.7), Math.min(hw - 1.7, want));
+      r.lane += (want - r.lane) * Math.min(1, dt * 1.6);
+      r.lat += (r.lane - r.lat) * Math.min(1, dt * 2.4);
+      trackPointAt(r.total, r.lat, r);
+    }
+    /* soft contact between the player and a rival */
+    for (var q = 0; q < rivals.length; q++) {
+      var rv = rivals[q];
+      var dx = car.x - rv.x, dz = car.z - rv.z, d2 = dx * dx + dz * dz;
+      if (d2 < 4.41 && d2 > 0.0001) {
+        var d = Math.sqrt(d2), nx = dx / d, nz = dz / d, push = 2.1 - d;
+        car.x += nx * push * 0.8; car.z += nz * push * 0.8;
+        var rel = (car.vx - Math.sin(rv.ang) * rv.speed) * nx + (car.vz - Math.cos(rv.ang) * rv.speed) * nz;
+        if (rel < 0) {
+          car.vx -= nx * rel * 0.55; car.vz -= nz * rel * 0.55;
+          if (!rv.finished) rv.speed = Math.max(0, rv.speed - Math.min(4, -rel * 0.25));
+          shake = Math.min(1, shake + 0.18);
+        }
+      }
+    }
+  }
+  function standings() {
+    var list = [{ name: 'You', you: true, col: '#ef3b52', finished: playerFinished, time: playerTime, prog: playerProgress() }];
+    if (playerFinished) list[0].prog = Infinity;
+    for (var i = 0; i < rivals.length; i++) {
+      var r = rivals[i];
+      list.push({ name: r.name, you: false, col: '#' + ('000000' + r.col.toString(16)).slice(-6), finished: r.finished, time: r.time, prog: r.finished ? Infinity : r.total });
+    }
+    list.sort(function (a, b) {
+      if (a.finished && b.finished) return a.time - b.time;
+      if (a.finished !== b.finished) return a.finished ? -1 : 1;
+      return b.prog - a.prog;
+    });
+    for (var k = 0; k < list.length; k++) list[k].place = k + 1;
+    return list;
+  }
+  function playerPlace() {
+    var st = standings();
+    for (var i = 0; i < st.length; i++) if (st[i].you) return st[i].place;
+    return 1;
+  }
+  function ordinal(n) { return n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'); }
+
   /* ---------------- state ---------------- */
   var track = null, sel = 0;
   var cam = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 };
@@ -116,7 +251,16 @@
   var muted = false;
   try { muted = localStorage.getItem('polyCircuit.mute') === '1'; } catch (e) {}
 
-  var MAXV = 35, ACCEL = 24, BRAKE = 42;
+  var MAXV = 35, ACCEL = 24, BRAKE = 42, RACE_LAPS = 3;
+  var RIVAL_NAMES = ['Vega', 'Rook', 'Juno', 'Kite'];
+  var RIVAL_COLS = [0x35d6ff, 0xffd166, 0xb388ff, 0x5fe08a];
+  var RIVAL_DARK = [0xdff7ff, 0xfff1c2, 0xe8dcff, 0xd8ffe4];
+  var rivals = [], rivalsCount = 3, playerFinished = false, playerTime = 0;
+  var posEl = $('pos'), posPill = $('posPill');
+  try {
+    var rvRaw = localStorage.getItem('polyCircuit.rivals');
+    if (rvRaw != null && isFinite(parseInt(rvRaw, 10))) rivalsCount = Math.max(0, Math.min(3, parseInt(rvRaw, 10)));
+  } catch (e) {}
 
   /* ---------------- audio ---------------- */
   var actx = null, engine = null, engGain = null;
@@ -247,6 +391,50 @@
     var g = Math.min(255, Math.round(((c >> 8) & 255) * k));
     var b = Math.min(255, Math.round((c & 255) * k));
     return (r << 16) | (g << 8) | b;
+  }
+  function drawCarShadow(px, py, pz, ang) {
+    var s1 = 1.2, s2 = 2.35;
+    var shx = Math.cos(ang) * s1, shz = -Math.sin(ang) * s1;
+    var sp = [
+      project({ x: px - shx, y: py + 0.02, z: pz - shz }),
+      project({ x: px + Math.sin(ang) * s2, y: py + 0.02, z: pz + Math.cos(ang) * s2 }),
+      project({ x: px + shx, y: py + 0.02, z: pz + shz }),
+      project({ x: px - Math.sin(ang) * s2, y: py + 0.02, z: pz - Math.cos(ang) * s2 })
+    ];
+    if (sp[0] && sp[1] && sp[2] && sp[3]) {
+      ctx.fillStyle = 'rgba(6,8,16,.45)';
+      ctx.beginPath(); ctx.moveTo(sp[0].x, sp[0].y);
+      for (var si = 1; si < 4; si++) ctx.lineTo(sp[si].x, sp[si].y);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  function drawCarModel(px, py, pz, ang, body, accent) {
+    var fx = Math.sin(ang), fz = Math.cos(ang), rx = Math.cos(ang), rz = -Math.sin(ang);
+    var dark = 0x0b0e16;
+    function part(lx, ly, lz, sx, sy, sz, col) {
+      box(0, py + ly, 0, sx, sy, sz, col, ang, px + rx * lx + fx * lz, pz + rz * lx + fz * lz);
+    }
+    /* tyres */
+    part(-0.86, 0.34, 1.06, 0.32, 0.62, 0.84, dark);
+    part(0.86, 0.34, 1.06, 0.32, 0.62, 0.84, dark);
+    part(-0.86, 0.34, -1.06, 0.32, 0.66, 0.86, dark);
+    part(0.86, 0.34, -1.06, 0.32, 0.66, 0.86, dark);
+    /* body, nose, cabin, roof, rear wing */
+    part(0, 0.5, 0, 1.72, 0.34, 3.45, body);
+    part(0, 0.62, 1.5, 1.5, 0.18, 0.5, body);
+    part(0, 0.82, -0.18, 1.36, 0.38, 1.5, 0x16203a);
+    part(0, 1.02, -0.18, 1.12, 0.05, 1.15, 0x2b3a5e);
+    part(0, 1.06, -1.62, 1.72, 0.09, 0.4, 0x101726);
+    part(-0.58, 0.9, -1.6, 0.07, 0.28, 0.3, 0x101726);
+    part(0.58, 0.9, -1.6, 0.07, 0.28, 0.3, 0x101726);
+    /* racing stripe over bonnet and roof */
+    part(0, 0.8, 1.25, 0.34, 0.04, 0.95, accent);
+    part(0, 1.05, -0.2, 0.3, 0.03, 1.05, accent);
+    /* lights */
+    part(-0.5, 0.56, 1.76, 0.36, 0.11, 0.05, 0xfff3c4);
+    part(0.5, 0.56, 1.76, 0.36, 0.11, 0.05, 0xfff3c4);
+    part(-0.55, 0.58, -1.74, 0.38, 0.1, 0.05, 0xff3b30);
+    part(0.55, 0.58, -1.74, 0.38, 0.1, 0.05, 0xff3b30);
   }
 
   /* ---------------- drawing the world ---------------- */
@@ -402,46 +590,15 @@
     drawPool(2);
     drawPool(0);
 
-    /* the car always sits closest to the camera, so it gets its own layer */
+    /* the cars always sit closest to the camera, so they get their own layer */
     pool = 1; pools[1].n = 0;
-    var ang = car.ang;
-    var fx = Math.sin(ang), fz = Math.cos(ang), rx = Math.cos(ang), rz = -Math.sin(ang);
-    function part(lx, ly, lz, sx, sy, sz, col) {
-      box(0, car.y + ly, 0, sx, sy, sz, col, ang, car.x + rx * lx + fx * lz, car.z + rz * lx + fz * lz);
+    drawCarShadow(car.x, car.y, car.z, car.ang);
+    for (var rs = 0; rs < rivals.length; rs++) drawCarShadow(rivals[rs].x, rivals[rs].y, rivals[rs].z, rivals[rs].ang);
+    for (var rc = 0; rc < rivals.length; rc++) {
+      var rv = rivals[rc];
+      drawCarModel(rv.x, rv.y, rv.z, rv.ang, rv.col, rv.dark);
     }
-    var red = 0xef3b52, dark = 0x0b0e16;
-    /* tyres */
-    part(-0.86, 0.34, 1.06, 0.32, 0.62, 0.82, dark);
-    part(0.86, 0.34, 1.06, 0.32, 0.62, 0.82, dark);
-    part(-0.86, 0.34, -1.06, 0.32, 0.62, 0.82, dark);
-    part(0.86, 0.34, -1.06, 0.32, 0.62, 0.82, dark);
-    /* body, cabin, roof, rear wing */
-    part(0, 0.5, 0, 1.72, 0.34, 3.45, red);
-    part(0, 0.82, -0.18, 1.36, 0.38, 1.5, 0x16203a);
-    part(0, 1.02, -0.18, 1.12, 0.05, 1.15, 0x2b3a5e);
-    part(0, 1.06, -1.62, 1.72, 0.09, 0.4, 0x101726);
-    part(-0.58, 0.9, -1.6, 0.07, 0.28, 0.3, 0x101726);
-    part(0.58, 0.9, -1.6, 0.07, 0.28, 0.3, 0x101726);
-    /* lights */
-    part(-0.5, 0.56, 1.74, 0.36, 0.11, 0.05, 0xfff3c4);
-    part(0.5, 0.56, 1.74, 0.36, 0.11, 0.05, 0xfff3c4);
-    part(-0.55, 0.58, -1.74, 0.38, 0.1, 0.05, 0xff3b30);
-    part(0.55, 0.58, -1.74, 0.38, 0.1, 0.05, 0xff3b30);
-    /* ground shadow, drawn under everything else */
-    var s1 = 1.2, s2 = 2.35;
-    var shx = Math.cos(ang) * s1, shz = -Math.sin(ang) * s1;
-    var sp = [
-      project({ x: car.x - shx, y: car.y + 0.02, z: car.z - shz }),
-      project({ x: car.x + Math.sin(ang) * s2, y: car.y + 0.02, z: car.z + Math.cos(ang) * s2 }),
-      project({ x: car.x + shx, y: car.y + 0.02, z: car.z + shz }),
-      project({ x: car.x - Math.sin(ang) * s2, y: car.y + 0.02, z: car.z - Math.cos(ang) * s2 })
-    ];
-    if (sp[0] && sp[1] && sp[2] && sp[3]) {
-      ctx.fillStyle = 'rgba(6,8,16,.45)';
-      ctx.beginPath(); ctx.moveTo(sp[0].x, sp[0].y);
-      for (var si = 1; si < 4; si++) ctx.lineTo(sp[si].x, sp[si].y);
-      ctx.closePath(); ctx.fill();
-    }
+    drawCarModel(car.x, car.y, car.z, car.ang, 0xef3b52, 0xffd7de);
     drawPool(1);
     pool = 0;
   }
@@ -501,6 +658,12 @@
     var st = track.S[0];
     mmCtx.fillStyle = '#fff';
     mmCtx.fillRect(mx(st.x) - 3, mz(st.z) - 3, 6, 6);
+    for (var ri = 0; ri < rivals.length; ri++) {
+      var rv = rivals[ri];
+      mmCtx.fillStyle = '#' + ('000000' + rv.col.toString(16)).slice(-6);
+      mmCtx.beginPath(); mmCtx.arc(mx(rv.x), mz(rv.z), 4.4, 0, 6.283); mmCtx.fill();
+      mmCtx.strokeStyle = 'rgba(255,255,255,.7)'; mmCtx.lineWidth = 1; mmCtx.stroke();
+    }
     mmCtx.fillStyle = '#f04f6a';
     mmCtx.beginPath(); mmCtx.arc(mx(car.x), mz(car.z), 5.5, 0, 6.283); mmCtx.fill();
     mmCtx.strokeStyle = '#fff'; mmCtx.lineWidth = 1.5; mmCtx.stroke();
@@ -586,6 +749,12 @@
       car.speed *= 0.82;
       shake = Math.min(1, shake + 0.35);
       car.lat = limit * Math.sign(lat);
+    }
+
+    updateRivals(dt);
+    if (posEl) {
+      var ptxt = rivals.length ? playerPlace() + '/' + (rivals.length + 1) : '—';
+      if (posEl.textContent !== ptxt) posEl.textContent = ptxt;
     }
 
     /* lap crossings */
@@ -707,6 +876,9 @@
     car.vx = 0; car.vz = 0; car.speed = 0;
     car.idx = 2; car.lap = 1; car.crossings = 0; car.lat = 0; car.offroad = false;
     bestLap = 0; topSpeed = 0; lastLap = 0; particles.length = 0;
+    playerFinished = false; playerTime = 0;
+    placeRivals();
+    if (posEl) posEl.textContent = rivals.length ? '1/' + (rivals.length + 1) : '—';
     cam.x = car.x - Math.sin(car.ang) * 9.8; cam.y = car.y + 5.1; cam.z = car.z - Math.cos(car.ang) * 9.8;
   }
 
@@ -725,6 +897,7 @@
   function finishRace() {
     mode = 'done';
     var time = performance.now() - raceT0;
+    playerFinished = true; playerTime = time;
     var b = track.best;
     var newRecord = !b.race || time < b.race;
     if (newRecord) b.race = time;
@@ -733,18 +906,43 @@
     saveBest(track.def.id, b);
     sound(0, false);
 
-    /* medals by average speed style thresholds */
-    var par = track.length * 3;
-    var gold = par / 30, silver = par / 25, bronze = par / 19;
-    var medal = time <= gold ? '🥇' : time <= silver ? '🥈' : '🥉';
-    var title = time <= gold ? 'Track master' : time <= silver ? 'Clean race' : 'Finished';
+    var st = standings(), place = 1;
+    for (var si = 0; si < st.length; si++) if (st[si].you) place = st[si].place;
+    var medal, title;
+    if (rivals.length) {
+      medal = place === 1 ? '🥇' : place === 2 ? '🥈' : place === 3 ? '🥉' : '🏁';
+      title = place === 1 ? 'Race winner' : place === 2 ? 'Runner-up' : place === 3 ? 'On the podium' : 'Finished';
+    } else {
+      /* solo time trial: medals by average speed style thresholds */
+      var par = track.length * 3;
+      var gold = par / 30, silver = par / 25;
+      medal = time <= gold ? '🥇' : time <= silver ? '🥈' : '🥉';
+      title = time <= gold ? 'Track master' : time <= silver ? 'Clean race' : 'Finished';
+    }
     $('medalBig').textContent = medal;
     $('resKicker').textContent = newRecord ? 'New track record' : 'Race finished';
     $('resTitle').textContent = title;
     $('resTime').textContent = fmt(time);
+    $('resPos').textContent = rivals.length ? ordinal(place) + ' of ' + (rivals.length + 1) : 'Solo run';
     $('resLap').textContent = fmt(bestLap || lastLap);
     $('resTop').textContent = Math.round(Math.abs(topSpeed) * 3.6) + ' km/h';
     $('resRecord').textContent = fmt(b.race);
+    var sb = $('standings');
+    if (sb) {
+      sb.innerHTML = '';
+      if (rivals.length) {
+        st.forEach(function (s) {
+          var row = document.createElement('div');
+          row.className = 'strow' + (s.you ? ' you' : '');
+          var dot = document.createElement('i'); dot.style.background = s.col; row.appendChild(dot);
+          var pl = document.createElement('b'); pl.textContent = s.place; row.appendChild(pl);
+          var nm = document.createElement('span'); nm.textContent = s.name; row.appendChild(nm);
+          var tm = document.createElement('em'); tm.textContent = s.finished ? fmt(s.time) : 'still out'; row.appendChild(tm);
+          sb.appendChild(row);
+        });
+        sb.classList.add('on');
+      } else sb.classList.remove('on');
+    }
     resultEl.classList.remove('hide');
     renderTracks();
   }
@@ -815,14 +1013,42 @@
 
   document.addEventListener('visibilitychange', function () { if (document.hidden) sound(0, false); });
 
+  /* ---------------- rivals menu ---------------- */
+  var rivalBtns = $('rivalBtns');
+  function renderRivalBtns() {
+    if (!rivalBtns) return;
+    var btns = rivalBtns.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('sel', +btns[i].getAttribute('data-n') === rivalsCount);
+  }
+  if (rivalBtns) {
+    rivalBtns.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-n]') : null;
+      if (!b) return;
+      rivalsCount = Math.max(0, Math.min(3, parseInt(b.getAttribute('data-n'), 10) || 0));
+      try { localStorage.setItem('polyCircuit.rivals', String(rivalsCount)); } catch (err) {}
+      if (mode === 'menu') { placeCar(); placeRivals(); }
+      renderRivalBtns();
+    });
+  }
+
   /* ---------------- boot ---------------- */
   resize();
   selectTrack(0);
   renderTracks();
+  renderRivalBtns();
   window.__polyCircuit = {
     car: car,
     get track() { return track; },
     get mode() { return mode; },
+    get rivals() { return rivals; },
+    get place() { return playerPlace(); },
+    get playerFinished() { return playerFinished; },
+    setRivals: function (n) {
+      rivalsCount = Math.max(0, Math.min(3, parseInt(n, 10) || 0));
+      if (mode === 'menu') { placeCar(); placeRivals(); }
+      renderRivalBtns();
+    },
+    restart: startRace,
     start: startRace,
     input: input
   };

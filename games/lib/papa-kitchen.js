@@ -230,6 +230,88 @@
     };
     try { state.muted = localStorage.getItem(saveKey + '.muted') === '1'; } catch (e) { /* ignore */ }
 
+    /* Kitchen bot: a helper that reads the ticket and runs the shift for you.
+       Turn it on from the title screen or the header. It uses the same moves
+       a player uses: place items, paint, pull at the right moment, finish and serve. */
+    var botKey = saveKey + '.bot';
+    var bot = { on: false, t: 0, next: 0 };
+    try { bot.on = localStorage.getItem(botKey) === '1'; } catch (e) { /* ignore */ }
+    function toggleBot() {
+      bot.on = !bot.on;
+      bot.t = 0; bot.next = 0;
+      try { localStorage.setItem(botKey, bot.on ? '1' : '0'); } catch (e) { /* ignore */ }
+      sfx('tap');
+      toast(bot.on ? 'Kitchen bot on: it will cook for you' : 'Kitchen bot off');
+    }
+    function botPaintOrder() {
+      for (var i = 0; i < state.order.length; i++) {
+        var it = state.order[i];
+        if (paintItems.indexOf(it.id) < 0) continue;
+        var arr = state.paint[it.id];
+        if (!arr) continue;
+        for (var yy = 0; yy < GRID; yy++) {
+          for (var xx = 0; xx < GRID; xx++) {
+            var nx = (xx + 0.5) / GRID * 2 - 1, ny = (yy + 0.5) / GRID * 2 - 1;
+            if (nx * nx + ny * ny < 0.95) arr[yy * GRID + xx] = 0.95;
+          }
+        }
+      }
+      state.paintV++;
+    }
+    function updateBot(dt) {
+      if (!bot.on || state.mode !== 'play' || state.help || state.paused) return;
+      bot.t += dt;
+      if (bot.t < 0.6) return;
+      if (state.station === 'build') {
+        if (state.t < bot.next) return;
+        var c = counts(), missing = null, paintLeft = false, i, it;
+        for (i = 0; i < state.order.length; i++) {
+          it = state.order[i];
+          if (paintItems.indexOf(it.id) >= 0) { if (paintCoverage(it.id) < 0.72) paintLeft = true; continue; }
+          var want = Math.max(1, it.n || 1);
+          if (fills.indexOf(it.id) >= 0) want = 1;
+          if ((c[it.id] || 0) < want) { missing = it.id; break; }
+        }
+        if (missing) { addItem(missing); bot.next = state.t + 0.24; return; }
+        if (paintLeft) { botPaintOrder(); bot.next = state.t + 0.35; return; }
+        toCook(); bot.next = state.t + 0.2;
+        return;
+      }
+      if (state.station === 'cook') {
+        if (state.cooking && state.cook >= 0.77) takeOut(false);
+        return;
+      }
+      if (state.station === 'finish') {
+        if (state.t < bot.next) return;
+        if (finishKind === 'cut') {
+          if (state.cuts.length < slices) {
+            commitCut(-Math.PI / 2 + state.cuts.length * (Math.PI * 2 / slices));
+            bot.next = state.t + 0.28;
+          }
+          return;
+        }
+        if (finishKind === 'top') {
+          var cc = {}, q, j;
+          for (q = 0; q < state.placed.length; q++) if (state.placed[q].top) cc[state.placed[q].id] = (cc[state.placed[q].id] || 0) + 1;
+          var topId = null;
+          for (j = 0; j < state.order.length; j++) {
+            var oit = state.order[j];
+            if (!finishing.some(function (f) { return f.id === oit.id; })) continue;
+            var w = Math.max(1, oit.n || 1);
+            if ((cc[oit.id] || 0) < w) { topId = oit.id; break; }
+          }
+          if (topId) { addFinish(topId); bot.next = state.t + 0.24; return; }
+          finishCustomer(false);
+        }
+        return;
+      }
+      if (state.station === 'serve') {
+        if (state.t < bot.next) return;
+        nextAfterServe();
+        bot.next = state.t + 0.9;
+      }
+    }
+
     function save() {
       saved.day = state.day;
       saved.cash = state.cash;
@@ -575,6 +657,7 @@
         state.cook = Math.min(1, state.cook + dt / (cfg.cookTime || 7));
         if (state.cook >= 1) takeOut(true);
       }
+      if (bot.on && state.mode === 'play') updateBot(dt);
     }
 
     /* ---------------- drawing helpers ---------------- */
@@ -1544,6 +1627,17 @@
 
       iconButton(748, 32, 14, function () { speakerGlyph(748, 32, state.muted); }, toggleSound);
       iconButton(788, 32, 14, function () { text('?', 788, 38, 18, 800, '#fff', 'center', true); }, openHelp);
+      iconButton(836, 32, 14, function () {
+        /* tiny robot head: on = green light, off = grey */
+        var on = bot.on;
+        rr(ctx, 827, 24, 18, 14, 5);
+        ctx.fillStyle = on ? 'rgba(120,230,160,.92)' : 'rgba(255,255,255,.22)';
+        ctx.fill();
+        rr(ctx, 831, 28, 3.4, 3.4, 1.2); ctx.fillStyle = on ? pal.bar : 'rgba(255,255,255,.55)'; ctx.fill();
+        rr(ctx, 837.6, 28, 3.4, 3.4, 1.2); ctx.fill();
+        rr(ctx, 835, 19, 2, 5, 1); ctx.fillStyle = on ? 'rgba(120,230,160,.92)' : 'rgba(255,255,255,.35)'; ctx.fill();
+        circle(ctx, 836, 19, 2.4); ctx.fill();
+      }, toggleBot);
     }
 
     function drawTicket() {
@@ -2468,6 +2562,8 @@
         'Start day ' + saved.day, function () { startDay(saved.day); }, { kind: 'primary' });
       text('How to play  ›', 380, startY + 40, 18, 400, pal.accent, 'left', true);
       button(372, startY + 14, 190, 40, '', openHelp, { kind: 'hit' });
+      text('Kitchen bot: ' + (bot.on ? 'ON' : 'OFF'), 380, startY + 80, 17, 700, bot.on ? pal.accent2 : pal.muted, 'left', true);
+      button(372, startY + 58, 200, 34, '', toggleBot, { kind: 'hit' });
 
       text('Best tip $' + saved.best + '  ·  Cash $' + saved.cash, sx, H - 16, 15, 400, pal.muted, 'left', true);
       text('Space starts the day', sx + 250, H - 16, 14, 400, 'rgba(70,40,20,.42)', 'left', true);
@@ -2677,7 +2773,7 @@
     window.__papaKitchen = {
       cfg: cfg, state: state, start: startDay, addItem: addItem, addFinish: addFinish,
       toCook: toCook, takeOut: takeOut, finish: finishCustomer, next: nextAfterServe,
-      cut: commitCut
+      cut: commitCut, bot: bot, toggleBot: toggleBot
     };
   }
 

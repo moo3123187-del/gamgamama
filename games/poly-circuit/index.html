@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script src="../../js/game-audio.js?v=841"></script>
 <script src="../../js/game-perf.js"></script>
+<script src="../lib/arcade-kit.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Poly Circuit</title>
 <style>
@@ -37,6 +38,21 @@
   .tcard .bar{height:3px;border-radius:3px;margin-bottom:9px;background:linear-gradient(90deg,#22d3ee,#a78bfa)}
   .tcard[data-t=1] .bar{background:linear-gradient(90deg,#fb923c,#f43f5e)}
   .tcard[data-t=2] .bar{background:linear-gradient(90deg,#34d399,#38bdf8)}
+  .rivalRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+  .rivalRow>span{color:#93a2c1;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
+  .rivalBtns{display:flex;gap:6px}
+  .rivalBtns button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#cfe0ff;border-radius:9px;padding:6px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
+  .rivalBtns button:hover{background:rgba(255,255,255,.1)}
+  .rivalBtns button.sel{background:rgba(34,211,238,.2);border-color:#22d3ee;color:#fff}
+  .standings{display:none;text-align:left;margin:0 0 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;overflow:hidden}
+  .standings.on{display:block}
+  .strow{display:flex;align-items:center;gap:9px;padding:8px 12px;background:rgba(255,255,255,.04);font-size:13px;font-variant-numeric:tabular-nums}
+  .strow+.strow{border-top:1px solid rgba(255,255,255,.06)}
+  .strow.you{background:rgba(34,211,238,.12)}
+  .strow i{width:10px;height:10px;border-radius:50%;flex:none}
+  .strow b{width:16px;color:#7dd3fc}
+  .strow span{flex:1;font-weight:700;color:#dfe8fb}
+  .strow em{font-style:normal;color:#93a2c1}
   .btn{display:inline-flex;align-items:center;gap:9px;padding:13px 26px;border-radius:12px;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:#04121f;background:linear-gradient(100deg,#22d3ee,#a78bfa);box-shadow:0 10px 30px rgba(34,211,238,.25)}
   .btn:hover{filter:brightness(1.08)}
   .btn.ghost{background:transparent;color:#cfe0ff;border:1px solid rgba(255,255,255,.2);box-shadow:none}
@@ -75,6 +91,7 @@
   <div class="hud" id="hud">
     <div class="row">
       <div class="pill"><span>Lap</span><b id="lap">1/3</b></div>
+      <div class="pill" id="posPill"><span>Pos</span><b id="pos">1/4</b></div>
       <div class="pill"><span>Time</span><b id="time">0:00.0</b></div>
     </div>
     <div class="row">
@@ -96,8 +113,9 @@
     <div class="panel">
       <div class="kicker">Low-poly time trial</div>
       <h1>Poly <em>Circuit</em></h1>
-      <p class="sub">Pick a track and race 3 laps. Chain the corners, use the drift, beat your best time.</p>
+      <p class="sub">Pick a track and race 3 laps. Chain the corners, use the drift, beat your best time — or take on the CPU rivals.</p>
       <div class="tracks" id="tracks"></div>
+      <div class="rivalRow"><span>Rivals</span><div class="rivalBtns" id="rivalBtns"><button type="button" data-n="0">Solo</button><button type="button" data-n="2">2 bots</button><button type="button" data-n="3">3 bots</button></div></div>
       <button class="btn" id="startBtn">Start race ▶</button>
       <div class="keys">
         <div><kbd>↑</kbd><kbd>W</kbd> accelerate</div>
@@ -115,10 +133,12 @@
       <h1 id="resTitle">Nice driving</h1>
       <div class="res">
         <div><span>Race time</span><b id="resTime">0:00.0</b></div>
+        <div><span>Position</span><b id="resPos">—</b></div>
         <div><span>Best lap</span><b id="resLap">0:00.0</b></div>
         <div><span>Top speed</span><b id="resTop">0</b></div>
         <div><span>Track record</span><b id="resRecord">--</b></div>
       </div>
+      <div class="standings" id="standings"></div>
       <button class="btn" id="againBtn">Race again</button>
       <button class="btn ghost" id="menuBtn" style="margin-left:8px">Change track</button>
     </div>
