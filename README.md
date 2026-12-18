@@ -21,6 +21,16 @@ save to browser cookies so progress survives a cleared localStorage. The sixteen
 have an optional Kitchen bot that cooks each order. Poly Circuit and Canyon Flip race CPU rival
 bots, and Crownbreakers has an AI ally knight. These bots run on your device; the site has no
 online multiplayer server.
+
+Blender is not installed in this project, so the site has its own Blender-style modeling system,
+**Model Forge** (`games/lib/model-forge.js`, `tools/model-forge/`). It has editable polygon
+meshes, Add primitives, edit operators (extrude, inset, bevel, subdivide, smooth, mirror, loft,
+lathe), Principled-style PBR materials, keyframe actions and `.glb` export. Its browser studio,
+`tools/model-forge/studio.html`, has a viewport, outliner, properties, edit tools, a timeline and
+GLB export. Run `node tools/model-forge/build-assets.mjs` to rebuild the models from
+`tools/model-forge/models/*.mjs`. Neon Ridge (hover bike, barriers, gates, orbs, crags) and
+Stonewatch (arc rifle, drones, brutes, pillars, braziers, Core, pickups) load these `.glb` models
+with `games/lib/model-forge-runtime.js` and play their animation clips.
 Tidelock Forge is a first-person underwater survival game. Its world models come from the Tidelock
 Forge model kit supplied with the project (`files.zip`); its wildlife (eel, stalker, brinejaw,
 tideray, bloom drifter, glowmoth swarms, reef fish schools and the Warden) is built at runtime as

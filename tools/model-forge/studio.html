@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Forge Studio — 3D modeling</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%234772b3'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='15' font-weight='bold' fill='white' text-anchor='middle'%3EMF%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand" title="Model Forge Studio — an original Blender-style modeling tool">
+      <span class="logo">MF</span>
+      <span class="brand-text"><b>Model Forge</b><i>STUDIO</i></span>
+    </div>
+    <div class="divider"></div>
+    <div class="add-group" id="addGroup" aria-label="Add primitive">
+      <span class="grp-label">Add</span>
+      <button class="abtn" data-add="box" title="Add Cube">Cube</button>
+      <button class="abtn" data-add="sphere" title="Add UV Sphere">Sphere</button>
+      <button class="abtn" data-add="cylinder" title="Add Cylinder">Cylinder</button>
+      <button class="abtn" data-add="cone" title="Add Cone">Cone</button>
+      <button class="abtn" data-add="torus" title="Add Torus">Torus</button>
+      <button class="abtn" data-add="vase" title="Add a lathed vase (Spin)">Vase</button>
+      <button class="abtn" data-add="wing" title="Add a lofted, mirrored wing">Wing</button>
+    </div>
+    <div class="grow"></div>
+    <div class="mode-chip" id="modeChip" title="You are editing objects in Object Mode"><span class="dot"></span>Object Mode</div>
+    <button id="demoBtn" class="btn ghost" title="Load the demo scene">Demo Scene</button>
+    <label class="btn ghost file-label" title="Open a .glb file and preview it">Import .glb<input type="file" id="importFile" accept=".glb,.gltf,model/gltf-binary"></label>
+    <button id="exportBtn" class="btn primary" title="Export the scene as binary glTF (.glb)">Export .glb</button>
+  </header>
+
+  <div id="middle">
+    <aside id="toolbar" aria-label="Edit tools">
+      <div class="tool-title">Tools</div>
+      <button class="tool" data-op="select" title="Click an object to select it">Select</button>
+      <div class="tool-sep"></div>
+      <div class="tool-title">Mesh</div>
+      <button class="tool" data-op="bevel" title="Chamfer every edge of the selected mesh">Bevel</button>
+      <button class="tool" data-op="inset" title="Inset every face of the selected mesh">Inset</button>
+      <button class="tool" data-op="extrude" title="Extrude the top face upward">Extrude Top</button>
+      <button class="tool" data-op="subdivide" title="Split each face into four">Subdivide</button>
+      <button class="tool" data-op="smooth" title="Relax vertices toward their neighbours">Smooth</button>
+      <button class="tool" data-op="mirror" title="Mirror across the X axis and weld the seam">Mirror X</button>
+      <div class="tool-sep"></div>
+      <button class="tool" id="undoBtn" title="Undo the last mesh edit (Ctrl+Z)">Undo</button>
+    </aside>
+
+    <main id="viewport">
+      <canvas id="view" tabindex="0"></canvas>
+      <div id="vpInfo"><span id="infoSel">No selection</span><span class="sep">|</span><span id="infoStats">—</span><span class="sep">|</span><span id="infoTime">t = 0.00 s</span></div>
+      <div id="vpToast" class="hide"></div>
+      <div id="vpHint">Drag <b>orbit</b> · Shift/Right-drag <b>pan</b> · Wheel <b>zoom</b> · <b>F</b> focus · Click <b>select</b> · Space <b>play</b></div>
+    </main>
+
+    <aside id="sidebar">
+      <section class="panel" id="outlinerPanel">
+        <div class="panel-head"><span>Outliner</span><span class="count" id="objCount">0</span></div>
+        <div id="outliner" class="outliner"></div>
+      </section>
+      <section class="panel" id="propsPanel">
+        <div class="panel-head"><span>Properties</span><span class="sub" id="propSub">—</span></div>
+        <div id="noSel" class="empty">Select an object in the viewport or Outliner to edit its transform, material and mesh.</div>
+        <div id="propsBody" class="props-body" style="display:none">
+          <div class="group-title">Object</div>
+          <div class="row"><label for="pName">Name</label><input id="pName" type="text" spellcheck="false" autocomplete="off"></div>
+          <div class="group-title">Transform</div>
+          <div class="row vec"><label>Position</label>
+            <span class="vec3"><input id="pPosX" type="number" step="0.05" aria-label="Position X"><input id="pPosY" type="number" step="0.05" aria-label="Position Y"><input id="pPosZ" type="number" step="0.05" aria-label="Position Z"></span>
+          </div>
+          <div class="row vec"><label>Rotation°</label>
+            <span class="vec3"><input id="pRotX" type="number" step="5" aria-label="Rotation X"><input id="pRotY" type="number" step="5" aria-label="Rotation Y"><input id="pRotZ" type="number" step="5" aria-label="Rotation Z"></span>
+          </div>
+          <div class="row vec"><label>Scale</label>
+            <span class="vec3"><input id="pSclX" type="number" step="0.05" aria-label="Scale X"><input id="pSclY" type="number" step="0.05" aria-label="Scale Y"><input id="pSclZ" type="number" step="0.05" aria-label="Scale Z"></span>
+          </div>
+          <div class="group-title">Material <span class="tag">Principled</span></div>
+          <div class="row"><label for="mColor">Base Color</label><input id="mColor" type="color"></div>
+          <div class="row"><label for="mMetal">Metallic</label><input id="mMetal" type="range" min="0" max="1" step="0.01"><span class="val" id="mMetalVal">0.00</span></div>
+          <div class="row"><label for="mRough">Roughness</label><input id="mRough" type="range" min="0" max="1" step="0.01"><span class="val" id="mRoughVal">0.50</span></div>
+          <div class="row"><label for="mEmis">Emission</label><input id="mEmis" type="color"></div>
+          <div class="row"><label for="mEmisStr">Strength</label><input id="mEmisStr" type="range" min="0" max="6" step="0.05"><span class="val" id="mEmisStrVal">0.00</span></div>
+          <div class="row check"><label><input id="mFlat" type="checkbox"> Flat shading</label></div>
+          <div class="group-title">Geometry</div>
+          <div class="stats"><span id="statVerts">0 verts</span><span id="statFaces">0 faces</span><span id="statTris">0 tris</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer id="timeline">
+    <div class="tl-row tl-main">
+      <button id="playBtn" class="tbtn" title="Play / Pause (Space)">▶</button>
+      <div class="time-readout"><span id="timeNow">0.00</span><span class="dim">s</span></div>
+      <div class="time-track">
+        <div id="keyMarks"></div>
+        <input id="timeRange" type="range" min="0" max="3" step="0.01" value="0" aria-label="Timeline time">
+      </div>
+      <div class="dur-wrap"><label for="durInput">End</label><input id="durInput" type="number" min="0.5" max="20" step="0.1" value="3"><span class="dim">s</span></div>
+    </div>
+    <div class="tl-row tl-sub">
+      <button id="keyBtn" class="btn accent" title="Insert a keyframe for the selected object at the current time">◆ Insert Keyframe</button>
+      <div class="clip-list">
+        <span class="grp-label">Clips</span>
+        <button class="clip" id="clipAction" title="Click to play the recorded clip"><span class="play-dot">▶</span><span>Action</span><span id="clipKeys" class="dim">0 keys</span></button>
+      </div>
+      <div class="grow"></div>
+      <div class="tl-hint">Frames record position, rotation and scale. Exported as one animation clip.</div>
+    </div>
+  </footer>
+</div>
+
+<script src="../../games/assets/three.min.js"></script>
+<script src="../../games/lib/model-forge.js"></script>
+<script src="../../games/lib/model-forge-runtime.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>

@@ -165,7 +165,7 @@
 
   var brute = {
     alive: false, hp: 0, maxHp: 620, group: null, core: null,
-    pos: new THREE.Vector3(0, 2.7, 0), shootCd: 2, slamCd: 4, phase: 0
+    pos: new THREE.Vector3(0, 2.7, 0), shootCd: 2, slamCd: 4, phase: 0, player: null, actT: 0
   };
 
   // ---------------------------------------------------------------- three
@@ -176,6 +176,31 @@
   var flames = [], dust, stars, weapon, muzzle;
   var healGeo, rapidGeo, healMat, rapidMat, shockGeo, tracerGeo;
   var weaponKick = 0, muzzleFlash = 0;
+
+  /* ---------------- Model Forge models (GLB) ---------------- */
+  var MF = window.ModelForgeRuntime || null;
+  var forgeModels = {}, forgeLoaded = {}, forgeTick = [];
+  var pillarSlots = [], brazierSlots = [];
+  var weaponBase = null, weaponModel = null, weaponPlayer = null, weaponClip = '', weaponClipT = 0;
+  var beaconFallback = null;
+  var bruteFallback = null, brutePlayer = null, bruteClip = '', bruteCoreMats = [];
+
+  function loadForge(name, file, onReady) {
+    if (!MF || !MF.load) return;
+    MF.load('models/' + file, THREE).then(function (model) {
+      forgeModels[name] = model;
+      forgeLoaded[name] = true;
+      if (onReady) { try { onReady(model); } catch (e) { if (window.console) console.warn('forge ' + name, e); } }
+    }).catch(function () { /* fallback primitives stay */ });
+  }
+  function forgeInstance(name, wantPlayer) {
+    var tpl = forgeModels[name];
+    if (!tpl) return null;
+    var inst = { group: tpl.group.clone(true), player: null };
+    if (wantPlayer && MF) inst.player = MF.player({ group: inst.group, clips: tpl.clips }, THREE);
+    return inst;
+  }
+  function addForgeTick(player) { if (player) forgeTick.push(player); return player; }
 
   function initThree() {
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
@@ -280,48 +305,54 @@
     rune2.position.y = 0.02;
     scene.add(rune2);
 
-    // pillars
+    // pillars (Model Forge pillar.glb replaces these fallback blocks when it loads)
     var pillarGeo = new THREE.BoxGeometry(1.9, 7.2, 1.9);
     for (var i = 0; i < 10; i++) {
       var a = (i / 10) * Math.PI * 2 + 0.31;
+      var pfb = new THREE.Group();
       var p = new THREE.Mesh(pillarGeo, stoneMat.clone());
       p.material.color.setHex(i % 2 ? 0x8b939f : 0x7b838f);
       p.position.set(Math.cos(a) * 23.6, 3.6, Math.sin(a) * 23.6);
       p.rotation.y = -a;
-      scene.add(p);
+      pfb.add(p);
       var cap = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.35, 2.4), stoneMat.clone());
       cap.material.color.setHex(0x8b929d);
       cap.position.set(p.position.x, 7.3, p.position.z);
       cap.rotation.y = p.rotation.y;
-      scene.add(cap);
+      pfb.add(cap);
       var runeStrip = new THREE.Mesh(
         new THREE.BoxGeometry(0.12, 1.1, 0.12),
         new THREE.MeshBasicMaterial({ color: 0x2a8fa8, transparent: true, opacity: 0.75 })
       );
       var inward = new THREE.Vector3(-p.position.x, 0, -p.position.z).normalize().multiplyScalar(1.02);
       runeStrip.position.set(p.position.x + inward.x, 5.6, p.position.z + inward.z);
-      scene.add(runeStrip);
+      pfb.add(runeStrip);
+      scene.add(pfb);
+      pillarSlots.push({ x: p.position.x, z: p.position.z, rotY: p.rotation.y, fallback: pfb });
     }
 
-    // braziers
+    // braziers (fallback primitives until brazier.glb loads)
     var postGeo = new THREE.CylinderGeometry(0.16, 0.22, 1.7, 8);
     var bowlGeo = new THREE.CylinderGeometry(0.52, 0.34, 0.42, 10);
     var flameGeo = new THREE.ConeGeometry(0.34, 1.0, 8);
     for (var b = 0; b < 6; b++) {
       var ang = (b / 6) * Math.PI * 2 + 0.5;
       var bx = Math.cos(ang) * 20.6, bz = Math.sin(ang) * 20.6;
+      var bfb = new THREE.Group();
       var post = new THREE.Mesh(postGeo, stoneMat.clone());
       post.material.color.setHex(0x4a505a);
       post.position.set(bx, 0.85, bz);
-      scene.add(post);
+      bfb.add(post);
       var bowl = new THREE.Mesh(bowlGeo, stoneMat.clone());
       bowl.material.color.setHex(0x5c626d);
       bowl.position.set(bx, 1.8, bz);
-      scene.add(bowl);
+      bfb.add(bowl);
       var flame = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.92 }));
       flame.position.set(bx, 2.45, bz);
-      scene.add(flame);
+      bfb.add(flame);
+      scene.add(bfb);
       flames.push({ mesh: flame, phase: Math.random() * 6.28 });
+      brazierSlots.push({ x: bx, z: bz, fallback: bfb });
       if (b < 4) {
         var pl = new THREE.PointLight(0xff8a3d, 3.4, 20, 1.6);
         pl.position.set(bx, 2.9, bz);
@@ -329,19 +360,21 @@
       }
     }
 
-    // beacon
+    // beacon (fallback primitives until core.glb loads)
+    beaconFallback = new THREE.Group();
+    scene.add(beaconFallback);
     var base = new THREE.Mesh(
       new THREE.CylinderGeometry(2.4, 2.75, 0.8, 10),
       new THREE.MeshStandardMaterial({ color: 0x59606c, roughness: 0.9, flatShading: true })
     );
     base.position.y = 0.4;
-    scene.add(base);
+    beaconFallback.add(base);
     var stem = new THREE.Mesh(
       new THREE.CylinderGeometry(0.95, 1.2, 1.5, 8),
       new THREE.MeshStandardMaterial({ color: 0x4a515d, roughness: 0.9, flatShading: true })
     );
     stem.position.y = 1.55;
-    scene.add(stem);
+    beaconFallback.add(stem);
     crystal = new THREE.Mesh(
       new THREE.OctahedronGeometry(1.05, 0),
       new THREE.MeshStandardMaterial({
@@ -350,16 +383,16 @@
       })
     );
     crystal.position.y = 2.95;
-    scene.add(crystal);
+    beaconFallback.add(crystal);
     var ringMat = new THREE.MeshBasicMaterial({ color: 0x8df5ff, transparent: true, opacity: 0.68 });
     ringA = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.045, 6, 44), ringMat);
     ringA.position.y = 2.95;
     ringA.rotation.x = Math.PI / 2;
-    scene.add(ringA);
+    beaconFallback.add(ringA);
     ringB = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.035, 6, 40), ringMat.clone());
     ringB.position.y = 2.95;
     ringB.rotation.set(1.1, 0.4, 0);
-    scene.add(ringB);
+    beaconFallback.add(ringB);
     beaconLight = new THREE.PointLight(0x63e6ff, 4.4, 30, 1.4);
     beaconLight.position.set(0, 3.2, 0);
     scene.add(beaconLight);
@@ -420,24 +453,26 @@
 
   function buildWeapon() {
     weapon = new THREE.Group();
+    weaponBase = new THREE.Group();
+    weapon.add(weaponBase);
     var body = new THREE.Mesh(
       new THREE.BoxGeometry(0.11, 0.13, 0.4),
       new THREE.MeshStandardMaterial({ color: 0x738ba6, roughness: 0.5, metalness: 0.4, emissive: 0x1d4a63, emissiveIntensity: 1.1 })
     );
     body.position.set(0, 0, -0.1);
-    weapon.add(body);
+    weaponBase.add(body);
     var strip = new THREE.Mesh(
       new THREE.BoxGeometry(0.025, 0.02, 0.3),
       new THREE.MeshBasicMaterial({ color: 0x54dff5 })
     );
     strip.position.set(0, 0.073, -0.12);
-    weapon.add(strip);
+    weaponBase.add(strip);
     var tip = new THREE.Mesh(
       new THREE.BoxGeometry(0.08, 0.08, 0.16),
       new THREE.MeshBasicMaterial({ color: 0x66e8ff })
     );
     tip.position.set(0, 0.01, -0.36);
-    weapon.add(tip);
+    weaponBase.add(tip);
     muzzle = new THREE.Mesh(
       new THREE.SphereGeometry(0.09, 8, 6),
       new THREE.MeshBasicMaterial({ color: 0xcafcff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -450,7 +485,7 @@
     );
     grip.position.set(0, -0.11, 0.05);
     grip.rotation.x = -0.25;
-    weapon.add(grip);
+    weaponBase.add(grip);
     weapon.scale.setScalar(0.66);
     weapon.position.set(0.32, -0.265, -0.8);
     weapon.rotation.set(0.03, -0.06, 0.02);
@@ -530,31 +565,34 @@
 
   function buildBrute() {
     var g = new THREE.Group();
+    bruteFallback = new THREE.Group();
+    g.add(bruteFallback);
     var body = new THREE.Mesh(
       new THREE.IcosahedronGeometry(1.9, 1),
       new THREE.MeshStandardMaterial({ color: 0x94919e, emissive: 0x241c28, emissiveIntensity: 0.7, roughness: 0.92, flatShading: true })
     );
     body.position.y = 2.7;
-    g.add(body);
+    bruteFallback.add(body);
     brute.core = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.55, 0),
       new THREE.MeshBasicMaterial({ color: 0xff7a3d })
     );
     brute.core.position.set(0, 2.7, 1.55);
-    g.add(brute.core);
+    bruteFallback.add(brute.core);
     var eyeMat = new THREE.MeshBasicMaterial({ color: 0xffb054 });
     for (var s = -1; s <= 1; s += 2) {
       var e = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), eyeMat);
       e.position.set(0.62 * s, 3.15, 1.52);
-      g.add(e);
+      bruteFallback.add(e);
       var spike = new THREE.Mesh(
         new THREE.ConeGeometry(0.34, 1.1, 5),
         new THREE.MeshStandardMaterial({ color: 0x767280, emissive: 0x1c1620, emissiveIntensity: 0.5, roughness: 0.95, flatShading: true })
       );
       spike.position.set(1.45 * s, 3.9, 0);
       spike.rotation.z = -0.6 * s;
-      g.add(spike);
+      bruteFallback.add(spike);
     }
+    brute.coreMats = [brute.core.material];
     g.visible = false;
     scene.add(g);
     brute.group = g;
@@ -595,6 +633,7 @@
     pitch = -0.04;
     keys = Object.create(null);
     moveX = moveY = 0;
+    for (var di = 0; di < drones.length; di++) if (drones[di].obj) scene.remove(drones[di].obj);
     drones = [];
     bolts = [];
     tracers.forEach(function (t) { t.life = 0; t.mesh.visible = false; });
@@ -604,6 +643,9 @@
     brute.alive = false;
     brute.hp = 0;
     brute.group.visible = false;
+    brute.actT = 0;
+    bruteClip = '';
+    if (brutePlayer) brutePlayer.play('Idle', { restart: true });
     bossWrap.classList.add('hidden');
     dmgsEl.innerHTML = '';
     beaconBarEl.classList.remove('low');
@@ -611,6 +653,7 @@
     if (stickBase) stickBase.classList.remove('on');
     if (droneMesh) syncDrones();
     if (boltMesh) syncBolts();
+    setWeaponClip('Idle');
     updateHud();
   }
 
@@ -712,7 +755,7 @@
     var a = Math.random() * Math.PI * 2;
     var r = rand(19.5, 24);
     var y = rand(2.2, 5.6);
-    drones.push({
+    var d = {
       pos: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r),
       vel: new THREE.Vector3(),
       hp: 36,
@@ -721,8 +764,31 @@
       baseY: y,
       shootCd: rand(2.0, 4.5),
       flash: 0,
-      alive: true
-    });
+      alive: true,
+      obj: null,
+      player: null,
+      actT: 0
+    };
+    drones.push(d);
+    ensureDroneObj(d);
+  }
+
+  function ensureDroneObj(d) {
+    if (d.obj || !forgeModels.drone) return;
+    var inst = forgeInstance('drone', true);
+    if (!inst) return;
+    d.obj = inst.group;
+    d.player = inst.player;
+    d.actT = 0;
+    d.obj.position.copy(d.pos);
+    droneFace(d);
+    scene.add(d.obj);
+    if (d.player) d.player.play('Idle', { timeScale: 0.85 + (d.phase % 1) * 0.35 });
+  }
+
+  function droneFace(d) {
+    /* drone.glb faces -Z */
+    if (d.obj) d.obj.rotation.set(0, Math.atan2(-(playerPos.x - d.pos.x), -(playerPos.z - d.pos.z)), 0);
   }
 
   function spawnBrute() {
@@ -735,6 +801,9 @@
     brute.group.position.set(Math.cos(a) * 19, 0, Math.sin(a) * 19);
     brute.pos.set(brute.group.position.x, 2.7, brute.group.position.z);
     brute.group.visible = true;
+    brute.actT = 0;
+    bruteClip = '';
+    if (brutePlayer) { brutePlayer.play('Idle', { restart: true }); bruteClip = 'Idle'; }
     banner('STONE BRUTE', 'BREAK IT');
     bossWrap.classList.remove('hidden');
     Sfx.alarm();
@@ -838,11 +907,20 @@
 
   function spawnPickup() {
     var type = Math.random() < 0.62 ? 'heal' : 'rapid';
-    var mesh = new THREE.Mesh(type === 'heal' ? healGeo : rapidGeo, type === 'heal' ? healMat : rapidMat);
     var a = Math.random() * Math.PI * 2, r = rand(3.2, 6.5);
+    var mesh, player = null;
+    var inst = forgeModels[type] ? forgeInstance(type, true) : null;
+    if (inst) {
+      mesh = inst.group;
+      player = inst.player;
+      mesh.scale.setScalar(1.12);
+      if (player) player.play('Idle');
+    } else {
+      mesh = new THREE.Mesh(type === 'heal' ? healGeo : rapidGeo, type === 'heal' ? healMat : rapidMat);
+    }
     mesh.position.set(Math.cos(a) * r, 1.1, Math.sin(a) * r);
     scene.add(mesh);
-    pickups.push({ mesh: mesh, type: type, phase: Math.random() * 6.28 });
+    pickups.push({ mesh: mesh, type: type, phase: Math.random() * 6.28, player: player });
   }
 
   // ---------------------------------------------------------------- combat
@@ -875,6 +953,7 @@
     if (state !== 'playing' || reloading > 0 || ammo >= MAG) return;
     reloading = RELOAD_TIME;
     Sfx.reload();
+    setWeaponClip('Reload', true, RELOAD_TIME);
   }
 
   function fireShot() {
@@ -886,6 +965,7 @@
     Sfx.shoot();
     weaponKick = Math.min(1, weaponKick + 0.7);
     muzzleFlash = 1;
+    setWeaponClip('Fire', true, 0.22);
     pitch = clamp(pitch + 0.0025, -1.25, 1.25);
 
     var origin = camera.position.clone();
@@ -938,6 +1018,7 @@
   function killDrone(d, scored) {
     if (!d.alive) return;
     d.alive = false;
+    if (d.obj) { scene.remove(d.obj); d.obj = null; d.player = null; }
     spawnShock(d.pos.clone(), 4.2, 0xffc45c);
     Sfx.kill();
     if (scored) {
@@ -1062,6 +1143,7 @@
     for (var i = 0; i < drones.length; i++) {
       var d = drones[i];
       if (!d.alive) continue;
+      if (!d.obj) ensureDroneObj(d);
       if (d.flash > 0) d.flash = Math.max(0, d.flash - dt * 6);
 
       var dx = -d.pos.x, dz = -d.pos.z;
@@ -1086,6 +1168,19 @@
       var rr = Math.hypot(d.pos.x, d.pos.z);
       if (rr > 25.4) { d.pos.x *= 25.4 / rr; d.pos.z *= 25.4 / rr; }
 
+      if (d.obj) {
+        d.obj.position.copy(d.pos);
+        droneFace(d);
+        d.obj.scale.setScalar(1 + d.flash * 0.16);
+        if (d.player) {
+          d.player.update(dt);
+          if (d.actT > 0) {
+            d.actT -= dt;
+            if (d.actT <= 0 && d.player.current() === 'Attack') d.player.play('Idle');
+          }
+        }
+      }
+
       d.shootCd -= dt;
       if (d.shootCd <= 0 && d.pos.distanceTo(playerPos) < 25) {
         var aim = playerPos.clone();
@@ -1093,6 +1188,7 @@
         aim.x += rand(-0.4, 0.4);
         aim.z += rand(-0.4, 0.4);
         enemyBolt(d.pos, aim, 7);
+        if (d.player) { d.player.play('Attack', { loop: false, clampWhenFinished: true, restart: true }); d.actT = 0.9; }
         d.shootCd = rand(2.8, 4.8);
       }
     }
@@ -1150,7 +1246,19 @@
     g.rotation.z = Math.sin(elapsed * 0.9) * 0.04;
     brute.pos.set(g.position.x, 2.7 + g.position.y, g.position.z);
 
-    if (brute.core) brute.core.material.color.setHSL(0.06, 1, 0.5 + Math.sin(elapsed * 5) * 0.12);
+    if (brutePlayer) {
+      brutePlayer.update(dt);
+      if (brute.actT > 0) {
+        brute.actT -= dt;
+        if (brute.actT <= 0) bruteClip = '';
+      }
+      if (brute.actT <= 0) {
+        var wantClip = dist > 8 ? 'Walk' : 'Idle';
+        if (bruteClip !== wantClip) { brutePlayer.play(wantClip, { fade: 0.2 }); bruteClip = wantClip; }
+      }
+    }
+    var coreL = 0.5 + Math.sin(elapsed * 5) * 0.12;
+    for (var ci = 0; ci < bruteCoreMats.length; ci++) bruteCoreMats[ci].color.setHSL(0.06, 1, coreL);
 
     brute.shootCd -= dt;
     if (brute.shootCd <= 0) {
@@ -1167,6 +1275,7 @@
     brute.slamCd -= dt;
     if (brute.slamCd <= 0 && dist < 11) {
       brute.slamCd = 5.2;
+      if (brutePlayer) { brutePlayer.play('Slam', { loop: false, clampWhenFinished: true, restart: true }); bruteClip = 'Slam'; brute.actT = 1.1; }
       spawnShock(new THREE.Vector3(g.position.x, 0.1, g.position.z), 13, 0xff7a4d);
       shake = Math.min(1, shake + 0.8);
       Sfx.slam();
@@ -1212,6 +1321,7 @@
     for (var i = pickups.length - 1; i >= 0; i--) {
       var p = pickups[i];
       p.phase += dt;
+      if (p.player) p.player.update(dt);
       p.mesh.position.y = 1.1 + Math.sin(p.phase * 3) * 0.16;
       p.mesh.rotation.y += dt * 1.7;
       p.mesh.rotation.x += dt * 0.6;
@@ -1256,6 +1366,13 @@
       weapon.position.z = -0.8 + weaponKick * 0.05;
       weapon.position.y = -0.24 + Math.sin(walkPhase) * 0.006;
       weapon.rotation.x = 0.03 + weaponKick * 0.06;
+      if (weaponPlayer) {
+        weaponPlayer.update(dt);
+        if (weaponClipT > 0) {
+          weaponClipT -= dt;
+          if (weaponClipT <= 0) { weaponClipT = 0; weaponPlayer.play('Idle'); weaponClip = 'Idle'; }
+        }
+      }
     }
     if (muzzle) muzzle.material.opacity = muzzleFlash;
     if (rapid > 0) rapid = Math.max(0, rapid - dt);
@@ -1506,6 +1623,7 @@
       f.mesh.material.opacity = 0.78 + Math.sin(elapsed * 11 + f.phase) * 0.15;
       f.mesh.rotation.y += dt * 1.2;
     }
+    for (var fi = 0; fi < forgeTick.length; fi++) forgeTick[fi].update(dt);
     if (dust) dust.rotation.y += dt * 0.018;
     if (stars) stars.rotation.y += dt * 0.004;
     if (moon) moon.lookAt(camera.position);
@@ -1538,12 +1656,143 @@
     renderer.render(scene, camera);
   }
 
+  /* ---------------- Model Forge hooks ---------------- */
+  function setWeaponClip(name, once, dur) {
+    if (!weaponPlayer) return;
+    if (once) {
+      weaponPlayer.play(name, { loop: false, clampWhenFinished: true, restart: true });
+      weaponClipT = dur || 0.25;
+    } else if (weaponClip !== name || weaponClipT > 0) {
+      weaponPlayer.play(name, { restart: true });
+      weaponClipT = 0;
+    }
+    weaponClip = name;
+  }
+  function attachWeaponModel(model) {
+    if (weaponBase) weaponBase.visible = false;
+    weaponModel = model.group;
+    weapon.add(weaponModel);
+    muzzle.position.set(0, 0.045, -0.68);
+    muzzle.scale.setScalar(2.3);
+    weaponPlayer = MF.player(model, THREE);
+    weaponPlayer.play('Idle');
+    weaponClip = 'Idle';
+    weaponClipT = 0;
+  }
+  function onDroneModel() {
+    if (droneMesh) droneMesh.visible = false;
+    if (eyeMesh) eyeMesh.visible = false;
+    if (droneRing) droneRing.visible = false;
+    for (var i = 0; i < drones.length; i++) ensureDroneObj(drones[i]);
+  }
+  function onBruteModel() {
+    if (bruteFallback) bruteFallback.visible = false;
+    var inst = forgeInstance('brute', true);
+    if (!inst) return;
+    brute.group.add(inst.group);
+    brutePlayer = inst.player;
+    brute.actT = 0;
+    bruteClip = '';
+    if (inst.player) { inst.player.play('Idle'); bruteClip = 'Idle'; }
+    bruteCoreMats = [];
+    var coreNode = inst.group.getObjectByName('core');
+    if (coreNode) coreNode.traverse(function (o) {
+      if (o.isMesh && o.material && /coreGlow/i.test(o.material.name || '')) {
+        o.material = o.material.clone();
+        bruteCoreMats.push(o.material);
+      }
+    });
+  }
+  function onPillarModel() {
+    for (var i = 0; i < pillarSlots.length; i++) {
+      var slot = pillarSlots[i], inst = forgeInstance('pillar', true);
+      if (!inst) return;
+      if (slot.fallback) slot.fallback.visible = false;
+      inst.group.position.set(slot.x, 0, slot.z);
+      inst.group.rotation.y = slot.rotY;
+      scene.add(inst.group);
+    }
+  }
+  function onBrazierModel() {
+    for (var i = 0; i < brazierSlots.length; i++) {
+      var slot = brazierSlots[i], inst = forgeInstance('brazier', true);
+      if (!inst) return;
+      if (slot.fallback) slot.fallback.visible = false;
+      inst.group.position.set(slot.x, 0, slot.z);
+      inst.group.rotation.y = i * 1.1;
+      scene.add(inst.group);
+      if (inst.player) { inst.player.play('Idle', { restart: true }); addForgeTick(inst.player); }
+    }
+  }
+  function onCoreModel() {
+    if (beaconFallback) beaconFallback.visible = false;
+    var inst = forgeInstance('core', true);
+    if (!inst) return;
+    scene.add(inst.group);
+    if (inst.player) { inst.player.play('Idle'); addForgeTick(inst.player); }
+  }
+  function loadForgeModels() {
+    loadForge('weapon', 'weapon.glb', attachWeaponModel);
+    loadForge('drone', 'drone.glb', onDroneModel);
+    loadForge('brute', 'brute.glb', onBruteModel);
+    loadForge('pillar', 'pillar.glb', onPillarModel);
+    loadForge('brazier', 'brazier.glb', onBrazierModel);
+    loadForge('core', 'core.glb', onCoreModel);
+    loadForge('heal', 'heal.glb');
+    loadForge('rapid', 'rapid.glb');
+  }
+
+  /* ---------------- test / debug API ---------------- */
+  window.__stonewatch = {
+    start: startGame, pause: pauseGame, resume: resumeGame,
+    spawnDrone: spawnDrone, spawnBrute: spawnBrute, spawnPickup: spawnPickup,
+    fire: fireShot, reload: startReload, models: forgeLoaded,
+    info: function () {
+      return {
+        state: state,
+        loaded: Object.keys(forgeLoaded),
+        weaponClip: weaponClip, weaponLoaded: !!weaponModel,
+        drones: drones.length, droneModels: drones.filter(function (d) { return !!d.obj; }).length,
+        brute: brute.alive, bruteClip: bruteClip, bruteModel: !!brutePlayer,
+        forgeTick: forgeTick.length, pillars: pillarSlots.length, braziers: brazierSlots.length,
+        coreModel: !!(beaconFallback && !beaconFallback.visible), score: score, wave: wave
+      };
+    },
+    placeDrone: function (x, y, z) {
+      spawnDrone();
+      var d = drones[drones.length - 1];
+      d.pos.set(x, y, z); d.baseY = y; d.shootCd = 999; d.vel.set(0, 0, 0);
+      if (d.obj) { d.obj.position.copy(d.pos); d.obj.rotation.set(0, Math.atan2(-(playerPos.x - x), -(playerPos.z - z)), 0); }
+      return drones.length;
+    },
+    placeBrute: function (x, z) {
+      if (!brute.alive) spawnBrute();
+      brute.group.position.set(x, 0, z);
+      brute.slamCd = 999; brute.shootCd = 999;
+      return brute.alive;
+    },
+    slam: function () {
+      if (brutePlayer) { brutePlayer.play('Slam', { loop: false, clampWhenFinished: true, restart: true }); bruteClip = 'Slam'; brute.actT = 1.1; }
+    },
+    droneAttack: function () {
+      for (var i = 0; i < drones.length; i++) {
+        var d = drones[i];
+        if (d.player) { d.player.play('Attack', { loop: false, clampWhenFinished: true, restart: true }); d.actT = 0.9; }
+      }
+    },
+    setView: function (px, py, pz, yawV, pitchV) {
+      playerPos.set(px, py, pz); yaw = yawV || 0; pitch = pitchV || 0;
+      camera.position.copy(playerPos); camera.rotation.set(pitch, yaw, 0);
+    }
+  };
+
     // ---------------------------------------------------------------- boot
   initThree();
   buildArena();
   buildWeapon();
   buildPools();
   buildBrute();
+  loadForgeModels();
   resetRun();
   state = 'menu';
   updateHud();

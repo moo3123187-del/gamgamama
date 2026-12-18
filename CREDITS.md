@@ -57,7 +57,10 @@ names or artwork.
 **Skyward Ascent** (`games/skyward-ascent/`), **Neon Ridge** (`games/neon-ridge/`) and
 **Stonewatch** (`games/stonewatch/`) are original 3D games written for this arcade. They use the
 local three.js engine in `games/assets/three.min.js` (MIT licence, see `licenses/`). All models,
-textures, levels and sounds are made in code. They use no third-party art, names or game files.
+textures, levels and sounds are made in code. Skyward Ascent builds its climber and world in
+code. Neon Ridge and Stonewatch use `.glb` models made with Model Forge, the arcade's own
+Blender-style modeling system (`games/lib/model-forge.js`, `tools/model-forge/`). They use no
+third-party art, names or game files.
 
 **Tidelock Forge** (`games/tidelock-forge/`) is an original first-person underwater survival
 game written for this arcade. You wake in a drop pod on a drowned atoll, gather salvage, quartz

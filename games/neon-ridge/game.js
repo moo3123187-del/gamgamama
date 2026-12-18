@@ -113,15 +113,19 @@
   var mountGeo = new T.ConeGeometry(1, 1, 4, 1);
   var mountains = [];
   for (var mi = 0; mi < 40; mi++) {
-    var m = new T.Mesh(mountGeo, mountMats[mi % mountMats.length]);
-    var h = 12 + Math.random() * 30;
-    var w = 8 + Math.random() * 18;
-    m.scale.set(w, h, w);
-    m.position.set((Math.random() < 0.5 ? -1 : 1) * (38 + Math.random() * 38),
-      h * 0.5 - 2.5, 30 - Math.random() * 330);
-    m.rotation.y = Math.random() * Math.PI;
-    scene.add(m);
-    mountains.push(m);
+    var mh = 12 + Math.random() * 30;
+    var mw = 8 + Math.random() * 18;
+    var mg = new T.Group();
+    mg.position.set((Math.random() < 0.5 ? -1 : 1) * (38 + Math.random() * 38), -2.5, 30 - Math.random() * 330);
+    mg.rotation.y = Math.random() * Math.PI;
+    /* fallback silhouette until the Forge crag model arrives */
+    var cone = new T.Mesh(mountGeo, mountMats[mi % mountMats.length]);
+    cone.scale.set(mw, mh, mw);
+    cone.position.y = mh * 0.5;
+    mg.add(cone);
+    mg.userData = { h: mh, w: mw, cone: cone, crag: null };
+    scene.add(mg);
+    mountains.push(mg);
   }
 
   var floor = new T.Mesh(
@@ -227,37 +231,40 @@
   var mPink = new T.MeshStandardMaterial({ color: 0xff2d95, emissive: 0xff2d95, emissiveIntensity: 2.4, roughness: 0.3 });
 
   var bike = new T.Group();
+  /* primitive stand-ins; hidden once the Forge hover bike model has loaded */
+  var bikeFallback = new T.Group();
+  bike.add(bikeFallback);
   var hull = new T.Mesh(new T.BoxGeometry(1.12, 0.26, 2.35), mWhite);
   hull.position.y = 0.1;
-  bike.add(hull);
+  bikeFallback.add(hull);
   var belly = new T.Mesh(new T.BoxGeometry(0.78, 0.16, 1.9), mDark);
   belly.position.set(0, -0.08, 0.05);
-  bike.add(belly);
+  bikeFallback.add(belly);
   var nose = new T.Mesh(new T.BoxGeometry(0.72, 0.16, 0.7), mPink);
   nose.position.set(0, 0.1, -1.34);
-  bike.add(nose);
+  bikeFallback.add(nose);
   var canopy = new T.Mesh(new T.BoxGeometry(0.46, 0.26, 0.8), mDark);
   canopy.position.set(0, 0.3, 0.2);
-  bike.add(canopy);
+  bikeFallback.add(canopy);
   var podL = new T.Mesh(new T.BoxGeometry(0.13, 0.16, 1.75), mCyan);
   podL.position.set(-0.63, 0.03, 0.02);
-  bike.add(podL);
+  bikeFallback.add(podL);
   var podR = podL.clone();
   podR.position.x = 0.63;
-  bike.add(podR);
+  bikeFallback.add(podR);
   var tailBar = new T.Mesh(new T.BoxGeometry(1.16, 0.13, 0.16), mPink);
   tailBar.position.set(0, 0.18, 1.2);
-  bike.add(tailBar);
+  bikeFallback.add(tailBar);
   var engineL = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.16, 10), mCyan);
   engineL.rotation.x = Math.PI / 2;
   engineL.position.set(-0.3, 0.12, 1.16);
-  bike.add(engineL);
+  bikeFallback.add(engineL);
   var engineR = engineL.clone();
   engineR.position.x = 0.3;
-  bike.add(engineR);
+  bikeFallback.add(engineR);
   var headlight = new T.Mesh(new T.SphereGeometry(0.09, 10, 8), new T.MeshBasicMaterial({ color: 0xf2ffff }));
   headlight.position.set(0, 0.14, -1.7);
-  bike.add(headlight);
+  bikeFallback.add(headlight);
 
   var hover = new T.Mesh(new T.PlaneGeometry(2.5, 3.4), new T.MeshBasicMaterial({
     map: cyanGlow, transparent: true, opacity: 0.55, blending: T.AdditiveBlending,
@@ -456,6 +463,7 @@
     glow.scale.set(9, 7, 1);
     glow.position.y = 2.2;
     g.add(glow);
+    g.userData = { fallback: [arch, pl, pr], glow: glow };
     g.visible = false;
     scene.add(g);
     gates.push(g);
@@ -469,11 +477,76 @@
     var gl = new T.Sprite(orbGlowMat);
     gl.scale.set(1.9, 1.9, 1);
     g.add(gl);
+    g.userData = { fallback: [core], glow: gl };
     g.visible = false;
     scene.add(g);
     orbs.push(g);
   }
   for (var oi = 0; oi < 46; oi++) makeOrb();
+
+  /* ---------------- Model Forge models ----------------
+     GLB files built by tools/model-forge/models/neon-ridge.mjs.
+     The primitive stand-ins above stay visible if a load fails. */
+  var MFR = window.ModelForgeRuntime;
+  var bikeLoaded = false, bikeModel = null, bikePlayer = null, cragModel = null;
+
+  function loadForgeModel(file, onReady) {
+    if (!MFR || !MFR.load) return;
+    MFR.load("models/" + file + ".glb", T).then(onReady).catch(function () { /* keep fallback */ });
+  }
+
+  function attachModel(pool, model, kind) {
+    for (var i = 0; i < pool.length; i++) {
+      var g = pool[i];
+      if (g.userData.model) continue;
+      var fb = g.userData.fallback || (g.userData.fallback = g.children.slice());
+      for (var c = 0; c < fb.length; c++) fb[c].visible = false;
+      var inst = model.group.clone(true);
+      inst.name = kind + "_model_" + i;
+      g.add(inst);
+      g.userData.model = inst;
+      if (kind === "orb") {
+        g.userData.ringA = inst.getObjectByName("ringA");
+        g.userData.ringB = inst.getObjectByName("ringB");
+        g.userData.coreNode = inst.getObjectByName("core");
+      } else if (kind === "block") {
+        g.userData.light = inst.getObjectByName("light");
+      } else if (kind === "gate") {
+        g.userData.beacon = inst.getObjectByName("beacon");
+        g.userData.coilL = inst.getObjectByName("coilL");
+        g.userData.coilR = inst.getObjectByName("coilR");
+      }
+    }
+  }
+
+  function mountCrag(mg, model) {
+    if (mg.userData.crag) return;
+    var inst = model.group.clone(true);
+    var h = mg.userData.h, w = mg.userData.w;
+    inst.scale.set(w / 1.5, h / 7.2, (w / 1.5) * (0.82 + Math.random() * 0.34));
+    inst.rotation.y = Math.random() * Math.PI * 2;
+    mg.add(inst);
+    mg.userData.cone.visible = false;
+    mg.userData.crag = inst;
+  }
+
+  loadForgeModel("hoverbike", function (model) {
+    bikeModel = model;
+    bikePlayer = MFR.player(model, T);
+    model.group.name = "hoverbike_model";
+    bike.add(model.group);
+    bikeFallback.visible = false;
+    bikeLoaded = true;
+    bikePlayer.play(S.mode === "playing" ? "Ride" : "Idle");
+  });
+  loadForgeModel("block", function (model) { attachModel(blocks, model, "block"); });
+  loadForgeModel("bar", function (model) { attachModel(barriers, model, "bar"); });
+  loadForgeModel("gate", function (model) { attachModel(gates, model, "gate"); });
+  loadForgeModel("orb", function (model) { attachModel(orbs, model, "orb"); });
+  loadForgeModel("crag", function (model) {
+    cragModel = model;
+    for (var i = 0; i < mountains.length; i++) mountCrag(mountains[i], model);
+  });
 
   function pickFree(pool) {
     for (var i = 0; i < pool.length; i++) if (!pool[i].visible) return pool[i];
@@ -909,6 +982,14 @@
     bikeShadow.scale.set(sh, sh, 1);
     bikeShadow.material.opacity = 0.5 * sh;
 
+    /* Forge hover bike animation: Idle on menus and wrecks, Ride while racing */
+    if (bikePlayer) {
+      var wantClip = playing ? "Ride" : "Idle";
+      var clipRate = playing ? (0.8 + Math.min(1, eff / 44) * 0.6) * (S.boost > 0 ? 1.25 : 1) : (S.mode === "dead" ? 0.6 : 1);
+      bikePlayer.play(wantClip, { timeScale: clipRate });
+      bikePlayer.update(dt);
+    }
+
     trails[0].position.x = -0.55 + (S.laneX * 0.92) * 0.15;
     trails[1].position.x = 0.55 + (S.laneX * 0.92) * 0.15;
     var trailLen = Math.min(1.4, 0.7 + eff * 0.012);
@@ -952,8 +1033,28 @@
         active.splice(oi2, 1);
         continue;
       }
+      var ud = o.obj.userData;
+      if (o.type === "block" && ud.light) {
+        ud.light.scale.x = 0.86 + Math.sin(S.time * 5 + o.obj.position.x) * 0.14;
+      } else if (o.type === "gate" && ud.beacon && z < 40 && z > -110) {
+        ud.beacon.rotation.y += dt * 1.6;
+        if (ud.coilL && ud.coilR) {
+          var cpl = 1 + Math.sin(S.time * 5.4) * 0.12;
+          ud.coilL.scale.set(cpl, 1, cpl);
+          ud.coilR.scale.set(2 - cpl, 1, 2 - cpl);
+        }
+      }
       if (o.type === "orb" && !o.used && playing) {
         o.obj.rotation.y += dt * 3;
+        if (ud.ringA) {
+          ud.ringA.rotation.y += dt * 2.2;
+          ud.ringB.rotation.x -= dt * 1.6;
+          if (ud.coreNode) {
+            ud.coreNode.rotation.y -= dt * 1.1;
+            var pl = 1 + Math.sin(S.time * 7 + z) * 0.07;
+            ud.coreNode.scale.set(pl, pl, pl);
+          }
+        }
         var gy = o.obj.position.y + Math.sin(S.time * 3 + z) * 0.12;
         o.obj.position.y = gy;
         if (Math.abs(z) < 1.4 && Math.abs(S.laneX - o.lane * 3) < 1.2 && S.jumpY < 2.2) {
@@ -1042,7 +1143,13 @@
     spawnBarRow: spawnBarRow,
     spawnBlockRow: spawnBlockRow,
     spawnGateRow: spawnGateRow,
-    spawnOrbRow: spawnOrbRow
+    spawnOrbRow: spawnOrbRow,
+    bikeLoaded: function () { return bikeLoaded; },
+    bikeClip: function () { return bikePlayer ? bikePlayer.current() : ""; },
+    bikeModelGroup: function () { return bikeModel ? bikeModel.group : null; },
+    obstaclesLoaded: function () {
+      return { bar: !!barriers[0].userData.model, block: !!blocks[0].userData.model, gate: !!gates[0].userData.model, orb: !!orbs[0].userData.model, crag: !!mountains[0].userData.crag };
+    }
   };
 
   /* idle menu scene */
