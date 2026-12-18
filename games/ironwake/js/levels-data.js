@@ -54,7 +54,18 @@
         { type: "pipe", a: [12.14, 13.4], b: [12.14, 16.6], y: 3.95 },
         { type: "pipe", a: [21.86, 14.2], b: [21.86, 18.9], y: 4.1 },
         { type: "pipe", a: [25.14, 16.8], b: [25.14, 19.7], y: 3.9 },
-        { type: "pipe", a: [25.3, 11.14], b: [27.6, 11.14], y: 4.2 }
+        { type: "pipe", a: [25.3, 11.14], b: [27.6, 11.14], y: 4.2 },
+        { type: "barrel", x: 8.3, z: 16.2 },
+        { type: "barrel", x: 12.4, z: 19.6 },
+        { type: "barrel", x: 20.2, z: 11.35 },
+        { type: "barrel", x: 25.4, z: 19.5 },
+        { type: "barrel", x: 31.3, z: 17.3 },
+        { type: "beam", a: [12, 13], b: [22, 13], y: 5.02 },
+        { type: "beam", a: [12, 16], b: [22, 16], y: 5.02 },
+        { type: "beam", a: [12, 19], b: [22, 19], y: 5.02 },
+        { type: "beam", a: [25, 13.5], b: [32, 13.5], y: 5.02 },
+        { type: "beam", a: [25, 17.5], b: [32, 17.5], y: 5.02 },
+        { type: "beam", a: [2, 17.5], b: [9, 17.5], y: 5.02 }
       ],
       pickups: [
         { type: "shells", c: 6, r: 16 },
@@ -62,7 +73,8 @@
         { type: "armor", c: 20, r: 11 },
         { type: "cells", c: 26, r: 19 },
         { type: "shells", c: 29, r: 11 },
-        { type: "health", c: 25, r: 16 }
+        { type: "health", c: 25, r: 16 },
+        { type: "armor", c: 27, r: 19 }
       ],
       waves: [
         { banner: "HOSTILES INBOUND", sub: "Slagworks entry floor", trigger: { c: 3, r: 18, rad: 2.6 }, enemies: [
@@ -129,7 +141,18 @@
         { type: "pipe", a: [12.15, 7.3], b: [12.15, 10.6], y: 3.9 },
         { type: "pipe", a: [21.85, 13.3], b: [21.85, 17.4], y: 4.0 },
         { type: "pipe", a: [25.2, 13.3], b: [27.7, 13.3], y: 4.15 },
-        { type: "pipe", a: [17.2, 6.12], b: [19.8, 6.12], y: 4.2 }
+        { type: "pipe", a: [17.2, 6.12], b: [19.8, 6.12], y: 4.2 },
+        { type: "barrel", x: 8.35, z: 13.4 },
+        { type: "barrel", x: 12.45, z: 8.6 },
+        { type: "barrel", x: 21.55, z: 14.9 },
+        { type: "barrel", x: 25.5, z: 16.5 },
+        { type: "barrel", x: 32.35, z: 10.3 },
+        { type: "beam", a: [12, 8], b: [22, 8], y: 5.02 },
+        { type: "beam", a: [12, 12], b: [22, 12], y: 5.02 },
+        { type: "beam", a: [12, 16], b: [22, 16], y: 5.02 },
+        { type: "beam", a: [25, 10], b: [33, 10], y: 5.02 },
+        { type: "beam", a: [25, 14.5], b: [33, 14.5], y: 5.02 },
+        { type: "beam", a: [2, 12], b: [9, 12], y: 5.02 }
       ],
       pickups: [
         { type: "shells", c: 7, r: 10 },
@@ -137,7 +160,8 @@
         { type: "health", c: 13, r: 17 },
         { type: "cells", c: 25, r: 8 },
         { type: "shells", c: 25, r: 17 },
-        { type: "health", c: 16, r: 7 }
+        { type: "health", c: 16, r: 7 },
+        { type: "cells", c: 6, r: 14 }
       ],
       waves: [
         { banner: "THE DRAIN GALLERY", sub: "Something stirs below", trigger: { c: 4, r: 12, rad: 2.6 }, enemies: [
@@ -196,7 +220,16 @@
         { type: "pipe", a: [6.15, 8.2], b: [6.15, 12.8], y: 4.15 },
         { type: "pipe", a: [6.15, 14.9], b: [6.15, 17.2], y: 4.15 },
         { type: "pipe", a: [20.85, 8.2], b: [20.85, 12.8], y: 4.15 },
-        { type: "pipe", a: [20.85, 14.9], b: [20.85, 17.2], y: 4.15 }
+        { type: "pipe", a: [20.85, 14.9], b: [20.85, 17.2], y: 4.15 },
+        { type: "barrel", x: 6.4, z: 12.2 },
+        { type: "barrel", x: 20.4, z: 12.2 },
+        { type: "barrel", x: 11.3, z: 24.5 },
+        { type: "barrel", x: 15.5, z: 24.6 },
+        { type: "barrel", x: 11.4, z: 8.4 },
+        { type: "beam", a: [6, 8], b: [21, 8], y: 5.02 },
+        { type: "beam", a: [6, 12], b: [21, 12], y: 5.02 },
+        { type: "beam", a: [6, 16], b: [21, 16], y: 5.02 },
+        { type: "beam", a: [11, 21.5], b: [16, 21.5], y: 5.02 }
       ],
       pickups: [
         { type: "health", c: 10, r: 17 },
@@ -205,7 +238,8 @@
         { type: "cells", c: 10, r: 12 },
         { type: "health", c: 17, r: 12 },
         { type: "shells", c: 13, r: 7 },
-        { type: "armor", c: 13, r: 21 }
+        { type: "armor", c: 13, r: 21 },
+        { type: "armor", c: 6, r: 7 }
       ],
       waves: [
         { banner: "CORE APPROACH", sub: "Clear the corridor", trigger: { c: 13, r: 24, rad: 2.5 }, enemies: [

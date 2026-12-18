@@ -11,7 +11,7 @@
 <title>Ironwake</title>
 <meta name="description" content="Ironwake — an original retro first-person arena shooter. Blast through the Slagworks, the Ossuary Pumpworks and the Core Crucible with three weapons, four enemies and one very angry forge.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23140b08'/%3E%3Cpath d='M50 12l14 22 22 6-14 17 2 25-24-9-24 9 2-25-14-17 22-6z' fill='%23ff8a2a'/%3E%3Ccircle cx='50' cy='49' r='13' fill='%23140b08'/%3E%3Ccircle cx='50' cy='49' r='7' fill='%23ffe0a8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body class="mode-loading">
 <div id="app">
@@ -51,6 +51,7 @@
       <span id="hitmark"><i></i><i></i><i></i><i></i></span>
       <span id="hitmarkCrit"></span>
     </div>
+    <div id="dmgDirs" aria-hidden="true"><i></i><i></i><i></i></div>
     <div id="prompt" class="hidden"><kbd>E</kbd><span id="promptTxt">Enter gate</span></div>
     <div id="banner" aria-live="polite"><em id="bannerSub"></em><b id="bannerTitle"></b></div>
     <div id="feed" aria-live="polite"></div>
@@ -145,6 +146,7 @@
             <li><b>Spitter</b> — hovers and spits glowing orbs. Strafe sideways; the orb does not turn.</li>
             <li><b>Slag Brute</b> — roars and paws the floor before charging in a straight line. Sidestep, then punish the stun.</li>
             <li><b>The Forgeheart</b> — its armor turns almost everything. Wait for the ground slam, <b>jump the shockwave</b>, then shoot the exposed core while the grille is open. Below half health it gets angrier.</li>
+            <li><b>Red barrels</b> — one shot sets them off. The blast shreds nearby enemies, and it hurts you too. Keep your distance.</li>
           </ul>
         </div>
         <div class="howCol">
@@ -242,18 +244,41 @@
     </div>
   </section>
 
+  <!-- ======================= LEVEL / BOSS INTRO CARDS ======================= -->
+  <div id="levelIntro" class="introCard hidden" aria-hidden="true">
+    <div class="introBar top"></div>
+    <div class="introBar bot"></div>
+    <div class="introBody">
+      <p class="introNum" id="liNum">LEVEL 01 · FOUNDRY</p>
+      <h2 class="introName" id="liName">Slagworks</h2>
+      <p class="introObj" id="liObj">Push through the Slagworks and reach the outflow gate.</p>
+      <p class="introTip" id="liTip">WASD move · Mouse look · LMB fire · Space jump · 1–3 swap · E use</p>
+    </div>
+    <p class="introSkip">CLICK OR PRESS SPACE TO SKIP</p>
+  </div>
+
+  <div id="bossIntro" class="introCard boss hidden" aria-hidden="true">
+    <div class="introBar top"></div>
+    <div class="introBar bot"></div>
+    <div class="introBody">
+      <p class="introNum" id="biNum">THE FORGEHEART</p>
+      <h2 class="introName" id="biName">CORE ARMORED</h2>
+      <p class="introObj" id="biObj">Wait for the ground slam, jump the shockwave, then empty your guns into the exposed core.</p>
+    </div>
+  </div>
+
   <div id="boot"><div class="bootIn"><b>IRON<em>WAKE</em></b><span>FORGING THE FOUNDRY…</span></div></div>
 </div>
 
 <script src="../assets/three.min.js"></script>
-<script src="js/textures.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/levels-data.js"></script>
-<script src="js/levels.js"></script>
-<script src="js/enemy-models.js"></script>
-<script src="js/enemies.js"></script>
-<script src="js/weapons.js"></script>
-<script src="js/fx.js"></script>
-<script src="js/game.js"></script>
+<script src="js/textures.js?v=2"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/levels-data.js?v=2"></script>
+<script src="js/levels.js?v=2"></script>
+<script src="js/enemy-models.js?v=2"></script>
+<script src="js/enemies.js?v=2"></script>
+<script src="js/weapons.js?v=2"></script>
+<script src="js/fx.js?v=2"></script>
+<script src="js/game.js?v=2"></script>
 </body>
 </html>

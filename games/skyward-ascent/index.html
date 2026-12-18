@@ -10,12 +10,12 @@
 <meta name="description" content="Skyward Ascent — a 3D platform climb. Leap a spiral of floating islands, gather eight sky shards and wake the beacon at the top.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛰️</text></svg>">
 <title>Skyward Ascent</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
-<body>
+<body class="in-title">
 <div id="app"></div>
 
-<div id="hud">
+<div id="hud" class="hidden">
   <div id="topLeft">
     <div id="brand">SKYWARD <b>ASCENT</b></div>
     <div id="objective">Gather the eight sky shards</div>
@@ -36,26 +36,43 @@
   <span id="lookHint">Drag to look</span>
 </div>
 
+<div id="cine" aria-hidden="true">
+  <i class="bar top"></i>
+  <i class="bar bot"></i>
+  <div id="introCard"><span>THE SPIRE</span><b>CLIMB TO THE BEACON</b><em>Space or tap to skip</em></div>
+</div>
+
 <div id="fade"></div>
 
-<section id="start" class="overlay">
-  <div class="panel">
-    <div class="kicker">A CLIMB IN THE CLOUDS</div>
-    <h1>SKYWARD<br><span>ASCENT</span></h1>
-    <p class="lede">Eight shards hum on the floating islands. Wake the beacon at the top of the spire.</p>
+<section id="start" class="overlay title-screen">
+  <div class="title-left">
+    <div class="kicker"><i></i>A CLIMB IN THE CLOUDS<i></i></div>
+    <h1 class="logo" aria-label="Skyward Ascent">
+      <span class="l1">SKYWARD</span>
+      <span class="l2">ASCENT</span>
+    </h1>
+    <p class="lede">Eight shards hum on the floating islands.<br>Wake the beacon at the top of the spire.</p>
+    <div class="title-cta">
+      <button id="startBtn" class="btn" type="button"><span>Start the climb</span><i>›</i></button>
+      <span class="cta-hint">or press <b>Enter</b></span>
+    </div>
     <div class="keys">
       <span><b>WASD</b> move</span>
       <span><b>Space</b> jump &times;2</span>
       <span><b>Drag</b> look</span>
       <span><b>Wheel</b> zoom</span>
-      <span><b>R</b> back to checkpoint</span>
+      <span><b>R</b> checkpoint</span>
     </div>
-    <button id="startBtn" class="btn" type="button">Start the climb</button>
-    <p class="foot">Original game. All geometry, colour and sound is made in code.</p>
+    <div class="title-stats">
+      <span>Best <b id="menuBest">—</b></span>
+      <span>8 shards</span>
+      <span>1 beacon</span>
+    </div>
   </div>
+  <p class="title-foot">Original game. All geometry, colour and sound is made in code.</p>
 </section>
 
-<section id="win" class="overlay hidden">
+<section id="win" class="overlay win-screen hidden">
   <div class="panel">
     <div class="kicker">THE BEACON BURNS</div>
     <h1>SUMMIT<br><span>REACHED</span></h1>
@@ -65,13 +82,14 @@
       <div><span>Shards</span><b id="winShards">8 / 8</b></div>
       <div><span>Best</span><b id="winBest">—</b></div>
     </div>
-    <button id="againBtn" class="btn" type="button">Climb again</button>
+    <button id="againBtn" class="btn" type="button"><span>Climb again</span><i>›</i></button>
   </div>
 </section>
 
 <script src="../assets/three.min.js"></script>
-<script src="js/fx.js?v=7"></script>
-<script src="js/level.js?v=7"></script>
-<script src="js/game.js?v=7"></script>
+<script src="js/fx.js?v=8"></script>
+<script src="js/level-kit.js?v=8"></script>
+<script src="js/level.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
 </body>
 </html>

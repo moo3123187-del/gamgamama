@@ -96,6 +96,13 @@
       <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="promptTxt">Collect</span></div>
     </div>
 
+    <div id="dossier" class="dossier hidden" aria-live="polite">
+      <span class="dos-kicker">DOSSIER LOGGED</span>
+      <b id="dosName"></b>
+      <em id="dosTrait"></em>
+      <p id="dosNote"></p>
+    </div>
+
     <div id="markers"></div>
     <div id="popupFeed" aria-live="polite"></div>
     <div id="toasts" class="toasts" aria-live="polite"></div>
@@ -122,6 +129,17 @@
 
   <div id="fade" class="fade" aria-hidden="true">
     <div class="fade-inner"><span id="fadeKicker">SIGNAL LOST</span><b id="fadeTitle">Lost to the deep</b><em id="fadeSub">The lifepod tether pulls you back…</em></div>
+  </div>
+
+  <!-- ===================================================== dive intro -->
+  <div id="intro" class="intro" aria-hidden="true">
+    <div class="intro-bars"><i></i><i></i></div>
+    <div class="intro-card">
+      <p class="intro-kicker">DAY 01 <i></i> KESTREL REEF</p>
+      <h2 class="intro-title">Lifepod <b>07</b></h2>
+      <p class="intro-sub">The ship is gone. The tide is calm. Go down — and bring back a way home.</p>
+    </div>
+    <div class="intro-skip">Click or press any key to skip</div>
   </div>
 
   <!-- ===================================================== loader -->

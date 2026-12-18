@@ -11,7 +11,7 @@
 <title>Blockreach</title>
 <meta name="description" content="Blockreach — an original first-person voxel sandbox. Mine, build, craft and survive the night in a living block island.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b1511'/%3E%3Cpath d='M14 50 50 28l36 22v26L50 98 14 76z' fill='%2384502f'/%3E%3Cpath d='M14 50 50 28l36 22L50 72z' fill='%237dbb49'/%3E%3Cpath d='M50 72v26L14 76V50z' fill='%2363422a'/%3E%3Cpath d='M50 72 86 50v26L50 98z' fill='%23523520'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -30,10 +30,11 @@
         <span class="phase" id="phaseTxt">MORNING</span>
       </div>
       <div id="guide">
-        <div class="guideHead"><span>TRAIL NOTES</span><b id="guideCount">0/3</b></div>
+        <div class="guideHead"><span>TRAIL NOTES</span><b id="guideCount">0/4</b></div>
         <ul id="guideList">
           <li data-step="wood"><i></i><span>Punch a tree for logs</span></li>
           <li data-step="bench"><i></i><span>Make a workbench &amp; wooden pick</span></li>
+          <li data-step="torch"><i></i><span>Craft and place a torch</span></li>
           <li data-step="night"><i></i><span>Survive until morning</span></li>
         </ul>
       </div>
@@ -93,6 +94,7 @@
         <span><i class="chipDot amber"></i>Day &amp; night</span>
         <span><i class="chipDot cyan"></i>Build anything</span>
       </div>
+      <p class="titleSeed" id="titleSeed"></p>
     </div>
     <div class="titleFoot">Original game · textures, models &amp; sound made in code · Progress saves in this browser</div>
   </section>
@@ -130,6 +132,7 @@
             <li><b>Place the workbench</b> on the ground and keep it nearby to unlock stone tools and a sword.</li>
             <li><b>Find stone and coal.</b> A rocky outcrop sits east of the trailhead, and a cave mouth opens in the hillside behind it.</li>
             <li><b>Light the dark.</b> One stick and one coal make four torches. Place them on the ground — the night is much safer in the light.</li>
+            <li><b>Turn stone into iron.</b> Eight cobblestone make a furnace. Roast apples, or craft an iron pickaxe and iron sword at a workbench with iron nuggets from the cave.</li>
             <li><b>Survive.</b> Gloamlings hop and Husks walk when the sun goes down. Strike them with your tool or sword, or stand your ground until sunrise.</li>
           </ol>
         </div>
@@ -186,7 +189,7 @@
           <p id="packEmpty" class="packEmpty hidden">Your pack is empty. Hold LMB on a tree trunk to gather logs.</p>
         </div>
         <div class="invRight">
-          <div class="sectionLabel"><span>WORKBENCH</span><small>Click a recipe to craft it</small></div>
+          <div class="sectionLabel"><span>CRAFTING</span><small>Click a recipe to craft it · workbench and furnace must be nearby</small></div>
           <div id="craftList" class="craftList"></div>
         </div>
       </div>
@@ -212,6 +215,18 @@
     </div>
   </section>
 
+  <!-- ======================= intro cinematic ======================= -->
+  <div id="introCard" class="hidden" aria-live="polite">
+    <div class="introBar top" aria-hidden="true"></div>
+    <div class="introBar bottom" aria-hidden="true"></div>
+    <div class="introText">
+      <p class="introKicker" id="introKicker">A FRESH ISLAND</p>
+      <h2 class="introTitle" id="introTitle">DAY 1</h2>
+      <p class="introSub" id="introSub">Break the crust. Raise a world.</p>
+    </div>
+    <p class="introSkip" id="introSkip">Click or press Space to skip</p>
+  </div>
+
   <div id="loader" aria-live="polite">
     <div class="loaderBox">
       <div class="loaderCube"><i></i><i></i><i></i></div>
@@ -221,8 +236,8 @@
 </div>
 
 <script src="../assets/three.min.js"></script>
-<script src="js/audio.js?v=1"></script>
-<script src="js/world.js?v=1"></script>
-<script src="js/game.js?v=1"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/world.js?v=2"></script>
+<script src="js/game.js?v=2"></script>
 </body>
 </html>

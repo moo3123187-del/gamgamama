@@ -128,6 +128,7 @@
     if (!BOT) return;
     var b = BOT;
     b.stateT += dt; b.flash = Math.max(0, b.flash - dt); b.cool = Math.max(0, b.cool - dt);
+    if (S.finishT > 0) { b.state = "victory"; b.vx = 0; return; }
     var zs = S.zone * ZONE_W, left = zs + 40, right = zs + ZONE_W - 40;
     if ((S.zonePhase === "cleared" || S.finishT > 0) && S.zone < 3) right = zs + ZONE_W + 40;
 
@@ -220,7 +221,9 @@
     runGold: 0, score: 0, combo: 0, comboT: 0, maxCombo: 0, kos: 0, hits: 0, dealt: 0,
     shake: 0, hitStop: 0, slowmo: 1, slowmoT: 0, finishT: 0, deadT: 0, stageCleared: false,
     goT: 0, bannerT: 0, hintT: 0, flashA: 0, god: false, bossIntro: 0, zoneBanner: 0,
-    waveT: 0, lastRank: "A", results: null, transitionT: 0
+    waveT: 0, lastRank: "A", results: null, transitionT: 0,
+    intro: 0, introDur: 2.3, introOut: 0, introCamFrom: 0, introLanded: false,
+    bossCardT: 0, bossCardDur: 1.95, bossCardOut: 0, bossCardSeen: false, comboRankIdx: 0
   };
   var profile = loadProfile() || defaultProfile();
   var P = null, boss = null;
@@ -239,6 +242,7 @@
    "resNextBtn","resReplayBtn","retryBtn","goQuitBtn","overSub","vicStats","vicCampBtn","vicTitleBtn",
    "hudEmblem","hudKnightName","hudLevel","hpFill","hpText","manaFill","manaText","xpFill","stageName","objectiveText","zonePips",
    "goldText","scoreText","comboWrap","comboNum","comboFill","bossBar","bossTitle","bossName","bossFill","goPrompt","hintBar",
+   "intro","introKicker","introTitle","introZone","introGoal","bossCard","bossCardTitle","bossCardName","bossCardSub",
    "flash","stick","stickKnob","tDodge","tJump","tMagic","tHeavy","tLight"].forEach(function (id) { EL[id] = $(id); });
 
   function setBanner(title, sub, kind, dur) {
@@ -296,6 +300,7 @@
     toggle(EL.hud, name === "playing" || name === "pause");
     toggle(EL.touch, S.touchMode && name === "playing");
     if (name !== "playing" && name !== "pause") { toggle(EL.bossBar, false); toggle(EL.goPrompt, false); hideBanner(); }
+    if (name !== "playing") { document.body.classList.remove("intro"); if (EL.intro) { EL.intro.classList.remove("show", "out"); EL.intro.classList.add("hidden"); } if (EL.bossCard) { EL.bossCard.classList.remove("show", "out"); EL.bossCard.classList.add("hidden"); } }
   }
   function refreshTitle() {
     var sv = loadProfile();
@@ -451,7 +456,99 @@
     enemies.length = 0; props.length = 0; pickups.length = 0; projectiles.length = 0; hazards.length = 0; particles.length = 0; popups.length = 0; slashes.length = 0;
     boss = null; touchMove.active = false; touchMove.x = 0; touchMove.y = 0; touchMove.id = null;
   }
-  function startStage(idx, startZone) {
+  function beginIntro(idx, z) {
+    var st = STAGES[idx];
+    S.intro = 0.001; S.introDur = z === 3 ? 2.5 : 2.3; S.introOut = 0; S.introLanded = false;
+    S.introCamFrom = S.zone * ZONE_W - 190;
+    S.camX = S.introCamFrom; S.camTX = S.camX;
+    tx(EL.introKicker, st.kicker + (z > 0 ? " · ZONE " + (z + 1) : ""));
+    tx(EL.introTitle, st.name); tx(EL.introZone, st.zoneNames[z]); tx(EL.introGoal, st.goals[z]);
+    EL.intro.className = "intro"; void EL.intro.offsetWidth; EL.intro.classList.add("show");
+    document.body.classList.add("intro");
+    if (P) { P.z = 240; P.vz = 0; P.state = "jump"; P.stateT = 0; P.x = z * ZONE_W + 200; P.y = 560; P.facing = 1; P.vx = 0; }
+    if (A) A.sfx("intro");
+  }
+  function endIntro() {
+    if (S.introOut > 0) return;
+    S.introOut = 0.26;
+    if (EL.intro) EL.intro.classList.add("out");
+  }
+  function skipIntro() {
+    if (S.intro <= 0 || S.introOut > 0 || S.intro < 0.18) return;
+    S.intro = Math.max(S.intro, S.introDur - 0.02);
+    endIntro();
+  }
+  function finishIntro() {
+    S.intro = 0; S.introOut = 0;
+    if (EL.intro) { EL.intro.classList.remove("show", "out"); EL.intro.classList.add("hidden"); }
+    if (S.bossCardT <= 0) document.body.classList.remove("intro");
+    var st = STAGES[S.stageIdx], z = S.zone;
+    if (P && P.z > 0) { P.z = 0; P.vz = 0; P.state = "idle"; P.stateT = 0; burst(P.x, P.y, 6, "rgba(255,240,210,.65)", 8, "dust", 0.9); ring(P.x, P.y - 2, Art.KSTYLE[P.id].accent, 70); if (A) A.sfx("land"); }
+    if (z === 3) {
+      if (boss && !S.bossCardSeen) showBossCard();
+      else { setBanner(st.name, st.boss.title + " · " + st.boss.name, "boss", 2.4); if (A) { A.setMusic("boss"); A.resumeMusic(); A.sfx("bossRoar"); } }
+    } else {
+      setBanner(st.name, st.kicker + " · " + st.zoneNames[z], "gold", 2.2);
+      if (A) A.sfx("stage");
+    }
+    updateHud(true);
+  }
+  function updateIntro(dt) {
+    S.intro += dt;
+    var u = clamp(S.intro / S.introDur, 0, 1), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    var zs = S.zone * ZONE_W;
+    var target = P ? clamp(P.x - VW * 0.5 + P.facing * Math.min(70, VW * 0.07), zs, Math.max(zs, zs + ZONE_W - VW)) : zs;
+    S.camX = lerp(S.introCamFrom, target, e); S.camTX = S.camX;
+    if (P) {
+      var wasAir = P.z > 1;
+      var drop = 1 - clamp((S.intro - 0.3) / (S.introDur * 0.5), 0, 1), de = drop * drop;
+      P.z = de * 240; P.state = P.z > 1 ? "jump" : "idle"; P.stateT += dt;
+      if (wasAir && P.z <= 0.01 && !S.introLanded) {
+        S.introLanded = true; burst(P.x, P.y, 8, "rgba(255,240,210,.7)", 10, "dust", 1.1); ring(P.x, P.y - 2, Art.KSTYLE[P.id].accent, 80); shake(0.18); if (A) A.sfx("land");
+      }
+    }
+    for (var i = 0; i < enemies.length; i++) { var en = enemies[i]; if (en.state === "spawn") en.stateT = Math.min(en.stateT + dt, 0.34); }
+    updateFx(dt);
+    if (S.introOut > 0) { S.introOut -= dt; if (S.introOut <= 0) finishIntro(); }
+    else if (S.intro >= S.introDur) endIntro();
+  }
+  function showBossCard() {
+    if (!boss) return;
+    S.bossCardT = 0.001; S.bossCardDur = 1.95; S.bossCardOut = 0;
+    tx(EL.bossCardTitle, boss.title); tx(EL.bossCardName, boss.name); tx(EL.bossCardSub, STAGES[S.stageIdx].goals[3]);
+    EL.bossCard.className = "boss-card"; void EL.bossCard.offsetWidth; EL.bossCard.classList.add("show");
+    document.body.classList.add("intro");
+    S.bannerT = 0; hideBanner();
+    flash(0.45); shake(0.6);
+    if (A) { A.setMusic("boss"); A.resumeMusic(); A.sfx("bossCard"); }
+    if (P) { P.state = "idle"; P.stateT = 0; P.vx = 0; P.comboBuf = false; }
+  }
+  function endBossCard() {
+    if (S.bossCardT <= 0 || S.bossCardOut > 0 || S.bossCardT < 0.25) return;
+    S.bossCardOut = 0.24; S.bossCardT = Math.max(S.bossCardT, S.bossCardDur - 0.01);
+    if (EL.bossCard) EL.bossCard.classList.add("out");
+  }
+  function finishBossCard() {
+    S.bossCardT = 0; S.bossCardOut = 0; S.bossCardSeen = true;
+    if (EL.bossCard) { EL.bossCard.classList.remove("show", "out"); EL.bossCard.classList.add("hidden"); }
+    if (S.intro <= 0) document.body.classList.remove("intro");
+    if (boss) { boss.state = "idle"; boss.stateT = 0; boss.cd = 1.15; }
+    updateHud(true);
+  }
+  function updateBossCard(dt) {
+    S.bossCardT += dt;
+    var zs = S.zone * ZONE_W;
+    if (boss) {
+      var tc = clamp(boss.x - VW * 0.52, zs, Math.max(zs, zs + ZONE_W - VW));
+      S.camX = lerp(S.camX, tc, 1 - Math.exp(-4 * dt)); S.camTX = S.camX;
+      if (P) boss.facing = sign(P.x - boss.x) || boss.facing;
+    }
+    if (P) { P.stateT += dt; P.flash = Math.max(0, P.flash - dt); P.invuln = Math.max(P.invuln, 0.2); }
+    updateFx(dt);
+    if (S.bossCardOut > 0) { S.bossCardOut -= dt; if (S.bossCardOut <= 0) finishBossCard(); }
+    else if (S.bossCardT >= S.bossCardDur) endBossCard();
+  }
+  function startStage(idx, startZone, opts) {
     idx = clamp(parseInt(idx, 10) || 0, 0, 3);
     if (idx > (profile.unlockedStage || 0) && !S.debugUnlock) idx = clamp(profile.unlockedStage || 0, 0, 3);
     resetStageArrays(); clearInput();
@@ -459,13 +556,20 @@
     S.zone = 0; S.zonePhase = "idle"; S.stageTime = 0; S.camX = 0; S.camTX = 0; S.runGold = 0; S.score = 0; S.combo = 0; S.comboT = 0;
     S.maxCombo = 0; S.kos = 0; S.hits = 0; S.dealt = 0; S.shake = 0; S.hitStop = 0; S.slowmo = 1; S.slowmoT = 0; S.finishT = 0; S.deadT = 0;
     S.stageCleared = false; S.goT = 0; S.bannerT = 0; S.hintT = 0; S.flashA = 0; S.bossIntro = 0; S.transitionT = 0; S.paused = false; S.results = null;
+    S.intro = 0; S.introOut = 0; S.bossCardT = 0; S.bossCardOut = 0; S.bossCardSeen = false; S.comboRankIdx = 0; S.introLanded = false;
+    document.body.classList.remove("intro");
+    if (EL.intro) { EL.intro.classList.remove("show", "out"); EL.intro.classList.add("hidden"); }
+    if (EL.bossCard) { EL.bossCard.classList.remove("show", "out"); EL.bossCard.classList.add("hidden"); }
     makePlayer(); BOT = null; makeBot();
     showScreen("playing"); resize();
     EL.hintBar.classList.remove("fade"); toggle(EL.bossBar, false); toggle(EL.goPrompt, false); hideBanner();
     try { Art.drawKnightPortrait(EL.hudEmblem, knightArt(profile.knight), 0.2); } catch (e) {}
     tx(EL.hudKnightName, P.k.name); tx(EL.stageName, STAGES[idx].name);
-    if (A) { A.init(); A.resume(); A.setMusic(STAGES[idx].music); A.resumeMusic(); A.sfx("stage"); }
-    enterZone(clamp(parseInt(startZone, 10) || 0, 0, 3), true);
+    if (A) { A.init(); A.resume(); A.setMusic(STAGES[idx].music); A.resumeMusic(); }
+    var z0 = clamp(parseInt(startZone, 10) || 0, 0, 3);
+    enterZone(z0, true, { quiet: true, noCard: true });
+    if (opts && opts.skipIntro) { S.intro = 0; S.bossCardSeen = true; finishIntro(); }
+    else beginIntro(idx, z0);
     updateHud(true);
   }
   function buildProps(z) {
@@ -506,11 +610,11 @@
       state: "idle", stateT: 0, actKind: "", actDur: 0.8, phase: 1, hp: b.hp, maxHp: b.hp, hitFlash: 0, seed: 4.3, scale: b.scale,
       dead: false, deadT: 0, cd: 1.5, cycle: 0, hitDone: false, lockX: 0, lockY: 560, chargeDir: -1, teleT: 0, skipTurn: false };
     tx(EL.bossTitle, b.title); tx(EL.bossName, b.name); wid(EL.bossFill, 100); toggle(EL.bossBar, true);
-    if (A) { A.setMusic("boss"); A.resumeMusic(); A.sfx("bossRoar"); }
+    S.bossCardSeen = false; S.bossIntro = 0.9;
     burst(boss.x, boss.y, 30, "#ffcf7a", 14, "dust", 1.2); ring(boss.x, boss.y - 2, "#ff8a5c", 130);
-    S.bossIntro = 0.9;
   }
-  function enterZone(z, initial) {
+  function enterZone(z, initial, opts) {
+    opts = opts || {};
     z = clamp(z, 0, 3); S.zone = z; S.zonePhase = "fighting"; S.goT = 0;
     var zs = z * ZONE_W, st = STAGES[S.stageIdx];
     if (!initial) {
@@ -523,12 +627,19 @@
     buildProps(z);
     if (z === 3) {
       spawnBoss();
-      setBanner(st.name, st.boss.title + " · " + st.boss.name, "boss", 2.4);
+      if (!opts.quiet) {
+        if (opts.noCard) {
+          setBanner(st.name, st.boss.title + " · " + st.boss.name, "boss", 2.4);
+          if (A) { A.setMusic("boss"); A.resumeMusic(); A.sfx("bossRoar"); }
+        } else showBossCard();
+      }
     } else {
       spawnWave(st.waves[z]);
-      if (initial) setBanner(st.name, st.kicker + " · " + st.zoneNames[z], "gold", 2.4);
-      else setBanner(st.zoneNames[z], "ZONE " + (z + 1) + " · " + st.goals[z], "", 2.0);
-      if (A) A.sfx("stage");
+      if (!opts.quiet) {
+        if (initial) setBanner(st.name, st.kicker + " · " + st.zoneNames[z], "gold", 2.4);
+        else setBanner(st.zoneNames[z], "ZONE " + (z + 1) + " · " + st.goals[z], "", 2.0);
+        if (A) A.sfx("stage");
+      }
     }
     toggle(EL.goPrompt, false);
     updateHud(true);
@@ -558,6 +669,7 @@
   function restartStage() { if (A) A.resumeMusic(); startStage(S.stageIdx); }
   function quitToTitle() {
     clearInput(); resetStageArrays(); BOT = null; S.paused = false; S.slowmo = 1; S.slowmoT = 0; S.deadT = 0; S.finishT = 0;
+    S.intro = 0; S.introOut = 0; S.bossCardT = 0; S.bossCardOut = 0;
     profile = loadProfile() || profile; saveProfile();
     showScreen("title"); refreshTitle(); music("title"); if (A) A.resume();
   }
@@ -600,7 +712,7 @@
   }
   function playerDown() {
     if (!P || P.dead) return;
-    P.dead = true; P.hp = 0; P.state = "dead"; P.stateT = 0; P.vx = 0; P.vz = 0; S.combo = 0; S.comboT = 0; S.shake = Math.max(S.shake, 0.7); S.hitStop = Math.max(S.hitStop, 0.09);
+    P.dead = true; P.hp = 0; P.state = "dead"; P.stateT = 0; P.vx = 0; P.vz = 0; S.combo = 0; S.comboT = 0; S.comboRankIdx = 0; S.shake = Math.max(S.shake, 0.7); S.hitStop = Math.max(S.hitStop, 0.09);
     S.deadT = 1.25; S.slowmo = 0.5; S.slowmoT = 1.25;
     burst(P.x, P.y - 40, 40, "#ffd6c4", 12, "star", 1.1); if (A) A.sfx("enemyDie");
     toggle(EL.goPrompt, false);
@@ -614,9 +726,17 @@
   }
 
   /* ------------------------------------------------------------ combat helpers */
+  var COMBO_RANKS = [[5, "NICE!"], [10, "GREAT!"], [15, "BRUTAL!"], [20, "SAVAGE!"], [30, "UNSTOPPABLE!"], [40, "LEGENDARY!"]];
   function comboAdd(n) {
     S.combo += n || 1; S.comboT = 2.4; if (S.combo > S.maxCombo) S.maxCombo = S.combo;
     S.score += 5 * Math.min(24, S.combo);
+    while (S.comboRankIdx < COMBO_RANKS.length && S.combo >= COMBO_RANKS[S.comboRankIdx][0]) {
+      var cr = COMBO_RANKS[S.comboRankIdx++];
+      if (P) { popup(P.x, P.y - 182, cr[1], "#ffe08a", 30); ring(P.x, P.y - 2, "#ffe08a", 90); }
+      if (EL.comboWrap) { EL.comboWrap.classList.remove("pop"); void EL.comboWrap.offsetWidth; EL.comboWrap.classList.add("pop"); }
+      if (A) A.sfx("combo", { pitch: 1 + S.comboRankIdx * 0.05 });
+      shake(0.16);
+    }
   }
   function addXP(n) {
     if (!P) return; P.xp += n;
@@ -637,6 +757,7 @@
     for (var i = 0; i < n; i++) spawnPickup("coin", e.x + rnd(-22, 22), e.y + rnd(-14, 14), 1);
     if (Math.random() < 0.2) spawnPickup("gem", e.x + rnd(-22, 22), e.y, 8);
     if (Math.random() < (P && P.hp < P.maxHp * 0.62 ? 0.26 : 0.08)) spawnPickup("food", e.x + rnd(-20, 20), e.y);
+    if (Math.random() < (e.type === "bulwark" ? 0.4 : 0.1)) spawnPickup("potion", e.x + rnd(-20, 20), e.y);
     if (Math.random() < 0.16) spawnPickup("mana", e.x + rnd(-20, 20), e.y);
   }
   function eachTarget(fn) {
@@ -693,6 +814,10 @@
     popup(b.x, b.y - 176, "CROWN SHATTERED!", "#ffe08a", 34);
     for (var i = 0; i < 4; i++) { burst(b.x + rnd(-40, 40), b.y - 60, 60, i % 2 ? "#ffe08a" : "#ff8a6a", 14, "star", 1.5); ring(b.x, b.y - 2, i % 2 ? "#ffe08a" : "#ff8a6a", 120 + i * 30); }
     shake(0.9); S.hitStop = Math.max(S.hitStop, 0.12); S.slowmo = 0.32; S.slowmoT = 1.25; S.finishT = 1.25; S.zonePhase = "cleared";
+    S.bannerT = 0; hideBanner();
+    if (P && !P.dead) { P.state = "victory"; P.stateT = 0; P.vx = 0; P.facing = sign(b.x - P.x) || P.facing; }
+    for (var dr = 0; dr < 2; dr++) spawnPickup("potion", b.x + rnd(-44, 44), b.y + rnd(-12, 12));
+    for (var dg = 0; dg < 3; dg++) spawnPickup("gem", b.x + rnd(-54, 54), b.y + rnd(-16, 16), 8);
     hazards.length = 0;
     for (var j = projectiles.length - 1; j >= 0; j--) if (projectiles[j].owner === "enemy") projectiles.splice(j, 1);
     for (var k = 0; k < enemies.length; k++) if (!enemies[k].dead) killEnemy(enemies[k]);
@@ -708,6 +833,7 @@
       if (Math.random() < 0.45) spawnPickup("food", pr.x, pr.y); else pickupsSpawnAt(pr.x, pr.y, "mana", 2);
     } else {
       pickupsSpawnAt(pr.x, pr.y, "coin", 2); pickupsSpawnAt(pr.x, pr.y, Math.random() < 0.22 ? "gem" : Math.random() < 0.5 ? "food" : "mana", 1);
+      if (Math.random() < 0.16) spawnPickup("potion", pr.x, pr.y);
     }
   }
   function pickupsSpawnAt(x, y, type, n) { for (var i = 0; i < (n || 1); i++) spawnPickup(type, x + rnd(-18, 18), y + rnd(-10, 10), type === "gem" ? 8 : 1); }
@@ -747,12 +873,12 @@
     if (hitAny) { S.comboT = Math.max(S.comboT, 2.4); }
   }
   function hurtPlayer(dmg, dir, launch) {
-    if (!P || P.dead || S.god || S.screen !== "playing" || S.stageCleared) return false;
+    if (!P || P.dead || S.god || S.screen !== "playing" || S.stageCleared || S.intro > 0 || S.bossCardT > 0) return false;
     if (P.invuln > 0) return false;
     dmg = Math.max(1, Math.round(dmg * (P.k.id === "marigold" ? 0.92 : 1)));
     P.hp -= dmg; P.invuln = 0.72; P.flash = 0.2; P.state = "hurt"; P.stateT = 0; P.vx = (dir || 1) * 230; P.comboBuf = false;
     if (launch) { P.vz = 190; P.z = Math.max(P.z, 1); }
-    S.combo = 0; S.comboT = 0; shake(0.45); S.hitStop = Math.max(S.hitStop, 0.055); flash(0.7);
+    S.combo = 0; S.comboT = 0; S.comboRankIdx = 0; shake(0.45); S.hitStop = Math.max(S.hitStop, 0.055); flash(0.7);
     popup(P.x, P.y - 132, "-" + dmg, "#ff8a7a", 25); burst(P.x, P.y - 56, 44, "#ff8a7a", 7, "star", 0.9);
     if (A) A.sfx("hurt");
     if (P.hp <= 0) playerDown();
@@ -760,7 +886,7 @@
   }
 
   /* ------------------------------------------------------------ player actions */
-  function canAct() { return !!(P && !P.dead && S.screen === "playing" && !S.stageCleared); }
+  function canAct() { return !!(P && !P.dead && S.screen === "playing" && !S.stageCleared && !(S.intro > 0) && !(S.bossCardT > 0) && !(S.finishT > 0)); }
   function nearestEnemy(maxDist, laneW) {
     var best = null, bd = maxDist || 200;
     eachTarget(function (e) { var dx = Math.abs(e.x - P.x), dy = Math.abs(e.y - P.y); if (dx < bd && dy <= (laneW || 80)) { bd = dx; best = e; } });
@@ -885,6 +1011,10 @@
   function updatePlayer(dt) {
     if (!P) return;
     P.stateT += dt; P.flash = Math.max(0, P.flash - dt); P.invuln = Math.max(0, P.invuln - dt);
+    if (P.state === "victory") {
+      if (P.z > 0 || P.vz !== 0) { P.z += P.vz * dt; P.vz -= 1500 * dt; if (P.z <= 0) { P.z = 0; P.vz = 0; } }
+      return;
+    }
     P.mana = Math.min(P.maxMana, P.mana + P.manaRegen * dt);
     if (P.chainT > 0 && P.state !== "attack") { P.chainT -= dt; if (P.chainT <= 0) P.nextStep = 0; }
     if (P.dead) { if (P.z > 0) { P.z += P.vz * dt; P.vz -= 1500 * dt; if (P.z < 0) { P.z = 0; P.vz = 0; } } return; }
@@ -944,9 +1074,20 @@
     if (e.cd > 0) e.cd -= dt; if (e.tpCd > 0) e.tpCd -= dt;
     if (e.z > 0 || e.vz > 0) {
       e.z += e.vz * dt; e.vz -= 1500 * dt;
-      if (e.z <= 0) { e.z = 0; e.vz = 0; if (e.launched) { e.launched = false; e.hurtT = 0.34; burst(e.x, e.y, 6, "rgba(255,240,210,.6)", 6, "dust", 0.8); shake(0.12); if (A) A.sfx("land"); } }
+      if (e.z <= 0) {
+        e.z = 0; e.vz = 0;
+        if (e.launched) {
+          e.launched = false; e.state = "down"; e.stateT = 0; e.downT = 0.42; e.vx = 0;
+          burst(e.x, e.y, 8, "rgba(255,240,210,.65)", 7, "dust", 0.9); ring(e.x, e.y - 2, "#ffe08a", 46); shake(0.14); if (A) A.sfx("land");
+        }
+      }
     }
     e.stateT += dt;
+    if (e.state === "down") {
+      e.x += e.vx * dt; e.vx *= Math.exp(-6 * dt); enemyClamp(e);
+      if (e.stateT >= (e.downT || 0.42)) { e.state = "chase"; e.stateT = 0; e.cd = Math.max(e.cd, 0.35); }
+      return;
+    }
     if (e.state === "spawn") { if (e.stateT > 0.35) { e.state = "chase"; e.stateT = 0; } return; }
     if (e.state === "hurt") {
       e.x += e.vx * dt; e.vx *= Math.exp(-5 * dt); enemyClamp(e);
@@ -1232,6 +1373,7 @@
     if (p.type === "coin") { var v = goldValue(p.value); S.runGold += v; S.score += 6; if (v >= 3) popup(P.x, P.y - 128, "+" + v + " gold", "#ffe08a", 20); if (A) A.sfx("coin", { pitch: rnd(0.95, 1.2) }); burst(p.x, p.y - 26, 26, "#ffe08a", 3, "star", 0.5); }
     else if (p.type === "gem") { var gv = goldValue(p.value); S.runGold += gv; S.score += 45; popup(P.x, P.y - 132, "+" + gv + " gold", "#8fe8ff", 22); if (A) A.sfx("gem"); burst(p.x, p.y - 26, 26, "#8fe8ff", 7, "star", 0.8); }
     else if (p.type === "food") { var before = P.hp; P.hp = Math.min(P.maxHp, P.hp + 25); S.score += 10; popup(P.x, P.y - 132, "+" + Math.round(P.hp - before) + " HP", "#9df0a0", 22); if (A) A.sfx("heal"); }
+    else if (p.type === "potion") { var pb = P.hp; P.hp = Math.min(P.maxHp, P.hp + 45); P.mana = Math.min(P.maxMana, P.mana + 25); S.score += 25; popup(P.x, P.y - 134, "+" + Math.round(P.hp - pb) + " HP", "#ff9aa8", 25); ring(P.x, P.y - 2, "#ff9aa8", 74); burst(p.x, p.y - 26, 26, "#ff9aa8", 8, "star", 0.9); if (A) A.sfx("potion"); }
     else if (p.type === "mana") { P.mana = Math.min(P.maxMana, P.mana + 30); S.score += 10; popup(P.x, P.y - 132, "+30 MANA", "#9fe8ff", 22); if (A) A.sfx("mana"); }
   }
   function updatePickups(dt) {
@@ -1275,7 +1417,10 @@
   /* ------------------------------------------------------------ game loop + render */
   var KNIGHT_ART = [{ id: "bramble", weapon: "sword" }, { id: "cinder", weapon: "twin" }, { id: "marigold", weapon: "hammer" }, { id: "tide", weapon: "spear" }];
   function updateGame(dt) {
-    S.gameTime += dt; S.stageTime += dt;
+    S.gameTime += dt;
+    if (S.intro > 0) { updateIntro(dt); return; }
+    if (S.bossCardT > 0) { updateBossCard(dt); return; }
+    S.stageTime += dt;
     if (S.bannerT > 0) { S.bannerT -= dt; if (S.bannerT <= 0) hideBanner(); }
     if (S.bossIntro > 0) S.bossIntro -= dt;
     if (S.stageTime > 11 && EL.hintBar && !EL.hintBar.classList.contains("fade")) EL.hintBar.classList.add("fade");
@@ -1285,7 +1430,7 @@
     for (var j = enemies.length - 1; j >= 0; j--) if (enemies[j].dead && enemies[j].deadT <= 0) enemies.splice(j, 1);
     updateBoss(dt);
     updateProjectiles(dt); updateHazards(dt); updatePickups(dt); updateFx(dt);
-    if (S.combo > 0) { S.comboT -= dt; if (S.comboT <= 0) { S.combo = 0; S.comboT = 0; } }
+    if (S.combo > 0) { S.comboT -= dt; if (S.comboT <= 0) { S.combo = 0; S.comboT = 0; S.comboRankIdx = 0; } }
     if (S.zone < 3 && S.zonePhase === "fighting" && !S.stageCleared && aliveAdds() === 0) zoneCleared();
     var zs = S.zone * ZONE_W, maxCam = Math.max(zs, zs + ZONE_W - VW), tcam;
     if (P && !P.dead) {
@@ -1326,6 +1471,11 @@
     if (titleLike || !P) { Art.drawTitleScene(ctx, VW, S.time, KNIGHT_ART); return; }
     var st = STAGES[S.stageIdx], cam = S.camX, shx = 0, shy = 0;
     if (S.shake > 0.01) { shx = (Math.random() - 0.5) * S.shake * 18; shy = (Math.random() - 0.5) * S.shake * 9; }
+    var zoom = 1;
+    if (S.intro > 0) { var zu = clamp(S.intro / S.introDur, 0, 1); zoom = 1 + 0.14 * (1 - zu) * (1 - zu); }
+    else if (S.bossCardT > 0) { var bo = S.bossCardOut > 0 ? Math.max(0, S.bossCardOut / 0.24) : 1; zoom = 1 + 0.07 * Math.min(1, S.bossCardT / 0.4) * bo; }
+    ctx.save();
+    if (zoom !== 1) { ctx.translate(VW / 2, VH / 2); ctx.scale(zoom, zoom); ctx.translate(-VW / 2, -VH / 2); }
     ctx.save(); ctx.translate(shx, shy);
     Art.drawBackground(ctx, st.bg, cam, VW, S.time);
     Art.drawGround(ctx, st.bg, cam, VW, S.time);
@@ -1373,14 +1523,26 @@
     for (var s = 0; s < slashes.length; s++) Art.drawSlash(ctx, slashes[s]);
     Art.drawParticles(ctx, particles, popups);
     ctx.restore();
+    Art.drawForeground(ctx, st.bg, cam, VW, S.time);
+    ctx.restore();
     ctx.restore();
   }
 
   /* ------------------------------------------------------------ main loop */
-  var lastT = 0;
+  var lastT = 0, portraitT = 0, portraitClock = 0;
+  function animatePortraits() {
+    if (S.screen === "select") {
+      var cards = EL.knightCards ? EL.knightCards.querySelectorAll(".portrait") : [];
+      for (var i = 0; i < cards.length; i++) { try { Art.drawKnightPortrait(cards[i], knightArt(i), 0.5 + i * 0.9 + portraitClock * 1.3); } catch (e) {} }
+    } else if (S.screen === "map" && EL.campPortrait) {
+      try { Art.drawKnightPortrait(EL.campPortrait, knightArt(profile.knight), 0.7 + portraitClock * 1.3); } catch (e) {}
+    }
+  }
   function frame(now) {
     requestAnimationFrame(frame);
     var real = Math.min(0.045, Math.max(0.001, (now - lastT) / 1000)); lastT = now; S.time += real;
+    portraitT += real; portraitClock += real;
+    if (portraitT > 0.07) { portraitT = 0; animatePortraits(); }
     if (S.screen === "playing") {
       if (S.hitStop > 0) S.hitStop = Math.max(0, S.hitStop - real);
       else { var dt = Math.min(0.034, real) * S.slowmo; updateGame(dt); }
@@ -1400,6 +1562,8 @@
     var c = e.code || e.key; initAudio();
     if (S.screen === "playing") {
       if (GAME_KEYS.indexOf(c) >= 0) e.preventDefault();
+      if (S.intro > 0) { if (!e.repeat && (c === "Space" || c === "Enter" || c === "Escape" || c === "KeyJ" || c === "KeyK")) skipIntro(); return; }
+      if (S.bossCardT > 0) { if (!e.repeat && (c === "Space" || c === "Enter" || c === "Escape" || c === "KeyJ" || c === "KeyK")) endBossCard(); return; }
       if (c === "Escape" || c === "KeyP") { if (!e.repeat) pauseGame(); return; }
       keys[c] = true;
       if (!e.repeat) {
@@ -1472,12 +1636,12 @@
     if (allyBtn) allyBtn.addEventListener("click", function () { initAudio(); setAlly(!allyOn); if (A) A.sfx("click"); });
     window.addEventListener("keydown", onKeyDown); window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", clearInput);
-    window.addEventListener("pointerdown", function () { initAudio(); }, true);
+    window.addEventListener("pointerdown", function () { initAudio(); if (S.screen === "playing") { if (S.intro > 0) skipIntro(); else if (S.bossCardT > 0) endBossCard(); } }, true);
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", function () { if (document.hidden && S.screen === "playing") pauseGame(); lastT = performance.now(); });
     window.addEventListener("storage", function (e) { if (e.key === "ug.mute" && A) { A.setMuted(e.newValue === "true", false); refreshMute(); } });
     window.addEventListener("message", function (e) { if (e.data && typeof e.data.arcadeMute === "boolean" && A) { A.setMuted(e.data.arcadeMute, false); refreshMute(); } });
-    canvas.addEventListener("mousedown", function (e) { if (S.screen !== "playing") return; initAudio(); if (e.button === 0) doLight(); else if (e.button === 2) doHeavy(); });
+    canvas.addEventListener("mousedown", function (e) { if (S.screen !== "playing") return; initAudio(); if (S.intro > 0) { skipIntro(); return; } if (S.bossCardT > 0) { endBossCard(); return; } if (e.button === 0) doLight(); else if (e.button === 2) doHeavy(); });
     canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     EL.startBtn.addEventListener("click", function () { initAudio(); if (A) A.sfx("click"); openSelect(true); });
     EL.continueBtn.addEventListener("click", function () { initAudio(); profile = loadProfile(); if (!profile) { refreshTitle(); return; } S.selKnight = profile.knight; openMap(); });
@@ -1528,15 +1692,20 @@
           boss: boss ? { hp: boss.hp, maxHp: boss.maxHp, dead: boss.dead, phase: boss.phase, kind: boss.bossKind, x: boss.x, y: boss.y } : null,
           player: P ? { x: P.x, y: P.y, z: P.z, hp: P.hp, maxHp: P.maxHp, mana: P.mana, maxMana: P.maxMana, state: P.state, facing: P.facing, dead: P.dead, level: P.level } : null,
           allyOn: allyOn, ally: BOT ? { x: BOT.x, y: BOT.y, state: BOT.state, knight: BOT.id, facing: BOT.facing, combo: BOT.combo } : null,
+          intro: S.intro > 0, introOut: S.introOut > 0, bossCard: S.bossCardT > 0, comboRank: S.comboRankIdx,
           camX: S.camX, unlocked: profile.unlockedStage, cleared: profile.cleared.slice(), upgrades: { damage: profile.upgrades.damage, vitality: profile.upgrades.vitality, focus: profile.upgrades.focus, fortune: profile.upgrades.fortune },
           results: S.results ? { rank: S.results.rank, time: S.results.time, kos: S.results.kos, combo: S.results.combo, gold: S.results.gold, score: S.results.score } : null };
       },
       startAdventure: function (knightIdx) { initAudio(); profile = defaultProfile(); S.selKnight = clamp(parseInt(knightIdx, 10) || 0, 0, 3); S.selectKeep = false; confirmKnight(); return S.screen; },
-      startStage: function (n, z) { S.debugUnlock = true; startStage(n, z || 0); S.debugUnlock = false; lastT = performance.now(); return S.screen; },
+      startStage: function (n, z) { S.debugUnlock = true; startStage(n, z || 0, { skipIntro: true }); S.debugUnlock = false; lastT = performance.now(); return S.screen; },
+      startStageWithIntro: function (n, z) { S.debugUnlock = true; startStage(n, z || 0); S.debugUnlock = false; lastT = performance.now(); return S.screen; },
+      skipIntro: function () { if (S.intro > 0) { skipIntro(); return true; } if (S.bossCardT > 0) { endBossCard(); return true; } return false; },
       jumpToZone: function (z) {
         if (S.screen !== "playing") return false;
         enemies.length = 0; props.length = 0; pickups.length = 0; projectiles.length = 0; hazards.length = 0; particles.length = 0; popups.length = 0; slashes.length = 0; boss = null;
-        toggle(EL.bossBar, false); S.stageCleared = false; S.finishT = 0; S.slowmo = 1; S.slowmoT = 0; S.deadT = 0; enterZone(clamp(parseInt(z, 10) || 0, 0, 3), false); return true;
+        toggle(EL.bossBar, false); S.stageCleared = false; S.finishT = 0; S.slowmo = 1; S.slowmoT = 0; S.deadT = 0; S.intro = 0; S.bossCardT = 0; S.introOut = 0; S.bossCardOut = 0;
+        document.body.classList.remove("intro"); if (EL.intro) { EL.intro.classList.remove("show", "out"); EL.intro.classList.add("hidden"); } if (EL.bossCard) { EL.bossCard.classList.remove("show", "out"); EL.bossCard.classList.add("hidden"); }
+        enterZone(clamp(parseInt(z, 10) || 0, 0, 3), false, { noCard: true }); return true;
       },
       spawnEnemy: function (type, x, y) {
         if (S.screen !== "playing" || !P) return false;

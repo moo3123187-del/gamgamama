@@ -21,29 +21,46 @@
   .hud .row{display:flex;gap:8px}
   #mm{position:absolute;right:14px;bottom:14px;width:150px;height:110px;border-radius:12px;background:rgba(9,13,24,.55);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(6px);opacity:0;transition:opacity .3s}
   #mm.on{opacity:1}
-  .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(120% 100% at 50% 0%,rgba(30,41,80,.86),rgba(5,8,16,.95));backdrop-filter:blur(6px);text-align:center;z-index:4}
+  .ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;z-index:4}
   .ov.hide{display:none}
-  .panel{max-width:660px;width:100%}
-  .kicker{color:#7dd3fc;font-size:11px;letter-spacing:.28em;text-transform:uppercase;font-weight:700;margin-bottom:8px}
-  h1{font-size:40px;line-height:1;letter-spacing:-.02em;font-weight:800;background:linear-gradient(100deg,#fff,#b9d4ff 60%,#8b9dff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  /* ---------- title: live 3D showcase behind a left docked panel ---------- */
+  #menu{justify-content:flex-start;text-align:left;padding:26px 30px;pointer-events:none;
+    background:linear-gradient(90deg,rgba(4,7,15,.94) 0%,rgba(5,9,20,.82) 32%,rgba(5,9,20,.3) 56%,rgba(5,9,20,0) 78%)}
+  #menu .panel{max-width:430px;width:100%;pointer-events:auto}
+  #result{background:radial-gradient(120% 100% at 50% 0%,rgba(30,41,80,.78),rgba(5,8,16,.94));backdrop-filter:blur(8px)}
+  #result .panel{max-width:640px;width:100%}
+  .kicker{color:#7dd3fc;font-size:11px;letter-spacing:.28em;text-transform:uppercase;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  #menu .kicker::before{content:"";display:block;width:26px;height:2px;border-radius:2px;background:linear-gradient(90deg,#22d3ee,#a78bfa);animation:lineGrow .7s .1s cubic-bezier(.2,.9,.25,1) both}
+  @keyframes lineGrow{from{width:0;opacity:0}to{width:26px;opacity:1}}
+  h1{font-size:42px;line-height:1;letter-spacing:-.02em;font-weight:800;background:linear-gradient(100deg,#fff,#b9d4ff 60%,#8b9dff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #menu h1{font-size:54px;animation:logoIn .85s cubic-bezier(.16,.9,.25,1.12) both}
   h1 em{font-style:normal;background:linear-gradient(100deg,#22d3ee,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{color:#a9b6d4;font-size:14px;margin:10px 0 18px}
-  .tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
-  .tcard{background:linear-gradient(170deg,rgba(255,255,255,.08),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:12px 10px;cursor:pointer;text-align:left;color:#eef2ff;transition:transform .15s,border-color .15s,background .15s;position:relative;overflow:hidden}
-  .tcard:hover{transform:translateY(-2px);border-color:rgba(125,211,252,.55)}
-  .tcard.sel{border-color:#22d3ee;background:linear-gradient(170deg,rgba(34,211,238,.2),rgba(167,139,250,.08))}
-  .tcard .nm{font-weight:700;font-size:14px;letter-spacing:.01em}
-  .tcard .meta{color:#93a2c1;font-size:11px;margin-top:5px;line-height:1.4}
-  .tcard .medal{position:absolute;top:9px;right:9px;font-size:13px}
-  .tcard .bar{height:3px;border-radius:3px;margin-bottom:9px;background:linear-gradient(90deg,#22d3ee,#a78bfa)}
-  .tcard[data-t=1] .bar{background:linear-gradient(90deg,#fb923c,#f43f5e)}
-  .tcard[data-t=2] .bar{background:linear-gradient(90deg,#34d399,#38bdf8)}
-  .rivalRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
-  .rivalRow>span{color:#93a2c1;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700}
-  .rivalBtns{display:flex;gap:6px}
-  .rivalBtns button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#cfe0ff;border-radius:9px;padding:6px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
+  @keyframes logoIn{0%{opacity:0;transform:translateY(20px) scale(.93);filter:blur(9px)}55%{opacity:1;filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0)}}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .sub{color:#a9b6d4;font-size:14px;margin:10px 0 16px;line-height:1.5}
+  #menu .sub{animation:rise .6s .16s both}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;animation:rise .6s .24s both}
+  .badges i{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#cfe6ff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);border-radius:999px;padding:4px 9px}
+  .tracks{display:grid;grid-template-columns:1fr;gap:7px;margin-bottom:12px}
+  .tcard{display:flex;align-items:center;gap:11px;background:linear-gradient(170deg,rgba(255,255,255,.09),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.12);border-radius:13px;padding:8px 12px 8px 10px;cursor:pointer;text-align:left;color:#eef2ff;transition:transform .15s,border-color .15s,background .15s;position:relative;overflow:hidden;font:inherit;width:100%;
+    animation:rise .55s both;animation-delay:calc(.28s + var(--i,0)*.07s)}
+  .tcard:hover{transform:translateX(3px);border-color:rgba(125,211,252,.55);background:linear-gradient(170deg,rgba(255,255,255,.13),rgba(255,255,255,.04))}
+  .tcard.sel{border-color:#22d3ee;background:linear-gradient(120deg,rgba(34,211,238,.22),rgba(167,139,250,.1));box-shadow:0 8px 26px rgba(34,211,238,.16)}
+  .tcard .bar{width:5px;height:34px;border-radius:4px;flex:none;background:linear-gradient(180deg,#22d3ee,#a78bfa)}
+  .tcard[data-t="1"] .bar{background:linear-gradient(180deg,#fb923c,#f43f5e)}
+  .tcard[data-t="2"] .bar{background:linear-gradient(180deg,#34d399,#38bdf8)}
+  .tcard .tx{flex:1;min-width:0}
+  .tcard .nm{display:block;font-weight:800;font-size:14px;letter-spacing:.01em}
+  .tcard .meta{display:block;color:#93a2c1;font-size:11px;margin-top:3px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tcard .medal{font-size:15px;flex:none}
+  .tcard.sel::after{content:"SELECTED";font-size:8px;letter-spacing:.14em;font-weight:800;color:#04121f;background:#22d3ee;border-radius:5px;padding:2px 5px;flex:none}
+  .rivalRow{display:flex;align-items:center;gap:10px;margin:0 0 12px;flex-wrap:wrap;animation:rise .6s .5s both}
+  .rivalRow>span{color:#93a2c1;font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:800}
+  .rivalBtns{display:flex;gap:5px}
+  .rivalBtns button{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:#cfe0ff;border-radius:9px;padding:5px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
   .rivalBtns button:hover{background:rgba(255,255,255,.1)}
-  .rivalBtns button.sel{background:rgba(34,211,238,.2);border-color:#22d3ee;color:#fff}
+  .rivalBtns button.sel{background:rgba(34,211,238,.22);border-color:#22d3ee;color:#fff}
+  #menu .btn{animation:rise .6s .56s both}
   .standings{display:none;text-align:left;margin:0 0 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;overflow:hidden}
   .standings.on{display:block}
   .strow{display:flex;align-items:center;gap:9px;padding:8px 12px;background:rgba(255,255,255,.04);font-size:13px;font-variant-numeric:tabular-nums}
@@ -53,40 +70,76 @@
   .strow b{width:16px;color:#7dd3fc}
   .strow span{flex:1;font-weight:700;color:#dfe8fb}
   .strow em{font-style:normal;color:#93a2c1}
-  .btn{display:inline-flex;align-items:center;gap:9px;padding:13px 26px;border-radius:12px;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:15px;color:#04121f;background:linear-gradient(100deg,#22d3ee,#a78bfa);box-shadow:0 10px 30px rgba(34,211,238,.25)}
-  .btn:hover{filter:brightness(1.08)}
-  .btn.ghost{background:transparent;color:#cfe0ff;border:1px solid rgba(255,255,255,.2);box-shadow:none}
-  .keys{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;color:#93a2c1;font-size:12px;margin-top:16px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:13px 26px;border-radius:12px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:15px;color:#04121f;background:linear-gradient(100deg,#22d3ee,#a78bfa);box-shadow:0 10px 30px rgba(34,211,238,.25);transition:transform .12s,filter .12s}
+  .btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .btn:active{transform:translateY(1px) scale(.98)}
+  .btn.ghost{background:rgba(255,255,255,.04);color:#cfe0ff;border:1px solid rgba(255,255,255,.2);box-shadow:none}
+  .keys{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;color:#93a2c1;font-size:12px;margin-top:14px}
+  #menu .keys{justify-content:flex-start;gap:10px 14px;animation:rise .6s .64s both}
   .keys kbd{display:inline-block;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:#e6eeff;font:inherit;font-size:11px;margin-right:3px}
-  .count{position:absolute;inset:0;display:grid;place-items:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 10px 40px rgba(34,211,238,.55);pointer-events:none;z-index:3;opacity:0}
-  .count.show{animation:pop .9s ease-out}
-  @keyframes pop{0%{opacity:0;transform:scale(1.5)}22%{opacity:1;transform:scale(1)}86%{opacity:1;transform:scale(1)}100%{opacity:.15;transform:scale(.94)}}
-  .toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:3;pointer-events:none;font-weight:800;font-size:20px;letter-spacing:.08em;text-transform:uppercase;color:#7dd3fc;text-shadow:0 4px 20px rgba(0,0,0,.8);opacity:0;transition:opacity .25s}
-  .toast.on{opacity:1}
+  .count{position:absolute;inset:0;display:grid;place-items:center;font-size:150px;font-weight:900;color:#fff;text-shadow:0 12px 50px rgba(34,211,238,.6),0 4px 0 rgba(0,0,0,.35);pointer-events:none;z-index:3;opacity:0;letter-spacing:-.03em}
+  .count[data-v="GO"]{background:linear-gradient(100deg,#8dffc0,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 12px 40px rgba(60,255,170,.45))}
+  .count.show{animation:pop .95s cubic-bezier(.18,.9,.25,1)}
+  @keyframes pop{0%{opacity:0;transform:scale(1.7)}18%{opacity:1;transform:scale(1)}82%{opacity:1;transform:scale(1)}100%{opacity:.1;transform:scale(.92)}}
+  .toast{position:absolute;left:50%;top:21%;transform:translate(-50%,6px);z-index:3;pointer-events:none;font-weight:900;font-size:21px;letter-spacing:.08em;text-transform:uppercase;color:#7dd3fc;text-shadow:0 4px 22px rgba(0,0,0,.85);opacity:0;transition:opacity .22s,transform .22s;white-space:nowrap}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
   .res{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0;text-align:left}
   .res div{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px 12px}
   .res span{display:block;color:#8e9ab8;font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px}
   .res b{font-size:19px;font-variant-numeric:tabular-nums}
   .medalbig{font-size:44px;margin-bottom:2px}
-  .mute{position:absolute;left:14px;bottom:14px;width:40px;height:40px;border-radius:11px;background:rgba(9,13,24,.7);border:1px solid rgba(255,255,255,.14);color:#cfe0ff;font-size:16px;cursor:pointer;z-index:5;backdrop-filter:blur(6px)}
+  .ctl{position:absolute;left:14px;bottom:14px;display:flex;gap:7px;z-index:5}
+  .mute{width:40px;height:40px;border-radius:11px;background:rgba(9,13,24,.7);border:1px solid rgba(255,255,255,.14);color:#cfe0ff;font-size:16px;cursor:pointer;backdrop-filter:blur(6px)}
+  .mute:hover{background:rgba(20,30,52,.85)}
   .touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;padding:14px;z-index:3;pointer-events:none}
   .touch .side{display:flex;gap:10px}
-  .touch button{pointer-events:auto;width:74px;height:66px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(12,20,38,.6);color:#fff;font-size:24px;backdrop-filter:blur(6px)}
-  .touch button.gas{background:rgba(34,211,238,.25);border-color:rgba(34,211,238,.5)}
-  .hintbar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#8e9ab8;font-size:11px;letter-spacing:.06em;opacity:0;transition:opacity .4s;pointer-events:none}
+  .touch button{pointer-events:auto;width:74px;height:66px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(12,20,38,.55);color:#fff;font-size:24px;font-weight:800;backdrop-filter:blur(6px);touch-action:none;user-select:none}
+  .touch button:active{background:rgba(34,211,238,.32)}
+  .touch button.gas{background:rgba(34,211,238,.25);border-color:rgba(34,211,238,.5);font-size:15px;letter-spacing:.06em}
+  .touch button#tb{font-size:13px;letter-spacing:.05em}
+  .hintbar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);color:#9fb0cf;font-size:11px;letter-spacing:.06em;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
   .hintbar.on{opacity:1}
-  @media(pointer:coarse){.touch{display:flex}#mm{width:110px;height:80px;bottom:96px}.hintbar{display:none}}
+  .skip{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);color:#cfe0ff;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:0;transition:opacity .3s;pointer-events:none;z-index:3;background:rgba(5,9,20,.5);padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12)}
+  .skip.on{opacity:.85}
+  #pause{background:rgba(4,7,15,.72);backdrop-filter:blur(8px)}
+  #pause .panel{max-width:340px;width:100%}
+  #pause .btn{display:flex;width:100%;margin-top:8px}
+  #pause .sub{margin-bottom:6px}
+  #wrap.in-menu .touch{display:none}
+  @media(pointer:coarse){.touch{display:flex}#mm{width:110px;height:80px;bottom:96px}.hintbar{display:none}.ctl{bottom:96px}#wrap.in-menu .ctl{display:none}#wrap.in-menu .touch{display:none}}
   @media(max-width:680px){
     #wrap{position:fixed;inset:0;max-width:none;width:100%;height:100%;aspect-ratio:auto;border-radius:0}
-    h1{font-size:30px}.tracks{grid-template-columns:1fr;gap:8px}.sub{font-size:13px;margin:8px 0 14px}.res{grid-template-columns:1fr 1fr}
-    .ov{align-items:flex-start;overflow-y:auto;padding:16px 14px 26px}
-    .tcard{padding:10px 12px}.keys{gap:10px;font-size:11px;margin-top:12px}
-    .count{font-size:86px}
+    #menu{align-items:flex-end;justify-content:center;text-align:left;padding:10px 12px 14px;
+      background:linear-gradient(180deg,rgba(4,7,15,0) 0%,rgba(4,7,15,.42) 22%,rgba(4,7,15,.93) 48%)}
+    #menu .panel{max-width:460px;width:100%}
+    #menu h1{font-size:34px}
+    h1{font-size:30px}
+    #menu .kicker{margin-bottom:4px}
+    .sub{font-size:11px;margin:5px 0 8px;line-height:1.4}
+    .badges{display:none}
+    .tracks{gap:5px;margin-bottom:7px}
+    .tcard{padding:6px 10px 6px 8px}
+    .tcard .bar{height:24px}
+    .tcard .nm{font-size:13px}
+    .tcard .meta{font-size:10px;margin-top:1px}
+    .tcard.sel::after{display:none}
+    .rivalRow{margin-bottom:7px}
+    #menu .keys{display:none}
+    #menu .btn{padding:11px 22px;font-size:14px}
+    #wrap.in-menu .ctl{display:none}
+    .res{grid-template-columns:1fr 1fr}
+    #result{padding:14px;align-items:flex-start;overflow-y:auto}
+    .count{font-size:96px}
+  }
+  @media(max-height:520px){
+    #menu{padding:12px 20px}#menu h1{font-size:34px}#menu .sub{display:none}.tracks{grid-template-columns:repeat(3,1fr)}
+    .tcard{flex-direction:column;align-items:flex-start;gap:4px}.tcard .bar{width:100%;height:3px}.tcard.sel::after{display:none}
+    .keys{display:none}
   }
 </style>
 </head>
 <body>
-<div id="wrap">
+<div id="wrap" class="in-menu">
   <canvas id="c"></canvas>
   <div class="hud" id="hud">
     <div class="row">
@@ -102,10 +155,14 @@
   <canvas id="mm" width="300" height="220"></canvas>
   <div class="toast" id="toast"></div>
   <div class="count" id="count"></div>
+  <div class="skip" id="skipHint">Click or press Space to skip</div>
   <div class="hintbar" id="hintbar">Arrows / WASD to drive &middot; Space to drift &middot; R to restart</div>
-  <button class="mute" id="mute" aria-label="Sound on or off">♪</button>
+  <div class="ctl">
+    <button class="mute" id="mute" aria-label="Sound on or off">♪</button>
+    <button class="mute" id="pauseBtn" aria-label="Pause">⏸</button>
+  </div>
   <div class="touch">
-    <div class="side"><button id="tl">&#9664;</button><button id="tr">&#9654;</button></div>
+    <div class="side"><button id="tl" aria-label="Steer left">&#9664;</button><button id="tr" aria-label="Steer right">&#9654;</button></div>
     <div class="side"><button id="tb">DRIFT</button><button class="gas" id="tg">GAS</button></div>
   </div>
 
@@ -113,7 +170,8 @@
     <div class="panel">
       <div class="kicker">Low-poly time trial</div>
       <h1>Poly <em>Circuit</em></h1>
-      <p class="sub">Pick a track and race 3 laps. Chain the corners, use the drift, beat your best time — or take on the CPU rivals.</p>
+      <p class="sub">Three laps, three tracks, real drift. Chain corners, hit the boost pads, beat your best lap — or take on the CPU rivals.</p>
+      <div class="badges"><i>3 tracks</i><i>3 laps</i><i>CPU rivals</i><i>Drift &amp; boost</i></div>
       <div class="tracks" id="tracks"></div>
       <div class="rivalRow"><span>Rivals</span><div class="rivalBtns" id="rivalBtns"><button type="button" data-n="0">Solo</button><button type="button" data-n="2">2 bots</button><button type="button" data-n="3">3 bots</button></div></div>
       <button class="btn" id="startBtn">Start race ▶</button>
@@ -121,15 +179,26 @@
         <div><kbd>↑</kbd><kbd>W</kbd> accelerate</div>
         <div><kbd>←</kbd><kbd>→</kbd> steer</div>
         <div><kbd>Space</kbd> drift</div>
-        <div><kbd>R</kbd> restart lap</div>
+        <div><kbd>P</kbd> pause</div>
       </div>
+    </div>
+  </div>
+
+  <div class="ov hide" id="pause">
+    <div class="panel">
+      <div class="kicker" style="justify-content:center">Paused</div>
+      <h1>Take a breather</h1>
+      <p class="sub">The track will wait.</p>
+      <button class="btn" id="resumeBtn">Resume race</button>
+      <button class="btn ghost" id="pauseRestart">Restart</button>
+      <button class="btn ghost" id="pauseMenu">Change track</button>
     </div>
   </div>
 
   <div class="ov hide" id="result">
     <div class="panel">
       <div class="medalbig" id="medalBig">🥉</div>
-      <div class="kicker" id="resKicker">Race finished</div>
+      <div class="kicker" style="justify-content:center" id="resKicker">Race finished</div>
       <h1 id="resTitle">Nice driving</h1>
       <div class="res">
         <div><span>Race time</span><b id="resTime">0:00.0</b></div>
@@ -137,6 +206,7 @@
         <div><span>Best lap</span><b id="resLap">0:00.0</b></div>
         <div><span>Top speed</span><b id="resTop">0</b></div>
         <div><span>Track record</span><b id="resRecord">--</b></div>
+        <div><span>Boost pads / drifts</span><b id="resBoost">0</b></div>
       </div>
       <div class="standings" id="standings"></div>
       <button class="btn" id="againBtn">Race again</button>

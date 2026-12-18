@@ -102,7 +102,8 @@
     var amb = new THREE.AmbientLight(pal.ambient, pal.ambientInt); group.add(amb);
     var sun = new THREE.DirectionalLight(pal.dir, pal.dirInt);
     sun.position.set(pal.dirPos[0] * 20, pal.dirPos[1] * 20, pal.dirPos[2] * 20); group.add(sun); group.add(sun.target);
-    var ownedMats = [], animated = [], lights = [];
+    var ownedMats = [], animated = [], lights = [], pools = [], levelBarrels = [];
+    var poolGeo = new THREE.PlaneGeometry(1, 1);
 
     function lm(key, def2) {
       var o = { userData: { owned: true } };
@@ -117,6 +118,8 @@
       vatMetal: localMat("vatMetal", { map: T.get("gunMetal"), color: 0x7b8c8a, roughness: 0.5, metalness: 0.55 }),
       crateWood: localMat("crateWood", { map: T.get("grip"), color: 0xb08b62, roughness: 0.86, metalness: 0.05 }),
       darkIron: localMat("darkIron", { map: T.get("gunMetal"), color: 0x5d5a58, roughness: 0.62, metalness: 0.6 }),
+      barrelRed: localMat("barrelRed", { map: T.get("gunMetal"), color: 0xd13a20, roughness: 0.5, metalness: 0.4, emissive: 0x481004, emissiveIntensity: 0.35 }),
+      barrelDark: localMat("barrelDark", { map: T.get("gunMetal"), color: 0x4a443e, roughness: 0.58, metalness: 0.55 }),
       flameCore: localMat("flameCore", { map: T.get("energy"), color: 0xffffff, emissive: 0xffffff, emissiveMap: T.get("energy"), emissiveIntensity: 1.6, roughness: 0.3 })
     };
     var sharedGeos = {};
@@ -135,6 +138,14 @@
       ], 10), mats.darkIron);
       shade.position.y = ld.y - 0.1; fg.add(shade);
       var sp = T.sprite(ld.color, 2.2, 0.62); sp.position.y = ld.y - 0.03; sp.material.userData = { owned: true }; ownedMats.push(sp.material); fg.add(sp);
+      // warm light pool painted on the floor under every lamp (cheap, unlit)
+      var poolMat = new THREE.MeshBasicMaterial({ map: T.get("glow"), color: ld.color, transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending });
+      poolMat.userData = { owned: true }; ownedMats.push(poolMat);
+      var pool = new THREE.Mesh(poolGeo, poolMat);
+      pool.rotation.x = -Math.PI / 2; pool.position.set(w.x, 0.028, w.z);
+      pool.scale.setScalar(ld.distance ? Math.min(10.5, ld.distance * 0.5) : 8.5);
+      group.add(pool);
+      pools.push({ mat: poolMat, base: 0.22 + (li % 3) * 0.025, phase: Math.random() * 6.28 });
       group.add(fg);
     });
 
@@ -244,12 +255,55 @@
       T.mergeRigid(g);
     }
 
+    function makeBarrel(pr) {
+      var w = edgeToWorld(pr.x, pr.z);
+      var g = new THREE.Group(); g.position.set(w.x, 0, w.z);
+      var prof = [[0.0, 0.0], [0.34, 0.0], [0.40, 0.05], [0.40, 0.14], [0.375, 0.18], [0.375, 0.40], [0.42, 0.42], [0.42, 0.54], [0.375, 0.56], [0.375, 0.80], [0.40, 0.84], [0.40, 0.94], [0.33, 1.0], [0.0, 1.0]];
+      var body = new THREE.Mesh(new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 12), mats.barrelRed); g.add(body);
+      var band = new THREE.Mesh(new THREE.CylinderGeometry(0.408, 0.408, 0.25, 14, 1, true), T.mat("hazard")); band.position.y = 0.49; g.add(band);
+      [0.035, 0.965].forEach(function (y) { var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.36, 0.055, 12), mats.barrelDark); cap.position.y = y; g.add(cap); });
+      [-0.345, 0.345].forEach(function (y) { var ring = new THREE.Mesh(new THREE.TorusGeometry(0.385, 0.022, 5, 14), T.mat("brass")); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring); });
+      var bung = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.06, 8), T.mat("brass")); bung.position.y = 1.02; g.add(bung);
+      T.mergeRigid(g);
+      var sp = T.sprite(0xff7a2a, 1.15, 0.26); sp.position.y = 1.08; sp.material.userData = { owned: true }; ownedMats.push(sp.material); g.add(sp);
+      group.add(g);
+      var b = { x: w.x, z: w.z, group: g, alive: true, fuse: -1, hp: 18, phase: Math.random() * 6.28 };
+      levelBarrels.push(b);
+      blockers.push({ x: w.x, z: w.z, r: 0.48, barrel: b });
+      if (pr.light && propLightCount < 1) {
+        propLightCount++;
+        var pl = new THREE.PointLight(0xff6a2a, 0.9, 7, 1.8); pl.position.set(0, 1.1, 0); g.add(pl);
+        lights.push({ light: pl, base: 0.9, phase: b.phase, flicker: 0.22 });
+      }
+    }
+
+    function makeBeam(pr) {
+      var a = edgeToWorld(pr.a[0], pr.a[1]), b = edgeToWorld(pr.b[0], pr.b[1]);
+      var dx = b.x - a.x, dz = b.z - a.z, len = Math.sqrt(dx * dx + dz * dz);
+      if (len < 0.2) return;
+      var y = pr.y || 5.02;
+      var g = new THREE.Group(); g.position.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2); g.rotation.y = Math.atan2(dx, dz);
+      var web = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.34, len), mats.darkIron); web.position.y = y; g.add(web);
+      var fl1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.075, len), mats.darkIron); fl1.position.y = y + 0.19; g.add(fl1);
+      var fl2 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.075, len), mats.darkIron); fl2.position.y = y - 0.19; g.add(fl2);
+      // rivet gussets along the beam
+      var n = Math.max(2, Math.round(len / 1.6));
+      for (var i = 0; i < n; i++) {
+        var z = -len / 2 + (i + 0.5) * (len / n);
+        var gus = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.5, 0.09), mats.darkIron); gus.position.set(0, y, z); g.add(gus);
+      }
+      T.mergeRigid(g);
+      group.add(g);
+    }
+
     (def.props || []).forEach(function (pr) {
       if (pr.type === "crate") makeCrate(pr);
       else if (pr.type === "crucible") makeCrucible(pr);
       else if (pr.type === "vat") makeVat(pr);
       else if (pr.type === "brazier") makeBrazier(pr);
       else if (pr.type === "pipe") makePipe(pr);
+      else if (pr.type === "barrel") makeBarrel(pr);
+      else if (pr.type === "beam") makeBeam(pr);
     });
 
     /* ---------- exit portal ---------- */
@@ -289,7 +343,7 @@
     /* ---------- return API ---------- */
     var level = {
       index: index, def: def, name: def.name, tag: def.tag, objective: def.objective, theme: def.theme,
-      cols: cols, rows: rows, grid: grid, group: group, blockers: blockers, lights: lights, portal: { group: pg, setOpen: setPortal },
+      cols: cols, rows: rows, grid: grid, group: group, blockers: blockers, lights: lights, pools: pools, barrels: levelBarrels, portal: { group: pg, setOpen: setPortal },
       exitOpen: false, time: 0,
       isFloorCell: isFloorCell, cellCenter: cellCenter, edgeToWorld: edgeToWorld,
       worldToCell: function (x, z) { return { c: Math.floor(x / CELL + cols / 2), r: Math.floor(z / CELL + rows / 2) }; },
@@ -324,6 +378,10 @@
     for (var i = 0; i < level.lights.length; i++) {
       var l = level.lights[i], fl = 1 + l.flicker * (Math.sin(t * 9.1 + l.phase) * 0.55 + Math.sin(t * 21.7 + l.phase * 2.1) * 0.3 + Math.sin(t * 3.3 + l.phase) * 0.15);
       l.light.intensity = l.base * fl;
+    }
+    for (var pi = 0; pi < level.pools.length; pi++) {
+      var pl = level.pools[pi];
+      pl.mat.opacity = pl.base * (0.88 + 0.12 * Math.sin(t * 4.7 + pl.phase));
     }
   };
 })();

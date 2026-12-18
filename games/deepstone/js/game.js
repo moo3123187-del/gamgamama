@@ -1,7 +1,7 @@
 /* Deepstone — main game: loop, player, creatures, world actions, HUD and UI. */
-import { TS, WORLD_W, WORLD_H, T, TILES, ITEMS, RECIPES, LOOT, START_ITEMS, SAVE_KEY, DAY_LEN } from "./data.js?v=6";
-import { World } from "./world.js?v=6";
-import { buildArt } from "./art.js?v=6";
+import { TS, WORLD_W, WORLD_H, T, TILES, ITEMS, RECIPES, LOOT, START_ITEMS, SAVE_KEY, DAY_LEN } from "./data.js?v=7";
+import { World } from "./world.js?v=7";
+import { buildArt } from "./art.js?v=7";
 
 const W = WORLD_W, H = WORLD_H;
 const GRAV = 1150, MOVE = 152, JUMP = 432, REACH = 6 * TS;
@@ -13,6 +13,9 @@ const tyOf = (py) => Math.floor(py / TS);
 
 const canvas = $("game");
 const ctx = canvas.getContext("2d");
+/* ?fx=0 turns off the lighting and bloom overlays; ?res=0.75 sets a fixed render scale. */
+const FX = !/[?&]fx=0/.test(location.search);
+const FORCE_RES = (location.search.match(/[?&]res=([\d.]+)/) || [])[1];
 
 const S = {
   mode: "title", panel: null, chestKey: null,
@@ -25,7 +28,9 @@ const S = {
   spawnT: 3, boss: null, bossDead: false,
   lastSave: 0, hudT: 0, mapT: 0, hintT: 0, hint: "",
   jumpQueued: 0, held: null, seed: "", norm: 0,
-  ambient: [], rings: [], hitStop: 0, footT: 0, bubbleT: 0, ambT: 0, touchJump: false, craftFilter: false
+  ambient: [], rings: [], hitStop: 0, footT: 0, bubbleT: 0, ambT: 0, touchJump: false, craftFilter: false,
+  baseZoom: 2, intro: null, cine: null, titleT: 0, flags: {}, objStep: 0, objDone: false, bossCardT: 0, nightHint: false, sparkT: 0,
+  renderScale: FORCE_RES ? clamp(parseFloat(FORCE_RES) || 1, 0.5, 1) : 1, perf: { t: 0, n: 0 }
 };
 
 /* ---------------- boot ---------------- */
@@ -40,6 +45,7 @@ function boot() {
   buildHotbar();
   S.world = new World(randomSeed());
   S.seed = S.world.seedStr;
+  S.time = DAY_LEN * 0.46;
   centerTitleCamera();
   $("titleStatus").textContent = "Ready. Pick a seed and dig in.";
   if (localStorage.getItem(SAVE_KEY)) $("btnContinue").classList.remove("hidden");
@@ -54,11 +60,12 @@ function randomSeed() {
 }
 
 function resize() {
-  const dpr = 1;
-  canvas.width = Math.floor(innerWidth * dpr);
-  canvas.height = Math.floor(innerHeight * dpr);
+  const dpr = S.renderScale || 1;
+  canvas.width = Math.max(1, Math.floor(innerWidth * dpr));
+  canvas.height = Math.max(1, Math.floor(innerHeight * dpr));
   const narrow = innerWidth < 520;
-  S.zoom = clamp(Math.min(canvas.width / 560, canvas.height / 320), narrow ? 1.3 : 1, 2.2);
+  S.baseZoom = clamp(Math.min(canvas.width / 560, canvas.height / 320), narrow ? 1.3 : 1, 2.2);
+  S.zoom = S.baseZoom;
   ctx.imageSmoothingEnabled = false;
 }
 addEventListener("resize", resize);
@@ -177,7 +184,7 @@ function heldStack() {
   return S.player ? S.player.inv[S.player.sel] : null;
 }
 
-function startGame(seedArg, data) {
+function startGame(seedArg, data, withIntro) {
   let world;
   if (data) {
     world = new World(data.seed);
@@ -193,6 +200,7 @@ function startGame(seedArg, data) {
   S.mobs = []; S.drops = []; S.parts = []; S.nums = []; S.shots = [];
   S.ambient = []; S.rings = []; S.hitStop = 0; S.footT = 0; S.bubbleT = 0; S.ambT = 0; S.craftFilter = false;
   S.mine = null; S.boss = null; S.bossDead = !!(data && data.bossDead);
+  S.intro = null; S.cine = null; S.flags = {}; S.objStep = 0; S.objDone = false; S.nightHint = false; S.sparkT = 0;
   S.panel = null; S.chestKey = null; S.held = null;
   S.player = makePlayer();
   S.time = data ? data.time || DAY_LEN * 0.18 : DAY_LEN * 0.18;
@@ -224,6 +232,7 @@ function startGame(seedArg, data) {
   refreshHud();
   if (!data) toast("You wake at camp. Dig down. Find the Warden.");
   saveGame();
+  if (withIntro) beginIntro(!!data);
 }
 const p = () => S.player;
 
@@ -244,12 +253,12 @@ function saveGame() {
     S.lastSave = S.time;
   } catch (e) { /* storage full: keep playing */ }
 }
-function loadGame() {
+function loadGame(withIntro) {
   let data = null;
   try { data = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); } catch (e) { data = null; }
   if (!data || !data.seed) { toast("No saved world yet."); return; }
   const clean = { diffs: {}, chests: {}, time: DAY_LEN * 0.18, bossDead: false, ...data };
-  startGame(clean.seed, clean);
+  startGame(clean.seed, clean, withIntro);
   if (S.bossDead) $("bossBar").classList.add("hidden");
 }
 addEventListener("pagehide", () => saveGame());
@@ -259,9 +268,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) saveG
 function bindInput() {
   $("btnNew").onclick = () => {
     const v = $("seedInput").value.trim().toUpperCase();
-    newGameWith(v);
+    newGameWith(v, true);
   };
-  $("btnContinue").onclick = loadGame;
+  $("btnContinue").onclick = () => loadGame(true);
   $("btnHow").onclick = () => openPanel("help");
   $("btnKeep").onclick = () => { $("winScreen").classList.add("hidden"); S.mode = "play"; $("touch").classList.toggle("hidden", !S.touch); };
   $("btnRespawn").onclick = respawn;
@@ -275,6 +284,8 @@ function bindInput() {
     if (tag === "input" || tag === "textarea") return;
     const k = e.key.toLowerCase();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
+    if (S.mode === "intro") { if (k === " " || k === "enter" || k === "escape") { e.preventDefault(); skipIntro(); } return; }
+    if (S.cine) { if (k === " " || k === "enter" || k === "escape") { e.preventDefault(); endCine(); } return; }
     S.keys[k] = true;
     if (k === " ") { S.jumpQueued = 0.14; ensureAudio(); }
     if (k >= "1" && k <= "9") selectSlot(+k - 1);
@@ -297,6 +308,8 @@ function bindInput() {
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("pointerdown", (e) => {
     ensureAudio();
+    if (S.mode === "intro") { skipIntro(); return; }
+    if (S.cine) { endCine(); return; }
     if (S.mode !== "play") return;
     if (S.touch && e.button === 0 && !S.panel && S.player) {
       // On a touch screen, tap a nearby chest to open it.
@@ -364,6 +377,132 @@ function bindInput() {
   $("minimap").addEventListener("pointerdown", (e) => { e.stopPropagation(); });
 }
 
+/* ---------------- intro & boss cinematic ---------------- */
+function beginIntro(isContinue) {
+  const p = S.player;
+  if (!p) return;
+  S.mode = "intro";
+  S.intro = { t: 0, dur: 2.5, continue: !!isContinue, seed: S.seed };
+  S.zoom = S.baseZoom;
+  $("hud").classList.add("hidden");
+  $("touch").classList.add("hidden");
+  $("bossBar").classList.add("hidden");
+  const card = $("introCard");
+  if (card) {
+    $("introKicker").textContent = isContinue ? "WELCOME BACK" : "DAY 1 · SEED " + S.seed;
+    $("introTitle").textContent = isContinue ? "THE CAMP" : "DEEPSTONE";
+    $("introSub").textContent = isContinue ? "Your world is waiting." : "Dig down. Build up. Survive the night.";
+    card.classList.remove("hidden", "out");
+  }
+  const fade = $("fade");
+  if (fade) {
+    fade.style.transition = "none"; fade.style.opacity = "1";
+    requestAnimationFrame(() => { fade.style.transition = "opacity .8s ease"; fade.style.opacity = "0"; });
+  }
+  S.cam.x = clamp(p.x - viewW() / 2, 0, W * TS - viewW());
+  S.cam.y = clamp(p.y - viewH() * 1.9, 0, H * TS - viewH());
+}
+function endIntro() {
+  if (S.mode !== "intro") return;
+  S.intro = null;
+  S.mode = "play";
+  const card = $("introCard");
+  if (card) { card.classList.add("out"); setTimeout(() => card.classList.add("hidden"), 340); }
+  $("hud").classList.remove("hidden");
+  $("touch").classList.toggle("hidden", !S.touch);
+  S.jumpQueued = 0;
+  S.last = 0;
+  updateObjective(true);
+  saveGame();
+}
+function skipIntro() { if (S.mode === "intro") endIntro(); }
+function introActive() { return S.mode === "intro"; }
+
+function showBossCard(kicker, title, sub, cls, dur) {
+  const card = $("bossCard");
+  if (!card) return;
+  $("bossKicker").textContent = kicker;
+  $("bossTitle").textContent = title;
+  $("bossSub").textContent = sub;
+  card.className = "boss-card" + (cls ? " " + cls : "");
+  card.classList.remove("hidden");
+  S.bossCardT = dur || 0;
+}
+function hideBossCard() { const card = $("bossCard"); if (card) card.classList.add("hidden"); S.bossCardT = 0; }
+
+function startBossIntro() {
+  if (S.boss || S.bossDead || S.cine) return;
+  S.cine = { kind: "boss", t: 0, dur: 2.4 };
+  S.mine = null; S.mouse.down = false; S.touchUse = false;
+  S.shake = 6;
+  $("hud").classList.add("hidden");
+  $("touch").classList.add("hidden");
+  showBossCard("THE DEEP STIRS", "THE STONE WARDEN", "Keeper of the seal", "boss", 0);
+  sfx("boss");
+  const room = S.world.bossRoom;
+  S.cine.cx = (room.x + 0.5) * TS - viewW() / 2;
+  S.cine.cy = (room.y + 2) * TS - viewH() / 2;
+}
+function endCine() {
+  if (!S.cine) return;
+  const c = S.cine;
+  S.cine = null;
+  if (c.kind === "boss") {
+    hideBossCard();
+    $("hud").classList.remove("hidden");
+    $("touch").classList.toggle("hidden", !S.touch);
+    spawnBoss();
+    S.shake = 12;
+    const room = S.world.bossRoom;
+    burst((room.x + 0.5) * TS, (room.y + 4) * TS, "#c98cff", 34, 190, 0.9, "spark");
+    S.rings.push({ x: (room.x + 0.5) * TS, y: (room.y + 5) * TS, r: 10, max: 120, life: 0.4, color: "#c98cff" });
+    toast("The Stone Warden wakes!");
+  }
+  S.last = 0;
+}
+function updateCine(dt) {
+  const c = S.cine;
+  c.t += dt;
+  S.time += dt * 0.25;
+  S.shake = Math.max(0, S.shake - dt * 10);
+  S.cam.x += (clamp(c.cx, 0, W * TS - viewW()) - S.cam.x) * Math.min(1, dt * 3.4);
+  S.cam.y += (clamp(c.cy, 0, H * TS - viewH()) - S.cam.y) * Math.min(1, dt * 3.4);
+  S.shakeX = (Math.random() - 0.5) * S.shake;
+  S.shakeY = (Math.random() - 0.5) * S.shake;
+  updateParts(dt);
+  updateAmbient(dt, false);
+  updateRings(dt);
+  if (c.t >= c.dur) endCine();
+}
+
+/* ---------------- objectives ---------------- */
+const OBJECTIVES = [
+  { text: "Chop a tree: gather 3 wood", test: () => countItem("wood") >= 3 },
+  { text: "Craft a workbench (press C)", test: () => countItem("bench") >= 1 || S.flags.bench },
+  { text: "Place a torch to light the dark", test: () => S.flags.torch },
+  { text: "Craft a stone pick at the workbench", test: () => countItem("pickStone") >= 1 || countItem("pickCopper") >= 1 || countItem("pickIron") >= 1 || countItem("pickGold") >= 1 || countItem("pickCrystal") >= 1 },
+  { text: "Cook a Roasted Skewer at a campfire", test: () => S.flags.cooked || countItem("skewer") >= 1 },
+  { text: "Find the Warden Seal deep below", test: () => !!(S.boss || S.bossDead) }
+];
+function updateObjective(silent) {
+  const el = $("objText"), box = $("objective");
+  if (!el || !box) return;
+  if (!S.player) return;
+  let guard = 0;
+  while (S.objStep < OBJECTIVES.length && OBJECTIVES[S.objStep].test() && guard++ < 8) {
+    if (!silent) { toast("Done: " + OBJECTIVES[S.objStep].text); sfx("craft"); }
+    S.objStep++;
+  }
+  if (S.objStep >= OBJECTIVES.length) {
+    S.objDone = true;
+    el.textContent = "Explore the deep. The Warden is gone.";
+    box.classList.add("done");
+  } else {
+    el.textContent = OBJECTIVES[S.objStep].text;
+    box.classList.remove("done");
+  }
+}
+
 function ensureAudio() { const a = audio(); if (a && a.state === "suspended") a.resume().catch(() => {}); }
 
 function toggleSound() {
@@ -385,12 +524,12 @@ function selectSlot(i) {
   S.hint = "";
 }
 
-function newGameWith(seed) {
+function newGameWith(seed, withIntro) {
   $("titleScreen").classList.add("hidden");
   $("loadScreen").classList.remove("hidden");
   setTimeout(() => {
     const useSeed = seed || (S.world ? S.world.seedStr : randomSeed());
-    startGame(useSeed, null);
+    startGame(useSeed, null, withIntro);
     $("loadScreen").classList.add("hidden");
   }, 30);
 }
@@ -434,17 +573,37 @@ function refreshHotbar() {
 function update(dt) {
   if (S.mode === "title") {
     S.time += dt;
+    S.titleT += dt;
     updateAmbient(dt, true);
     updateParts(dt);
     panTitleCamera(dt);
     return;
   }
+  if (S.mode === "intro") {
+    const I = S.intro, p = S.player;
+    I.t += dt;
+    S.time += dt * 0.5;
+    const k = clamp(I.t / I.dur, 0, 1), e = k * k * (3 - 2 * k);
+    const tx = clamp(p.x - viewW() / 2, 0, W * TS - viewW());
+    const ty = clamp(p.y - viewH() * 0.55, 0, H * TS - viewH());
+    const sy = clamp(p.y - viewH() * 1.9, 0, H * TS - viewH());
+    S.cam.x = tx;
+    S.cam.y = sy + (ty - sy) * e;
+    updateAmbient(dt, false);
+    updateParts(dt);
+    updateRings(dt);
+    if (I.t >= I.dur) endIntro();
+    return;
+  }
+  if (S.cine) { updateCine(dt); return; }
   if (S.panel) { updateHeldPosition(S.mouse.x, S.mouse.y); return; }
   if (S.mode !== "play") { updateParts(dt); updateAmbient(dt, false); updateRings(dt); return; }
   if (document.hidden) return;
 
   if (S.hitStop > 0) { S.hitStop -= dt; dt *= 0.2; }
   S.time += dt;
+  if (S.bossCardT > 0) { S.bossCardT -= dt; if (S.bossCardT <= 0) hideBossCard(); }
+  if (!S.nightHint && isNight()) { S.nightHint = true; toast("Night falls. Shades walk the surface. Place torches."); }
   S.shake = Math.max(0, S.shake - dt * 26);
   updatePlayer(dt);
   updateMobs(dt);
@@ -667,7 +826,7 @@ function mineTile(tx, ty, reach, item, dt) {
   if (!S.mine || S.mine.tx !== tx || S.mine.ty !== ty) S.mine = { tx, ty, prog: 0, snd: 0 };
   S.mine.prog += dt / need;
   S.mine.snd -= dt;
-  if (S.mine.snd <= 0) { S.mine.snd = 0.16; sfx("dig"); }
+  if (S.mine.snd <= 0) { S.mine.snd = 0.16; sfx("dig"); S.player.swing = Math.max(S.player.swing, 0.7); }
   if (Math.random() < dt * 14) {
     burst(tx * TS + 8, ty * TS + 8, def.map, 1, 30, 0.3);
   }
@@ -688,7 +847,7 @@ function breakTile(tx, ty) {
     S.shake = 10;
     toast("The seal breaks. Something wakes below.");
     sfx("boss");
-    spawnBoss();
+    startBossIntro();
     return;
   }
   if (id === T.CHEST) {
@@ -720,12 +879,15 @@ function tryPlace(tx, ty) {
     if (!(mb.r < tx * TS || mb.l > (tx + 1) * TS || mb.b < ty * TS || mb.t > (ty + 1) * TS)) return;
   }
   S.world.set(tx, ty, it.tile);
+  if (it.tile === T.TORCH) S.flags.torch = true;
+  if (it.tile === T.BENCH) S.flags.bench = true;
   stack.n--;
   if (stack.n <= 0) S.player.inv[S.player.sel] = null;
   S.placeCd = 0.2;
   sfx("place");
   burst(tx * TS + 8, (ty + 1) * TS - 2, "#cfe8dc", 4, 30, 0.25);
   refreshHotbar();
+  updateObjective(false);
 }
 function hasNeighbour(tx, ty) {
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -843,7 +1005,8 @@ function makeMob(type, x, y) {
   if (type === "bat") Object.assign(base, { w: 14, h: 12, hp: 18, maxHp: 18, dmg: 6, speed: 66 });
   if (type === "shade") Object.assign(base, { w: 15, h: 26, hp: 55, maxHp: 55, dmg: 10, speed: 64 });
   if (type === "skeleton") Object.assign(base, { w: 15, h: 26, hp: 48, maxHp: 48, dmg: 11, speed: 42 });
-  if (type === "warden") Object.assign(base, { w: 54, h: 52, hp: 1500, maxHp: 1500, dmg: 18, speed: 44, boss: true, phase: 1, volley: 0 });
+  if (type === "golem") Object.assign(base, { w: 26, h: 30, hp: 130, maxHp: 130, dmg: 16, speed: 30, slamT: 2.4 });
+  if (type === "warden") Object.assign(base, { w: 54, h: 52, hp: 1500, maxHp: 1500, dmg: 18, speed: 44, boss: true, phase: 1, volley: 0, tele: 0 });
   return base;
 }
 
@@ -853,6 +1016,7 @@ function updateMobs(dt) {
     if (m.dead) continue;
     m.hitT = Math.max(0, m.hitT - dt);
     m.touchCd = Math.max(0, m.touchCd - dt);
+    if (m.tele > 0) m.tele = Math.max(0, m.tele - dt);
     if (m.type === "warden") checkWardenPhase(m);
     const dx = p.x - m.x, dy = p.y - m.y;
     const dist = Math.hypot(dx, dy);
@@ -897,6 +1061,13 @@ function updateMobs(dt) {
           const a = Math.atan2(dy - 10, dx);
           shoot(m.x, m.y - 8, Math.cos(a) * 190, Math.sin(a) * 190, 8, "bone");
         }
+      } else if (m.type === "golem") {
+        m.vx = dist < 260 ? sign(dx) * m.speed : 0;
+        m.slamT -= dt;
+        if (m.slamT <= 0 && m.onGround && dist < 110) {
+          m.slamT = 3.2;
+          m.vy = -250; m.vx = sign(dx) * 70; m.slam = true;
+        }
       } else if (m.type === "warden") {
         m.vx = sign(dx) * m.speed;
         m.jumpT -= dt;
@@ -907,7 +1078,9 @@ function updateMobs(dt) {
           m.slam = m.phase >= 2;
         }
         m.shootT -= dt;
+        if (m.shootT <= 0.5 && m.tele <= 0) m.tele = 0.5;
         if (m.shootT <= 0) {
+          m.tele = 0;
           const ox = m.x, oy = m.y - 14;
           const a = Math.atan2(dy - 20, dx);
           if (m.phase === 1) {
@@ -939,6 +1112,7 @@ function updateMobs(dt) {
       m.onGround = false;
       moveBodyY(m, m.vy * dt);
       if (m.type === "warden" && m.slam && m.onGround && falling > 120) { m.slam = false; wardenSlam(m); }
+      if (m.type === "golem" && m.slam && m.onGround && falling > 100) { m.slam = false; golemSlam(m); }
     }
     // contact
     if (!m.gone) {
@@ -971,9 +1145,11 @@ function checkWardenPhase(m) {
   $("bossName").textContent = want === 3 ? "The Stone Warden Rages" : "The Stone Warden Wakes";
   if (want === 2) {
     toast("The Warden wakes. It calls the dark.");
+    showBossCard("PHASE II", "THE WARDEN WAKES", "It calls the dark", "phase", 1.5);
     spawnAdds(m, "shade", 2);
   } else {
     toast("The Warden rages. End it!");
+    showBossCard("PHASE III", "THE WARDEN RAGES", "End it now", "rage", 1.5);
     spawnAdds(m, "bat", 2);
   }
 }
@@ -1001,9 +1177,21 @@ function wardenSlam(m) {
   }
 }
 
+function golemSlam(m) {
+  const y = m.y + m.h / 2 - 6;
+  S.shake = Math.max(S.shake, 7);
+  S.rings.push({ x: m.x, y: m.y + m.h / 2 - 2, r: 8, max: 46, life: 0.28, color: "#ffb054" });
+  burst(m.x, m.y + m.h / 2 - 2, "#c9b8a8", 14, 110, 0.5, "dust");
+  sfx("slam");
+  for (const dir of [-1, 1]) {
+    S.shots.push({ x: m.x + dir * 12, y, vx: dir * 190, vy: 0, dmg: 12, type: "shock", life: 1.1, r: 6, owner: "enemy" });
+  }
+}
+
 function killMob(m) {
   m.dead = true; m.hitT = 0.2;
   burst(m.x, m.y, "#ffd2a8", 14, 110, 0.55);
+  burst(m.x, m.y, "#8a8f9c", 8, 60, 0.6, "smoke");
   sfx("break");
   if (m.type === "warden") {
     S.bossDead = true;
@@ -1030,7 +1218,8 @@ function killMob(m) {
     crawler: [["gel", 1, 0.7], ["copperOre", 1, 0.3]],
     bat: [["gel", 1, 0.5]],
     shade: [["potion", 1, 0.12], ["goldOre", 1, 0.08]],
-    skeleton: [["ironOre", 1, 0.5], ["goldOre", 1, 0.1], ["arrow", 4, 0.45]]
+    skeleton: [["ironOre", 1, 0.5], ["goldOre", 1, 0.1], ["arrow", 4, 0.45]],
+    golem: [["stone", 4, 1], ["ironOre", 2, 0.7], ["goldOre", 1, 0.25], ["potion", 1, 0.2]]
   }[m.type] || [];
   for (const [id, n, c] of rolls) if (Math.random() < c) spawnDrop(id, n, m.x + (Math.random() - 0.5) * 10, m.y);
 }
@@ -1115,7 +1304,7 @@ function spawnTick(dt) {
     if (d <= 3) type = isNight() ? "shade" : "slime";
     else if (d <= 55) type = Math.random() < 0.5 ? "slime" : "crawler";
     else if (d <= 130) type = Math.random() < 0.45 ? "crawler" : Math.random() < 0.5 ? "bat" : "skeleton";
-    else type = Math.random() < 0.5 ? "skeleton" : "bat";
+    else { const r = Math.random(); type = r < 0.3 ? "golem" : r < 0.65 ? "skeleton" : "bat"; }
     if (type === "bat") {
       const by = ty - 3;
       if (S.world.get(tx, by) !== T.AIR) continue;
@@ -1243,13 +1432,39 @@ function spawnSmoke() {
   const lights = [];
   for (const l of S.world.lights.values()) {
     const id = S.world.get(l.x, l.y);
-    if (id !== T.TORCH && id !== T.FURNACE) continue;
+    if (id !== T.TORCH && id !== T.FURNACE && id !== T.CAMPFIRE) continue;
     const x = (l.x + 0.5) * TS, y = (l.y + 0.5) * TS;
     if (x > v.l - 60 && x < v.r + 60 && y > v.t - 60 && y < v.b + 60) lights.push({ x, y, id });
   }
   if (!lights.length) return;
   const l = lights[(Math.random() * lights.length) | 0];
-  pushAmbient({ kind: "smoke", x: l.x + (Math.random() - 0.5) * 5, y: l.y - 4, vx: 0, vy: 10 + Math.random() * 8, size: 1.6 + Math.random() * 2, color: l.id === T.FURNACE ? "#b8a898" : "#a8b8c4", life: 1.6 + Math.random() * 1.4, front: true });
+  pushAmbient({ kind: "smoke", x: l.x + (Math.random() - 0.5) * 5, y: l.y - 4, vx: 0, vy: 10 + Math.random() * 8, size: 1.6 + Math.random() * 2, color: l.id === T.FURNACE ? "#b8a898" : l.id === T.CAMPFIRE ? "#c8b8a8" : "#a8b8c4", life: 1.6 + Math.random() * 1.4, front: true });
+}
+function spawnSpore() {
+  if (!S.world) return;
+  const v = visibleBox();
+  const caps = [];
+  for (const l of S.world.lights.values()) {
+    if (S.world.get(l.x, l.y) !== T.GLOWSHROOM) continue;
+    const x = (l.x + 0.5) * TS, y = (l.y + 0.5) * TS;
+    if (x > v.l - 50 && x < v.r + 50 && y > v.t - 50 && y < v.b + 50) caps.push({ x, y });
+  }
+  if (!caps.length) return;
+  const c = caps[(Math.random() * caps.length) | 0];
+  pushAmbient({ kind: "spore", x: c.x + (Math.random() - 0.5) * 8, y: c.y - 4, vx: (Math.random() - 0.5) * 6, vy: -6 - Math.random() * 8, size: 0.9 + Math.random() * 1.1, color: "#8ff0dc", life: 2 + Math.random() * 2, front: true });
+}
+function spawnCrystalSparkle() {
+  if (!S.world) return;
+  const v = visibleBox();
+  const cr = [];
+  for (const l of S.world.lights.values()) {
+    if (S.world.get(l.x, l.y) !== T.CRYSTAL) continue;
+    const x = (l.x + 0.5) * TS, y = (l.y + 0.5) * TS;
+    if (x > v.l - 50 && x < v.r + 50 && y > v.t - 50 && y < v.b + 50) cr.push({ x, y });
+  }
+  if (!cr.length) return;
+  const c = cr[(Math.random() * cr.length) | 0];
+  pushAmbient({ kind: "spark", x: c.x + (Math.random() - 0.5) * 12, y: c.y + (Math.random() - 0.5) * 12, vx: (Math.random() - 0.5) * 8, vy: -4 - Math.random() * 6, size: 1 + Math.random() * 1.2, color: "#b8f6ff", life: 0.8 + Math.random() * 0.8, front: true });
 }
 function spawnEmber() {
   if (!S.world) return;
@@ -1289,11 +1504,13 @@ function updateAmbient(dt, title) {
   if (S.ambT <= 0) {
     S.ambT = title ? 0.08 : 0.11;
     const r = Math.random();
-    if (r < 0.3) spawnLeaf();
-    else if (r < 0.48 && (title || isUnderground())) spawnDust();
-    else if (r < 0.7) spawnSmoke();
-    else if (r < 0.82) spawnEmber();
-    else if (r < 0.92 && isNight()) spawnFirefly();
+    if (r < 0.26) spawnLeaf();
+    else if (r < 0.42 && (title || isUnderground())) spawnDust();
+    else if (r < 0.58) spawnSmoke();
+    else if (r < 0.68) spawnEmber();
+    else if (r < 0.78 && isNight()) spawnFirefly();
+    else if (r < 0.88) spawnSpore();
+    else if (r < 0.94) spawnCrystalSparkle();
     else spawnBubble();
   }
   for (const a of S.ambient) {
@@ -1313,6 +1530,9 @@ function updateAmbient(dt, title) {
       a.y += Math.cos(S.time * 0.7 + a.seed) * 6 * dt;
     } else if (a.kind === "bubble") {
       a.y -= a.vy * dt; a.x += Math.sin(S.time * 2 + a.seed) * 3 * dt;
+    } else if (a.kind === "spore" || a.kind === "spark") {
+      a.x += a.vx * dt + Math.sin(S.time * 1.6 + a.seed) * 4 * dt;
+      a.y += a.vy * dt;
     } else if (a.kind === "splash") {
       a.x += a.vx * dt; a.y += a.vy * dt; a.vy += 320 * dt;
     }
@@ -1340,8 +1560,8 @@ function drawAmbient(front) {
       const g = ctx.createRadialGradient(a.x, a.y, 1, a.x, a.y, a.size * 3);
       g.addColorStop(0, a.color); g.addColorStop(1, "rgba(120,130,140,0)");
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a.x, a.y, a.size * 3, 0, 7); ctx.fill();
-    } else if (a.kind === "ember" || a.kind === "firefly") {
-      ctx.shadowColor = a.color; ctx.shadowBlur = a.kind === "firefly" ? 8 : 5;
+    } else if (a.kind === "ember" || a.kind === "firefly" || a.kind === "spore" || a.kind === "spark") {
+      ctx.shadowColor = a.color; ctx.shadowBlur = a.kind === "firefly" || a.kind === "spore" ? 8 : 5;
       ctx.fillStyle = a.color; ctx.beginPath(); ctx.arc(a.x, a.y, a.size, 0, 7); ctx.fill();
       ctx.shadowBlur = 0;
     } else if (a.kind === "bubble") {
@@ -1391,8 +1611,14 @@ function centerTitleCamera() {
 }
 function panTitleCamera() {
   if (!S.world) return;
-  centerTitleCamera();
-  S.cam.x += Math.sin(S.time * 0.09) * 70;
+  const w = S.world;
+  const campX = (w.spawn.x + 0.5) * TS, campY = w.spawn.y * TS;
+  const narrow = innerWidth < 760;
+  const t = S.titleT;
+  const tx = campX - viewW() * (narrow ? 0.5 : 0.6) + Math.sin(t * 0.07) * (narrow ? 22 : 78);
+  const ty = campY - viewH() * (narrow ? 0.36 : 0.56) + Math.sin(t * 0.05) * 8;
+  S.cam.x = clamp(tx, 0, W * TS - viewW());
+  S.cam.y = clamp(ty, 0, H * TS - viewH());
 }
 
 /* ---------------- damage ---------------- */
@@ -1447,10 +1673,24 @@ function dieText() {
 /* ---------------- render ---------------- */
 function loop(ts) {
   S.last = S.last || ts;
-  const dt = Math.min(0.05, (ts - S.last) / 1000);
+  const rawDt = (ts - S.last) / 1000;
+  const dt = Math.min(0.05, rawDt);
   S.last = ts;
   update(dt);
   draw();
+  // Adaptive render scale: software canvas compositing is fill-bound at 1280x720,
+  // so drop the internal resolution a step when frames run slow. Real GPUs stay at 1.
+  if (!FORCE_RES && !document.hidden && rawDt > 0 && rawDt < 0.25) {
+    S.perf.t += rawDt; S.perf.n++;
+    if (S.perf.n >= 80) {
+      const fps = S.perf.n / S.perf.t;
+      S.perf.t = 0; S.perf.n = 0;
+      if (fps < 52 && S.renderScale > 0.72) {
+        S.renderScale = Math.max(0.7, S.renderScale - 0.25);
+        resize();
+      }
+    }
+  }
   requestAnimationFrame(loop);
 }
 
@@ -1466,13 +1706,19 @@ function draw() {
   const cy = Math.round((S.cam.y + S.shakeY) * zoom) / zoom;
   const day = (S.time % DAY_LEN) / DAY_LEN;
 
-  S.art.sky(ctx, cw, ch, day, S.time, cx);
+  // backdrop: sky above ground, cave parallax when the player is underground
+  const focusX = S.player ? S.player.x : (S.world.spawn.x + 0.5) * TS;
+  const focusY = S.player ? S.player.y : S.world.spawn.y * TS;
+  const focusTx = clamp(txOf(focusX), 0, W - 1);
+  const under = tyOf(focusY) > S.world.surface[focusTx] + 3;
+  if (under) S.art.caveBackdrop(ctx, cw, ch, S.time, cx, cy, tyOf(focusY) - S.world.surface[focusTx]);
+  else S.art.sky(ctx, cw, ch, day, S.time, cx);
 
   ctx.save();
   ctx.scale(zoom, zoom);
   ctx.translate(-cx, -cy);
   drawWorld(cx, cy);
-  if (S.mode === "play" && S.player) drawPlaceGhost();
+  if (S.mode === "play" && S.player && !S.cine) drawPlaceGhost();
   drawAmbient(false);
   if (S.mode !== "title") {
     drawDrops();
@@ -1487,14 +1733,36 @@ function draw() {
     drawParticles();
     drawRings();
     drawNums();
-    if (S.touch && S.mode === "play") drawReticle();
+    if (S.touch && S.mode === "play" && !S.cine) drawReticle();
   } else {
+    drawTitleActors();
     drawAmbient(true);
   }
   ctx.restore();
 
-  if (S.mode !== "title") drawLighting(cw, ch, cx, cy, day);
-  drawGlows(cw, ch, cx, cy);
+  if (FX) {
+    drawLighting(cw, ch, cx, cy, day);
+    drawGlows(cw, ch, cx, cy);
+  }
+}
+
+function drawTitleActors() {
+  const w = S.world, t = S.titleT;
+  const campX = (w.spawn.x + 0.5) * TS;
+  const groundAt = (px) => w.surface[clamp(txOf(px), 0, W - 1)] * TS;
+  // explorer idling by the fire
+  const px = campX + 15;
+  const fakeP = { x: px, y: groundAt(px) - 14, face: -1, vx: 0, vy: 0, onGround: true, swing: 0, invuln: 0, hurtT: 0, walkT: 0, sel: 0, inv: [{ id: "pickStone", n: 1 }] };
+  S.art.player(ctx, fakeP, t);
+  // a slime hopping past
+  const sx = campX + 44 + Math.sin(t * 0.42) * 10;
+  const hop = Math.abs(Math.sin(t * 1.9));
+  const sl = { type: "slime", x: sx, y: groundAt(sx) - 7 - hop * 15, w: 18, h: 14, seed: 1.3, hitT: 0, hp: 1, maxHp: 1, dead: false, vy: hop > 0.5 ? -120 : 120 };
+  S.art.mob(ctx, sl, t);
+  // a crawler wandering on the other side
+  const cx2 = campX - 66 + Math.sin(t * 0.3) * 8;
+  const cr = { type: "crawler", x: cx2, y: groundAt(cx2) - 6, w: 18, h: 12, seed: 2.1, hitT: 0, hp: 1, maxHp: 1, dead: false, face: Math.cos(t * 0.3) > 0 ? 1 : -1 };
+  S.art.mob(ctx, cr, t);
 }
 
 function drawWorld(cx, cy) {
@@ -1511,7 +1779,7 @@ function drawWorld(cx, cy) {
       if (id === T.AIR) continue;
       if (id === T.WATER) { drawWaterTile(x, y); continue; }
       const tex = art.tiles[id];
-      if (tex) {
+      if (tex && id !== T.VINE && id !== T.FLOWER) {
         const v = (x * 13 + y * 7) & 3;
         let ox = 0;
         if (id === T.TUFT) ox = Math.sin(S.time * 2.2 + x * 0.7) * 0.8;
@@ -1538,6 +1806,11 @@ function drawWorld(cx, cy) {
       if (id === T.CRYSTAL) art.crystalSpark(ctx, x * TS, y * TS, S.time, x * 3 + y);
       if (id === T.FURNACE) art.furnaceGlow(ctx, x * TS, y * TS, S.time, x);
       if (id === T.SEAL) art.sealPulse(ctx, x * TS, y * TS, S.time);
+      if (id === T.CAMPFIRE) art.campfireFlame(ctx, x * TS, y * TS, S.time, x + y);
+      if (id === T.GLOWSHROOM) art.glowshroomGlow(ctx, x * TS, y * TS, S.time, x * 2 + y);
+      if (id === T.VINE) art.vine(ctx, x * TS, y * TS, S.time, x + y);
+      if (id === T.FLOWER) art.flower(ctx, x * TS, y * TS, S.time, x + y);
+      if (id === T.STALACTITE) art.stalactite(ctx, x * TS, y * TS, S.time, x + y);
     }
   }
   if (S.mine) {
@@ -1904,6 +2177,7 @@ function refreshHud() {
   if (hpFill) hpFill.style.width = Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100)) + "%";
   if (hpChip) hpChip.style.width = Math.max(0, Math.min(100, ((p.hpChip || p.hp) / p.maxHp) * 100)) + "%";
 
+  updateObjective(false);
   const bossUp = !!(S.boss && !S.bossDead);
   $("hintBar").classList.toggle("hidden", bossUp);
   if (bossUp) {
@@ -2257,10 +2531,12 @@ function craftRecipe(i) {
   if (!r || !canCraft(r)) { sfx("deny"); return; }
   for (const id in r.need) consumeItem(id, r.need[id]);
   addItem(r.out, r.n);
+  if (r.out === "skewer") S.flags.cooked = true;
   toast(`Crafted ${ITEMS[r.out].name}${r.n > 1 ? " ×" + r.n : ""}`);
   sfx("craft");
   renderPanel();
   refreshHud();
+  updateObjective(false);
 }
 
 function helpHTML() {
@@ -2269,10 +2545,11 @@ function helpHTML() {
     <div class="craftRow ok"><div class="craftInfo"><b>Move and jump</b><span>A / D or arrow keys. Space jumps. On a phone, drag the left stick and tap ↑.</span></div></div>
     <div class="craftRow ok"><div class="craftInfo"><b>Dig and build</b><span>Left click digs or swings. Right click places a block. On a phone, hold ⚒ with a pick to dig, or with a block to place.</span></div></div>
     <div class="craftRow ok"><div class="craftInfo"><b>Bag and crafting</b><span>E opens the pack. C opens crafting. 1-0 pick a hotbar slot. Click a hotbar slot twice to use a potion.</span></div></div>
-    <div class="craftRow ok"><div class="craftInfo"><b>Light and night</b><span>Night brings shades. Place torches so you can see. Ore needs a strong enough pick: stone, then copper, iron, gold, crystal.</span></div></div>
+    <div class="craftRow ok"><div class="craftInfo"><b>Light and night</b><span>Night brings shades. Place torches or a campfire so you can see. Ore needs a strong enough pick: stone, then copper, iron, gold, crystal.</span></div></div>
+    <div class="craftRow ok"><div class="craftInfo"><b>Campfire cooking</b><span>Craft a campfire from wood and stone, then cook a Roasted Skewer from mushrooms and gel while you stand near a fire. It heals 35 health. The camp starts with one fire.</span></div></div>
     <div class="craftRow ok"><div class="craftInfo"><b>Chests</b><span>Right click a chest or press E near one. On a phone, tap a chest to open it. Store pack and Take all move many items at once. Chests keep what you put in them, and they follow your saved world.</span></div></div>
     <div class="craftRow ok"><div class="craftInfo"><b>Bows</b><span>Craft a Wood Bow from planks and gel, then arrows from wood and stone. Hold the bow and use it to shoot where you aim. Arrows stick in walls and often drop from skeletons.</span></div></div>
-    <div class="craftRow ok"><div class="craftInfo"><b>The deep</b><span>Break the Warden Seal at the bottom of the middle shaft. The Warden has three phases: it wakes at two-thirds health, then rages at one-third with ground slams and help from the dark. Take its core to an anvil for the best blade.</span></div></div>
+    <div class="craftRow ok"><div class="craftInfo"><b>The deep</b><span>Break the Warden Seal at the bottom of the middle shaft. Stone golems guard the deepest caves. The Warden has three phases: it wakes at two-thirds health, then rages at one-third with ground slams and help from the dark. Take its core to an anvil for the best blade.</span></div></div>
   </div>`;
 }
 
@@ -2292,6 +2569,8 @@ function toast(text) {
 /* ---------------- start ---------------- */
 window.__deepstone = {
   S, startGame, newGameWith, saveGame, loadGame, spawnBoss, makeMob, hurt, respawn, openChest, openPanel, closePanel,
+  skipIntro, introActive, endCine, startBossIntro, cineActive: () => !!S.cine,
+  objectives: () => ({ step: S.objStep, done: S.objDone, text: $("objText") ? $("objText").textContent : "" }),
   give(id, n = 1) { return addItem(id, n); },
   teleport(tx, ty) {
     const p = S.player; if (!p) return;

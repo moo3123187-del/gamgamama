@@ -187,6 +187,29 @@
     var m = moveCircle(ctx.level, this.x, this.z, dx, dz, this.radius);
     this.x = m.x; this.z = m.z; return m;
   };
+  /* Keep every enemy out of the player's body and camera. Even when a mob is
+     cornered or knocked toward the player, its centre may never come closer
+     than its own radius plus a body gap (about 1.4 m for a husk). */
+  Enemy.prototype.keepOutOfPlayer = function (ctx, dt) {
+    if (this.dead || this.state === "spawn") return;
+    var p = ctx.player; if (!p || p.dead) return;
+    var dx = this.x - p.x, dz = this.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
+    var gap = this.type === "boss" ? 1.85 : this.type === "brute" ? 1.9 : this.type === "spitter" ? 1.6 : 2.0;
+    var minD = this.radius + gap;
+    if (d >= minD) return;
+    if (d < 0.001) { dx = Math.sin(this.yaw + Math.PI); dz = Math.cos(this.yaw + Math.PI); d = 1; }
+    var step = Math.min(minD - d, (this.type === "boss" || this.type === "brute" ? 2.6 : 7.5) * dt + 0.08);
+    var nx = dx / d, nz = dz / d;
+    var m = moveCircle(ctx.level, this.x, this.z, nx * step, nz * step, this.radius);
+    if (m.x === this.x && m.z === this.z) {
+      // pinned against a wall: slide sideways along it so the player is not blocked
+      var sx = -nz, sz = nx;
+      var m2 = moveCircle(ctx.level, this.x, this.z, sx * step, sz * step, this.radius);
+      if (m2.x === this.x && m2.z === this.z) m2 = moveCircle(ctx.level, this.x, this.z, -sx * step, -sz * step, this.radius);
+      m = m2;
+    }
+    this.x = m.x; this.z = m.z;
+  };
   Enemy.prototype.face = function (tx, tz, dt, rate) {
     var want = Math.atan2(tx - this.x, tz - this.z);
     this.yaw += angDiff(this.yaw, want) * (1 - Math.exp(-(rate || 9) * dt));
@@ -223,6 +246,7 @@
       if (this.type === "husk" || this.type === "spitter") {
         // staggered: no attack, keep timers ticking
         this.cd = Math.max(0, this.cd - dt); this.actionCd = Math.max(0, this.actionCd - dt);
+        this.keepOutOfPlayer(ctx, dt);
         this.root.position.set(this.x, 0, this.z); this.root.rotation.y = this.yaw; this.pose(dt, ctx); return;
       }
     }
@@ -231,6 +255,7 @@
     else if (this.type === "spitter") this.updateSpitter(dt, ctx);
     else if (this.type === "brute") this.updateBrute(dt, ctx);
     else if (this.type === "boss") this.updateBoss(dt, ctx);
+    this.keepOutOfPlayer(ctx, dt);
     this.root.position.set(this.x, 0, this.z);
     this.root.rotation.y = this.yaw;
     this.pose(dt, ctx);
@@ -240,21 +265,28 @@
     var p = ctx.player, dx = p.x - this.x, dz = p.z - this.z, dist = Math.sqrt(dx * dx + dz * dz) || 0.001;
     if (this.state === "chase") {
       this.face(p.x, p.z, dt, 9);
-      if (dist < 1.68 && this.cd <= 0) { this.state = "windup"; this.stateT = 0; this.cd = 0.95; ctx.sfx && ctx.sfx("huskTell"); }
-      else {
+      if (dist < 2.62 && this.cd <= 0) { this.state = "windup"; this.stateT = 0; this.cd = 1.05; ctx.sfx && ctx.sfx("huskTell"); }
+      else if (dist > 2.5) {
         this.walkT += dt;
         var ux = dx / dist, uz = dz / dist;
         // weave a little when close so the pack spreads out
         var weave = dist < 6 ? Math.sin(this.walkT * 2.7 + this.t) * 0.25 : 0;
         var mx = ux - uz * weave, mz = uz + ux * weave;
         separation(this, ctx, _sep);
-        var sp = this.stats.speed * (dist > 28 ? 1.25 : 1);
+        var sp = this.stats.speed * (dist > 28 ? 1.25 : 1) * (dist < 3.4 ? 0.6 : 1);
         this.move((mx + _sep.x * 0.9) * sp * dt, (mz + _sep.z * 0.9) * sp * dt, ctx);
+      } else {
+        // close enough to strike: hold the ring and shuffle sideways instead of
+        // walking into the player's face while the attack cools down
+        var ux2 = dx / dist, uz2 = dz / dist;
+        var side = Math.sin(this.t * 1.7 + this.walkT * 0.6) * 0.9;
+        separation(this, ctx, _sep);
+        this.move((-uz2 * side + _sep.x) * 1.05 * dt, (ux2 * side + _sep.z) * 1.05 * dt, ctx);
       }
     } else if (this.state === "windup") {
       this.stateT += dt; this.face(p.x, p.z, dt, 13);
       if (this.stateT >= 0.38) {
-        if (dist < 2.2 && !p.dead) ctx.hurtPlayer(this.stats.meleeDmg, this.x, this.z, "husk");
+        if (dist < 3.1 && !p.dead) ctx.hurtPlayer(this.stats.meleeDmg, this.x, this.z, "husk");
         this.state = "recover"; this.stateT = 0; ctx.sfx && ctx.sfx("whoosh");
       }
     } else if (this.state === "recover") {
@@ -305,9 +337,9 @@
       if (this.chargeCd <= 0 && dist > 3.3 && dist < 15 && hasLOS(ctx.level, this.x, 1.9, this.z, p.x, 1.2, p.z)) {
         this.state = "chargeWind"; this.stateT = 0; ctx.sfx && ctx.sfx("bruteTele"); return;
       }
-      if (this.slamCd <= 0 && dist < 2.65) { this.state = "slamWind"; this.stateT = 0; ctx.sfx && ctx.sfx("bruteTele"); return; }
+      if (this.slamCd <= 0 && dist < 3.1) { this.state = "slamWind"; this.stateT = 0; ctx.sfx && ctx.sfx("bruteTele"); return; }
       this.walkT += dt;
-      if (dist > 1.9) {
+      if (dist > 2.55) {
         var ux = dx / dist, uz = dz / dist, sp = st.speed * (dist > 26 ? 1.3 : 1);
         separation(this, ctx, _sep);
         this.move((ux + _sep.x) * sp * dt, (uz + _sep.z) * sp * dt, ctx);
@@ -327,7 +359,7 @@
         ctx.sfx && ctx.sfx("bruteStun"); ctx.shake && ctx.shake(0.32);
         ctx.fxBurst && ctx.fxBurst(res.x + this.chargeDirX * 0.7, 1.3, res.z + this.chargeDirZ * 0.7, 0xffc06a, 16, 5);
       } else {
-        if (!this.chargeHit && dist < 1.62 && (p.y || 0) < 0.8 && !p.dead) {
+        if (!this.chargeHit && dist < 2.0 && (p.y || 0) < 0.8 && !p.dead) {
           ctx.hurtPlayer(st.chargeDmg, this.x, this.z, "brute"); this.chargeHit = true;
           this.kx = -this.chargeDirX * 1.6; this.kz = -this.chargeDirZ * 1.6;
         }
@@ -343,7 +375,7 @@
     } else if (this.state === "slamWind") {
       this.stateT += dt; this.face(p.x, p.z, dt, 14);
       if (this.stateT >= 0.56) {
-        if (dist < 2.75 && !p.dead) ctx.hurtPlayer(st.slamDmg, this.x, this.z, "brute");
+        if (dist < 3.25 && !p.dead) ctx.hurtPlayer(st.slamDmg, this.x, this.z, "brute");
         ctx.shake && ctx.shake(0.42); ctx.sfx && ctx.sfx("bossSlam");
         ctx.fxBurst && ctx.fxBurst(this.x + Math.sin(this.yaw) * 1.2, 0.25, this.z + Math.cos(this.yaw) * 1.2, 0xffa040, 14, 4);
         this.state = "recover"; this.stateT = 0; this.slamCd = 1.6; this.recoverDur = 0.8;
@@ -477,6 +509,7 @@
       }
       var es = 1 + wind * 0.32 + Math.sin(t * 3.1) * 0.025; P.eye.scale.setScalar(es);
       P.mats.iris.emissiveIntensity = 1.9 + wind * 2.6 + Math.sin(t * 5) * 0.25;
+      if (P.mats.sac) P.mats.sac.emissiveIntensity = 0.42 + wind * 1.1 + Math.sin(t * 3.1) * 0.1;
       P.rig.scale.setScalar(1 + wind * 0.06);
       P.core = P.mats.iris;
     } else if (this.type === "brute") {

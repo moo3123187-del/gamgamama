@@ -36,7 +36,10 @@
     intKills: $("intKills"), intTime: $("intTime"), intAcc: $("intAcc"), intScore: $("intScore"), intBest: $("intBest"), nextBtn: $("nextBtn"), intQuitBtn: $("intQuitBtn"),
     dead: $("dead"), deadTitle: $("deadTitle"), deadSub: $("deadSub"), deadLevel: $("deadLevel"), deadKills: $("deadKills"), deadTime: $("deadTime"), retryBtn: $("retryBtn"), deadQuitBtn: $("deadQuitBtn"),
     victory: $("victory"), vicRank: $("vicRank"), vicRating: $("vicRating"), vicScore: $("vicScore"), vicKills: $("vicKills"), vicTime: $("vicTime"), vicAcc: $("vicAcc"), vicBest: $("vicBest"), againBtn: $("againBtn"), victoryQuitBtn: $("victoryQuitBtn"),
-    boot: $("boot"), pauseBtn: $("pauseBtn"), muteBtn: $("muteBtn"), canvas: $("game")
+    boot: $("boot"), pauseBtn: $("pauseBtn"), muteBtn: $("muteBtn"), canvas: $("game"),
+    levelIntro: $("levelIntro"), liNum: $("liNum"), liName: $("liName"), liObj: $("liObj"), liTip: $("liTip"),
+    bossIntro: $("bossIntro"), biNum: $("biNum"), biName: $("biName"), biObj: $("biObj"),
+    dmgDirs: $("dmgDirs")
   };
 
   /* ---------------------------------------------------------------- core state */
@@ -53,6 +56,7 @@
   var stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 }, touchFire = false, lookPtr = null, lookX = 0, lookY = 0;
   var lookDX = 0, lookDY = 0, kickPitch = 0, kickYaw = 0, trauma = 0, hurtFlash = 0, invulnT = 0, muzzleFlashT = 0, hitmarkT = 0, hitmarkCritFlag = false;
   var bannerTimer = 0, titleT = 0, emberAcc = 0, worldTime = 0, visorT = 0, crossGapCache = -1, howReturn = "title", currentMusic = "none", lastT = 0, titlePopups = [], titleBoss = null, titleLights = [];
+  var introT = 0, INTRO_DUR = 2.35, introLook = 0, bossCardT = 0, hitmarkKillT = 0, titleCoreGlow = null, dmgArrows = [], scorchDecals = [], scorchGeo = null, scorchMat = null;
   var ctx = null;
 
   /* ---------------------------------------------------------------- renderer */
@@ -192,6 +196,114 @@
   }
   function hideBanner() { if (bannerTimer) clearTimeout(bannerTimer); bannerTimer = 0; D.banner.classList.remove("show"); }
 
+  /* ---------------------------------------------------------------- intro cards, cinematic & damage arrows */
+  var LEVEL_TIPS = {
+    slagworks: "WASD move · Mouse look · LMB fire · Space jump · 1–3 swap · E use",
+    ossuary: "Red barrels blow up. Shoot one when husks crowd around it.",
+    crucible: "Jump the Forgeheart's ground shockwave, then shoot the exposed core."
+  };
+  function hideIntroCards() {
+    if (D.levelIntro) { D.levelIntro.classList.add("hidden"); D.levelIntro.classList.remove("show"); }
+    if (D.bossIntro) { D.bossIntro.classList.add("hidden"); D.bossIntro.classList.remove("show"); }
+  }
+  function startLevelIntro() {
+    endIntro();
+    hideIntroCards();
+    introT = INTRO_DUR; introLook = 0;
+    if (D.levelIntro) {
+      setText(D.liNum, "LEVEL " + lv.def.number + " · " + lv.def.tag.split("·").pop().trim());
+      setText(D.liName, lv.def.name);
+      setText(D.liObj, lv.def.objective);
+      setText(D.liTip, LEVEL_TIPS[lv.def.id] || LEVEL_TIPS.slagworks);
+      D.levelIntro.classList.remove("hidden");
+      void D.levelIntro.offsetWidth;
+      D.levelIntro.classList.add("show");
+    }
+    D.hud.classList.add("inIntro");
+    if (IS_TOUCH) D.touch.classList.add("hidden");
+    try { Au.sfx("levelStart"); } catch (e) {}
+  }
+  function endIntro() {
+    var was = introT > 0;
+    introT = 0;
+    if (D.levelIntro) { D.levelIntro.classList.remove("show"); D.levelIntro.classList.add("hidden"); }
+    D.hud.classList.remove("inIntro");
+    if (was && lv && mode === "playing") lv.waveDelay = Math.max(lv.waveDelay, 0.5);
+    if (IS_TOUCH && mode === "playing") D.touch.classList.remove("hidden");
+    camera.fov = 80; camera.updateProjectionMatrix();
+    lastT = performance.now();
+  }
+  function stepIntro(dt) {
+    introT -= dt;
+    introLook += dt;
+    var k = clamp(1 - introT / INTRO_DUR, 0, 1);
+    var e = k * k * (3 - 2 * k);
+    var sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+    // Start high and behind the player's shoulder, then sweep down into the visor.
+    var bx = player.x + sy * 4.9 * (1 - e) + cy * 1.5 * (1 - e);
+    var bz = player.z + cy * 4.9 * (1 - e) - sy * 1.5 * (1 - e);
+    var by = 1.62 + 2.55 * (1 - e) + (player.y || 0) * e;
+    camera.position.set(lerp(bx, player.x, e * e), lerp(by, player.y + 1.62, e * e), lerp(bz, player.z, e * e));
+    camera.rotation.set(-0.26 * (1 - e) * (1 - e), player.yaw - 0.16 * (1 - e) * (1 - e) + Math.sin(introLook * 2.1) * 0.012 * (1 - e), 0.075 * (1 - e) * (1 - e), "YXZ");
+    camera.fov = 80 + 20 * (1 - e) * (1 - e);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    Lv.update(level, dt);
+    emberAcc += dt;
+    while (emberAcc > 0.075) { emberAcc -= 0.075; fx.ambientEmber(player.x, player.z, 11.5, 4.2); }
+    fx.update(dt, null);
+    renderer.info.reset();
+    renderer.clear(true, true, true);
+    renderer.render(scene, camera);
+    if (introT <= 0) endIntro();
+  }
+  function showBossCard() {
+    if (!D.bossIntro) return;
+    bossCardT = 2.4;
+    hasLooked = true; D.lockHint.classList.add("hidden");
+    setText(D.biNum, "THE FORGEHEART");
+    setText(D.biName, "CORE ARMORED");
+    setText(D.biObj, "Wait for the ground slam, jump the shockwave, then empty your guns into the exposed core.");
+    D.bossIntro.classList.remove("hidden");
+    void D.bossIntro.offsetWidth;
+    D.bossIntro.classList.add("show");
+    D.hud.classList.add("inIntro");
+    trauma = Math.min(1, trauma + 0.5);
+    try { Au.sfx("bossIntro"); } catch (e) {}
+  }
+  function hideBossCard() {
+    bossCardT = 0;
+    if (D.bossIntro) { D.bossIntro.classList.remove("show"); D.bossIntro.classList.add("hidden"); }
+    if (mode === "playing" && introT <= 0) D.hud.classList.remove("inIntro");
+  }
+  function setDmgArrow(k, deg, life) {
+    if (!D.dmgDirs) return;
+    var el = D.dmgDirs.children[k];
+    if (!el) return;
+    el.style.opacity = clamp(life * 1.5, 0, 1).toFixed(2);
+    el.style.transform = "rotate(" + deg.toFixed(1) + "deg) translateY(-128px)";
+  }
+  function addDmgArrow(sx, sz) {
+    if (!D.dmgDirs || sx == null || sz == null) return;
+    var dx = sx - player.x, dz = sz - player.z, l = Math.sqrt(dx * dx + dz * dz);
+    if (l < 0.01) return;
+    dx /= l; dz /= l;
+    var sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+    var fwd = -sy * dx - cy * dz, right = cy * dx - sy * dz;
+    var deg = Math.atan2(right, fwd) * 180 / Math.PI;
+    var slot = { deg: deg, life: 1.05 };
+    if (dmgArrows.length < 3) dmgArrows.push(slot); else dmgArrows[0] = slot;
+    setDmgArrow(dmgArrows.indexOf(slot), deg, slot.life);
+  }
+  function updateDmgArrows(dt) {
+    for (var i = 0; i < dmgArrows.length; i++) {
+      var a = dmgArrows[i]; if (a.life <= 0) { setDmgArrow(i, a.deg, 0); continue; }
+      a.life -= dt;
+      setDmgArrow(i, a.deg, Math.max(0, a.life));
+    }
+  }
+  function resetDmgArrows() { dmgArrows.length = 0; if (D.dmgDirs) for (var i = 0; i < D.dmgDirs.children.length; i++) D.dmgDirs.children[i].style.opacity = "0"; }
+
   /* ---------------------------------------------------------------- helmet visor portrait */
   var visorCtx = D.visor ? D.visor.getContext("2d") : null;
   function drawVisor() {
@@ -270,6 +382,7 @@
     if (D.hitmark) {
       D.hitmark.classList.toggle("show", hitmarkT > 0);
       D.hitmark.classList.toggle("crit", hitmarkCritFlag);
+      D.hitmark.classList.toggle("kill", hitmarkKillT > 0);
     }
   }
   function updateWaveHud() {
@@ -333,6 +446,11 @@ function setMode(next) {
   D.dead.classList.toggle("hidden", next !== "dead");
   D.victory.classList.toggle("hidden", next !== "victory");
   D.hud.classList.toggle("hidden", !(next === "playing" || next === "paused"));
+  if (next !== "playing") {
+    introT = 0; D.hud.classList.remove("inIntro");
+    hideIntroCards();
+  }
+  if (next === "paused" && D.hud) D.hud.classList.remove("inIntro");
   var showTouch = IS_TOUCH && next === "playing";
   D.touch.classList.toggle("hidden", !showTouch); D.touch.setAttribute("aria-hidden", showTouch ? "false" : "true");
   if (next !== "playing") {
@@ -350,6 +468,7 @@ function fillPauseStats() {
 }
 function pauseGame() {
   if (mode !== "playing") return;
+  if (introT > 0) { endIntro(); return; }
   mouseDown = false; touchFire = false; dragging = false;
   setMode("paused");
 }
@@ -381,7 +500,12 @@ function applyMood(lvObj) {
   scene.fog = new THREE.Fog(p.fog, p.fogNear, p.fogFar);
 }
 function clearWorld() {
-  if (titleBoss) { if (titleBoss.root.parent) scene.remove(titleBoss.root); if (titleBoss.dispose) titleBoss.dispose(); titleBoss = null; }
+  if (titleBoss) {
+    if (titleBoss.root.parent) scene.remove(titleBoss.root);
+    titleBoss.root.traverse(function (o) { if (o.isSprite && o.material && !o.material.userData.owned) o.material.dispose(); });
+    if (titleBoss.dispose) titleBoss.dispose();
+    titleBoss = null; titleCoreGlow = null;
+  }
   for (var tl = 0; tl < titleLights.length; tl++) if (titleLights[tl].parent) titleLights[tl].parent.remove(titleLights[tl]);
   titleLights.length = 0;
   for (var i = 0; i < enemies.length; i++) En.dispose(enemies[i]);
@@ -390,6 +514,11 @@ function clearWorld() {
   if (level) { level.dispose(); level = null; }
   lv = null;
   if (fx) fx.clear();
+  hideIntroCards(); introT = 0; bossCardT = 0; hitmarkKillT = 0;
+  resetDmgArrows();
+  for (var sd = 0; sd < scorchDecals.length; sd++) { if (scorchDecals[sd].parent) scorchDecals[sd].parent.remove(scorchDecals[sd]); }
+  scorchDecals.length = 0;
+  if (D.hud) D.hud.classList.remove("inIntro");
   clearFeed(); hideBanner();
   D.prompt.classList.add("hidden"); D.bossBar.classList.add("hidden");
 }
@@ -408,6 +537,12 @@ function buildTitleScene() {
     tp.armL.rotation.x = -0.3; tp.armR.rotation.x = -0.3; tp.armL.rotation.z = -0.34; tp.armR.rotation.z = 0.34;
     tp.elbowL.rotation.x = -0.36; tp.elbowR.rotation.x = -0.36;
     tp.grilleL.position.x = -0.02; tp.grilleR.position.x = 0.02;
+    titleCoreGlow = Tex.sprite(0xff8a3a, 3.6, 0.3);
+    titleCoreGlow.position.set(0, 2.8, 0.95);
+    titleBoss.root.add(titleCoreGlow);
+    var rimGlow = Tex.sprite(0x66d8ff, 4.4, 0.14);
+    rimGlow.position.set(-2.4, 4.2, -1.4);
+    titleBoss.root.add(rimGlow);
   }
   // Cinematic key and rim lights for the title diorama.
   var keyL = new THREE.PointLight(0xff9a4a, 2.6, 26, 1.5); keyL.position.set(4.2, 4.6, 1.6); scene.add(keyL); titleLights.push(keyL);
@@ -431,13 +566,18 @@ function stepTitle(dt) {
     tp.coreGrp.rotation.z = t * 0.75; tp.coreGrp.scale.setScalar(1.0 + 0.04 * Math.sin(t * 3.1));
     tp.mats.core.emissiveIntensity = 2.2 + 0.45 * Math.sin(t * 3.1) + 0.25 * Math.sin(t * 8.3);
     tp.mats.eye.emissiveIntensity = 2.3 + 0.4 * Math.sin(t * 5.1);
+    // the furnace grille slowly breathes open so the glowing core shows
+    var open = Math.max(0, Math.sin(t * 0.55 - 0.9)); open = open * open * (3 - 2 * open);
+    tp.grilleL.position.x = -0.02 - 0.56 * open; tp.grilleR.position.x = 0.02 + 0.56 * open;
+    tp.mouthGlow.scale.setScalar(0.92 + open * 0.24 + 0.07 * Math.sin(t * 9));
+    if (titleCoreGlow) { titleCoreGlow.material.opacity = 0.2 + 0.2 * open + 0.05 * Math.sin(t * 5); titleCoreGlow.scale.setScalar(3.0 + open * 1.2); }
     for (var i = 0; i < tp.emitters.length; i++) { tp.emitters[i].material.opacity = 0.35 + 0.2 * Math.sin(t * 6 + i * 2); }
     tp.head.rotation.y = Math.sin(t * 0.5) * 0.07; tp.head.rotation.x = 0.02 + Math.sin(t * 0.8) * 0.02;
     if (Math.random() < dt * 9) { fx.ambientEmber(0.9 + rnd(-1.6, 1.6), -7.2, 2.2); }
   }
   var sway = Math.sin(titleT * 0.11);
-  camera.position.set(-1.4 + Math.sin(titleT * 0.07) * 0.45, 2.25 + Math.sin(titleT * 0.15) * 0.07, 7.2 + Math.cos(titleT * 0.06) * 0.2);
-  camera.rotation.set(0.035 + Math.sin(titleT * 0.12) * 0.006, 0.235 + sway * 0.018, 0.008 + sway * 0.004, "YXZ");
+  camera.position.set(-1.4 + Math.sin(titleT * 0.07) * 0.72, 2.25 + Math.sin(titleT * 0.15) * 0.12, 7.2 + Math.cos(titleT * 0.06) * 0.48);
+  camera.rotation.set(0.035 + Math.sin(titleT * 0.12) * 0.008, 0.235 + sway * 0.03, 0.008 + sway * 0.006, "YXZ");
   renderer.info.reset();
   renderer.clear(true, true, true);
   renderer.render(scene, camera);
@@ -466,6 +606,7 @@ function startLevel(index) {
   D.hurt.style.opacity = "0"; D.lowHp.style.opacity = "0";
   updateWaveHud(); refreshHud(); drawVisor();
   setMode("playing");
+  startLevelIntro();
   return true;
 }
 
@@ -539,6 +680,7 @@ function takeDamage(amount, sx, sz, kind) {
   amount = Math.max(0, Number(amount) || 0); if (amount <= 0) return;
   if (player.armor > 0) { var absorbed = Math.min(player.armor, amount * 2 / 3); player.armor = Math.max(0, player.armor - absorbed); amount -= absorbed; }
   player.hp -= amount; invulnT = 0.22; hurtFlash = 0.66; trauma = Math.min(1, trauma + (amount > 14 ? 0.46 : 0.28));
+  addDmgArrow(sx, sz);
   stats.combo = 0; stats.comboT = 0;
   Au.sfx("hurt"); refreshHud(); visorT = 0; drawVisor();
   if (player.hp <= 0) { player.hp = 0; refreshHud(); die(kind); }
@@ -605,18 +747,46 @@ function updatePickups(dt) {
 }
 
 /* ---------------------------------------------------------------- waves & results */
+function enemySpotTaken(x, z, rad) {
+  for (var i = 0; i < enemies.length; i++) {
+    var o = enemies[i]; if (!o || o.dead) continue;
+    var dx = o.x - x, dz = o.z - z, rr = rad + o.radius;
+    if (dx * dx + dz * dz < rr * rr) return true;
+  }
+  return false;
+}
+/* Spawn points stay well clear of the player and of each other so nothing ever
+   materialises on top of the camera. */
+function safeSpawnPoint(spec, radius) {
+  var p = level.cellCenter(spec.c, spec.r);
+  var rad = radius || 0.5, minD = 7.4 + rad;
+  function dist(x, z) { var dx = x - player.x, dz = z - player.z; return Math.sqrt(dx * dx + dz * dz); }
+  function ok(x, z) { return !En.circleBlocked(level, x, z, rad + 0.05) && !enemySpotTaken(x, z, rad + 0.75); }
+  if (dist(p.x, p.z) >= minD && ok(p.x, p.z)) return p;
+  var best = null, bestScore = -1e9;
+  for (var rr = -3; rr <= 3; rr++) for (var cc = -3; cc <= 3; cc++) {
+    var c = spec.c + cc, r = spec.r + rr;
+    if (!level.isFloorCell(c, r)) continue;
+    var q = level.cellCenter(c, r), d = dist(q.x, q.z);
+    if (d < minD || !ok(q.x, q.z)) continue;
+    var sc = d - Math.sqrt(cc * cc + rr * rr) * 1.1;
+    if (sc > bestScore) { bestScore = sc; best = q; }
+  }
+  return best || p;
+}
 function beginWave(i) {
   var wave = lv.def.waves[i]; if (!wave) return;
   lv.waveActive = true; lv.waveIdx = i;
-  showBanner(wave.sub, wave.banner, wave.boss ? "red" : "", wave.boss ? 2700 : 2000);
+  if (!wave.boss) showBanner(wave.sub, wave.banner, "", 2000); else hideBanner();
   Au.sfx(wave.boss ? "bossRoar" : "wave");
   for (var k = 0; k < wave.enemies.length; k++) {
-    var spec = wave.enemies[k], p = level.cellCenter(spec.c, spec.r);
+    var spec = wave.enemies[k], rs = En.STATS[spec.type] ? En.STATS[spec.type].radius : 0.5;
+    var p = safeSpawnPoint(spec, rs);
     var e = spawnEnemy(spec.type, p.x, p.z, i);
     e.yaw = Math.atan2(player.x - p.x, player.z - p.z);
     fx.burst(p.x, 0.8, p.z, e.stats.color, 14, 4.4, { life: 0.55, gravity: -2 });
   }
-  if (wave.boss) { lv.bossActive = true; addFeed("The Forgeheart has awoken.", "warn"); }
+  if (wave.boss) { lv.bossActive = true; addFeed("The Forgeheart has awoken.", "warn"); showBossCard(); }
   updateWaveHud(); refreshHud(); syncMusic();
 }
 function endWave() {
@@ -712,6 +882,12 @@ var _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _up = new THREE.Ve
 var promptState = false;
 function playerBlockedAt(x, z) {
   if (En.circleBlocked(level, x, z, player.radius)) return true;
+  for (var ei = 0; ei < enemies.length; ei++) {
+    var en = enemies[ei];
+    if (!en || en.dead || en.state === "spawn") continue;
+    var edx = x - en.x, edz = z - en.z, err = en.radius + 1.9;
+    if (edx * edx + edz * edz < err * err) return true;
+  }
   var bs = level.blockers || [];
   for (var i = 0; i < bs.length; i++) {
     var b = bs[i], dx = x - b.x, dz = z - b.z, rr = player.radius + b.r - 0.03;
@@ -791,7 +967,7 @@ function fireShot() {
   _right.set(1, 0, 0).applyQuaternion(camera.quaternion);
   _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
   var spread = def.spread + (currentWeapon === 2 ? bloom * 0.017 : 0);
-  var pellets = def.pellets || 1, anyHit = false, anyCrit = false, hitAgg = [];
+  var pellets = def.pellets || 1, anyHit = false, anyCrit = false, anyKill = false, hitAgg = [], barrelHits = [];
   var ox = camera.position.x, oy = camera.position.y, oz = camera.position.z, maxD = 75;
   for (var p = 0; p < pellets; p++) {
     var ang = Math.random() * TAU, rad = Math.sqrt(Math.random()) * spread;
@@ -805,17 +981,32 @@ function fireShot() {
       var h = En.raycastEnemy(e, ox, oy, oz, dx, dy, dz, bestT);
       if (h && h.t < bestT) { bestT = h.t; bestE = e; bestCrit = h.crit; }
     }
+    var bestBarrel = null;
+    if (level && level.barrels) {
+      for (var bi = 0; bi < level.barrels.length; bi++) {
+        var br = level.barrels[bi];
+        if (!br.alive || br.fuse >= 0) continue;
+        var bt = En.raySphere(ox, oy, oz, dx, dy, dz, br.x, 0.66, br.z, 0.55);
+        if (bt >= 0 && bt < bestT) { bestT = bt; bestE = null; bestCrit = false; bestBarrel = br; }
+      }
+    }
     var hx = ox + dx * bestT, hy = oy + dy * bestT, hz = oz + dz * bestT;
     var mx = ox + _right.x * 0.2 - _up.x * 0.13 + _fwd.x * 0.9, my = oy + _right.y * 0.2 - _up.y * 0.13 + _fwd.y * 0.9, mz = oz + _right.z * 0.2 - _up.z * 0.13 + _fwd.z * 0.9;
     if (p < 4 || bestE) fx.tracer(mx, my, mz, hx, hy, hz, bestCrit ? 0xffb04a : 0xffe3a0, bestE ? 0.07 : 0.055);
     if (bestE) {
       anyHit = true; if (bestCrit) anyCrit = true;
       var dealt = bestE.takeDamage(def.dmg, dx, dz, bestCrit, ctx);
+      if (bestE.dead) anyKill = true;
       var agg = null;
       for (var ha = 0; ha < hitAgg.length; ha++) if (hitAgg[ha].e === bestE) { agg = hitAgg[ha]; break; }
       if (!agg) { agg = { e: bestE, dmg: 0, crit: false }; hitAgg.push(agg); }
       agg.dmg += dealt; if (bestCrit) agg.crit = true;
       fx.burst(hx, hy, hz, bestCrit ? 0xffd070 : 0xffb060, bestCrit ? 10 : 5, 3.6, { life: 0.32, gravity: -5, drag: 2.6 });
+    } else if (bestBarrel) {
+      fx.burst(hx, hy, hz, 0xffc060, 4, 3.6, { life: 0.3, gravity: -5, drag: 2.4 });
+      var bagg = null;
+      for (var hd = 0; hd < barrelHits.length; hd++) if (barrelHits[hd].b === bestBarrel) { bagg = barrelHits[hd]; break; }
+      if (bagg) bagg.dmg += def.dmg; else barrelHits.push({ b: bestBarrel, dmg: def.dmg });
     } else if (wallD < maxD - 0.2) {
       fx.burst(hx - dx * 0.05, hy - dy * 0.05, hz - dz * 0.05, 0xffc070, currentWeapon === 1 ? 2 : 4, 2.7, { life: 0.3, gravity: -7, drag: 2.8 });
     }
@@ -828,8 +1019,13 @@ function fireShot() {
     }
     Au.sfx("hit");
   }
+  if (barrelHits.length) {
+    for (var hc = 0; hc < barrelHits.length; hc++) damageBarrel(barrelHits[hc].b, barrelHits[hc].dmg);
+    if (!hitAgg.length) Au.sfx("hit");
+  }
   stats.shots++; if (anyHit) stats.hits++;
   hitmarkT = 0.12; hitmarkCritFlag = anyCrit;
+  if (anyKill) { hitmarkKillT = 0.26; }
   muzzleFlashT = 0.06;
   var kp = currentWeapon === 0 ? 0.018 : currentWeapon === 1 ? 0.052 : 0.0085;
   kickPitch += kp + Math.random() * kp * 0.35; kickYaw += (Math.random() - 0.5) * kp * 0.9;
@@ -914,8 +1110,72 @@ function updateExitPrompt() {
   }
 }
 
+/* ---------------------------------------------------------------- explosive barrels */
+function ensureScorch() {
+  if (scorchGeo) return;
+  scorchGeo = new THREE.CircleGeometry(1.55, 18);
+  var c = document.createElement("canvas"); c.width = c.height = 64;
+  var g = c.getContext("2d");
+  var gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  gr.addColorStop(0, "rgba(6,4,3,0.9)"); gr.addColorStop(0.55, "rgba(14,8,5,0.55)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  var tx = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tx.colorSpace = THREE.SRGBColorSpace;
+  scorchMat = new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.85, depthWrite: false });
+  scorchMat.userData = { owned: false };
+}
+function damageBarrel(b, dmg) {
+  if (!b || !b.alive) return;
+  b.hp -= dmg;
+  if (b.fuse < 0 && b.hp <= 0) {
+    b.fuse = 0.08;
+    try { Au.sfx("barrelHit"); } catch (e) {}
+    fx.burst(b.x, 0.8, b.z, 0xffc060, 6, 3.4, { life: 0.3, gravity: -5, drag: 2.4 });
+  }
+}
+function explodeBarrel(b) {
+  if (!b || !b.alive) return;
+  b.alive = false; b.fuse = -1;
+  if (b.group && b.group.parent) b.group.parent.remove(b.group);
+  for (var i = level.blockers.length - 1; i >= 0; i--) {
+    var bl = level.blockers[i];
+    if (bl.barrel === b || (Math.abs(bl.x - b.x) < 0.02 && Math.abs(bl.z - b.z) < 0.02)) level.blockers.splice(i, 1);
+  }
+  var bx = b.x, bz = b.z;
+  fx.burst(bx, 1.0, bz, 0xffe0a0, 30, 10.5, { life: 0.6, gravity: -6, drag: 1.5, bright: 1.9 });
+  fx.burst(bx, 1.25, bz, 0xff7a22, 26, 6.6, { life: 0.95, gravity: -1.6, drag: 1.3, bright: 1.5 });
+  fx.burst(bx, 1.4, bz, 0xff4a1a, 16, 3.6, { life: 1.15, gravity: 0.9, drag: 1.1, embers: true });
+  fx.burst(bx, 0.9, bz, 0xfff6d8, 10, 13.5, { life: 0.3, gravity: -3 });
+  var pd = Math.hypot(player.x - bx, player.z - bz);
+  trauma = Math.min(1, trauma + clamp(0.82 - pd / 22, 0.16, 0.82));
+  try { Au.sfx("explosion"); } catch (e) {}
+  ensureScorch();
+  var decal = new THREE.Mesh(scorchGeo, scorchMat);
+  decal.rotation.x = -Math.PI / 2; decal.rotation.z = Math.random() * Math.PI * 2;
+  decal.position.set(bx, 0.023, bz); decal.scale.setScalar(0.75 + Math.random() * 0.35);
+  scene.add(decal); scorchDecals.push(decal);
+  if (scorchDecals.length > 14) { var old = scorchDecals.shift(); if (old.parent) old.parent.remove(old); }
+  var rad = 5.5;
+  for (var e = enemies.length - 1; e >= 0; e--) {
+    var en = enemies[e]; if (!en || en.dead) continue;
+    var dx = en.x - bx, dz = en.z - bz, d = Math.sqrt(dx * dx + dz * dz) || 0.001;
+    if (d < rad + en.radius) {
+      var f = clamp(1 - d / (rad + en.radius), 0.3, 1);
+      en.takeDamage(130 * f, dx / d, dz / d, false, ctx);
+    }
+  }
+  if (pd < 3.8 && !player.dead) takeDamage(38 * (1 - pd / 4.8), bx, bz, "barrel");
+  if (level.barrels) {
+    for (var q = 0; q < level.barrels.length; q++) {
+      var o = level.barrels[q];
+      if (o === b || !o.alive || o.fuse >= 0) continue;
+      if (Math.hypot(o.x - bx, o.z - bz) < 5.8) o.fuse = 0.16 + Math.random() * 0.16;
+    }
+  }
+}
+
 /* ---------------------------------------------------------------- main simulation step */
 function stepGame(dt) {
+  if (introT > 0) { stepIntro(dt); return; }
   stats.time += dt; lv.time += dt; worldTime += dt;
   updatePlayer(dt);
   applyCamera(dt);
@@ -930,6 +1190,20 @@ function stepGame(dt) {
   if (mode !== "playing") return;
   updatePickups(dt);
   updateExitPrompt();
+  if (level && level.barrels) {
+    for (var bi = 0; bi < level.barrels.length; bi++) {
+      var bb = level.barrels[bi];
+      if (!bb.alive) continue;
+      if (bb.fuse >= 0) { bb.fuse -= dt; if (bb.fuse <= 0) explodeBarrel(bb); }
+      else if (bb.group) {
+        bb.group.rotation.z = Math.sin(worldTime * 2.6 + bb.phase) * 0.022;
+        bb.group.position.y = Math.abs(Math.sin(worldTime * 1.9 + bb.phase)) * 0.012;
+      }
+    }
+  }
+  if (bossCardT > 0) { bossCardT -= dt; if (bossCardT <= 0) hideBossCard(); }
+  hitmarkKillT = Math.max(0, hitmarkKillT - dt);
+  updateDmgArrows(dt);
   fx.update(dt, ctx);
   if (mode !== "playing") return;
   emberAcc += dt;
@@ -1011,6 +1285,10 @@ function onKeyDown(e) {
   }
   if (mode === "paused" && e.code === "KeyP") { e.preventDefault(); resumeGame(); return; }
   if (mode === "playing") {
+    if (introT > 0) {
+      if (GAME_KEYS.indexOf(e.code) > -1 || e.code === "Enter") { e.preventDefault(); if (!e.repeat) endIntro(); }
+      return;
+    }
     if (GAME_KEYS.indexOf(e.code) > -1) e.preventDefault();
     if (e.repeat) return;
     keys[e.code] = true;
@@ -1036,6 +1314,7 @@ function bindInput() {
   window.addEventListener("blur", function () { keys = {}; mouseDown = false; touchFire = false; dragging = false; });
   D.canvas.addEventListener("mousedown", function (e) {
     if (mode !== "playing" || IS_TOUCH || e.button !== 0) return;
+    if (introT > 0) { endIntro(); e.preventDefault(); return; }
     mouseDown = true; fireTapT = 0.14; dragging = true; lastMX = e.clientX; lastMY = e.clientY;
     try { Au.unlock(); } catch (err) {}
     if (!locked && D.canvas.requestPointerLock) {
@@ -1082,13 +1361,14 @@ function updateStick(cx, cy) {
 function bindTouch() {
   D.tStick.addEventListener("pointerdown", function (e) {
     if (mode !== "playing") return; e.preventDefault();
+    if (introT > 0) { endIntro(); return; }
     var r = D.tStick.getBoundingClientRect(); stick.cx = r.left + r.width / 2; stick.cy = r.top + r.height / 2; stick.id = e.pointerId;
     updateStick(e.clientX, e.clientY); try { D.tStick.setPointerCapture(e.pointerId); } catch (err) {}
   });
   D.tStick.addEventListener("pointermove", function (e) { if (stick.id !== e.pointerId) return; e.preventDefault(); updateStick(e.clientX, e.clientY); });
   function endStick(e) { if (stick.id !== e.pointerId) return; stick.id = null; stick.x = 0; stick.y = 0; if (D.tKnob) D.tKnob.style.transform = "translate(-50%,-50%)"; }
   D.tStick.addEventListener("pointerup", endStick); D.tStick.addEventListener("pointercancel", endStick);
-  D.tFire.addEventListener("pointerdown", function (e) { if (mode !== "playing") return; e.preventDefault(); touchFire = true; fireTapT = 0.14; try { Au.unlock(); } catch (err) {} });
+  D.tFire.addEventListener("pointerdown", function (e) { if (mode !== "playing") return; e.preventDefault(); if (introT > 0) { endIntro(); return; } touchFire = true; fireTapT = 0.14; try { Au.unlock(); } catch (err) {} });
   function endFire() { touchFire = false; }
   D.tFire.addEventListener("pointerup", endFire); D.tFire.addEventListener("pointercancel", endFire); D.tFire.addEventListener("pointerleave", endFire);
   D.tJump.addEventListener("pointerdown", function (e) { e.preventDefault(); jump(); });
@@ -1122,14 +1402,18 @@ var api = {
       kills: stats.kills, spawnedTotal: stats.spawnedTotal, shots: stats.shots, hits: stats.hits,
       accuracy: stats.shots > 0 ? stats.hits / stats.shots : 0, score: stats.score, time: stats.time, pickups: pickups.length,
       boss: (lv && lv.bossRef) ? { hp: lv.bossRef.hp, maxHp: lv.bossRef.maxHp, exposed: !!lv.bossRef.exposed, enraged: !!lv.bossRef.enraged, state: lv.bossRef.state } : null,
-      orbs: fx.activeOrbs(), shocks: fx.activeShocks(), godMode: godMode,
+      orbs: fx.activeOrbs(), shocks: fx.activeShocks(), godMode: godMode, intro: introT > 0, bossCard: bossCardT > 0, barrels: level && level.barrels ? level.barrels.filter(function (b) { return b.alive; }).length : 0,
       unlocked: save.unlocked, currentLevel: save.currentLevel, campaignDone: save.campaignDone, sensitivity: save.sensitivity, canContinue: hasContinue()
     };
   },
-  startRun: function () { startNewRun(); return true; },
-  continueGame: function () { return continueGame(); },
-  startLevel: function (n) { return startLevel(n); },
-  retryLevel: function () { return startLevel(levelIndex); },
+  startRun: function () { startNewRun(); endIntro(); return true; },
+  continueGame: function () { var r = continueGame(); endIntro(); return r; },
+  startLevel: function (n) { var r = startLevel(n); endIntro(); return r; },
+  retryLevel: function () { var r = startLevel(levelIndex); endIntro(); return r; },
+  skipIntro: function () { endIntro(); return introT <= 0; },
+  introActive: function () { return introT > 0; },
+  barrelList: function () { return level && level.barrels ? level.barrels.map(function (b) { return { x: b.x, z: b.z, alive: b.alive, fuse: b.fuse, hp: b.hp }; }) : []; },
+  hitBarrel: function (i, dmg) { if (!level || !level.barrels) return false; var b = level.barrels[i == null ? 0 : i]; if (!b || !b.alive) return false; damageBarrel(b, dmg == null ? 999 : dmg); return true; },
   pause: function () { pauseGame(); return mode; },
   resume: function () { resumeGame(); return mode; },
   quitToTitle: function () { quitToTitle(); return mode; },

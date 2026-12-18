@@ -355,6 +355,63 @@ body.touch-on .invGrid,body.touch-on .craftList{touch-action:pan-y}
   .invPanel{padding:14px 18px 10px}
   .invCol{max-height:calc(92vh - 130px)}
 }
+/* ---------------- Title entrance + logo sheen ---------------- */
+.titlePanel{animation:titlePanelIn .8s cubic-bezier(.2,.9,.3,1.04) both}
+@keyframes titlePanelIn{from{opacity:0;transform:translateY(-46%) translateX(-26px) scale(.97)}to{opacity:1;transform:translateY(-50%)}}
+.logoMark{animation:logoPop .8s .12s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes logoPop{from{opacity:0;transform:scale(.4) rotate(-18deg)}to{opacity:1;transform:none}}
+.titlePanel .kicker{animation:fadeUp .6s .25s both}
+.logo{position:relative;overflow:hidden}
+.logo span{display:block;animation:logoRise .75s .2s cubic-bezier(.2,.9,.25,1.1) both}
+.logo b{display:block;animation:logoRise .75s .34s cubic-bezier(.2,.9,.25,1.1) both}
+@keyframes logoRise{from{opacity:0;transform:translateY(34px) skewY(4deg)}to{opacity:1;transform:none}}
+.logo::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:34%;background:linear-gradient(100deg,transparent,rgba(255,246,214,.42),transparent);transform:skewX(-18deg);animation:logoSheen 4.6s 1.2s ease-in-out infinite;pointer-events:none}
+@keyframes logoSheen{0%{left:-45%}22%{left:120%}100%{left:120%}}
+.titlePanel .tagline{animation:fadeUp .6s .48s both}
+.titleBtns{animation:fadeUp .6s .58s both}
+.bestLine{animation:fadeUp .6s .68s both}
+.titleFoot{animation:fadeUp .6s .76s both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.titleBtns .btn.primary{animation:btnPulse 2.8s 1.6s ease-in-out infinite}
+@keyframes btnPulse{0%,100%{box-shadow:0 4px 0 #8a5c1e,0 12px 26px -10px rgba(233,196,106,.5)}50%{box-shadow:0 4px 0 #8a5c1e,0 12px 34px -6px rgba(255,224,150,.75)}}
+
+/* ---------------- Intro cinematic ---------------- */
+#intro{position:fixed;inset:0;z-index:46;pointer-events:auto;cursor:pointer;overflow:hidden}
+.introBar{position:absolute;left:0;right:0;height:9vh;background:#040a06;box-shadow:0 0 30px rgba(0,0,0,.6)}
+.introBar.top{top:0;animation:barTop .7s cubic-bezier(.2,.9,.3,1) both}
+.introBar.bot{bottom:0;animation:barBot .7s cubic-bezier(.2,.9,.3,1) both}
+@keyframes barTop{from{transform:translateY(-100%)}to{transform:none}}
+@keyframes barBot{from{transform:translateY(100%)}to{transform:none}}
+.introCard{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);text-align:center;width:min(94vw,760px);padding:22px 34px 20px;border-radius:22px;background:radial-gradient(ellipse at 50% 55%,rgba(4,10,6,.82) 0%,rgba(4,10,6,.58) 52%,rgba(4,10,6,0) 78%);animation:introCardIn .8s .25s cubic-bezier(.2,.9,.3,1.05) both}
+@keyframes introCardIn{from{opacity:0;transform:translate(-50%,18px)}to{opacity:1;transform:translate(-50%,0)}}
+.introCard .kicker{font-size:12px;letter-spacing:4px;color:var(--amber2);text-shadow:0 2px 8px #000}
+.introCard h2{margin:4px 0 6px;font-family:Georgia,"Times New Roman",serif;font-size:clamp(30px,5vw,52px);line-height:1;color:#fff6dc;letter-spacing:-1px;text-shadow:0 4px 0 rgba(8,16,10,.8),0 0 34px rgba(233,196,106,.35)}
+.introCard p:last-child{margin:0;font-size:clamp(12px,1.5vw,15px);color:#d6e4d0;text-shadow:0 2px 6px #000}
+.introSkip{position:absolute;right:18px;bottom:calc(9vh + 12px);font-size:11px;color:rgba(231,241,226,.72);letter-spacing:.3px;text-shadow:0 1px 3px #000}
+.introSkip kbd{height:18px;min-width:20px;font-size:9px;display:inline-grid;vertical-align:middle}
+
+/* ---------------- Boss name card ---------------- */
+#bossCard{position:fixed;left:50%;top:15%;transform:translateX(-50%);z-index:44;text-align:center;pointer-events:none;width:min(94vw,760px);animation:bossCardIn 2.4s ease both}
+#bossCard .kicker{font-size:12px;letter-spacing:5px;color:#ffb09b;text-shadow:0 2px 8px #000}
+#bossCard h2{margin:4px 0 4px;font-family:Georgia,"Times New Roman",serif;font-size:clamp(28px,5.4vw,58px);line-height:1;letter-spacing:2px;color:#ffe6b0;text-shadow:0 4px 0 #2a1208,0 0 40px rgba(255,140,70,.55)}
+#bossCard p:last-child{margin:0;font-size:12.5px;letter-spacing:2.4px;text-transform:uppercase;color:#ffd0a0;text-shadow:0 2px 6px #000}
+@keyframes bossCardIn{0%{opacity:0;transform:translateX(-50%) scale(1.35)}12%{opacity:1;transform:translateX(-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translateX(-50%) scale(.96)}}
+
+/* ---------------- Combo ---------------- */
+#combo{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);display:flex;align-items:baseline;gap:6px;padding:5px 14px 6px;border-radius:99px;background:rgba(8,19,13,.78);border:1px solid rgba(233,196,106,.55);box-shadow:0 8px 22px -10px #000;pointer-events:none}
+#combo b{font-size:19px;font-weight:900;color:#ffe27a;text-shadow:0 2px 0 #5a3a10}
+#combo span{font-size:10px;font-weight:800;letter-spacing:2px;color:#ffd88f}
+#combo.pop{animation:comboPop .28s cubic-bezier(.2,1.5,.4,1)}
+@keyframes comboPop{0%{transform:translateX(-50%) scale(1.32)}100%{transform:translateX(-50%) scale(1)}}
+body.touch-on #combo{bottom:300px}
+@media (max-width:760px){
+  .titlePanel{animation:titlePanelInM .8s cubic-bezier(.2,.9,.3,1.04) both}
+  @keyframes titlePanelInM{from{opacity:0;transform:translate(-50%,-46%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%)}}
+  .introCard{bottom:16vh}
+  .introSkip{right:50%;transform:translateX(50%);bottom:calc(9vh + 10px);white-space:nowrap}
+  #combo{bottom:196px}
+  body.touch-on #combo{bottom:300px}
+}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s !important;transition-duration:.001s !important}
 }

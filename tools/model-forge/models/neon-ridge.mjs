@@ -66,8 +66,10 @@ function buildHoverbike(F, writeGLB) {
   s.smoothAngle = 0.78;
   s.material("pearl", { color: [0.90, 0.95, 1.0], metalness: 0.55, roughness: 0.22, emissive: [0.05, 0.11, 0.2], emissiveStrength: 0.5 });
   s.material("carbon", { color: [0.055, 0.035, 0.12], metalness: 0.65, roughness: 0.38, emissive: [0.05, 0.02, 0.1], emissiveStrength: 0.4 });
-  s.material("cyan", { color: [0.1, 0.85, 1.0], metalness: 0.2, roughness: 0.3, emissive: [0.12, 0.85, 1.0], emissiveStrength: 1.9 });
-  s.material("magenta", { color: [1.0, 0.18, 0.58], metalness: 0.2, roughness: 0.3, emissive: [1.0, 0.14, 0.52], emissiveStrength: 1.8 });
+  s.material("cyan", { color: [0.08, 0.72, 0.95], metalness: 0.2, roughness: 0.3, emissive: [0.1, 0.78, 1.0], emissiveStrength: 0.78 });
+  s.material("magenta", { color: [1.0, 0.18, 0.58], metalness: 0.2, roughness: 0.3, emissive: [1.0, 0.14, 0.52], emissiveStrength: 0.92 });
+  s.material("suit", { color: [0.07, 0.08, 0.16], metalness: 0.35, roughness: 0.55, emissive: [0.02, 0.03, 0.08], emissiveStrength: 0.4 });
+  s.material("visor", { color: [0.12, 0.88, 1.0], metalness: 0.3, roughness: 0.15, emissive: [0.16, 0.92, 1.0], emissiveStrength: 1.1 });
 
   const N = 8; /* hull ring points */
   /* hull keys: [z, centreY, rx, ry] */
@@ -276,12 +278,110 @@ function buildHoverbike(F, writeGLB) {
   const FIN_L = [-0.30, 0.175, 0.70], FIN_R = [0.30, 0.175, 0.70];
   const FIN_LEAN = 0.30;
 
+  /* ---- swept rear wing blades: widen the silhouette from the chase camera ---- */
+  function wing(side) {
+    const sx = side;
+    return F.loft([
+      yzRing(sx * 0.58, 0.10, 0.52, 0.055, 0.44, 5),
+      yzRing(sx * 0.74, 0.12, 0.64, 0.045, 0.36, 5),
+      yzRing(sx * 0.9, 0.15, 0.78, 0.03, 0.22, 5),
+      [sx * 1.02, 0.175, 0.92]
+    ], { close: true, capStart: true });
+  }
+  function wingEdge(side) {
+    const sx = side;
+    return F.loft([
+      yzRing(sx * 0.60, 0.158, 0.53, 0.02, 0.42, 4),
+      yzRing(sx * 0.76, 0.168, 0.65, 0.017, 0.34, 4),
+      yzRing(sx * 0.9, 0.19, 0.79, 0.013, 0.20, 4),
+      [sx * 1.02, 0.205, 0.93]
+    ], { close: true, capStart: true });
+  }
+  const wingL = wing(-1), wingR = wing(1), wingEdgeL = wingEdge(-1), wingEdgeR = wingEdge(1);
+
+  /* rear light bar across the tail */
+  const tailBar = F.box(0.86, 0.055, 0.06);
+  F.bevel(tailBar, 0.02);
+  F.transform(tailBar, { t: [0, 0.245, 1.19] });
+
+  /* ---- rider: tucked racer in a dark suit with a glowing visor and scarf ---- */
+  function tube(pts, radii, sides) {
+    const rings = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+      const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+      let rx = 0, ry = 1, rz = 0;
+      if (Math.abs(dy) > 0.9) { rx = 1; ry = 0; rz = 0; }
+      let ux = dy * rz - dz * ry, uy = dz * rx - dx * rz, uz = dx * ry - dy * rx;
+      const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+      const vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+      const ring = [];
+      for (let k = 0; k < sides; k++) {
+        const ang = (k / sides) * Math.PI * 2;
+        const c = Math.cos(ang) * radii[i], sn = Math.sin(ang) * radii[i];
+        ring.push([p[0] + ux * c + vx * sn, p[1] + uy * c + vy * sn, p[2] + uz * c + vz * sn]);
+      }
+      rings.push(ring);
+    }
+    return F.loft(rings, { close: true, capStart: true, capEnd: true });
+  }
+  const torso = tube([[0, 0.40, 0.78], [0, 0.52, 0.68], [0, 0.66, 0.55], [0, 0.78, 0.44]], [0.17, 0.195, 0.215, 0.185], 7);
+  const armL = tube([[-0.21, 0.76, 0.45], [-0.33, 0.63, 0.43], [-0.395, 0.46, 0.41], [-0.405, 0.36, 0.405]], [0.075, 0.066, 0.056, 0.05], 6);
+  const armR = tube([[0.21, 0.76, 0.45], [0.33, 0.63, 0.43], [0.395, 0.46, 0.41], [0.405, 0.36, 0.405]], [0.075, 0.066, 0.056, 0.05], 6);
+  const legL = tube([[-0.13, 0.43, 0.76], [-0.26, 0.41, 0.55], [-0.31, 0.31, 0.32], [-0.30, 0.17, 0.42]], [0.095, 0.086, 0.072, 0.06], 6);
+  const legR = tube([[0.13, 0.43, 0.76], [0.26, 0.41, 0.55], [0.31, 0.31, 0.32], [0.30, 0.17, 0.42]], [0.095, 0.086, 0.072, 0.06], 6);
+  const helmet = F.uvSphere(0.17, 8, 6);
+  F.transform(helmet, { s: [1, 1.02, 1.12], t: [0, 0.985, 0.30] });
+  const helmetFin = F.box(0.045, 0.11, 0.3);
+  F.bevel(helmetFin, 0.015);
+  F.transform(helmetFin, { t: [0, 1.145, 0.36] });
+  const visor = lens(0.118, 0.075);
+  F.transform(visor, { t: [0, 0.99, 0.155] });
+  const padL = F.uvSphere(0.085, 6, 5);
+  F.transform(padL, { s: [1.15, 0.72, 1.1], t: [-0.225, 0.785, 0.445] });
+  const padR = F.uvSphere(0.085, 6, 5);
+  F.transform(padR, { s: [1.15, 0.72, 1.1], t: [0.225, 0.785, 0.445] });
+  const gloveL = F.uvSphere(0.06, 6, 5);
+  F.transform(gloveL, { t: [-0.405, 0.35, 0.405] });
+  const gloveR = F.uvSphere(0.06, 6, 5);
+  F.transform(gloveR, { t: [0.405, 0.35, 0.405] });
+  const bootL = F.box(0.11, 0.1, 0.24);
+  F.bevel(bootL, 0.03);
+  F.transform(bootL, { t: [-0.30, 0.145, 0.47] });
+  const bootR = F.box(0.11, 0.1, 0.24);
+  F.bevel(bootR, 0.03);
+  F.transform(bootR, { t: [0.30, 0.145, 0.47] });
+
+  /* scarf: two ribbons streaming behind the rider (node 'scarf' flutters) */
+  function ribbon(side) {
+    const sx = side;
+    const rings = [];
+    const keys = [[0, 0, 0, 0.055], [0.26, sx * 0.05, 0.04, 0.07], [0.54, sx * 0.11, 0.02, 0.06], [0.82, sx * 0.16, -0.04, 0.018]];
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      rings.push([
+        [k[1] - k[3], k[2] + 0.012, k[0]],
+        [k[1], k[2] + 0.035, k[0]],
+        [k[1] + k[3], k[2] + 0.012, k[0]],
+        [k[1], k[2] - 0.012, k[0]]
+      ]);
+    }
+    return F.loft(rings, { close: true, capStart: true, capEnd: true });
+  }
+
   /* ---- node hierarchy ---- */
   s.add({
     name: "chassis", material: "pearl", parts: [
       { mesh: hullSmooth, material: "pearl" },
       { mesh: canardL, material: "pearl" },
       { mesh: canardR, material: "pearl" },
+      { mesh: wingL, material: "pearl" },
+      { mesh: wingR, material: "pearl" },
+      { mesh: helmet, material: "pearl" },
+      { mesh: padL, material: "pearl" },
+      { mesh: padR, material: "pearl" },
       { mesh: belly, material: "carbon" },
       { mesh: seat, material: "carbon" },
       { mesh: podL, material: "carbon" },
@@ -293,6 +393,16 @@ function buildHoverbike(F, writeGLB) {
       { mesh: gL.bar, material: "carbon" },
       { mesh: gR.bar, material: "carbon" },
       { mesh: canopy, material: "carbon" },
+      { mesh: gloveL, material: "carbon" },
+      { mesh: gloveR, material: "carbon" },
+      { mesh: bootL, material: "carbon" },
+      { mesh: bootR, material: "carbon" },
+      { mesh: torso, material: "suit" },
+      { mesh: armL, material: "suit" },
+      { mesh: armR, material: "suit" },
+      { mesh: legL, material: "suit" },
+      { mesh: legR, material: "suit" },
+      { mesh: visor, material: "visor" },
       { mesh: podGlowL, material: "cyan" },
       { mesh: podGlowR, material: "cyan" },
       { mesh: skidL, material: "cyan" },
@@ -305,6 +415,10 @@ function buildHoverbike(F, writeGLB) {
       { mesh: rimR, material: "magenta" },
       { mesh: gL.ring, material: "magenta" },
       { mesh: gR.ring, material: "magenta" },
+      { mesh: wingEdgeL, material: "magenta" },
+      { mesh: wingEdgeR, material: "magenta" },
+      { mesh: tailBar, material: "magenta" },
+      { mesh: helmetFin, material: "magenta" },
       { mesh: headlight, material: "cyan" }
     ]
   });
@@ -312,6 +426,7 @@ function buildHoverbike(F, writeGLB) {
   s.add({ name: "finR", parent: "chassis", position: FIN_R, rotation: [0, 0, -FIN_LEAN], parts: [{ mesh: finMesh(), material: "pearl" }, { mesh: finTip(), material: "magenta" }] });
   s.add({ name: "thrusterL", parent: "chassis", position: NZ_L, parts: [{ mesh: thrusterCore(), material: "cyan" }] });
   s.add({ name: "thrusterR", parent: "chassis", position: NZ_R, parts: [{ mesh: thrusterCore(), material: "cyan" }] });
+  s.add({ name: "scarf", parent: "chassis", position: [0, 0.87, 0.47], parts: [{ mesh: F.merge([ribbon(-1), ribbon(1)]), material: "magenta" }] });
 
   /* ---- actions ---- */
   s.action("Idle", [
@@ -320,7 +435,8 @@ function buildHoverbike(F, writeGLB) {
     { node: "finL", path: "rotation", keys: [[0, [0, 0, FIN_LEAN]], [1.25, [0, 0.05, FIN_LEAN + 0.115]], [2.5, [0, 0, FIN_LEAN]]] },
     { node: "finR", path: "rotation", keys: [[0, [0, 0, -FIN_LEAN]], [1.25, [0, -0.05, -FIN_LEAN - 0.115]], [2.5, [0, 0, -FIN_LEAN]]] },
     { node: "thrusterL", path: "scale", keys: [[0, [1, 1, 1]], [0.55, [1.09, 0.86, 1.09]], [1.15, [1, 1, 1]], [1.8, [0.94, 1.07, 0.94]], [2.5, [1, 1, 1]]] },
-    { node: "thrusterR", path: "scale", keys: [[0, [1, 1, 1]], [0.55, [1.09, 0.86, 1.09]], [1.15, [1, 1, 1]], [1.8, [0.94, 1.07, 0.94]], [2.5, [1, 1, 1]]] }
+    { node: "thrusterR", path: "scale", keys: [[0, [1, 1, 1]], [0.55, [1.09, 0.86, 1.09]], [1.15, [1, 1, 1]], [1.8, [0.94, 1.07, 0.94]], [2.5, [1, 1, 1]]] },
+    { node: "scarf", path: "rotation", keys: [[0, [0.05, 0, 0]], [0.7, [0.16, 0.06, 0.05]], [1.3, [0.02, -0.04, -0.04]], [1.85, [0.12, 0.03, 0.03]], [2.5, [0.05, 0, 0]]] }
   ]);
   s.action("Ride", [
     { node: "chassis", path: "translation", keys: [[0, [0, 0, 0]], [0.18, [0, 0.024, 0]], [0.36, [0, 0.005, 0]], [0.54, [0, 0.028, 0]], [0.72, [0, 0, 0]]] },
@@ -328,7 +444,8 @@ function buildHoverbike(F, writeGLB) {
     { node: "finL", path: "rotation", keys: [[0, [0, 0, FIN_LEAN + 0.07]], [0.24, [0, 0.04, FIN_LEAN + 0.17]], [0.5, [0, -0.02, FIN_LEAN + 0.05]], [0.72, [0, 0, FIN_LEAN + 0.07]]] },
     { node: "finR", path: "rotation", keys: [[0, [0, 0, -FIN_LEAN - 0.07]], [0.24, [0, -0.04, -FIN_LEAN - 0.17]], [0.5, [0, 0.02, -FIN_LEAN - 0.05]], [0.72, [0, 0, -FIN_LEAN - 0.07]]] },
     { node: "thrusterL", path: "scale", keys: [[0, [1, 0.82, 1]], [0.18, [1.14, 1.1, 1.14]], [0.36, [0.95, 0.86, 0.95]], [0.54, [1.16, 1.14, 1.16]], [0.72, [1, 0.82, 1]]] },
-    { node: "thrusterR", path: "scale", keys: [[0, [1, 0.82, 1]], [0.18, [1.14, 1.1, 1.14]], [0.36, [0.95, 0.86, 0.95]], [0.54, [1.16, 1.14, 1.16]], [0.72, [1, 0.82, 1]]] }
+    { node: "thrusterR", path: "scale", keys: [[0, [1, 0.82, 1]], [0.18, [1.14, 1.1, 1.14]], [0.36, [0.95, 0.86, 0.95]], [0.54, [1.16, 1.14, 1.16]], [0.72, [1, 0.82, 1]]] },
+    { node: "scarf", path: "rotation", keys: [[0, [0.1, 0, 0]], [0.18, [0.34, 0.1, 0.08]], [0.36, [0.06, -0.06, -0.06]], [0.54, [0.3, 0.08, 0.06]], [0.72, [0.1, 0, 0]]] }
   ]);
 
   writeGLB("games/neon-ridge/models/hoverbike.glb", s);
@@ -592,10 +709,11 @@ function buildOrb(F, writeGLB) {
 
 function buildCrag(F, writeGLB) {
   const s = new F.Scene();
-  /* one material keeps a crag to a single draw call (40 mountains share it) */
-  s.material("rock", { color: [0.135, 0.075, 0.25], metalness: 0.05, roughness: 0.92, emissive: [0.05, 0.02, 0.11], emissiveStrength: 0.5, flat: true });
+  /* Two materials: faceted violet rock plus neon crystal veins. The game instances both
+     meshes with one matrix per crag (two draw calls for the whole ridge). */
+  s.material("rock", { color: [0.17, 0.09, 0.31], metalness: 0.05, roughness: 0.92, emissive: [0.06, 0.025, 0.13], emissiveStrength: 0.55, flat: true });
+  s.material("crystal", { color: [0.92, 0.95, 1.0], metalness: 0.2, roughness: 0.3, emissive: [0.85, 0.9, 1.0], emissiveStrength: 0.9, flat: true });
 
-  const rnd = mulberry32(7319);
   function spire(cx, cz, sections, sides, seed) {
     const r = mulberry32(seed);
     const rings = [];
@@ -605,8 +723,8 @@ function buildCrag(F, writeGLB) {
       const pts = [];
       for (let k = 0; k < sides; k++) {
         const a = (k / sides) * Math.PI * 2 + (i % 2 ? 0.16 : 0);
-        const j = 0.86 + r() * 0.26;
-        const yj = i === 0 ? 0 : (r() - 0.5) * 0.16;
+        const j = 0.84 + r() * 0.3;
+        const yj = i === 0 ? 0 : (r() - 0.5) * 0.22;
         pts.push([cx + sec[3] + Math.cos(a) * sec[1] * j, sec[0] + yj, cz + sec[4] + Math.sin(a) * sec[2] * j]);
       }
       rings.push(pts);
@@ -614,26 +732,55 @@ function buildCrag(F, writeGLB) {
     return F.loft(rings, { close: true });
   }
 
-  /* main spire: 7.1 tall, base 3 wide. Kept to 5 sides x 4 rings: 40 crags share
-     this mesh and fill a large part of the screen, so triangles and overdraw cost real
-     software-renderer fill time. Two spires give the same jagged ridge silhouette. */
+  /* main spire: 7.3 tall, base ~3.5 wide, six jagged sides */
   const main = spire(0, 0, [
-    [0.0, 1.5, 1.25, 0, 0],
-    [1.9, 1.22, 1.02, 0.05, 0.02],
-    [3.8, 0.82, 0.7, -0.05, 0.04],
-    [5.5, 0.38, 0.34, 0.04, -0.02],
-    [7.1, 0.0, 0.0, 0.16, -0.05]
-  ], 5, 5121);
+    [0.0, 1.75, 1.45, 0, 0],
+    [1.5, 1.5, 1.2, 0.08, 0.03],
+    [3.0, 1.12, 0.9, -0.06, 0.05],
+    [4.5, 0.72, 0.58, 0.05, -0.03],
+    [5.9, 0.36, 0.3, 0.12, -0.06],
+    [7.3, 0.0, 0.0, 0.26, -0.08]
+  ], 6, 5121);
 
-  /* shoulder spire */
-  const shoulder = spire(0.95, -0.25, [
-    [0.0, 0.74, 0.66, 0, 0],
-    [2.0, 0.48, 0.44, 0.03, 0.02],
-    [4.0, 0.0, 0.0, 0.08, -0.02]
-  ], 4, 8842);
+  /* shoulder spires and a low rock shelf give a jagged ridge silhouette */
+  const shA = spire(1.25, -0.35, [
+    [0.0, 0.95, 0.85, 0, 0],
+    [1.4, 0.72, 0.62, 0.04, 0.02],
+    [2.9, 0.42, 0.36, 0.08, -0.02],
+    [4.3, 0.0, 0.0, 0.16, -0.04]
+  ], 5, 8842);
+  const shB = spire(-1.15, 0.3, [
+    [0.0, 0.85, 0.78, 0, 0],
+    [1.1, 0.6, 0.52, -0.03, 0.02],
+    [2.3, 0.3, 0.26, -0.08, 0.03],
+    [3.3, 0.0, 0.0, -0.14, 0.02]
+  ], 5, 9931);
+  const shelf = spire(0.15, 0.95, [
+    [0.0, 1.25, 0.95, 0, 0],
+    [0.7, 1.0, 0.72, 0.03, 0.02],
+    [1.5, 0.55, 0.4, 0.06, 0.0],
+    [2.0, 0.0, 0.0, 0.1, 0.02]
+  ], 5, 4477);
+
+  /* neon crystal clusters growing out of the rock base */
+  function shard(ang, rad, len, r, tilt) {
+    const m = F.lathe([[0, 0], [r, len * 0.3], [r * 0.8, len * 0.66], [0, len]], 4);
+    F.transform(m, { r: [Math.sin(ang) * tilt, 0, -Math.cos(ang) * tilt] });
+    F.transform(m, { t: [Math.cos(ang) * rad, 0.1, Math.sin(ang) * rad] });
+    return m;
+  }
+  const crystals = [
+    shard(0.4, 1.35, 1.05, 0.2, 0.55),
+    shard(1.3, 1.2, 0.8, 0.17, 0.5),
+    shard(2.4, 1.3, 1.15, 0.21, 0.6),
+    shard(3.4, 1.25, 0.85, 0.18, 0.45),
+    shard(4.5, 1.35, 0.95, 0.19, 0.5),
+    shard(5.4, 1.15, 0.7, 0.16, 0.4)
+  ];
 
   s.add({ name: "crag", parts: [
-    { mesh: F.merge([main, shoulder]), material: "rock" }
+    { mesh: F.merge([main, shA, shB, shelf]), material: "rock" },
+    { mesh: F.merge(crystals), material: "crystal" }
   ] });
   writeGLB("games/neon-ridge/models/crag.glb", s);
 }

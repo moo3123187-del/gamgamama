@@ -240,7 +240,7 @@ h1{background-size:200% 100%;animation:logoShine 7s ease-in-out infinite}
   .slot b{font-size:10px}
   .slot i{font-size:8px}
   #itemName{bottom:50px;font-size:11px;padding:2px 8px}
-  #hintBar{top:80px;bottom:auto;left:8px;transform:none;max-width:64vw;white-space:normal;line-height:1.35;
+  #hintBar{top:118px;bottom:auto;left:8px;transform:none;max-width:64vw;white-space:normal;line-height:1.35;
     font-size:10.5px;text-align:left;padding:4px 10px}
   #toastStack{top:150px;width:92vw}
   #bossBar{top:80px;width:72vw}
@@ -272,4 +272,91 @@ h1{background-size:200% 100%;animation:logoShine 7s ease-in-out infinite}
   .touchbtn.big{width:60px;height:60px}
   #stick{width:104px;height:104px}
   #hpTrack{width:96px}
+}
+
+/* ---------- title scene, intro and boss cards ---------- */
+#fade{position:fixed;inset:0;z-index:18;background:#04070c;opacity:0;pointer-events:none}
+.title-screen{justify-content:flex-start;align-items:center;padding:clamp(14px,3vw,42px);
+  background:linear-gradient(90deg,rgba(4,7,12,.86) 0%,rgba(4,7,12,.62) 30%,rgba(4,7,12,.18) 56%,rgba(4,7,12,0) 78%)}
+.title-panel{text-align:left;width:min(440px,92vw);padding:26px 24px 20px;border-radius:20px;
+  background:linear-gradient(180deg,rgba(10,19,30,.82),rgba(6,11,19,.9));
+  border:1px solid rgba(159,230,208,.24);box-shadow:0 30px 70px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(7px);animation:panelIn .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes panelIn{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
+.eyebrow{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:10px;letter-spacing:4px;color:#7fd7bd}
+.eyebrow i{flex:0 0 22px;height:1px;background:linear-gradient(90deg,transparent,#7fd7bd)}
+.eyebrow i:last-child{background:linear-gradient(90deg,#7fd7bd,transparent)}
+.title-panel h1.logo{display:flex;flex-direction:column;align-items:flex-start;gap:0;margin:0;font-size:clamp(44px,8.4vw,74px);
+  letter-spacing:clamp(2px,0.9vw,6px);line-height:.86;white-space:nowrap;font-family:Georgia,"Times New Roman",serif;font-weight:700;
+  background:none;-webkit-background-clip:initial;background-clip:initial;text-shadow:none;animation:none}
+.logo .l-deep,.logo .l-stone{display:block;background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  animation:logoShine 6s ease-in-out infinite, logoDrop .8s cubic-bezier(.2,.9,.25,1.15) both}
+.logo .l-deep{background-image:linear-gradient(100deg,#f2fbff 0%,#a8ecd8 38%,#5fb59c 62%,#eafcff 100%);
+  filter:drop-shadow(0 8px 26px rgba(80,220,180,.22))}
+.logo .l-stone{background-image:linear-gradient(100deg,#fff0c4 0%,#f0b65a 40%,#c9873a 64%,#ffe7ae 100%);
+  filter:drop-shadow(0 8px 26px rgba(240,170,70,.22));animation-delay:.12s, .12s}
+@keyframes logoDrop{from{opacity:0;transform:translateY(-18px) scale(.96);letter-spacing:.2em}to{opacity:1;transform:none}}
+.title-panel .tagline{margin:14px 0 12px;max-width:36ch;font-size:14.5px;color:#c6d8e6;line-height:1.5;animation:riseIn .7s .2s both}
+@keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.title-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;animation:riseIn .7s .28s both}
+.title-chips span{font-size:11px;letter-spacing:.4px;padding:4px 9px;border-radius:20px;color:#cfe8de;
+  background:rgba(60,120,104,.22);border:1px solid rgba(159,230,208,.22)}
+.title-panel .menu{justify-content:flex-start;margin:0 0 12px;animation:riseIn .7s .36s both}
+.title-panel .btn{min-width:0;padding:12px 20px;font-weight:700;letter-spacing:.3px;transition:transform .12s,box-shadow .2s,background .15s}
+.title-panel .btn.gold{box-shadow:0 8px 24px rgba(240,180,80,.25),inset 0 1px 0 rgba(255,255,255,.5)}
+.title-panel .btn.gold:hover{transform:translateY(-1px);box-shadow:0 12px 30px rgba(240,180,80,.36),inset 0 1px 0 rgba(255,255,255,.55)}
+.title-panel #seedRow{justify-content:flex-start;animation:riseIn .7s .44s both}
+.title-panel .small{text-align:left}
+.title-foot{position:absolute;left:0;right:0;bottom:14px;margin:0;text-align:center;font-size:11px;letter-spacing:.6px;color:rgba(200,220,235,.62);
+  text-shadow:0 2px 6px rgba(0,0,0,.8);pointer-events:none}
+#objective{display:flex;align-items:flex-start;gap:6px;margin-top:4px;padding-top:5px;border-top:1px solid rgba(159,230,208,.14);
+  font-size:11px;line-height:1.35;color:#ffe9bc;max-width:190px}
+#objective i{color:#f3d08a;font-style:normal;font-size:9px;margin-top:2px;animation:objPulse 1.8s ease-in-out infinite}
+#objective.done{color:#9fe6d0}
+#objective.done i{color:#9fe6d0;animation:none}
+@keyframes objPulse{0%,100%{opacity:.5;transform:scale(.9)}50%{opacity:1;transform:scale(1.15)}}
+#introCard,.boss-card{position:fixed;inset:0;z-index:19;pointer-events:none;display:flex;align-items:center;justify-content:center;
+  transition:opacity .32s ease}
+#introCard.out{opacity:0}
+.letterbox{position:absolute;left:0;right:0;height:9vh;background:#04070c;animation:barIn .5s ease-out both}
+.letterbox.top{top:0}.letterbox.bot{bottom:0}
+@keyframes barIn{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.letterbox.top{transform-origin:top}.letterbox.bot{transform-origin:bottom}
+.intro-text,.boss-text{text-align:center;padding:0 18px;animation:cardIn .8s .15s cubic-bezier(.2,.8,.2,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.97);letter-spacing:.12em}to{opacity:1;transform:none}}
+.intro-text .kicker,.boss-text .kicker{margin:0 0 8px;font-size:11px;letter-spacing:5px;color:#9fe6d0;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+.intro-text h2,.boss-text h2{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:clamp(34px,7vw,68px);letter-spacing:clamp(2px,0.8vw,7px);
+  color:#f6ecd4;text-shadow:0 6px 30px rgba(0,0,0,.85),0 0 40px rgba(240,190,100,.25)}
+.intro-text .sub,.boss-text .sub{margin:10px 0 0;font-size:clamp(12px,1.6vw,15px);letter-spacing:1.6px;color:#d8e6f0;text-shadow:0 2px 10px rgba(0,0,0,.9)}
+#introCard .skip{position:absolute;right:16px;top:calc(9vh + 12px);margin:0;font-size:11px;letter-spacing:.6px;color:rgba(220,235,245,.7);
+  background:rgba(6,12,20,.55);padding:4px 10px;border-radius:12px}
+.boss-card .kicker{color:#d8a8ff}
+.boss-card h2{color:#f0e0ff;text-shadow:0 6px 30px rgba(0,0,0,.9),0 0 46px rgba(180,110,255,.5)}
+.boss-card.phase .kicker{color:#c9a8ff}
+.boss-card.rage .kicker{color:#ff9ab0}
+.boss-card.rage h2{color:#ffe0e6;text-shadow:0 6px 30px rgba(0,0,0,.9),0 0 46px rgba(255,90,120,.55)}
+.boss-card .letterbox{animation:none;height:7vh}
+@media (max-width:760px){
+  .title-screen{align-items:flex-end;justify-content:center;padding:12px 12px 16px;
+    background:linear-gradient(0deg,rgba(4,7,12,.9) 0%,rgba(4,7,12,.66) 34%,rgba(4,7,12,.12) 62%,rgba(4,7,12,0) 100%)}
+  .title-panel{width:min(460px,100%);padding:18px 16px 14px;border-radius:16px}
+  .title-panel h1.logo{font-size:clamp(38px,13vw,56px)}
+  .title-panel .tagline{font-size:13px;margin:10px 0 10px}
+  .title-chips{margin-bottom:12px}
+  .title-panel .menu{margin-bottom:10px}
+  .title-panel .btn{padding:11px 16px;font-size:14px}
+  .title-foot{display:none}
+  #objective{max-width:150px;font-size:10px}
+  .intro-text h2,.boss-text h2{font-size:clamp(28px,9vw,44px)}
+}
+@media (max-height:520px){
+  .title-panel{padding:12px 16px 10px}
+  .title-panel h1.logo{font-size:clamp(30px,7vh,44px)}
+  .title-panel .tagline{margin:6px 0 8px;font-size:12px}
+  .title-chips{display:none}
+  .title-panel .menu{margin-bottom:6px}
+  .title-panel .btn{padding:8px 14px;font-size:13px}
+  .title-panel .small.dim{display:none}
+  .title-foot{display:none}
+  .letterbox{height:12vh}
 }

@@ -11,11 +11,12 @@
 <title>Deepstone</title>
 <meta name="description" content="Deepstone — dig, build, craft and fight through a living world of caves, ore and old stone. Survive the night, wake the Warden and take the deep.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9B%8F%EF%B8%8F%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <canvas id="game" aria-label="Deepstone world"></canvas>
 <div id="vignette"></div>
+<div id="fade"></div>
 
 <div id="hud" class="hidden">
   <div id="hudLeft" class="hudCard">
@@ -25,6 +26,7 @@
       <span id="depthLabel">Surface</span>
       <span id="clockLabel">Day 1 · 06:00</span>
     </div>
+    <div id="objective"><i>◆</i><span id="objText">Chop a tree: gather 3 wood</span></div>
   </div>
 
   <div id="hudRight">
@@ -70,11 +72,14 @@
   <div id="heldStack" class="hidden"></div>
 </div>
 
-<section id="titleScreen" class="screen">
+<section id="titleScreen" class="screen title-screen">
   <div class="title-panel">
-    <p class="eyebrow">AN ORIGINAL SANDBOX</p>
-    <h1>DEEP<span>STONE</span></h1>
+    <p class="eyebrow"><i></i>AN ORIGINAL SANDBOX<i></i></p>
+    <h1 class="logo"><span class="l-deep">DEEP</span><span class="l-stone">STONE</span></h1>
     <p class="tagline">The world goes down. Dig it. Build it. Survive what sleeps below.</p>
+    <div class="title-chips">
+      <span>⛏ Dig</span><span>🧱 Build</span><span>🔨 Craft</span><span>🕯 Survive</span>
+    </div>
     <div class="menu">
       <button id="btnContinue" class="btn gold hidden" type="button">Continue</button>
       <button id="btnNew" class="btn gold" type="button">New world</button>
@@ -84,6 +89,7 @@
     <p id="titleStatus" class="small">Generating land…</p>
     <p class="small dim">All code, art and sound are original. Not a copy of any other game.</p>
   </div>
+  <p class="title-foot">A living world · day and night · caves, ore and the Stone Warden</p>
 </section>
 
 <section id="loadScreen" class="screen hidden">
@@ -93,6 +99,27 @@
     <p id="loadText">Carving caves and hiding ore.</p>
   </div>
 </section>
+
+<div id="introCard" class="hidden" aria-hidden="true">
+  <div class="letterbox top"></div>
+  <div class="letterbox bot"></div>
+  <div class="intro-text">
+    <p id="introKicker" class="kicker">DAY 1 · SEED</p>
+    <h2 id="introTitle">DEEPSTONE</h2>
+    <p id="introSub" class="sub">Dig down. Build up. Survive the night.</p>
+  </div>
+  <p class="skip">Click or press Space to skip</p>
+</div>
+
+<div id="bossCard" class="boss-card hidden" aria-hidden="true">
+  <div class="letterbox top"></div>
+  <div class="letterbox bot"></div>
+  <div class="boss-text">
+    <p id="bossKicker" class="kicker">THE DEEP STIRS</p>
+    <h2 id="bossTitle">THE STONE WARDEN</h2>
+    <p id="bossSub" class="sub">Keeper of the seal</p>
+  </div>
+</div>
 
 <section id="deadScreen" class="screen hidden">
   <div class="loadpanel">
@@ -114,6 +141,6 @@
 
 <div id="rotateNote">Deepstone plays best in landscape.</div>
 
-<script type="module" src="js/game.js?v=6"></script>
+<script type="module" src="js/game.js?v=7"></script>
 </body>
 </html>

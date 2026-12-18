@@ -142,9 +142,10 @@ baked; their fallback primitives and the Studio keep the PBR `MeshStandardMateri
 ## Budget and quality rules
 
 - Keep models light: roughly 300–3000 triangles each, 3–7 materials, total model weight per game
-  under about 500 KiB (Neon Ridge is about 185 KiB, Stonewatch about 430 KiB; the instanced props
-  pillar, brazier and drone multiply their triangle counts, so keep those under about 1500
-triangles each). The runtime shares geometry across cloned instances.
+    under about 750 KiB raw (Neon Ridge is about 238 KiB, Stonewatch about 733 KiB raw, about 245 KiB
+  gzipped; the instanced props pillar, brazier, statue and drone multiply their triangle counts,
+  so keep those under about 1500 triangles each). The runtime shares geometry across cloned
+  instances.
 - No raw unedited boxes/spheres/cylinders for main characters, vehicles or props. Start from
   primitives, then bevel/inset/extrude/loft/lathe so shapes have layered sub-components.
 - Every hero model needs at least one action: idle plus locomotion or the core action, with

@@ -6,7 +6,7 @@
   var W = IW.Weapons = {};
   W.LIST = [
     { id: "rivet", name: "RIVET", sub: "PULSE PISTOL", ammo: "infinite", basePos: [0.285, -0.245, -0.66], baseRot: [0.025, -0.075, -0.015], scale: 0.6, recoil: 1.0, flashScale: 0.36, fireRate: 0.25, dmg: 18, spread: 0.0025 },
-    { id: "breacher", name: "BREACHER", sub: "SCATTERGUN", ammo: "shells", max: 36, basePos: [0.33, -0.3, -0.56], baseRot: [0.035, -0.06, -0.035], scale: 0.6, recoil: 1.65, flashScale: 0.55, fireRate: 0.85, dmg: 12, pellets: 6, spread: 0.065 },
+    { id: "breacher", name: "BREACHER", sub: "SCATTERGUN", ammo: "shells", max: 36, basePos: [0.3, -0.285, -0.76], baseRot: [0.035, -0.06, -0.035], scale: 0.58, recoil: 1.65, flashScale: 0.55, fireRate: 0.85, dmg: 12, pellets: 6, spread: 0.065 },
     { id: "vulcan", name: "VULCAN", sub: "ARC REPEATER", ammo: "cells", max: 180, basePos: [0.33, -0.31, -0.56], baseRot: [0.03, -0.075, -0.035], scale: 0.58, recoil: 0.42, flashScale: 0.34, fireRate: 0.075, dmg: 11, spread: 0.018 }
   ];
 
@@ -32,6 +32,44 @@
   function ms(parent, geo, mat, x, y, z, rx, ry, rz) {
     var m = new THREE.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.rotation.set(rx || 0, ry || 0, rz || 0); parent.add(m); return m;
   }
+  /* Gloved forearm + hand that holds a weapon. from = elbow end (off screen),
+     to = wrist, handAt = palm centre on the grip. side 1 = right hand, -1 = left. */
+  function addArm(g, from, to, r1, r2, handAt, opts) {
+    opts = opts || {};
+    var side = opts.side || 1;
+    var a = new THREE.Vector3(from[0], from[1], from[2]), b = new THREE.Vector3(to[0], to[1], to[2]);
+    var dir = b.clone().sub(a), len = dir.length();
+    var sleeve = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, len, 8, 1), M.sleeve);
+    sleeve.position.copy(a).add(b).multiplyScalar(0.5);
+    sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    g.add(sleeve);
+    // rolled cuff at the wrist
+    var cuff = new THREE.Mesh(new THREE.TorusGeometry(r2 * 1.02, r2 * 0.34, 5, 10), M.sleeveTrim);
+    cuff.position.copy(b); cuff.quaternion.copy(sleeve.quaternion); cuff.rotateX(Math.PI / 2);
+    g.add(cuff);
+    // glove back / palm
+    var palm = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), M.glove);
+    palm.position.set(handAt[0] + side * 0.03, handAt[1], handAt[2]);
+    palm.scale.set(0.05, 0.068, 0.078);
+    g.add(palm);
+    // knuckle guard
+    var pad = new THREE.Mesh(new THREE.SphereGeometry(1, 7, 5), M.knuckle);
+    pad.position.set(handAt[0] + side * 0.055, handAt[1] + 0.03, handAt[2] + 0.015);
+    pad.scale.set(0.04, 0.03, 0.055);
+    g.add(pad);
+    // three fingers wrapped around the front of the grip
+    for (var i = 0; i < 3; i++) {
+      var f = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.06, 3, 7), M.glove);
+      f.position.set(handAt[0] - side * 0.012, handAt[1] + 0.042 - i * 0.036, handAt[2] - 0.062);
+      f.rotation.set(0.1, 0, Math.PI / 2 + side * 0.14);
+      g.add(f);
+    }
+    // thumb over the top of the grip
+    var th = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.05, 3, 7), M.glove);
+    th.position.set(handAt[0] - side * 0.02, handAt[1] + 0.062, handAt[2] - 0.012);
+    th.rotation.set(0.95, 0, side * 0.55);
+    g.add(th);
+  }
 
   var M = {};
   function initMats() {
@@ -45,6 +83,10 @@
     M.brass = std("brass", 0xffe4aa, 0.36, 0.82);
     M.grip = std("grip", 0xb09a86, 0.86, 0.08);
     M.wood = std("grip", 0xb98a5e, 0.82, 0.06);
+    M.sleeve = T.std({ color: 0x3b332d, roughness: 0.92, metalness: 0.04 });
+    M.sleeveTrim = T.std({ color: 0x9a7438, roughness: 0.66, metalness: 0.3 });
+    M.glove = T.std({ color: 0x241d1a, roughness: 0.8, metalness: 0.1 });
+    M.knuckle = T.std({ color: 0x6e6050, roughness: 0.55, metalness: 0.35 });
     M.red = T.std({ color: 0xc2392a, roughness: 0.55, metalness: 0.1 });
     M.heat = std("energy", 0xffffff, 0.3, 0.25, { emissive: 0xff8a2a, emissiveMap: T.get("energy"), emissiveIntensity: 2.2 });
     M.cool = std("energy", 0xffffff, 0.3, 0.25, { emissive: 0x63e6ff, emissiveMap: T.get("energy"), emissiveIntensity: 2.0 });
@@ -85,6 +127,9 @@
     var ind = ms(g, new THREE.SphereGeometry(0.012, 6, 5), M.heat, -0.036, 0.325, 0.02);
     // hammer nub
     ms(g, sideGeo([[-0.13, 0.12], [-0.09, 0.14], [-0.12, 0.2], [-0.15, 0.19]], 0.05, 0.008), M.dark, 0, 0.06, 0.02);
+    // gloved hands: right on the grip, left cupping the grip base
+    addArm(g, [0.3, -0.6, 0.46], [0.1, -0.14, 0.19], 0.07, 0.05, [0.0, -0.045, 0.10], { side: 1 });
+    addArm(g, [-0.32, -0.64, 0.5], [-0.11, -0.19, 0.15], 0.07, 0.048, [0.0, -0.105, 0.075], { side: -1 });
     var flash = addFlash(g, 0, 0.2, -0.665, 0.46);
     return { root: root, refs: { flash: flash, ind: ind }, muzzle: new THREE.Vector3(0, 0.2, -0.665) };
   }
@@ -121,6 +166,9 @@
     ms(g, sideGeo([[-0.11, 0.03], [-0.085, 0.03], [-0.085, -0.02], [-0.112, -0.042], [-0.122, -0.005]], 0.03, 0.005), M.dark, 0, 0.07, 0.035);
     // heat glow sight bead at muzzle
     ms(g, new THREE.SphereGeometry(0.014, 6, 5), M.heat, 0, 0.235, 0.56 * 0 + 0.02, 0, 0, 0);
+    // right hand on the stock grip, left hand riding the pump fore-end
+    addArm(g, [0.32, -0.62, 0.64], [0.11, -0.17, 0.38], 0.07, 0.05, [0.0, -0.06, 0.26], { side: 1 });
+    addArm(pump, [-0.32, -0.64, 0.52], [-0.11, -0.19, 0.12], 0.07, 0.048, [0.0, -0.09, 0.02], { side: -1 });
     var flash = addFlash(g, 0, 0.16, -1.06, 0.7);
     return { root: root, refs: { flash: flash, pump: pump, pumpZ: -0.54 }, muzzle: new THREE.Vector3(0, 0.16, -1.06) };
   }
@@ -162,6 +210,9 @@
     ms(g, sideGeo([[-0.11, 0.02], [0.04, 0.02], [0.03, -0.06], [-0.07, -0.29], [-0.22, -0.27], [-0.17, -0.09], [-0.14, -0.02]], 0.105, 0.02), M.grip, 0, 0.0, 0.02);
     ms(g, sideGeo([[-0.16, 0.02], [0.09, 0.0], [0.12, 0.06], [-0.12, 0.08]], 0.13, 0.02), M.dark, 0, 0.03, 0.02);
     ms(g, tube([[-0.03, -0.025, 0.0], [-0.04, -0.07, 0.02], [-0.01, -0.085, 0.03], [0.02, -0.05, 0.02], [0.025, 0.005, 0.0]], 0.012, 10), M.brass, 0, 0.09, 0);
+    // right hand on the grip, left hand supporting the barrel housing
+    addArm(g, [0.3, -0.6, 0.46], [0.1, -0.16, 0.2], 0.07, 0.05, [0.0, -0.08, 0.10], { side: 1 });
+    addArm(g, [-0.32, -0.64, 0.32], [-0.11, -0.18, -0.18], 0.07, 0.048, [0.0, -0.09, -0.34], { side: -1 });
     var flash = addFlash(g, 0, 0.065, -1.04, 0.42);
     return { root: root, refs: { flash: flash, spin: spin }, muzzle: new THREE.Vector3(0, 0.065, -1.04) };
   }

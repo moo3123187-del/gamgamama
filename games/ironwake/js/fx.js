@@ -20,17 +20,17 @@
       var pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
       var slots = [];
       for (var j = 0; j < n; j++) slots.push({ on: false, life: 0, max: 1, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, r: 1, gr: 1, b: 1, bright: 1 });
-      return { n: n, geo: geo, mat: mat, pts: pts, pos: pos, col: col, slots: slots, head: 0, dirty: false, col: new THREE.Color() };
+      return { n: n, geo: geo, mat: mat, pts: pts, pos: pos, col: col, slots: slots, head: 0, dirty: false, tmpCol: new THREE.Color() };
     }
-    var sparks = makePool(190, 0.16, 1.0);
-    var embers = makePool(150, 0.085, 0.95);
+    var sparks = makePool(190, 0.19, 1.0);
+    var embers = makePool(150, 0.1, 0.95);
 
     function emit(pool, x, y, z, vx, vy, vz, life, color, gravity, drag, bright) {
       var i = pool.head % pool.n; pool.head++;
       var s = pool.slots[i];
       s.on = true; s.life = s.max = life; s.x = x; s.y = y; s.z = z; s.vx = vx; s.vy = vy; s.vz = vz; s.g = gravity; s.drag = drag; s.bright = bright == null ? 1.4 : bright;
-      pool.col.setHex(color);
-      s.r = pool.col.r; s.gr = pool.col.g; s.b = pool.col.b;
+      pool.tmpCol.setHex(color);
+      s.r = pool.tmpCol.r; s.gr = pool.tmpCol.g; s.b = pool.tmpCol.b;
     }
     function stepPool(pool, dt) {
       var any = false;

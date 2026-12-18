@@ -37,6 +37,7 @@
    "loader", "loadTxt", "title", "startBtn", "continueBtn", "howBtn", "bestLine", "muteTitle", "how", "howCloseX", "howClose",
    "pause", "resumeBtn", "pauseHowBtn", "quitBtn", "pauseMute", "sensRange", "sensVal", "invertChk", "qualitySel", "saveNote",
    "fab", "fabCloseX", "fabWallet", "fabGrid", "fabCellsLine", "log", "logCloseX", "logScanCount", "logScans", "logNotes", "logClose",
+   "intro", "dossier", "dosName", "dosTrait", "dosNote",
    "victory", "vicTag", "vicTime", "vicScans", "vicGear", "vicCells", "vicBest", "againBtn", "titleBtn"].forEach(function (id) { D[id] = $(id); });
   D.lampTxt = D.lampState ? D.lampState.querySelector("span") : null;
 
@@ -97,7 +98,8 @@
     stamina: 100, boosting: false, wasBoosting: false, boostLockT: 0, boostRegenDelay: 0, warnT: 0, heartT: 0, bubbleT: 0,
     attackT: 0, attackCd: 0, attackDur: 0.28, stunCd: 0, hurtPulse: 0, flagDusk: false, howFrom: "title",
     fps: 60, fpsLow: 0, autoDropped: false, resolvedQuality: "high", softwareGL: false, autoLow: false, qualityChosen: false, renderScaleOverride: null, bannerTimer: null, toastN: 0, floatingT: 0,
-    nowMs: 0, expectingUnlock: false, locked: false, stunFlash: 0, ventT: 0.3
+    nowMs: 0, expectingUnlock: false, locked: false, stunFlash: 0, ventT: 0.3,
+    intro: { active: false, t: 0, dur: 3.1 }, introBub: 0, viewScan: 0, dossierTimer: null
   };
   var player = {
     x: DW.SPAWN.x, y: DW.SPAWN.y, z: DW.SPAWN.z, vx: 0, vy: 0, vz: 0, yaw: DW.SPAWN.yaw, pitch: DW.SPAWN.pitch,
@@ -110,8 +112,8 @@
   var dusk = [], duskDefs = [];
   var compassTicks = [], compassPins = {}, markers = {}, markerCache = {};
   var _v = new T.Vector3(), _v2 = new T.Vector3(), _fwd = new T.Vector3(), _tmpM = new T.Matrix4();
-  var KNIFE_BASE = { x: 0.35, y: -0.3, z: -0.56, rx: 0.08, ry: 0.34, rz: -0.3 };
-  var LANCE_BASE = { x: 0.3, y: -0.36, z: -0.52, rx: 0.05, ry: 0.3, rz: -0.22 };
+  var KNIFE_BASE = { x: 0.355, y: -0.315, z: -0.5, rx: 0.06, ry: 0.24, rz: -0.14 };
+  var LANCE_BASE = { x: 0.335, y: -0.31, z: -0.47, rx: 0.05, ry: 0.22, rz: -0.12 };
 
   /* ------------------------------------------------------------ settings, saves & title */
   function loadSettings() {
@@ -492,65 +494,84 @@
 
   /* ------------------------------------------------------------ first-person tool models */
   function viewMaterial() {
-    return DW.smat({ vertexColors: true, roughness: 0.38, metalness: 0.42, side: T.DoubleSide, emissive: new T.Color(0x0b1b28), emissiveIntensity: 0.75 });
+    /* Mid-tone base so the tool reads as blue-grey gear with cyan accents in both the
+       PBR path and the software-GL basic-material path (no blown-out white). */
+    return DW.smat({ vertexColors: true, roughness: 0.42, metalness: 0.32, side: T.DoubleSide, color: 0x93a9bb, emissive: new T.Color(0x07141f), emissiveIntensity: 0.5 });
   }
   function buildViewModels() {
     var G = DW.GEO, lin = DW.U.lin, clamp = DW.U.clamp, mixc = DW.U.mixc;
     viewRoot = new T.Group();
     camera.add(viewRoot);
-    var armDark = lin(0x17283d), armTeal = lin(0x28536a), cuff = lin(0xff8438), glove = lin(0x243c54), gloveD = lin(0x142638);
-    var grip = lin(0x1b2531), guard = lin(0xffbd5f), steel = lin(0x8eb0c4), bright = lin(0xf2feff), edge = lin(0x58e3f4);
+    var armDark = lin(0x27455f), armMid = lin(0x3a6884), armTeal = lin(0x4d93ab), cuff = lin(0xff8a3c), cuffD = lin(0xc0621f);
+    var glove = lin(0x3b5d7a), gloveD = lin(0x223a52), grip = lin(0x2a3440), guard = lin(0xffb85c);
+    var steelD = lin(0x3f5a72), steel = lin(0x7d9bb2), edge = lin(0x3fe0f5), edgeHot = lin(0xb8fbff);
     var mat = viewMaterial();
+    var lensMat = new T.MeshBasicMaterial({ color: 0x3fe0f5, toneMapped: false });
+    function buildArm(b) {
+      /* forearm sleeve coming in from the lower right, cuff ring, glove and wrist pod */
+      b.addTube([[0.10, -0.14, 0.09], [0.06, -0.08, 0.035], [0.026, -0.03, -0.02], [0.006, -0.01, -0.05]], [0.062, 0.055, 0.046, 0.04], 8, armDark, armMid, armTeal, false);
+      b.addBlob(0.078, -0.108, 0.055, 0.064, 0.058, 0.045, cuff, cuffD, 8, 4);
+      b.addBlob(0.0, -0.008, -0.03, 0.052, 0.048, 0.06, glove, gloveD, 8, 5);
+      /* wrist housing + cyan readout strip */
+      b.addBlob(0.045, 0.032, 0.01, 0.04, 0.024, 0.058, steelD, armDark, 8, 4);
+      b.addBlob(0.045, 0.05, 0.0, 0.02, 0.008, 0.034, edge, edge, 6, 3);
+      /* knuckle guard */
+      b.addBlob(0.0, 0.016, -0.064, 0.044, 0.018, 0.026, steelD, armDark, 7, 3);
+    }
 
-    /* dive knife */
+    /* ---- dive knife: compact wrist blade, steel with a cyan edge ---- */
     var kg = new T.Group();
     var kb = new G.GeoBuilder();
-    kb.addTube([[0.13, -0.21, 0.36], [0.065, -0.1, 0.18], [0.025, -0.03, 0.04]], [0.092, 0.082, 0.062], 8, armDark, armTeal, glove, false);
-    kb.addBlob(0.048, -0.1, 0.19, 0.1, 0.096, 0.062, cuff, cuff, 8, 4);
-    kb.addBlob(0.0, -0.012, 0.0, 0.078, 0.07, 0.088, glove, gloveD, 8, 5);
-    kb.addTube([[0, 0.0, 0.065], [0, 0.0, -0.085]], [0.04, 0.036], 7, grip, grip, grip, false);
-    kb.addBlob(0, 0.0, -0.078, 0.08, 0.064, 0.032, guard, guard, 8, 4);
-    var stations = [[-0.085, 0.045, 0.02, 0.0], [-0.17, 0.06, 0.018, 0.006], [-0.28, 0.078, 0.015, 0.02], [-0.41, 0.046, 0.008, 0.04], [-0.51, 0.004, 0.002, 0.058]];
+    buildArm(kb);
+    kb.addTube([[0, 0.0, 0.04], [0, 0.0, -0.045]], [0.026, 0.023], 7, grip, grip, grip, false);
+    kb.addBlob(0, 0.0, -0.05, 0.054, 0.017, 0.014, guard, guard, 8, 4);
+    var stations = [[-0.064, 0.022, 0.007, 0.0], [-0.115, 0.028, 0.006, 0.005], [-0.19, 0.024, 0.004, 0.011], [-0.26, 0.003, 0.002, 0.018]];
     var rings = stations.map(function (s) {
       var z = s[0], w = s[1], th = s[2], yo = s[3];
-      return [[0, yo + th, z], [w, yo, z], [0, yo - th, z], [-w, yo, z]];
+      return [[0, yo + th, z], [w, yo, z], [0, yo - th, z], [-w * 0.6, yo, z]];
     });
     var bladeGeo = G.loftRings(rings, function (ri, ki, p) {
-      var t = clamp((p[2] + 0.085) / -0.43, 0, 1);
-      if (ki === 1) return mixc(edge, bright, t * 0.8);
-      if (ki === 0 || ki === 2) return mixc(steel, bright, 0.25 + t * 0.65);
-      return mixc(lin(0x6f93a9), steel, t);
+      var t = clamp((p[2] + 0.064) / -0.2, 0, 1);
+      if (ki === 1) return mixc(edge, edgeHot, t * 0.75);
+      if (ki === 0 || ki === 2) return mixc(steelD, steel, 0.35 + t * 0.65);
+      return mixc(lin(0x2a4258), steelD, t);
     }, { closed: true, capStart: true, capEnd: true });
     var knifeMesh = new T.Mesh(G.mergeAll([kb.geo(), bladeGeo]), mat);
     kg.add(knifeMesh);
+    var klens = new T.Mesh(G.blobGeo(0, 0, 0, 0.018, 0.008, 0.03, [1, 1, 1], [1, 1, 1], 6, 3), lensMat);
+    klens.position.set(0.045, 0.056, -0.004);
+    kg.add(klens);
     viewKnife = kg; viewRoot.add(kg);
 
-    /* stun lance */
+    /* ---- stun lance: short shock lance with copper coils and twin prongs ---- */
     var lg = new T.Group();
     var lb = new G.GeoBuilder();
-    lb.addTube([[0.13, -0.22, 0.36], [0.065, -0.105, 0.18], [0.02, -0.03, 0.03]], [0.094, 0.084, 0.064], 8, armDark, armTeal, glove, false);
-    lb.addBlob(0.048, -0.1, 0.19, 0.1, 0.096, 0.062, cuff, cuff, 8, 4);
-    lb.addBlob(0.0, -0.012, 0.0, 0.08, 0.072, 0.09, glove, gloveD, 8, 5);
-    lb.addTube([[0.01, -0.01, 0.34], [0.005, 0.01, -0.2], [0.0, 0.04, -0.76]], [0.046, 0.04, 0.035], 8, armDark, armTeal, edge, false);
-    lb.addBlob(0.004, 0.014, -0.2, 0.066, 0.058, 0.04, cuff, cuff, 8, 4);
-    lb.addBlob(0.002, 0.022, -0.5, 0.062, 0.054, 0.035, guard, guard, 8, 4);
-    lb.addTube([[0.055, 0.04, -0.74], [0.085, 0.045, -0.9], [0.078, 0.05, -1.05]], [0.03, 0.026, 0.012], 6, steel, edge, bright, true);
-    lb.addTube([[-0.055, 0.04, -0.74], [-0.085, 0.045, -0.9], [-0.078, 0.05, -1.05]], [0.03, 0.026, 0.012], 6, steel, edge, bright, true);
+    buildArm(lb);
+    lb.addTube([[0.0, -0.004, 0.045], [0.0, 0.004, -0.1], [0.0, 0.016, -0.36], [0.0, 0.022, -0.46]], [0.026, 0.024, 0.02, 0.016], 8, armDark, steelD, steel, false);
+    lb.addBlob(0.0, 0.008, -0.12, 0.036, 0.034, 0.02, cuff, cuffD, 8, 4);
+    lb.addBlob(0.0, 0.016, -0.27, 0.032, 0.03, 0.018, guard, cuffD, 8, 4);
+    lb.addBlob(0.0, 0.02, -0.4, 0.04, 0.038, 0.024, steel, steelD, 8, 4);
+    lb.addTube([[0.026, 0.022, -0.45], [0.044, 0.024, -0.52], [0.032, 0.026, -0.58]], [0.014, 0.011, 0.005], 6, steel, edge, edgeHot, true);
+    lb.addTube([[-0.026, 0.022, -0.45], [-0.044, 0.024, -0.52], [-0.032, 0.026, -0.58]], [0.014, 0.011, 0.005], 6, steel, edge, edgeHot, true);
     var lanceMesh = new T.Mesh(lb.geo(), mat);
     lg.add(lanceMesh);
-    var orbMat = new T.MeshBasicMaterial({ color: 0xaef8ff, toneMapped: false });
-    var orb = new T.Mesh(G.blobGeo(0, 0, 0, 0.092, 0.085, 0.13, [1, 1, 1], [1, 1, 1], 8, 5), orbMat);
-    orb.position.set(0, 0.045, -0.82);
+    var orbMat = new T.MeshBasicMaterial({ color: 0x5fe9ff, toneMapped: false });
+    var orb = new T.Mesh(G.blobGeo(0, 0, 0, 0.042, 0.04, 0.062, [1, 1, 1], [1, 1, 1], 8, 5), orbMat);
+    orb.position.set(0, 0.024, -0.5);
     lg.add(orb);
     lg.userData.orbMat = orbMat;
+    var llens = new T.Mesh(G.blobGeo(0, 0, 0, 0.018, 0.008, 0.03, [1, 1, 1], [1, 1, 1], 6, 3), lensMat);
+    llens.position.set(0.045, 0.056, -0.004);
+    lg.add(llens);
     viewLance = lg; viewRoot.add(lg);
     viewLance.visible = false;
     viewRoot.visible = false;
+    viewRoot.userData.lensMat = lensMat;
   }
 
   function updateViewmodel(dt, vt) {
     if (!viewRoot) return;
-    var active = S.mode === "playing" && S.ready && !S.dead && !S.rescuing;
+    var active = S.mode === "playing" && S.ready && !S.dead && !S.rescuing && !S.intro.active;
     if (viewRoot.visible !== active) viewRoot.visible = active;
     if (!active) return;
     var lance = !!S.gear.lance;
@@ -558,15 +579,21 @@
     if (viewKnife.visible !== !lance) viewKnife.visible = !lance;
     var g = lance ? viewLance : viewKnife, b = lance ? LANCE_BASE : KNIFE_BASE;
     var mv = clamp(player.moveAmt || 0, 0, 1.5);
-    var bobX = Math.sin(player.camBob * 0.5) * 0.01 * mv, bobY = Math.sin(player.camBob) * 0.014 * mv;
-    var breath = Math.sin(vt * 1.35) * 0.0045;
+    var bobX = Math.sin(player.camBob * 0.5) * 0.008 * mv, bobY = Math.sin(player.camBob) * 0.012 * mv;
+    var breath = Math.sin(vt * 1.35) * 0.004;
     var sw = 0;
     if (S.attackT > 0) { var pr = clamp(1 - S.attackT / S.attackDur, 0, 1); sw = Math.sin(pr * PI); }
-    g.position.set(b.x + bobX - sw * 0.17, b.y + bobY + breath + sw * 0.035, b.z + sw * 0.04);
-    g.rotation.set(b.rx - sw * 0.55 + bobY * 0.35, b.ry - sw * 0.48, b.rz + sw * 1.18 + bobX * 0.4, "YXZ");
+    /* scanning raises the wrist pod toward the centre of the view */
+    var scanning = !!(S.scan.id && S.scan.progress > 0.01);
+    S.viewScan = damp(S.viewScan || 0, scanning ? 1 : 0, 9, dt);
+    var sc = S.viewScan;
+    g.position.set(b.x + bobX - sw * 0.12 - sc * 0.05, b.y + bobY + breath + sw * 0.045 + sc * 0.045, b.z + sw * 0.05 - sc * 0.02);
+    g.rotation.set(b.rx - sw * 0.42 + bobY * 0.35 + sc * 0.12, b.ry - sw * 0.5 - sc * 0.1, b.rz + sw * 0.95 + bobX * 0.4 + sc * 0.16, "YXZ");
+    var pulse = 0.72 + 0.28 * Math.sin(vt * (scanning ? 9 : 2.6));
+    if (viewRoot.userData.lensMat) viewRoot.userData.lensMat.color.setRGB(0.06 + 0.1 * pulse + sc * 0.05, 0.68 + 0.22 * pulse, 0.92 + 0.08 * pulse);
     if (lance && g.userData.orbMat) {
-      var pulse = 0.7 + 0.3 * Math.sin(vt * 7.5);
-      g.userData.orbMat.color.setRGB(0.55 + 0.35 * pulse, 0.9 + 0.1 * pulse, 1.0);
+      var op = 0.7 + 0.3 * Math.sin(vt * 7.5);
+      g.userData.orbMat.color.setRGB(0.2 + 0.2 * op, 0.82 + 0.12 * op, 1.0);
     }
   }
   function updateSpot(dt) {
@@ -667,7 +694,7 @@
   }
 
   /* ------------------------------------------------------------ mode & overlay flow */
-  function activePlay() { return S.mode === "playing" && !S.dead && !S.rescuing && S.ready; }
+  function activePlay() { return S.mode === "playing" && !S.dead && !S.rescuing && S.ready && !S.intro.active; }
   function releasePointerLock() {
     dragMouse = null; mouseScanHeld = false;
     try { if (document.pointerLockElement === D.game) { S.expectingUnlock = true; document.exitPointerLock(); } } catch (e) {}
@@ -700,7 +727,13 @@
     var hudOn = (mode === "playing" || mode === "paused" || mode === "fabricator" || mode === "log");
     D.hud.classList.toggle("hidden", !hudOn);
     D.touch.classList.toggle("hidden", !(mode === "playing" && IS_TOUCH));
-    if (mode === "title") { hideBanner(); camera.fov = 68; camera.updateProjectionMatrix(); if (viewRoot) viewRoot.visible = false; }
+    if (mode === "title") {
+      hideBanner(); camera.fov = 68; camera.updateProjectionMatrix(); if (viewRoot) viewRoot.visible = false;
+      S.intro.active = false; document.body.classList.remove("in-intro");
+      if (D.intro) { D.intro.classList.add("hidden"); D.intro.classList.remove("show"); }
+      if (D.dossier) { D.dossier.classList.add("hidden"); D.dossier.classList.remove("show"); }
+    }
+    if (mode === "victory") { S.intro.active = false; document.body.classList.remove("in-intro"); if (D.intro) D.intro.classList.add("hidden"); }
     if (mode === "playing") {
       try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
       try { D.game.focus({ preventScroll: true }); } catch (e) {}
@@ -836,8 +869,73 @@
     A.init(); A.startAmbient(); syncAudioPause();
     S.autosaveT = 0; S.zoneId = ""; S.zoneCheck = 0.06;
     if (D.fade) D.fade.classList.remove("show");
-    if (newRun) { S.playTime = 0; saveGame(); }
+    if (newRun) { S.playTime = 0; saveGame(); beginIntro(); }
     A.sfx("ui");
+  }
+
+  /* ------------------------------------------------------------ dive intro cinematic */
+  var INTRO_DUR = 3.1;
+  var INTRO_P0 = { x: 3.6, y: -1.05, z: 15.4 }, INTRO_L0 = { x: 0, y: -2.5, z: 8 };
+  var INTRO_P1 = { x: 4.9, y: -2.75, z: 19.2 }, INTRO_L1 = { x: 0.2, y: -3.3, z: 9.6 };
+  function beginIntro() {
+    S.intro.active = true; S.intro.t = 0; S.introBub = 0;
+    document.body.classList.add("in-intro");
+    if (D.intro) { D.intro.classList.remove("hidden"); D.intro.classList.remove("show"); void D.intro.offsetWidth; D.intro.classList.add("show"); }
+    if (D.touch) D.touch.classList.add("hidden");
+    if (D.dossier) D.dossier.classList.add("hidden");
+    if (viewRoot) viewRoot.visible = false;
+    clearInputs();
+    camera.position.set(INTRO_P0.x, INTRO_P0.y, INTRO_P0.z);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(INTRO_L0.x, INTRO_L0.y, INTRO_L0.z);
+    camera.fov = 64; camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    camera.getWorldDirection(_fwd);
+    A.sfx("splash");
+  }
+  function finishIntro() {
+    if (!S.intro.active) return;
+    S.intro.active = false;
+    document.body.classList.remove("in-intro");
+    if (D.intro) { D.intro.classList.add("hidden"); D.intro.classList.remove("show"); }
+    if (IS_TOUCH && S.mode === "playing") D.touch.classList.remove("hidden");
+    player.yaw = DW.SPAWN.yaw; player.pitch = DW.SPAWN.pitch;
+    camera.fov = 72; camera.updateProjectionMatrix();
+    S.zoneCheck = 0.06; S.zoneId = "";
+    A.sfx("ui");
+  }
+  function updateIntro(dt) {
+    S.intro.t += dt;
+    var k = clamp(S.intro.t / INTRO_DUR, 0, 1);
+    var e = k * k * (3 - 2 * k);
+    var e2 = clamp((k - 0.5) / 0.5, 0, 1); e2 = e2 * e2 * (3 - 2 * e2);
+    var sx = DW.SPAWN.x, sy = DW.SPAWN.y, sz = DW.SPAWN.z;
+    var ax = lerp(INTRO_P0.x, INTRO_P1.x, e), ay = lerp(INTRO_P0.y, INTRO_P1.y, e), az = lerp(INTRO_P0.z, INTRO_P1.z, e);
+    var px = lerp(ax, sx, e2), py = lerp(ay, sy, e2), pz = lerp(az, sz, e2);
+    /* portrait screens pull the camera back so the pod fits the narrow frame */
+    var pf = 1 + ((window.innerWidth / Math.max(1, window.innerHeight) < 0.82) ? 0.5 : 0) * (1 - e2);
+    var cx = px * pf, cy = py + (pf - 1) * 0.5, cz = DW.POD.z + (pz - DW.POD.z) * pf;
+    camera.position.set(cx, cy, cz);
+    var lx = lerp(INTRO_L0.x, INTRO_L1.x, e), ly = lerp(INTRO_L0.y, INTRO_L1.y, e), lz = lerp(INTRO_L0.z, INTRO_L1.z, e);
+    var cp = Math.cos(DW.SPAWN.pitch);
+    var fx = sx - Math.sin(DW.SPAWN.yaw) * cp * 10, fy = sy + Math.sin(DW.SPAWN.pitch) * 10, fz = sz - Math.cos(DW.SPAWN.yaw) * cp * 10;
+    _v.set(lerp(lx, fx, e2), lerp(ly, fy, e2), lerp(lz, fz, e2));
+    camera.up.set(0, 1, 0);
+    camera.lookAt(_v);
+    camera.fov = lerp(64, 72, e2); camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    camera.getWorldDirection(_fwd);
+    /* rising bubbles around the camera as it sinks to the reef */
+    S.introBub -= dt;
+    if (S.introBub <= 0) {
+      S.introBub = 0.075;
+      env.bubbles.emit(cx + (Math.random() - 0.5) * 3.4, cy - 0.7 + Math.random() * 0.9, cz + (Math.random() - 0.5) * 3.4, {
+        vy: 0.9 + Math.random() * 0.7, size: 0.07 + Math.random() * 0.13, life: 1.7, alpha: 0.72, rise: 1.2, wob: 0.26, color: [0.72, 0.95, 1.0]
+      });
+    }
+    if (S.intro.t >= INTRO_DUR) finishIntro();
   }
   function startNewGame() {
     resetRun(true, false);
@@ -892,6 +990,7 @@
     D.prompt.classList.add("hidden"); D.scanLabel.classList.add("hidden"); D.scanRing.classList.add("hidden");
     S.target = null; S.scanCand = null; S.scan.progress = 0; S.scan.id = ""; S.scan.doneT = 0;
     if (world.pod.beamGroup) world.pod.beamGroup.visible = true;
+    env.bubbles.burst(DW.POD.x, DW.POD.y - 1.2, DW.POD.z + 1.2, 26, { spread: 3.2, size: 0.2, life: 2.2, color: [0.7, 0.98, 1.0] });
     S.objDirty = true; refreshObjective(); updateHud(0); updateScanUI();
     A.sfx("install");
     setTimeout(function () { A.sfx("beacon"); }, 650);
@@ -1159,6 +1258,12 @@
     A.sfx("scanDone");
     popup("DOSSIER LOGGED", "amber big");
     toast("Dossier logged: " + (sp ? sp.name : species), "mint");
+    if (D.dossier && sp) {
+      setTxt(D.dosName, sp.name); setTxt(D.dosTrait, sp.trait); setTxt(D.dosNote, sp.note);
+      D.dossier.classList.remove("hidden", "show"); void D.dossier.offsetWidth; D.dossier.classList.add("show");
+      if (S.dossierTimer) clearTimeout(S.dossierTimer);
+      S.dossierTimer = setTimeout(function () { if (D.dossier) { D.dossier.classList.add("hidden"); D.dossier.classList.remove("show"); } }, 4600);
+    }
     env.bubbles.burst(player.x, player.y - 0.4, player.z - 0.4, 8, { spread: 1.1, size: 0.15, life: 1.2, color: [0.7, 1.0, 0.95] });
     S.objDirty = true; refreshObjective();
     if (scanCount() === SPECIES.length) setTimeout(function () { toast("Field log complete — all five reef species logged.", "amber"); }, 900);
@@ -1243,6 +1348,7 @@
     if (was && S.mode === "playing" && !S.dead && !S.rescuing) pauseGame();
   }
   function onCanvasDown(e) {
+    if (S.intro.active) { if (S.intro.t > 0.25) finishIntro(); return; }
     if (!activePlay()) return;
     if (IS_TOUCH || e.pointerType === "touch") {
       dragMouse = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: true };
@@ -1278,6 +1384,7 @@
     if (mx || my) applyLook(mx, my);
   }
   function onKeyDown(e) {
+    if (S.intro.active) { if (S.intro.t > 0.25) { e.preventDefault(); finishIntro(); } return; }
     if (D.how && !D.how.classList.contains("hidden")) {
       if (e.code === "Escape") { e.preventDefault(); closeHow(); }
       return;
@@ -1544,10 +1651,18 @@
   function updateCamera(dt, vt) {
     if (S.mode === "title") { updateTitleCamera(dt, vt); return; }
     if (S.mode === "playing" && S.rescuing) {
-      var tx = DW.POD.x, ty = 1.2, tz = DW.POD.z;
-      var dx = tx - player.x, dy = ty - player.y, dz = tz - player.z, hd = Math.hypot(dx, dz) || 1;
-      player.yaw = dampAngle(player.yaw, Math.atan2(-dx, -dz), 1.8, dt);
-      player.pitch = damp(player.pitch, clamp(Math.atan2(dy, hd), -1.25, 1.25), 1.8, dt);
+      /* rescue cinematic: slow orbit around the lifepod as the beacon beam climbs */
+      var oa = 0.62 + S.rescueT * 0.42, orad = 10.6 - Math.min(2.2, S.rescueT * 0.45), oh = -2.2 + Math.min(1.25, S.rescueT * 0.36);
+      camera.position.set(DW.POD.x + Math.cos(oa) * orad, oh, DW.POD.z + Math.sin(oa) * orad);
+      _v.set(DW.POD.x, -2.15, DW.POD.z);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(_v);
+      if (Math.abs(camera.fov - 62) > 0.02) { camera.fov = damp(camera.fov, 62, 4, dt); camera.updateProjectionMatrix(); }
+      camera.updateMatrixWorld(true);
+      camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+      camera.getWorldDirection(_fwd);
+      player.trauma = 0;
+      return;
     }
     var bob = Math.sin(player.camBob) * 0.045 * Math.min(1.3, player.moveAmt);
     var sway = Math.sin(player.camBob * 0.5) * 0.028 * Math.min(1.3, player.moveAmt);
@@ -1861,7 +1976,8 @@
     if (window.__arcadeAudio && typeof window.__arcadeAudio.muted === "boolean" && window.__arcadeAudio.muted !== A.isMuted()) { A.setMuted(window.__arcadeAudio.muted); updateMuteUI(); }
 
     if (S.mode === "playing") {
-      if (S.dead) { updateDead(dt); updateCamera(dt, vt); }
+      if (S.intro.active) { updateIntro(dt); updateDuskjaws(dt, vt, false); }
+      else if (S.dead) { updateDead(dt); updateCamera(dt, vt); }
       else if (S.rescuing) { updateRescue(dt); updateCamera(dt, vt); }
       else {
         updatePlayer(dt); updateStats(dt);
@@ -1994,7 +2110,10 @@
       getNodes: function () { return worldNodes.list.map(function (n) { return { id: n.id, res: n.res, x: n.x, y: n.y, z: n.z, taken: n.taken }; }); },
       getCells: function () { return world.cells.map(function (c) { return { id: c.id, x: c.x, y: c.y, z: c.z, taken: c.taken }; }); },
       getSpecies: function () { return SPECIES.map(function (s) { return { id: s.id, name: s.name }; }); },
-      startNew: function () { return startNewGame(); },
+      startNew: function () { var r = startNewGame(); finishIntro(); return r; },
+      startNewWithIntro: function () { return startNewGame(); },
+      skipIntro: finishIntro,
+      introActive: function () { return S.intro.active; },
       continueGame: function () { return continueGame(); },
       pause: pauseGame, resume: resumeGame, quitToTitle: quitToTitle,
       openLog: openLog, closeLog: closeLog, openFab: openFabricator, closeFab: closeFabricator,

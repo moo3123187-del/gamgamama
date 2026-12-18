@@ -215,6 +215,12 @@
         case "fanfare": [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(f, t + i * 0.11, 0.34, "triangle", 0.13, null, 3400); tone(f / 2, t + i * 0.11, 0.3, "square", 0.04, null, 1200); }); break;
         case "stage": [392, 523, 659, 784].forEach(function (f, i) { tone(f, t + i * 0.09, 0.3, "triangle", 0.12, null, 3000); }); break;
         case "warp": tone(220, t, 0.25, "sine", 0.1, 880, 2400); noise(t, 0.25, 0.08, "bandpass", 900, 1.4, 3000); break;
+        case "intro": [392, 523, 659, 880].forEach(function (f, i) { tone(f, t + i * 0.12, 0.42, "triangle", 0.12, null, 3200); tone(f / 2, t + i * 0.12, 0.36, "sine", 0.1, null, 900); }); noise(t + 0.5, 0.5, 0.1, "bandpass", 2400, 0.8, 5200); break;
+        case "bossCard": tone(65, t, 1.0, "sawtooth", 0.24, 46, 480); tone(98, t + 0.06, 0.9, "square", 0.08, 68, 420); tone(130, t + 0.12, 0.8, "sawtooth", 0.1, 88, 520); noise(t, 0.9, 0.16, "lowpass", 420, 0.8, 160); break;
+        case "combo": tone(660 * p, t, 0.08, "triangle", 0.11, 990 * p, 3200); tone(990 * p, t + 0.06, 0.14, "triangle", 0.09, 1320 * p, 3600); break;
+        case "potion": tone(300, t, 0.08, "sine", 0.13, 520, null); tone(520, t + 0.08, 0.1, "sine", 0.11, 760, null); tone(760, t + 0.16, 0.14, "triangle", 0.08, 980, null); noise(t + 0.02, 0.2, 0.05, "bandpass", 1500, 1.6, 2600); break;
+        case "cheer": [523, 659, 784, 1046].forEach(function (f, i) { tone(f, t + i * 0.055, 0.2, "triangle", 0.08, null, 3400); }); break;
+        case "skip": tone(480, t, 0.07, "triangle", 0.09, 720, 2600); break;
       }
     } catch (e) {}
   }

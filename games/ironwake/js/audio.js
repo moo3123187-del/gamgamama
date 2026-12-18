@@ -245,7 +245,28 @@
     huskTell: function (t) { noise(t, 0.14, 0.1, sfxGain, "bandpass", 420, 260, 2.2); osc("sawtooth", 110, 180, t, 0.2, 0.09, sfxGain, { type: "lowpass", f0: 700, f1: 1200, q: 1.5 }); },
     spitTell: function (t) { osc("triangle", 330, 760, t, 0.42, 0.08, sfxGain, { type: "bandpass", f0: 900, f1: 1900, q: 2 }); osc("sine", 660, 1200, t + 0.05, 0.36, 0.045); },
     whoosh: function (t) { noise(t, 0.16, 0.14, sfxGain, "bandpass", 1300, 420, 1.4); },
-    bossTele: function (t) { osc("sawtooth", 70, 130, t, 0.82, 0.14, sfxGain, { type: "lowpass", f0: 480, f1: 900, q: 1.6 }); noise(t, 0.8, 0.09, sfxGain, "bandpass", 220, 640, 1.6); }
+    bossTele: function (t) { osc("sawtooth", 70, 130, t, 0.82, 0.14, sfxGain, { type: "lowpass", f0: 480, f1: 900, q: 1.6 }); noise(t, 0.8, 0.09, sfxGain, "bandpass", 220, 640, 1.6); },
+    levelStart: function (t) {
+      noise(t, 0.55, 0.16, sfxGain, "lowpass", 900, 180, 0.9);
+      osc("sine", 82, 42, t, 0.6, 0.3);
+      osc("sawtooth", 110, 220, t + 0.22, 0.5, 0.09, sfxGain, { type: "lowpass", f0: 1300, q: 1.6 });
+      osc("square", 440, 880, t + 0.52, 0.16, 0.07, sfxGain, { type: "lowpass", f0: 2200, q: 1 });
+    },
+    bossIntro: function (t) {
+      osc("sawtooth", 62, 34, t, 1.5, 0.3, sfxGain, { type: "lowpass", f0: 420, f1: 140, q: 2.4 }, 0.35, -9);
+      osc("sawtooth", 66, 36, t, 1.5, 0.3, sfxGain, { type: "lowpass", f0: 420, f1: 140, q: 2.4 }, 0.35, 9);
+      noise(t, 1.4, 0.24, sfxGain, "bandpass", 300, 90, 1.3);
+      osc("sine", 46, 24, t + 1.1, 0.7, 0.42);
+      noise(t + 1.1, 0.5, 0.3, sfxGain, "lowpass", 700, 100, 0.8);
+    },
+    barrelHit: function (t) { noise(t, 0.05, 0.2, sfxGain, "bandpass", 1600, 700, 2.2); osc("square", 220, 150, t, 0.06, 0.1); },
+    explosion: function (t) {
+      noise(t, 0.85, 0.55, sfxGain, "lowpass", 2200, 70, 0.8);
+      osc("sine", 120, 24, t, 0.75, 0.5);
+      osc("sawtooth", 90, 28, t, 0.5, 0.22, sfxGain, { type: "lowpass", f0: 800, f1: 120, q: 1.2 });
+      noise(t + 0.06, 0.5, 0.2, sfxGain, "bandpass", 900, 200, 0.8);
+    },
+    secret: function (t) { [523, 659, 784, 1046].forEach(function (f, i) { osc("triangle", f, f, t + i * 0.07, 0.2, 0.1); }); }
   };
   A.sfx = function (name) {
     if (!ctx || ctx.state !== "running" || muted || !active) return;

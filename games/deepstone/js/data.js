@@ -11,7 +11,8 @@ export const T = {
   AIR: 0, DIRT: 1, GRASS: 2, STONE: 3, DEEP: 4, SAND: 5, SANDSTONE: 6, SNOW: 7, ICE: 8,
   WOOD: 9, LEAVES: 10, PLANKS: 11, BRICK: 12, GLASS: 13, TORCH: 14, BENCH: 15,
   FURNACE: 16, ANVIL: 17, CHEST: 18, LADDER: 19, COPPER: 20, IRON: 21, GOLD: 22,
-  CRYSTAL: 23, BEDROCK: 24, LAVA: 25, SEAL: 26, TUFT: 27, MUSHROOM: 28, WATER: 29
+  CRYSTAL: 23, BEDROCK: 24, LAVA: 25, SEAL: 26, TUFT: 27, MUSHROOM: 28, WATER: 29,
+  STALACTITE: 30, GLOWSHROOM: 31, VINE: 32, CAMPFIRE: 33, FLOWER: 34
 };
 
 /* solid    blocks the player
@@ -53,6 +54,11 @@ TILES[T.WATER] = { name: "Water", solid: false, liquid: true, liquidType: "water
 TILES[T.SEAL] = { name: "Warden Seal", solid: true, hard: 3.2, tier: 5, tool: "pick", drop: null, light: 1.2, map: "#b06ad6", seal: true };
 TILES[T.TUFT] = { name: "Grass Tuft", solid: false, hard: 0.02, tier: 0, tool: null, hand: true, drop: null, map: "#5d9a52" };
 TILES[T.MUSHROOM] = { name: "Mushroom", solid: false, hard: 0.03, tier: 0, tool: null, hand: true, drop: "mushroom", map: "#d8b85a" };
+TILES[T.STALACTITE] = { name: "Stalactite", solid: false, hard: 0.06, tier: 0, tool: null, hand: true, drop: null, map: "#5a6270" };
+TILES[T.GLOWSHROOM] = { name: "Glowcap", solid: false, hard: 0.03, tier: 0, tool: null, hand: true, drop: "mushroom", light: 2.6, map: "#5fe0c8" };
+TILES[T.VINE] = { name: "Vine", solid: false, hard: 0.05, tier: 0, tool: "axe", hand: true, drop: null, map: "#3f7a44" };
+TILES[T.CAMPFIRE] = { name: "Campfire", solid: false, hard: 0.25, tier: 0, tool: "axe", hand: true, drop: "campfire", light: 7.2, station: "fire", map: "#ffb054" };
+TILES[T.FLOWER] = { name: "Flower", solid: false, hard: 0.02, tier: 0, tool: null, hand: true, drop: null, map: "#e8a0c0" };
 
 /* ---------------- items ---------------- */
 const block = (t) => ({ k: "block", t });
@@ -80,6 +86,7 @@ export const ITEMS = {
   anvil: { name: "Anvil", tile: T.ANVIL, stack: 99, icon: block(T.ANVIL) },
   chest: { name: "Chest", tile: T.CHEST, stack: 99, icon: block(T.CHEST) },
   ladder: { name: "Ladder", tile: T.LADDER, stack: 999, icon: block(T.LADDER) },
+  campfire: { name: "Campfire", tile: T.CAMPFIRE, stack: 99, icon: block(T.CAMPFIRE), desc: "Lights the dark and cooks food." },
   arrow: { name: "Arrow", stack: 999, icon: arrowIcon("#e0d6b4"), desc: "Ammo for bows. Sometimes recovered from walls." },
 
   gel: { name: "Gel", stack: 999, icon: gem("#7fe2c4", "gel") },
@@ -117,6 +124,7 @@ export const ITEMS = {
   bowCrystal: { name: "Crystal Bow", kind: "bow", tier: 4, dmg: 30, stack: 1, icon: bow("#6fe6ff"), desc: "A crystal bow. Fast, sharp arrows." },
 
   potion: { name: "Healing Draught", kind: "potion", heal: 50, stack: 30, icon: { k: "potion", c: "#ff5f7e" }, desc: "Restores 50 health." },
+  skewer: { name: "Roasted Skewer", kind: "food", heal: 35, stack: 30, icon: { k: "food", c: "#e8a24a" }, desc: "Restores 35 health. Cooked at a campfire." },
   heart: { name: "Heart Crystal", kind: "heart", stack: 10, icon: gem("#ff5f8a", "heart"), desc: "Raises max health by 20." }
 };
 
@@ -145,6 +153,8 @@ export const RECIPES = [
   { out: "ironBar", n: 1, need: { ironOre: 3 }, station: "furnace" },
   { out: "goldBar", n: 1, need: { goldOre: 3 }, station: "furnace" },
   { out: "potion", n: 1, need: { mushroom: 2, gel: 2 }, station: "bench" },
+  { out: "campfire", n: 1, need: { wood: 5, stone: 3 }, station: null },
+  { out: "skewer", n: 1, need: { mushroom: 2, gel: 1 }, station: "fire" },
   { out: "swordWood", n: 1, need: { planks: 7 }, station: null },
   { out: "swordStone", n: 1, need: { stone: 8, wood: 2 }, station: "bench" },
   { out: "pickStone", n: 1, need: { stone: 8, wood: 3 }, station: "bench" },
@@ -180,5 +190,5 @@ export const LOOT = {
 
 export const START_ITEMS = [
   { id: "pickWood", n: 1 }, { id: "axeWood", n: 1 }, { id: "swordWood", n: 1 },
-  { id: "torch", n: 10 }, { id: "potion", n: 2 }, { id: "planks", n: 20 }
+  { id: "torch", n: 10 }, { id: "potion", n: 2 }, { id: "planks", n: 20 }, { id: "campfire", n: 1 }
 ];

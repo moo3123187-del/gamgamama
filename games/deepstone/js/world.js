@@ -42,7 +42,7 @@ const GROUND_TILES = new Set([T.DIRT, T.GRASS, T.STONE, T.DEEP, T.SAND, T.SANDST
 
 const LIGHT_COLOURS = {
   [T.TORCH]: "#ffb457", [T.FURNACE]: "#ff8a42", [T.CRYSTAL]: "#6fe6ff",
-  [T.LAVA]: "#ff6a2a", [T.SEAL]: "#c07cff"
+  [T.LAVA]: "#ff6a2a", [T.SEAL]: "#c07cff", [T.GLOWSHROOM]: "#5fe0c8", [T.CAMPFIRE]: "#ffb054"
 };
 
 export class World {
@@ -262,31 +262,63 @@ export class World {
     // boss chamber
     this.carveBossRoom(rng);
 
-    // trees
+    // trees: oaks in the forest, narrow pines in the snow, layered canopies
     let lastTree = -9;
     for (let x = 5; x < W - 5; x++) {
       const h = bumps[x];
-      if (this.tiles[h * W + x] !== T.GRASS) continue;
-      if (x - lastTree < 4) continue;
+      const top = this.tiles[h * W + x];
+      const pine = top === T.SNOW;
+      if (top !== T.GRASS && !pine) continue;
+      if (x - lastTree < (pine ? 3 : 4)) continue;
       if (Math.abs(x - this.spawn.x) < 8) continue;
-      if (rng() > 0.16) continue;
-      const height = 4 + Math.floor(rng() * 5);
+      if (rng() > (pine ? 0.2 : 0.17)) continue;
+      const height = pine ? 6 + Math.floor(rng() * 5) : 4 + Math.floor(rng() * 5);
       for (let i = 1; i <= height; i++) this.tiles[(h - i) * W + x] = T.WOOD;
-      const cy = h - height - 1;
-      for (let dy = -2; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) {
-        if (dx * dx + dy * dy > 6) continue;
-        const tx = x + dx, ty = cy + dy;
-        if (this.tiles[ty * W + tx] === T.AIR) this.tiles[ty * W + tx] = T.LEAVES;
+      const cy = h - height;
+      if (pine) {
+        for (let dy = 0; dy < 7; dy++) {
+          const half = dy < 2 ? 2 : dy < 4 ? 1 : dy < 6 ? 1 : 0;
+          for (let dx = -half; dx <= half; dx++) {
+            if (dy === 6 && dx !== 0) continue;
+            const tx = x + dx, ty = cy - dy;
+            if (this.inBounds(tx, ty) && this.tiles[ty * W + tx] === T.AIR) this.tiles[ty * W + tx] = T.LEAVES;
+          }
+        }
+      } else {
+        const rx = 2 + (rng() < 0.45 ? 1 : 0);
+        const ry = 2 + (rng() < 0.4 ? 1 : 0);
+        for (let dy = -ry; dy <= 1; dy++) for (let dx = -rx; dx <= rx; dx++) {
+          const d = (dx * dx) / (rx * rx + 0.6) + (dy * dy) / (ry * ry + 0.6);
+          if (d > 1.05) continue;
+          if (d > 0.8 && rng() < 0.35) continue;
+          const tx = x + dx, ty = cy + dy;
+          if (this.inBounds(tx, ty) && this.tiles[ty * W + tx] === T.AIR) this.tiles[ty * W + tx] = T.LEAVES;
+        }
+        // a couple of side branches
+        if (rng() < 0.6) {
+          const s = rng() < 0.5 ? -1 : 1;
+          const bx = x + s, by = cy + 1;
+          if (this.inBounds(bx, by) && this.tiles[by * W + bx] === T.AIR) this.tiles[by * W + bx] = T.WOOD;
+        }
+        // hanging vines
+        for (let dx = -rx; dx <= rx; dx++) {
+          if (rng() > 0.3) continue;
+          let ty = cy + 2;
+          while (ty < cy + 5 && this.inBounds(x + dx, ty) && this.tiles[ty * W + x + dx] === T.AIR) {
+            this.tiles[ty * W + x + dx] = T.VINE;
+            ty++;
+          }
+        }
       }
       lastTree = x;
     }
 
-    // grass tufts, mushrooms
+    // grass tufts, flowers, mushrooms
     for (let i = 0; i < 900; i++) {
       const x = 3 + Math.floor(rng() * (W - 6));
       const h = bumps[x];
       if (this.tiles[h * W + x] === T.GRASS && this.tiles[(h - 1) * W + x] === T.AIR && rng() < 0.7) {
-        this.tiles[(h - 1) * W + x] = T.TUFT;
+        this.tiles[(h - 1) * W + x] = rng() < 0.16 ? T.FLOWER : T.TUFT;
       }
     }
     for (let i = 0; i < 520; i++) {
@@ -294,6 +326,20 @@ export class World {
       const y = 120 + Math.floor(rng() * 185);
       if (this.tiles[y * W + x] === T.AIR && this.tiles[(y + 1) * W + x] !== T.AIR) {
         this.tiles[y * W + x] = T.MUSHROOM;
+      }
+    }
+
+    // cave dressing: hanging stalactites and glowing caps on cave floors
+    for (let i = 0; i < 2600; i++) {
+      const x = 4 + Math.floor(rng() * (W - 8));
+      const y = 108 + Math.floor(rng() * (H - 130));
+      if (this.tiles[y * W + x] !== T.AIR) continue;
+      const above = this.tiles[(y - 1) * W + x];
+      const below = this.tiles[(y + 1) * W + x];
+      if ((above === T.STONE || above === T.DEEP || above === T.BRICK) && below === T.AIR && rng() < 0.55) {
+        this.tiles[y * W + x] = T.STALACTITE;
+      } else if ((below === T.STONE || below === T.DEEP || below === T.SANDSTONE) && above === T.AIR && rng() < 0.4) {
+        this.tiles[y * W + x] = T.GLOWSHROOM;
       }
     }
 
@@ -321,6 +367,7 @@ export class World {
     this.chests.set(campX + "," + campY, null);
     this.campChest = { x: campX, y: campY };
     this.tiles[(sy - 1) * W + sx - 3] = T.TORCH;
+    this.tiles[(sy - 1) * W + sx - 2] = T.CAMPFIRE;
     this.spawn.y = sy;
 
     // the sky mask: first solid tile in each column
@@ -349,6 +396,16 @@ export class World {
       const x = cx - hw + 2 + Math.floor(rng() * (hw * 2 - 4));
       const y = cy + hh - 1;
       this.tiles[y * W + x] = T.CRYSTAL;
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = cx - hw + 2 + Math.floor(rng() * (hw * 2 - 4));
+      const y = cy - hh + 1;
+      if (this.tiles[y * W + x] === T.AIR) this.tiles[y * W + x] = T.STALACTITE;
+    }
+    for (let i = 0; i < 4; i++) {
+      const x = cx - hw + 3 + Math.floor(rng() * (hw * 2 - 6));
+      const y = cy + hh - 1;
+      if (this.tiles[y * W + x] === T.AIR) this.tiles[y * W + x] = T.GLOWSHROOM;
     }
   }
 

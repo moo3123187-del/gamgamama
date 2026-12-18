@@ -47,6 +47,11 @@
     /* little pelvic fins */
     fins.triC([0.06, -0.08, 0.02], [0.24, -0.22, 0.18], [0.02, -0.1, 0.18], c1, c2, c3);
     fins.triC([-0.06, -0.08, 0.02], [-0.24, -0.22, 0.18], [-0.02, -0.1, 0.18], c1, c2, c3);
+    /* eyes */
+    fins.addBlob(-0.062, 0.035, -0.27, 0.024, 0.028, 0.02, lin(0x15151d), lin(0x24242f), 5, 3);
+    fins.addBlob(0.062, 0.035, -0.27, 0.024, 0.028, 0.02, lin(0x15151d), lin(0x24242f), 5, 3);
+    fins.addBlob(-0.066, 0.045, -0.285, 0.008, 0.009, 0.007, lin(0xffffff), lin(0xd8f6ff), 4, 2);
+    fins.addBlob(0.066, 0.045, -0.285, 0.008, 0.009, 0.007, lin(0xffffff), lin(0xd8f6ff), 4, 2);
     return G.mergeAll([body, fins.geo()]);
   }
 
@@ -114,7 +119,7 @@
   function rayBodyGeometry() {
     var zs = [-1.65, -1.35, -0.85, -0.2, 0.5, 1.1, 1.55];
     var rxs = [0.08, 0.42, 0.72, 0.82, 0.64, 0.38, 0.14], rys = [0.04, 0.16, 0.26, 0.3, 0.24, 0.15, 0.06];
-    var cTop = lin(0x2c4db5), cTop2 = lin(0x4a57ca), cBelly = lin(0xe9e2d3), cEdge = lin(0x35c9dd);
+    var cTop = lin(0x2c4db5), cTop2 = lin(0x4a57ca), cBelly = lin(0x8fb2c6), cEdge = lin(0x35c9dd);
     var rings = zs.map(function (z, i) { return ringXY(rxs[i], rys[i], z, 12, 0, 0); });
     var body = G.loftRings(rings, function (ri, ki, p) {
       var t = clamp((p[1] + 0.3) / 0.6, 0, 1);
@@ -137,7 +142,7 @@
   function hashish(a, b) { return U.hash2(Math.floor((a + 2) * 37), Math.floor((b + 2) * 41)) * 0.9; }
 
   function rayWingGeometry(sign) {
-    var cTop = lin(0x2c4db5), cTop2 = lin(0x4c58cc), cBelly = lin(0xeae3d4), cEdge = lin(0x36cadd), cTip = lin(0x7c5fe6);
+    var cTop = lin(0x2c4db5), cTop2 = lin(0x4c58cc), cBelly = lin(0x8fb2c6), cEdge = lin(0x36cadd), cTip = lin(0x7c5fe6);
     var rings = [], steps = 8, sides = 10;
     for (var s = 0; s <= steps; s++) {
       var u = s / steps;
@@ -157,7 +162,11 @@
       var u = ri / steps, a = ki / sides * TAU, sy = Math.sin(a);
       var top = mixc(mixc(cTop, cTop2, u), cTip, smoothstep(0.55, 1, u) * 0.75);
       if (sy > 0.32) return top;
-      if (sy < -0.32) return mixc(cBelly, cEdge, smoothstep(0.4, 1, u) * 0.75);
+      if (sy < -0.32) {
+        /* pale belly with darker mottled spots so the ray never reads as a flat white blade */
+        var spot = hashish(p.z * 1.7, p.x * 1.3);
+        return mixc(mixc(cBelly, lin(0x4f7f9e), spot * 0.6), cEdge, smoothstep(0.4, 1, u) * 0.75);
+      }
       return mixc(cEdge, top, 0.35);
     }, { closed: true, capStart: true, capEnd: true });
   }
@@ -167,11 +176,12 @@
     return G.loftRings(rings, function (ri) { return mixc(lin(0x2f4db8), lin(0x3ed0df), smoothstep(0.45, 1, ri / (zs.length - 1)) * 0.8); }, { closed: true, capStart: true, capEnd: true });
   }
 
-  function buildRays(scene) {
+  function buildRays(scene, env) {
     var bodyGeo = rayBodyGeometry(), wingR = rayWingGeometry(1), wingL = rayWingGeometry(-1), tailGeo = rayTailGeometry();
+    var lastBub = -10, bubIdx = 0;
     var mat = DW.smat({ vertexColors: true, roughness: 0.48, metalness: 0.12, side: T.DoubleSide, emissive: new T.Color(0x0b1540), emissiveIntensity: 0.6 });
     var defs = [
-      { cx: 6.5, cy: -4.4, cz: 2.5, rx: 13.5, rz: 9.5, speed: 0.16, phase: 0.35, scale: 0.94, bob: 1.0 },
+      { cx: 8.5, cy: -4.4, cz: -2.5, rx: 13.5, rz: 8.5, speed: 0.16, phase: 0.35, scale: 0.86, bob: 1.0 },
       { cx: -24, cy: -8.0, cz: -14, rx: 16, rz: 13, speed: -0.13, phase: 2.65, scale: 0.84, bob: 1.25 }
     ];
     var rays = [];
@@ -205,6 +215,14 @@
         r.wingR.rotation.x = sweep; r.wingL.rotation.x = sweep;
         r.tail.rotation.y = Math.sin(time * 2.2 + d.phase) * 0.2;
         r.body.position.y = Math.sin(time * 1.55 + d.phase * 1.7 + 0.8) * 0.06;
+      }
+      /* a lazy trail of bubbles behind the gliders */
+      if (env && env.bubbles && time - lastBub > 0.42 && rays.length) {
+        lastBub = time; var rb = rays[bubIdx++ % rays.length];
+        env.bubbles.emit(rb.pos.x + (Math.random() - 0.5) * 0.7, rb.pos.y + 0.25, rb.pos.z + (Math.random() - 0.5) * 0.7, {
+          vx: (Math.random() - 0.5) * 0.3, vz: (Math.random() - 0.5) * 0.3, vy: 0.45 + Math.random() * 0.35,
+          size: 0.06 + Math.random() * 0.07, life: 1.9 + Math.random() * 0.8, alpha: 0.55, rise: 1.0, wob: 0.22, color: [0.74, 0.96, 1.0]
+        });
       }
     }
     return { list: rays, update: update };
@@ -257,7 +275,7 @@
       { ax: -29.5, ay: -6.1, az: -3.6, rx: 1.6, rz: 1.8, speed: 0.18, phase: 4.0, scale: 1.2 },
       { ax: 25.2, ay: -14.2, az: -47.5, rx: 2.2, rz: 2.0, speed: 0.17, phase: 1.2, scale: 1.25 }
     ];
-    var list = [];
+    var list = [], jLastBub = -10;
     defs.forEach(function (d, i) {
       var group = new T.Group(); group.rotation.order = "YXZ";
       var bell = new T.Mesh(bellGeo, bellMat); bell.renderOrder = 2; group.add(bell);
@@ -281,6 +299,13 @@
         j.tent.rotation.x = Math.sin(time * 1.25 + d.phase) * 0.1;
         j.tent.rotation.z = Math.cos(time * 1.05 + d.phase) * 0.1;
         j.haloMat.opacity = 0.26 + 0.12 * (pulse * 0.5 + 0.5);
+      }
+      /* tiny bubbles drifting off the bells */
+      if (env && env.bubbles && time - jLastBub > 0.55 && list.length) {
+        jLastBub = time; var jb = list[Math.floor(time / 0.55) % list.length];
+        env.bubbles.emit(jb.pos.x + (Math.random() - 0.5) * 0.8, jb.pos.y - 0.3, jb.pos.z + (Math.random() - 0.5) * 0.8, {
+          vy: 0.5 + Math.random() * 0.4, size: 0.05 + Math.random() * 0.06, life: 1.8, alpha: 0.5, rise: 1.0, wob: 0.3, color: [0.8, 0.88, 1.0]
+        });
       }
     }
     return { list: list, update: update };
@@ -470,7 +495,7 @@
   /* ================================================================ factory */
   DW.buildCreatures = function (scene, env) {
     var sunfins = buildSunfins(scene);
-    var rays = buildRays(scene);
+    var rays = buildRays(scene, env);
     var jellies = buildJellies(scene, env);
     var skitters = buildSkitters(scene);
     var duskjaws = buildDuskjaws(scene);

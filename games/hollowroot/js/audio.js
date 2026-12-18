@@ -253,6 +253,31 @@
           this._tone(t + i * 0.13, f, f, 0.5 + i * 0.06, i < 2 ? "triangle" : "sine", 0.13, b, 0.015);
         });
         break;
+      case "intro":
+        this._tone(t, 392, 392, 0.5, "sine", 0.09, b, 0.03);
+        this._tone(t + 0.16, 587, 587, 0.55, "triangle", 0.08, b, 0.03);
+        this._tone(t + 0.34, 784, 784, 0.7, "sine", 0.07, b, 0.04);
+        this._noise(t, 0.5, 0.05, 2400, 900, "bandpass", 0.7, b);
+        break;
+      case "rest":
+        this._tone(t, 523, 523, 0.4, "sine", 0.08, b, 0.04);
+        this._tone(t + 0.18, 659, 659, 0.45, "sine", 0.07, b, 0.04);
+        this._tone(t + 0.36, 784, 784, 0.6, "triangle", 0.07, b, 0.05);
+        this._noise(t, 0.7, 0.045, 700, 1800, "bandpass", 0.6, b);
+        break;
+      case "combo":
+        this._tone(t, 660, 880, 0.12, "triangle", 0.09, b);
+        this._tone(t + 0.07, 990, 1320, 0.16, "sine", 0.07, b);
+        break;
+      case "bossCard":
+        this._tone(t, 98, 49, 1.1, "sawtooth", 0.14, b, 0.05);
+        this._tone(t + 0.05, 147, 73, 0.9, "triangle", 0.1, b, 0.05);
+        this._noise(t, 1.0, 0.12, 320, 90, "lowpass", 0.8, b);
+        break;
+      case "night":
+        this._tone(t, 330, 220, 0.5, "sine", 0.07, b, 0.06);
+        this._tone(t + 0.2, 247, 165, 0.6, "triangle", 0.06, b, 0.06);
+        break;
       default: this._tone(t, 440, 440, 0.06, "triangle", 0.08, b);
     }
   };

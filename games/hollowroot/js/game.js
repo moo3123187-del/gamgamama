@@ -14,8 +14,7 @@
 
   const canvas = $("game"), ctx = canvas.getContext("2d", { alpha: false });
   const sceneCv = document.createElement("canvas"), sctx = sceneCv.getContext("2d", { alpha: true });
-  const lightCv = document.createElement("canvas"), lctx = lightCv.getContext("2d", { alpha: true });
-  let VW = 1, VH = 1, DPR = 1;
+  let VW = 1, VH = 1, DPR = 1, vignetteCv = null;
 
   const D = {
     hud: $("hud"), hearts: $("hearts"), clockIcon: $("clockIcon"), clockTxt: $("clockTxt"), depthChip: $("depthChip"), depthTxt: $("depthTxt"),
@@ -31,7 +30,9 @@
     dead: $("dead"), deadTag: $("deadTag"), respawnBtn: $("respawnBtn"),
     victory: $("victory"), vicStats: $("vicStats"), vicBest: $("vicBest"), vicContinue: $("vicContinue"), vicNew: $("vicNew"), vicTitle: $("vicTitle"),
     fade: $("fade"), boot: $("boot"), bootTxt: $("bootTxt"), hurtFlash: $("hurtFlash"), underwater: $("underwaterTint"),
-    touch: $("touch"), stick: $("stick"), stickKnob: $("stickKnob"), tJump: $("tJump"), tSwing: $("tSwing"), tUse: $("tUse"), tPlace: $("tPlace")
+    touch: $("touch"), stick: $("stick"), stickKnob: $("stickKnob"), tJump: $("tJump"), tSwing: $("tSwing"), tUse: $("tUse"), tPlace: $("tPlace"),
+    intro: $("intro"), introKicker: $("introKicker"), introTitle: $("introTitle"), introSub: $("introSub"),
+    bossCard: $("bossCard"), combo: $("combo"), comboN: $("comboN")
   };
 
   /* ---------------------------------------------------------------- state */
@@ -42,7 +43,9 @@
     stats: { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0 },
     boss: null, hitstop: 0, victoryShown: false, victorySaved: false, howReturn: null,
     lastScene: "", lightDirty: true, autoSaveT: 0, spawnT: 2.2, toastFlushT: 0, lightT: 0, titleT: 0, hintT: 14,
-    respawnFade: 0, tutorialShown: {}
+    respawnFade: 0, tutorialShown: {},
+    introT: 0, introDur: 2.7, introKind: "new", introFrom: null,
+    combo: 0, comboT: 0, guideT: 0, guide: null, nightWarnedDay: 0, tutorial: {}, bossCardT: 0
   };
   const pendingToasts = {};
   let world = null, bg = null, P = null;
@@ -204,14 +207,16 @@
     for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) if (HW.getTile(world, px + dx, py + dy) === T.WORKBENCH) return true;
     return false;
   }
-  function recipeCan(r, wbOk) {
+  function recipeCan(r, wbOk, fireOk) {
     if (r.wb && !wbOk) return false;
+    if (r.fire && !fireOk) return false;
     for (const k in r.req) if (itemCount(k) < r.req[k]) return false;
     return true;
   }
   function renderInventory() {
     if (!D.invGrid) return;
     const wbOk = hasNearbyWorkbench();
+    const fireOk = hasNearbyFire();
     D.wbStatus.textContent = wbOk ? "Workbench nearby ✓" : "No workbench nearby";
     D.wbStatus.className = "pill" + (wbOk ? " on" : "");
     D.invCoins.textContent = "◎ " + S.coins;
@@ -243,14 +248,15 @@
         req += '<span class="' + (have >= need ? "ok" : "miss") + '">' + have + "/" + need + " " + ITEMS[k].name + '</span> ';
       }
       if (r.wb) req += wbOk ? '<span class="ok">· Workbench ✓</span>' : '<span class="wb">· Needs a workbench nearby</span>';
-      const can = recipeCan(r, wbOk);
+      if (r.fire) req += fireOk ? '<span class="ok">· Campfire ✓</span>' : '<span class="wb">· Needs the campfire nearby</span>';
+      const can = recipeCan(r, wbOk, fireOk);
       ch += '<div class="recipe' + (can ? " can" : "") + '">' +
         '<img src="' + HW.iconURL(r.out) + '" alt="">' +
         '<div class="rTxt"><div class="rName">' + out.name + (r.n > 1 ? " ×" + r.n : "") + ' <small>' + out.short + '</small></div><div class="rReq">' + req + '</div></div>' +
         '<button class="craftBtn" type="button" data-id="' + r.id + '"' + (can ? "" : " disabled") + '>Craft</button></div>';
     }
     D.craftList.innerHTML = ch;
-    if (invHintTimer <= 0) D.craftHint.textContent = "Craft what you can. Workbench recipes need one within 5 tiles.";
+    if (invHintTimer <= 0) D.craftHint.textContent = "Craft what you can. Workbench and campfire recipes need one within 5 tiles.";
   }
   function setInvHint(msg) {
     D.craftHint.textContent = msg; invHintTimer = 2.4;
@@ -258,9 +264,11 @@
   function craftItem(rid) {
     const r = RECIPES.find((x) => x.id === rid); if (!r) return false;
     const wbOk = hasNearbyWorkbench();
-    if (!recipeCan(r, wbOk)) {
+    const fireOk = hasNearbyFire();
+    if (!recipeCan(r, wbOk, fireOk)) {
       AU.sfx("deny");
       if (r.wb && !wbOk) setInvHint("Place a Workbench nearby first (2 planks to craft one).");
+      else if (r.fire && !fireOk) setInvHint("Stand beside your campfire to cook this.");
       return false;
     }
     for (const k in r.req) consume(k, r.req[k]);
@@ -321,7 +329,7 @@
     return sv;
   }
   function saveRun(showFeedback) {
-    if (!P || S.mode === "title" || S.mode === "dead" || S.mode === "boot") return false;
+    if (!P || S.mode === "title" || S.mode === "dead" || S.mode === "boot" || S.mode === "intro") return false;
     try {
       const ok = saveJSON(SAVE_KEY, serializeSave());
       if (ok && showFeedback) { if (S.mode === "playing") showToast("Progress saved"); if (S.mode === "paused") elText(D.pauseTag, "Saved in this browser. The grove waits."); }
@@ -373,6 +381,8 @@
   }
   function quitToTitle() {
     showScreen(D.pause, false); showScreen(D.inv, false); showScreen(D.how, false); showScreen(D.dead, false); showScreen(D.victory, false);
+    if (D.intro) D.intro.classList.add("hidden");
+    hideBossCard(); resetCombo();
     initTitle();
     AU.resume(); AU.setScene("title");
   }
@@ -383,7 +393,7 @@
     return {
       x: x, y: y, w: 10, h: 22, vx: 0, vy: 0, facing: 1, onGround: false, coyote: 0, jumpBuf: 0, cutJump: false,
       hp: 100, maxHp: 100, iframes: 0, hurtT: 0, attackT: 0, attackCd: 0, swingAim: 0, swingDir: 1, attackSeq: 0,
-      walkT: 0, mining: false, stepT: 0, inWater: false, wasInWater: false, dead: false, airT: 0
+      walkT: 0, mining: false, stepT: 0, inWater: false, wasInWater: false, dead: false, airT: 0, squash: 0
     };
   }
   function makeEnemy(type, x, y, opt) {
@@ -449,9 +459,66 @@
   }
 
   /* ---------------------------------------------------------------- lighting inputs */
-  function campfirePos() { return { x: world.spawn.x - 20, y: world.campY * TILE }; }
-  function tentPos() { return { x: world.spawn.x - 60, y: world.campY * TILE }; }
+  function campfirePos() { return { x: world.spawn.x - 38, y: world.campY * TILE }; }
+  function tentPos() { return { x: world.spawn.x - 84, y: world.campY * TILE }; }
   function signPos() { return { x: world.spawn.x + 46, y: world.campY * TILE }; }
+  function nearCampfire() {
+    if (!P || !world) return false;
+    const cf = campfirePos();
+    return Math.hypot(P.x - cf.x, P.y - 12 - (cf.y - 10)) < 36;
+  }
+  function hasNearbyFire() {
+    if (!P || !world) return false;
+    const cf = campfirePos();
+    return Math.hypot(P.x - cf.x, P.y - 12 - (cf.y - 8)) < 5 * TILE;
+  }
+  function bumpCombo() {
+    S.combo++; S.comboT = 3.2;
+    if (S.combo >= 2 && D.combo) {
+      elText(D.comboN, "x" + S.combo);
+      D.combo.classList.remove("hidden");
+      D.combo.classList.remove("pop"); void D.combo.offsetWidth; D.combo.classList.add("pop");
+      if (S.combo % 5 === 0) AU.sfx("combo");
+    }
+  }
+  function resetCombo() {
+    S.combo = 0; S.comboT = 0;
+    if (D.combo) D.combo.classList.add("hidden");
+  }
+  function nearestTileOf(ids, rad) {
+    if (!P || !world) return null;
+    const ptx = Math.floor(P.x / TILE), pty = Math.floor(P.y / TILE);
+    let best = null, bd = 1e9;
+    for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) {
+      const tx = ptx + dx, ty = pty + dy;
+      if (!HW.inb(tx, ty)) continue;
+      const id = world.tiles[ty * W + tx];
+      if (ids.indexOf(id) < 0) continue;
+      const d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = { x: tx * TILE + 8, y: ty * TILE + 8 }; }
+    }
+    return best;
+  }
+  function computeGuide() {
+    if (!P || !world) return null;
+    if (!S.flags.woodGathered) return nearestTileOf([T.LOG], 40);
+    if (!S.flags.craftedBench) return null;
+    if (!S.flags.craftedCopperPick) return nearestTileOf([T.COPPER], 40);
+    if (!S.flags.heartTaken) return { x: world.caveX * TILE + 8, y: (world.caveMouthY + 1) * TILE };
+    if (S.boss && !S.boss.dead) return { x: S.boss.x, y: S.boss.y - 40 };
+    return null;
+  }
+  function showBossCard() {
+    if (!D.bossCard) return;
+    D.bossCard.classList.remove("hidden");
+    D.bossCard.style.animation = "none"; void D.bossCard.offsetWidth; D.bossCard.style.animation = "";
+    clearTimeout(S.bossCardT);
+    S.bossCardT = setTimeout(function () { if (D.bossCard) D.bossCard.classList.add("hidden"); }, 2450);
+  }
+  function hideBossCard() {
+    clearTimeout(S.bossCardT);
+    if (D.bossCard) D.bossCard.classList.add("hidden");
+  }
   function gatherExtraLights() {
     const ex = [];
     if (P) ex.push({ tx: Math.floor(P.x / TILE), ty: Math.floor((P.y - 12) / TILE), kind: "warm", val: 0.52 });
@@ -472,10 +539,51 @@
     S.howReturn = null;
     if (D.hurtFlash) { hurtFlashV = 0; D.hurtFlash.style.opacity = "0"; }
   }
+  function beginIntro(kind) {
+    S.mode = "intro"; S.introT = 0; S.introKind = kind;
+    S.introFrom = { x: P.x - 9.5 * TILE, y: (world.campY - 15) * TILE };
+    cam.x = S.introFrom.x; cam.y = S.introFrom.y; cam.shake = 0; cam.jx = 0; cam.jy = 0;
+    if (D.intro) {
+      elText(D.introKicker, kind === "continue" ? "DAY " + S.day : "DAY 1");
+      elText(D.introTitle, kind === "continue" ? "Back to the Grove" : "The Quiet Grove");
+      elText(D.introSub, kind === "continue" ? "The forest remembers you. Pick up where you left off." : "Chop wood, craft a pick, and follow the torch trail into the dark.");
+      D.intro.classList.remove("hidden");
+    }
+    showScreen(D.title, false); showScreen(D.boot, false); showScreen(D.hud, false); showScreen(D.touch, false);
+    resetCombo(); hideBossCard();
+    AU.sfx("intro");
+  }
+  function finishIntro() {
+    if (S.mode !== "intro") return;
+    if (D.intro) D.intro.classList.add("hidden");
+    S.mode = "playing"; S.autoSaveT = 0; S.hintT = 14; S.lightT = 0;
+    S.lastScene = "__"; applyScene(true);
+    computeLightNow();
+    renderQuests(); renderHotbar(); syncHudVisibility();
+    mouse.sx = VW / 2 + 80; mouse.sy = VH / 2 - 30; updateMouseWorld();
+    if (S.introKind === "continue") showToast("Welcome back to the grove. Day " + S.day + ".", "gold");
+    else showToast("Find the old grove. Chop wood, craft a pick, follow the torches.", "gold");
+    saveRun(false); lastT = performance.now();
+    if (window.__hollowroot) window.__hollowroot.ready = true;
+  }
+  function skipIntro() { if (S.mode === "intro") finishIntro(); }
+  function updateIntro(dt) {
+    S.introT += dt;
+    if (P) { P.vx = 0; P.vy = 0; P.onGround = true; P.inWater = false; P.attackT = 0; P.mining = false; P.walkT = 0; }
+    updateParticles(dt); updateEnemies(dt);
+    const k = clamp(S.introT / S.introDur, 0, 1);
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const tx = P.x + 24, ty = P.y - 46;
+    cam.x = lerp(S.introFrom.x, tx, e); cam.y = lerp(S.introFrom.y, ty, e);
+    cam.jx = 0; cam.jy = 0; cam.shake = 0;
+    if (k >= 1) finishIntro();
+  }
   function initTitle() {
     hideAllOverlays(); keysDownClear();
     enemies = []; drops = []; particles = []; numbers = []; projectiles = []; pendingToastsClear();
     S.mode = "title"; S.titleT = 0; S.hitstop = 0; S.boss = null; S.victoryShown = false; S.victorySaved = false;
+    resetCombo(); hideBossCard(); if (D.intro) D.intro.classList.add("hidden");
+    S.guide = null; S.guideT = 0; S.tutorial = {}; S.nightWarnedDay = 0;
     S.edits.clear(); S.seed = TITLE_SEED; S.day = 1; S.tod = 0.335; S.playTime = 0; S.coins = 0; S.sel = 0;
     S.flags = { woodGathered: false, craftedBench: false, craftedCopperPick: false, heartTaken: false, bossDead: false };
     S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0 };
@@ -499,7 +607,7 @@
   }
   function pendingToastsClear() { for (const k in pendingToasts) delete pendingToasts[k]; }
 
-  function startNewWorld(seed) {
+  function startNewWorld(seed, skipIntro) {
     hideAllOverlays(); keysDownClear();
     enemies = []; drops = []; particles = []; numbers = []; projectiles = []; pendingToastsClear();
     S.boss = null; S.hitstop = 0; S.victoryShown = false; S.victorySaved = false;
@@ -515,19 +623,26 @@
     P = newPlayer(world.spawn.x, world.spawn.y); P.onGround = true;
     resetMining(); makeFireflies(); spawnInitialEntities();
     cam.x = P.x + 24; cam.y = P.y - 46; cam.shake = 0; cam.jx = 0; cam.jy = 0;
-    S.mode = "playing"; S.autoSaveT = 0; S.spawnT = 2.4; S.hintT = 14; S.lightT = 0;
-    computeLightNow();
-    S.lastScene = "__"; applyScene(true);
-    renderQuests(); renderHotbar(); syncHudVisibility();
-    showScreen(D.title, false); showScreen(D.boot, false);
-    mouse.sx = VW / 2 + 80; mouse.sy = VH / 2 - 30; updateMouseWorld();
-    showToast("Find the old grove. Chop wood, craft a pick, follow the torches.", "gold");
-    saveRun(false); lastT = performance.now();
-    window.__hollowroot.ready = true;
+    S.autoSaveT = 0; S.spawnT = 2.4; S.hintT = 14; S.lightT = 0;
+    computeLightNow(); resetCombo(); hideBossCard();
+    S.guide = null; S.guideT = 0; S.tutorial = {}; S.nightWarnedDay = 0;
+    if (skipIntro) {
+      S.mode = "playing";
+      S.lastScene = "__"; applyScene(true);
+      renderQuests(); renderHotbar(); syncHudVisibility();
+      showScreen(D.title, false); showScreen(D.boot, false);
+      mouse.sx = VW / 2 + 80; mouse.sy = VH / 2 - 30; updateMouseWorld();
+      showToast("Find the old grove. Chop wood, craft a pick, follow the torches.", "gold");
+      saveRun(false); lastT = performance.now();
+      window.__hollowroot.ready = true;
+    } else {
+      renderQuests(); renderHotbar();
+      beginIntro("new");
+    }
     return true;
   }
 
-  function continueGame() {
+  function continueGame(skipIntro) {
     const sv = loadSave(); if (!sv) { AU.sfx("deny"); return false; }
     hideAllOverlays(); keysDownClear();
     enemies = []; drops = []; particles = []; numbers = []; projectiles = []; pendingToastsClear();
@@ -554,14 +669,21 @@
     resetMining(); makeFireflies(); spawnInitialEntities();
     if (S.flags.heartTaken && !S.flags.bossDead) spawnBoss(sv.boss && sv.boss.hp ? clamp(sv.boss.hp, 60, 480) : 480, true);
     cam.x = P.x; cam.y = P.y - 46; cam.shake = 0; cam.jx = 0; cam.jy = 0;
-    S.mode = "playing"; S.autoSaveT = 0; S.spawnT = 2.2; S.lightT = 0;
-    computeLightNow();
-    S.lastScene = "__"; applyScene(true);
+    S.autoSaveT = 0; S.spawnT = 2.2; S.lightT = 0;
+    computeLightNow(); resetCombo(); hideBossCard();
+    S.guide = null; S.guideT = 0; S.tutorial = {}; S.nightWarnedDay = 0;
     if (S.boss) showBossBar(); else showScreen(D.bossBar, false);
-    renderQuests(); renderHotbar(); syncHudVisibility();
-    showScreen(D.title, false); showScreen(D.boot, false);
-    mouse.sx = VW / 2 + 80; mouse.sy = VH / 2 - 30; updateMouseWorld();
-    saveRun(false); lastT = performance.now();
+    if (skipIntro) {
+      S.mode = "playing";
+      S.lastScene = "__"; applyScene(true);
+      renderQuests(); renderHotbar(); syncHudVisibility();
+      showScreen(D.title, false); showScreen(D.boot, false);
+      mouse.sx = VW / 2 + 80; mouse.sy = VH / 2 - 30; updateMouseWorld();
+      saveRun(false); lastT = performance.now();
+    } else {
+      renderQuests(); renderHotbar();
+      beginIntro("continue");
+    }
     return true;
   }
 
@@ -637,6 +759,7 @@
     const dir = (right ? 1 : 0) - (left ? 1 : 0);
     // timers
     if (P.iframes > 0) P.iframes -= dt; if (P.hurtT > 0) P.hurtT -= dt;
+    if (P.squash) { P.squash *= Math.exp(-10 * dt); if (Math.abs(P.squash) < 0.012) P.squash = 0; }
     if (P.attackCd > 0) P.attackCd -= dt; if (P.attackT > 0) P.attackT -= dt;
     if (jumpPressed) { P.jumpBuf = 0.13; jumpPressed = false; }
     if (P.onGround) P.coyote = 0.11; else if (P.coyote > 0) P.coyote -= dt;
@@ -663,7 +786,7 @@
         P.vy = -132; P.jumpBuf = 0; P.cutJump = true; AU.sfx("swim");
         burst(P.x, P.y - 8, 4, ["#d5f6ff", "#9fe4f7"], { speed: 40, angle: -Math.PI / 2, spread: 0.8, life: 0.45, size: 1.8, grav: -40 });
       } else if (P.onGround || P.coyote > 0) {
-        P.vy = -JUMPV; P.onGround = false; P.coyote = 0; P.jumpBuf = 0; P.cutJump = false; AU.sfx("jump");
+        P.vy = -JUMPV; P.onGround = false; P.coyote = 0; P.jumpBuf = 0; P.cutJump = false; P.squash = -0.55; AU.sfx("jump");
         burst(P.x, P.y, 5, ["#d9c7a2", "#b49f7c"], { speed: 42, angle: -Math.PI / 2, spread: 1.0, up: 0, life: 0.32, size: 2.0, grav: 160 });
       } else P.jumpBuf -= dt;
     }
@@ -679,6 +802,7 @@
     collideMove(P, dt, true);
     if (P.onGround) P.cutJump = false;
     if (P.onGround && !prevGround && P.landV > 260) {
+      P.squash = Math.min(1, P.landV / 520);
       AU.sfx("land"); burst(P.x, P.y, 6, ["#cdbb98", "#a8946f"], { speed: 55, angle: -Math.PI / 2, spread: 1.2, up: 0, life: 0.32, size: 2.1, grav: 160 });
     }
     // facing
@@ -901,10 +1025,33 @@
   function interactOrUse() {
     if (!isPlaying()) return;
     if (nearHeart()) { takeHeart(); return; }
+    if (nearCampfire() && !(S.boss && !S.boss.dead)) { restAtCamp(); return; }
     if (!useHealSelected()) {
       // nothing to use — open bag for discoverability
       openInventory();
     }
+  }
+  function restAtCamp() {
+    if (!isPlaying() || P.dead) return false;
+    if (S.boss && !S.boss.dead) { if (mining.denyT <= 0) { showToast("Not while the Warden wakes", "bad"); mining.denyT = 1.2; AU.sfx("deny"); } return false; }
+    if (D.fade) D.fade.classList.add("on");
+    AU.sfx("rest");
+    S.resting = true;
+    setTimeout(function () {
+      S.resting = false;
+      if (!P || !world) return;
+      if (S.tod > 0.31) S.day++;
+      S.tod = 0.30; S.playTime += 0;
+      P.hp = P.maxHp; P.iframes = 1.2; P.hurtT = 0; P.vx = 0; P.vy = 0; P.x = world.spawn.x; P.y = world.spawn.y; P.onGround = true; P.inWater = false;
+      enemies = []; projectiles = []; drops = [];
+      spawnInitialEntities();
+      cam.x = P.x + 24; cam.y = P.y - 46; cam.shake = 0; cam.jx = 0; cam.jy = 0;
+      resetMining(); resetCombo(); computeLightNow(); S.lastScene = "__"; applyScene(true);
+      if (D.fade) D.fade.classList.remove("on");
+      showToast("You rest by the fire. Dawn breaks — Day " + S.day + ".", "gold");
+      savePending = true;
+    }, 360);
+    return true;
   }
 
   /* ---------------------------------------------------------------- combat */
@@ -922,6 +1069,7 @@
     P.swingDir = Math.cos(aim) >= 0 ? 1 : -1; P.facing = P.swingDir;
     AU.sfx(heavy ? "swingHeavy" : "swing");
     let hitAny = false;
+    const comboMul = 1 + Math.min(0.4, Math.max(0, S.combo) * 0.04);
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       if (e.dead || e.invuln) continue;
@@ -929,7 +1077,7 @@
       const dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       if (dist <= reach + e.w * 0.62 && Math.abs(angDiff(aim, ang)) <= arc / 2 + 0.28) {
         const crit = Math.random() < 0.13;
-        const d = Math.max(1, Math.round(dmg * (crit ? 1.5 : 1)));
+        const d = Math.max(1, Math.round(dmg * comboMul * (crit ? 1.5 : 1)));
         hitEnemy(i, e, d, crit, aim);
         hitAny = true;
       }
@@ -939,7 +1087,7 @@
       const dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       if (dist <= reach + 36 && Math.abs(angDiff(aim, ang)) <= arc / 2 + 0.62) {
         const crit = Math.random() < 0.13;
-        hitBoss(Math.max(1, Math.round(dmg * (crit ? 1.5 : 1))), crit, aim);
+        hitBoss(Math.max(1, Math.round(dmg * comboMul * (crit ? 1.5 : 1))), crit, aim);
         hitAny = true;
       }
     }
@@ -960,15 +1108,16 @@
     e.hp -= dmg; e.flash = 0.14; e.hitStun = Math.max(e.hitStun, 0.2);
     const dir = Math.sign(e.x - P.x) || (Math.cos(aim) >= 0 ? 1 : -1);
     if (e.type === "duskwing") { e.vx = Math.cos(aim) * 170 + dir * 40; e.vy = Math.sin(aim) * 100 - 30; e.state = "hurt"; e.t = 0.25; }
-    else { e.vx = dir * (crit ? 250 : 185); e.vy = -140; e.onGround = false; }
+    else { e.vx = dir * (crit ? 230 : 150); e.vy = -140; e.onGround = false; }
     addNumber(e.x, e.y - e.h - 6, dmg, crit ? "#ffe27a" : "#fff3d4", crit);
     burst(e.x, e.y - e.h * 0.55, crit ? 11 : 6, ["#fff3c4", "#ffd76a", "#a9e08c"], { speed: 130, life: 0.36, size: 2.4, grav: 220, angle: aim, spread: 1.2 });
     AU.sfx(crit ? "crit" : "hit"); S.hitstop = Math.max(S.hitstop, crit ? 0.06 : 0.045);
+    bumpCombo();
     if (e.hp <= 0) killEnemy(index, e, aim);
   }
   function killEnemy(index, e, aim) {
     if (e.dead) return;
-    e.dead = true; S.stats.kills++;
+    e.dead = true; e.deadT = 0.42; S.stats.kills++;
     const x = e.x, y = e.y - e.h * 0.5;
     if (e.type === "bramble") {
       burst(x, y, 18, ["#4b8f54", "#8cdc78", "#2f6b46", "#fff3c4"], { speed: 150, life: 0.6, size: 2.8, grav: 340 });
@@ -999,6 +1148,7 @@
     addNumber(B.x + rand(-10, 10), B.y - 86, dmg, crit ? "#ffe27a" : "#fff3d4", true);
     burst(B.x, B.y - 50, crit ? 12 : 7, ["#ffd76a", "#ff9c38", "#fff3c4", "#8a5a32"], { speed: 135, life: 0.45, size: 2.6, grav: 220, angle: aim, spread: 1.3 });
     AU.sfx(crit ? "crit" : "hit"); cam.shake = Math.max(cam.shake, crit ? 5 : 3); S.hitstop = Math.max(S.hitstop, 0.045);
+    bumpCombo();
     if (!B.enraged && B.hp <= B.maxHp * 0.4 && B.hp > 0) triggerEnrage();
     if (B.hp <= 0) killBoss();
   }
@@ -1012,6 +1162,7 @@
   function killBoss() {
     const B = S.boss; if (!B || B.dead) return;
     B.hp = 0; B.dead = true; B.state = "dead"; B.vx = 0; B.t = 0;
+    hideBossCard(); resetCombo();
     setFlag("bossDead");
     projectiles = [];
     cam.shake = 18; S.hitstop = 0.2; AU.sfx("bossDie"); AU.enraged = false; AU.setScene("none");
@@ -1024,7 +1175,7 @@
   function hurtPlayer(dmg, sourceX, knock) {
     if (!isPlaying() || P.dead || P.iframes > 0 || S.god) return false;
     dmg = Math.max(1, Math.round(dmg));
-    P.hp -= dmg; P.iframes = 0.9; P.hurtT = 0.28; hurtFlashV = 0.9;
+    P.hp -= dmg; P.iframes = 0.9; P.hurtT = 0.28; hurtFlashV = 0.9; resetCombo();
     let dir = sourceX == null ? -P.facing : Math.sign(P.x - sourceX); if (!dir) dir = P.facing > 0 ? -1 : 1;
     P.vx = dir * (knock == null ? 155 : knock); P.vy = P.inWater ? -90 : -178;
     if (P.onGround) P.onGround = false;
@@ -1054,6 +1205,7 @@
     if (S.flags.heartTaken && !S.flags.bossDead) spawnBoss(480, true); else { S.boss = null; showScreen(D.bossBar, false); }
     cam.x = P.x + 24; cam.y = P.y - 46; cam.shake = 0;
     S.mode = "playing"; S.hitstop = 0; S.autoSaveT = 0; hurtFlashV = 0; if (D.hurtFlash) D.hurtFlash.style.opacity = "0";
+    resetCombo(); hideBossCard();
     resetMining(); computeLightNow(); S.lastScene = "__"; applyScene(true);
     syncHudVisibility(); renderHotbar(); lastT = performance.now(); AU.resume();
     showToast("You wake at camp. The torches still burn down below.");
@@ -1100,12 +1252,13 @@
 
   /* ---------------------------------------------------------------- enemy AI */
   function overlapsPlayer(e) {
+    if (e.dead) return false;
     return P.x + P.w / 2 > e.x - e.w * 0.42 && P.x - P.w / 2 < e.x + e.w * 0.42 && P.y > e.y - e.h - 2 && P.y - P.h < e.y - 2;
   }
   function updateEnemies(dt) {
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
-      if (e.dead) { enemies.splice(i, 1); continue; }
+      if (e.dead) { e.deadT = (e.deadT == null ? 0.42 : e.deadT) - dt; if (e.deadT <= 0) enemies.splice(i, 1); continue; }
       if (e.flash > 0) e.flash -= dt;
       if (e.hitStun > 0) e.hitStun -= dt;
       const dx = P.x - e.x, dy = (P.y - 11) - (e.y - e.h * 0.5), dist = Math.hypot(dx, dy);
@@ -1217,7 +1370,7 @@
     if (P && Math.abs(P.x - bx) < 62) bx = clamp((world.sx - 6) * TILE, arenaL + 44, arenaR - 44);
     S.boss = { x: bx, y: floorY, w: 56, h: 92, hp: hp || 480, maxHp: 480, state: "intro", t: 0, facing: -1, flash: 0, enraged: false, attackIdx: 0, dead: false, arenaL: arenaL, arenaR: arenaR, floorY: floorY, vx: 0 };
     if (!quiet) {
-      AU.sfx("bossRoar"); cam.shake = Math.max(cam.shake, 13); S.hitstop = Math.max(S.hitstop, 0.14);
+      AU.sfx("bossRoar"); AU.sfx("bossCard"); showBossCard(); cam.shake = Math.max(cam.shake, 13); S.hitstop = Math.max(S.hitstop, 0.14);
       burst(S.boss.x, floorY - 50, 24, ["#ffcf5c", "#ff8a3c", "#6a4a2f", "#9fe08a"], { speed: 170, life: 0.8, size: 3.0, grav: 120 });
     }
     if (S.boss.hp <= S.boss.maxHp * 0.4) { S.boss.enraged = true; AU.enraged = true; D.bossBar.classList.add("enraged"); }
@@ -1418,11 +1571,29 @@
     S.playTime += dt; updateTime(dt);
     updateMouseWorld();
     S.sceneT = (S.sceneT || 0) - dt; if (S.sceneT <= 0) { S.sceneT = 1.1; applyScene(false); }
+    if (S.comboT > 0) { S.comboT -= dt; if (S.comboT <= 0) resetCombo(); }
+    S.guideT -= dt; if (S.guideT <= 0) { S.guideT = 0.45; S.guide = computeGuide(); }
     updatePlayer(dt);
     if (S.mode !== "playing") return;
     updateMining(dt);
     updateDrops(dt); updateEnemies(dt); updateBoss(dt); updateProjectiles(dt); updateParticles(dt); updateSpawning(dt);
     updateCamera(dt, false);
+    // first-time hints and night warning
+    const pal = HArt.palette(S.tod);
+    const ptx = clamp(Math.floor(P.x / TILE), 0, W - 1), pty = Math.floor(P.y / TILE);
+    const depth = pty - world.surface[ptx];
+    if (!S.tutorial.tree && !S.flags.woodGathered) {
+      for (let dx = -3; dx <= 3 && !S.tutorial.tree; dx++) for (let dy = -3; dy <= 1; dy++) {
+        if (HW.getTile(world, ptx + dx, pty + dy) === T.LOG) { S.tutorial.tree = true; showToast("Hold LMB on the trunk to chop the tree down."); break; }
+      }
+    }
+    if (!S.tutorial.cave && depth > 8) { S.tutorial.cave = true; showToast("It is dark down here. Place torches on the walls to see."); }
+    if (S.nightWarnedDay !== S.day && pal.night > 0.45) { S.nightWarnedDay = S.day; showToast("Night falls. Duskwings hunt in the dark."); AU.sfx("night"); }
+    // light rain on every fourth day: little splashes on the meadow
+    if (S.day % 4 === 2 && S.tod > 0.32 && S.tod < 0.68 && depth < 5 && Math.random() < dt * 16) {
+      const sx2 = clamp(ptx + Math.floor(rand(-14, 14)), 5, W - 6);
+      burst(sx2 * TILE + 8, (world.surface[sx2] - 0.1) * TILE, 1, ["#bfe4f4", "#e6f7ff"], { speed: 34, angle: -Math.PI / 2, spread: 1.1, up: 0, life: 0.26, size: 1.6, grav: 180 });
+    }
     if (S.boss && S.boss.dead && !S.victoryShown) { S.victoryT += dt; if (S.victoryT > 1.8) { showVictory(); return; } }
     if (S.boss) D.bossFill.style.width = Math.max(0, S.boss.hp / S.boss.maxHp * 100).toFixed(1) + "%";
     if (invHintTimer > 0) invHintTimer -= dt;
@@ -1436,15 +1607,17 @@
     const t = S.titleT;
     if (!P || !world) return;
     // gentle cinematic drift around the camp; the Rootling rests by the fire
-    cam.x = P.x + Math.sin(t * 0.065) * 5.6 * TILE + 1.5 * TILE;
-    cam.y = (world.campY - 4.5) * TILE + Math.sin(t * 0.1) * 1.15 * TILE;
+    const narrow = VW < 760;
+    const baseX = narrow ? P.x : P.x - 4.6 * TILE;
+    cam.x = baseX + Math.sin(t * 0.065) * (narrow ? 2.2 : 1.5) * TILE;
+    cam.y = (world.campY - (narrow ? 4.0 : 4.4)) * TILE + Math.sin(t * 0.1) * 0.8 * TILE;
     cam.jx = 0; cam.jy = 0; cam.shake = 0;
-    P.facing = 1; P.vx = 0; P.vy = 0; P.onGround = true; P.inWater = false; P.attackT = 0; P.mining = false; P.iframes = 0; P.hurtT = 0; P.walkT = 0;
+    P.facing = 1; P.vx = 0; P.vy = 0; P.onGround = true; P.inWater = false; P.attackT = 0; P.mining = false; P.iframes = 0; P.hurtT = 0; P.walkT = 0; P.squash = 0;
     updateEnemies(dt); updateParticles(dt);
   }
   function showVictory() {
     if (S.victoryShown) return;
-    S.victoryShown = true; S.mode = "victory"; keysDownClear(); mining.active = false; mouse.lmb = false;
+    S.victoryShown = true; S.mode = "victory"; keysDownClear(); mining.active = false; mouse.lmb = false; resetCombo(); hideBossCard();
     const res = refreshBestOnVictory(); S.victorySaved = true;
     S.boss = null; showScreen(D.bossBar, false);
     D.vicStats.innerHTML = '<div><span>Time</span><b>' + fmtTime(S.playTime) + '</b></div><div><span>Days</span><b>' + S.day + '</b></div><div><span>Foes bested</span><b>' + S.stats.kills + '</b></div><div><span>Ore mined</span><b>' + S.stats.oreMined + '</b></div>';
@@ -1467,8 +1640,9 @@
     VW = Math.max(1, window.innerWidth); VH = Math.max(1, window.innerHeight);
     DPR = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.floor(VW * DPR)), h = Math.max(1, Math.floor(VH * DPR));
-    for (const cv of [canvas, sceneCv, lightCv]) { cv.width = w; cv.height = h; }
+    for (const cv of [canvas, sceneCv]) { cv.width = w; cv.height = h; }
     canvas.style.width = VW + "px"; canvas.style.height = VH + "px";
+    vignetteCv = null;
     ctx.imageSmoothingEnabled = false; sctx.imageSmoothingEnabled = false;
   }
   function withWorld(c, wx, wy, flip, fn) {
@@ -1497,7 +1671,7 @@
     const TS = TILE * ZOOM;
     const tx0 = Math.max(0, Math.floor(-ox / TS)), tx1 = Math.min(W - 1, Math.floor((VW - ox) / TS));
     const ty0 = Math.max(0, Math.floor(-oy / TS)), ty1 = Math.min(H - 1, Math.floor((VH - oy) / TS));
-    const atlas = HW.atlas, t = S.animT;
+    const atlas = HW.atlas, t = S.animT, U = ZOOM;
     // cave backwall (only for enclosed air; open-sky air stays transparent)
     const bw = HW.backwall;
     for (let ty = ty0; ty <= ty1; ty++) {
@@ -1509,10 +1683,10 @@
         }
       }
     }
-    // tiles
+    // tiles (leaves are drawn in the tree pass below so they can sway)
     for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
-        const id = world.tiles[ty * W + tx]; if (id === 0) continue;
+        const id = world.tiles[ty * W + tx]; if (id === 0 || id === T.LEAF) continue;
         let v;
         if (id === T.WATER) v = (Math.floor(t * 4.5) + tx * 3 + ((ty >> 1) & 1)) & 3;
         else if (id === T.TORCH || id === T.LANTERN) v = (Math.floor(t * 8 + tx * 1.7 + ty * 0.9)) & 3;
@@ -1520,8 +1694,46 @@
         c.drawImage(atlas, v * 16, id * 16, 16, 16, ox + tx * TS, oy + ty * TS, TS, TS);
       }
     }
+    // tree detail: bark, branches, mossy roots, swaying leaf clusters and hanging vines
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const id = world.tiles[ty * W + tx];
+        if (id !== T.LOG && id !== T.LEAF) continue;
+        const dx = ox + tx * TS, dy = oy + ty * TS;
+        if (id === T.LOG) {
+          const h = tileHash(tx, ty, 311);
+          c.fillStyle = "rgba(30,18,10,.32)"; c.fillRect(dx + TS * 0.64, dy, TS * 0.14, TS);
+          c.fillStyle = "rgba(196,146,94,.22)"; c.fillRect(dx + TS * 0.2, dy, TS * 0.1, TS);
+          if (h < 0.42) { c.fillStyle = "#3a2414"; c.fillRect(dx + TS * 0.4, dy + TS * 0.28, TS * 0.2, TS * 0.28); c.fillStyle = "#8a5f3a"; c.fillRect(dx + TS * 0.4, dy + TS * 0.28, TS * 0.1, TS * 0.1); }
+          const below = HW.getTile(world, tx, ty + 1);
+          if (below !== T.LOG && below !== T.LEAF) {
+            c.fillStyle = "#4e8d58"; c.fillRect(dx, dy + TS * 0.72, TS * 0.36, TS * 0.28);
+            c.fillStyle = "#7cc16d"; c.fillRect(dx + TS * 0.08, dy + TS * 0.72, TS * 0.16, TS * 0.1);
+            c.fillStyle = "#3a2414"; c.fillRect(dx + TS * 0.5, dy + TS * 0.86, TS * 0.5, TS * 0.14);
+          }
+          if (HW.getTile(world, tx + 1, ty - 1) === T.LEAF) { c.strokeStyle = "#4a2f1b"; c.lineWidth = U * 1.5; c.beginPath(); c.moveTo(dx + TS * 0.5, dy + TS * 0.3); c.lineTo(dx + TS * 1.1, dy - TS * 0.1); c.stroke(); }
+          if (HW.getTile(world, tx - 1, ty - 1) === T.LEAF) { c.strokeStyle = "#4a2f1b"; c.lineWidth = U * 1.5; c.beginPath(); c.moveTo(dx + TS * 0.5, dy + TS * 0.3); c.lineTo(dx - TS * 0.1, dy - TS * 0.1); c.stroke(); }
+        } else {
+          const h = tileHash(tx, ty, 173);
+          const sw = Math.round(Math.sin(t * 1.5 + tx * 0.55 + ty * 0.35) * 1.7 * U);
+          const v = (tileHash(tx, ty, 6 * 13) * 4) | 0;
+          c.drawImage(atlas, v * 16, id * 16, 16, 16, dx + sw, dy, TS, TS);
+          // extra leaf clusters break up the tile grid and round the canopy silhouette
+          const h2 = tileHash(tx, ty, 419);
+          c.fillStyle = h2 < 0.34 ? "#276b3f" : h2 < 0.68 ? "#3a8f4e" : "#5cba5e";
+          c.fillRect(dx + sw + ((h2 * 7) | 0) % 3 * U * 3, dy + ((h2 * 13) | 0) % 3 * U * 3, U * 3, U * 2);
+          c.fillStyle = "#8cdc78"; c.fillRect(dx + sw + ((h2 * 11) | 0) % 4 * U * 3, dy + ((h2 * 17) | 0) % 4 * U * 3, U * 2, U);
+          if (HW.getTile(world, tx, ty - 1) === T.AIR) { c.fillStyle = "#1c4f33"; c.fillRect(dx + sw + U * 2, dy, TS - U * 4, U); c.fillStyle = "#3a8f4e"; c.fillRect(dx + sw + U * 4, dy - U, U * 4, U); c.fillStyle = "#8cdc78"; c.fillRect(dx + sw + U * 5, dy - U, U * 2, U); }
+          if (h < 0.5) { c.fillStyle = "rgba(196,247,164,.5)"; c.fillRect(dx + sw + TS * 0.18, dy + TS * 0.12, U * 2, U); c.fillRect(dx + sw + TS * 0.3, dy + TS * 0.2, U, U); }
+          if (h > 0.7 && HW.getTile(world, tx, ty + 1) === T.AIR) {
+            const vl = (2 + ((h * 10) | 0) % 3) * U;
+            c.fillStyle = "#2f6b3a"; c.fillRect(dx + sw + TS * 0.5, dy + TS, U, vl);
+            c.fillStyle = "#5cba5e"; c.fillRect(dx + sw + TS * 0.5 - U, dy + TS + vl - U, U * 2, U); c.fillRect(dx + sw + TS * 0.5 + U, dy + TS + vl * 0.5, U, U);
+          }
+        }
+      }
+    }
     // swaying grass tufts, flowers and pebbles on top of grass tiles
-    const U = ZOOM;
     for (let tx = tx0; tx <= tx1; tx++) {
       for (let ty = ty0; ty <= ty1; ty++) {
         if (world.tiles[ty * W + tx] !== T.GRASS) continue;
@@ -1546,6 +1758,13 @@
           const col = h2 > 0.72 ? "#ffe18a" : h2 > 0.58 ? "#f3a6d8" : h2 > 0.5 ? "#a9e6ff" : "#fff6e0";
           c.fillStyle = col; c.fillRect(fx - U + sway, dy - fh - U, U * 3, U * 2); c.fillRect(fx + sway, dy - fh - U * 2, U, U);
           c.fillStyle = "#ffd05a"; c.fillRect(fx + sway, dy - fh, U, U);
+        }
+        if (h > 0.6 && h < 0.68) {
+          const sway = Math.round(Math.sin(t * 1.5 + tx * 0.7) * 1.2) * U;
+          c.fillStyle = "#3f8750"; c.fillRect(dx + 5 * U, dy - 4 * U, U, 4 * U);
+          c.fillStyle = "#6cc268"; c.fillRect(dx + 4 * U + sway, dy - 6 * U, U, 3 * U); c.fillRect(dx + 6 * U + sway, dy - 7 * U, U, 4 * U); c.fillRect(dx + 8 * U + sway, dy - 5 * U, U, 3 * U);
+        } else if (h > 0.7 && h < 0.78) {
+          c.fillStyle = "#7c848c"; c.fillRect(dx + 6 * U, dy - 3 * U, 4 * U, 3 * U); c.fillStyle = "#a3abb3"; c.fillRect(dx + 6 * U, dy - 3 * U, 3 * U, U); c.fillStyle = "#4f565e"; c.fillRect(dx + 9 * U, dy - 2 * U, U, 2 * U);
         }
       }
     }
@@ -1574,9 +1793,20 @@
         g.drawImage(HW.iconCanvas(d.id), -7, -14, 14, 14);
       });
     }
-    // enemies
+    // enemies (dead ones shrink and fade out)
     for (const e of enemies) {
-      if (e.dead) continue;
+      if (e.dead) {
+        const k = clamp((e.deadT == null ? 0.42 : e.deadT) / 0.42, 0, 1);
+        if (k <= 0) continue;
+        withWorld(c, e.x, e.y, (e.facing || 1) < 0, (g) => {
+          g.globalAlpha = k; g.translate(0, -7 * (1 - k)); g.scale(1 + (1 - k) * 0.3, 1 - (1 - k) * 0.3);
+          if (e.type === "bramble") HArt.drawBramble(g, e, t);
+          else if (e.type === "husk") HArt.drawHusk(g, e, t);
+          else if (e.type === "duskwing") HArt.drawDuskwing(g, e, t);
+          else HArt.drawMossback(g, e, t);
+        });
+        continue;
+      }
       if (e.type === "duskwing") {
         withWorld(c, e.x, e.y + Math.sin(t * 4.2 + e.phase) * 2.0, e.facing < 0, (g) => HArt.drawDuskwing(g, e, t));
       } else {
@@ -1631,13 +1861,24 @@
     c.globalAlpha = 1;
   }
 
+  const glowSprites = {};
   function addGlow(c, x, y, radius, rgb, a) {
     if (radius <= 0 || a <= 0.004 || x < -radius || x > VW + radius || y < -radius || y > VH + radius) return;
-    const g = c.createRadialGradient(x, y, radius * 0.03, x, y, radius);
-    g.addColorStop(0, "rgba(" + rgb + "," + a.toFixed(3) + ")");
-    g.addColorStop(0.42, "rgba(" + rgb + "," + (a * 0.42).toFixed(3) + ")");
-    g.addColorStop(1, "rgba(" + rgb + ",0)");
-    c.fillStyle = g; c.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    let sp = glowSprites[rgb];
+    if (!sp) {
+      sp = document.createElement("canvas"); sp.width = sp.height = 128;
+      const g = sp.getContext("2d");
+      const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+      gr.addColorStop(0, "rgba(" + rgb + ",1)");
+      gr.addColorStop(0.42, "rgba(" + rgb + ",0.42)");
+      gr.addColorStop(1, "rgba(" + rgb + ",0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      glowSprites[rgb] = sp;
+    }
+    const prev = c.globalAlpha;
+    c.globalAlpha = prev * Math.min(1, a);
+    c.drawImage(sp, x - radius, y - radius, radius * 2, radius * 2);
+    c.globalAlpha = prev;
   }
 
   function drawPostFx(c, titleMode, pal, ecx, ecy) {
@@ -1687,7 +1928,7 @@
       if (depth > 6) addGlow(c, sx(P.x), sy(P.y - 12), 58 * ZOOM, "255,196,130", 0.13);
     }
     // fireflies at dusk/night on the surface
-    if (!titleMode && P && pal.night > 0.28) {
+    if (P && pal.night > 0.28) {
       const ptx = Math.floor(P.x / TILE), pty = Math.floor(P.y / TILE);
       const depth = pty - (world.surface[clamp(ptx, 0, W - 1)] || 40);
       if (depth < 6) {
@@ -1709,6 +1950,63 @@
       }
     }
     c.restore();
+    // ---- ambient weather and wildlife (screen space) ----
+    const ptx0 = P ? clamp(Math.floor(P.x / TILE), 0, W - 1) : 0;
+    const pty0 = P ? Math.floor(P.y / TILE) : 0;
+    const inCave = P ? (pty0 - world.surface[ptx0] > 5) : false;
+    if (!inCave) {
+      // drifting leaves and pollen
+      const leafA = clamp(1 - pal.night * 0.65, 0.3, 1);
+      for (let i = 0; i < 12; i++) {
+        const ph = i * 1.7;
+        const lx = ((i * 137.5 + t * (16 + (i % 3) * 8) - ecx * 0.25) % (VW + 60) + VW + 60) % (VW + 60) - 30;
+        const ly = ((i * 71.3 + t * (24 + (i % 4) * 6) + Math.sin(t * 1.3 + ph) * 22) % (VH + 40) + VH + 40) % (VH + 40) - 20;
+        c.save(); c.translate(lx, ly); c.rotate(t * (1.1 + (i % 3) * 0.5) + ph);
+        c.fillStyle = i % 3 === 0 ? "rgba(233,196,106," + (0.5 * leafA).toFixed(3) + ")" : i % 3 === 1 ? "rgba(140,220,120," + (0.45 * leafA).toFixed(3) + ")" : "rgba(214,160,90," + (0.45 * leafA).toFixed(3) + ")";
+        c.fillRect(-3, -1.5, 6, 3); c.fillRect(-1, -2.5, 2, 5);
+        c.restore();
+      }
+      // butterflies near the meadow floor
+      if (pal.night < 0.5 && P) {
+        for (let i = 0; i < 4; i++) {
+          const bx = P.x + Math.sin(t * 0.5 + i * 2.1) * 96 + (i - 1.5) * 44;
+          const sTx = clamp(Math.floor(bx / TILE), 0, W - 1);
+          const by = (world.surface[sTx] - 1.7) * TILE + Math.sin(t * 3.1 + i) * 8;
+          const gx = sx(bx), gy = sy(by);
+          if (gx < -20 || gx > VW + 20 || gy < -20 || gy > VH + 20) continue;
+          const flap = Math.abs(Math.sin(t * 14 + i * 1.7));
+          c.save(); c.translate(gx, gy); c.fillStyle = i % 2 ? "rgba(255,226,150,.9)" : "rgba(170,230,255,.9)";
+          c.beginPath(); c.ellipse(-3 * flap - 1, 0, 3 * flap + 1, 2.4, -0.4, 0, TAU); c.fill();
+          c.beginPath(); c.ellipse(3 * flap + 1, 0, 3 * flap + 1, 2.4, 0.4, 0, TAU); c.fill();
+          c.restore();
+        }
+      }
+      // light rain on every fourth day
+      if (!titleMode && S.day % 4 === 2 && S.tod > 0.32 && S.tod < 0.68) {
+        c.save(); c.strokeStyle = "rgba(190,225,245,.32)"; c.lineWidth = 1.2; c.beginPath();
+        for (let i = 0; i < 64; i++) {
+          const rx = ((i * 197.3 + t * 140) % (VW + 80)) - 40;
+          const ry = ((i * 83.7 + t * 760) % (VH + 60)) - 30;
+          c.moveTo(rx, ry); c.lineTo(rx - 5, ry + 16);
+        }
+        c.stroke(); c.restore();
+      }
+    }
+    // goal guide arrow
+    if (!titleMode && S.mode === "playing" && P && !P.dead && S.guide) {
+      const px0 = sx(P.x), py0 = sy(P.y - 12), gx = sx(S.guide.x), gy = sy(S.guide.y);
+      const dx = gx - px0, dy = gy - py0, dist = Math.hypot(dx, dy);
+      if (dist > 170) {
+        const ang = Math.atan2(dy, dx);
+        const rad = Math.min(VW, VH) * 0.3;
+        const ax = clamp(px0 + Math.cos(ang) * rad, 44, VW - 44), ay = clamp(py0 + Math.sin(ang) * rad, 74, VH - 120);
+        c.save(); c.translate(ax, ay); c.rotate(ang); c.translate(Math.sin(t * 4) * 3, 0);
+        c.fillStyle = "rgba(8,19,13,.7)"; c.beginPath(); c.arc(0, 0, 15, 0, TAU); c.fill();
+        c.strokeStyle = "rgba(233,196,106,.55)"; c.lineWidth = 1.5; c.stroke();
+        c.fillStyle = "#ffe39a"; c.beginPath(); c.moveTo(8, 0); c.lineTo(-4, -6); c.lineTo(-1, 0); c.lineTo(-4, 6); c.closePath(); c.fill();
+        c.restore();
+      }
+    }
     // floating damage numbers (always readable)
     if (!titleMode && numbers.length) {
       c.save(); c.textAlign = "center"; c.textBaseline = "middle";
@@ -1779,21 +2077,28 @@
     // draw world into transparent scene buffer
     sctx.setTransform(DPR, 0, 0, DPR, 0, 0); sctx.clearRect(0, 0, VW, VH); sctx.globalAlpha = 1; sctx.globalCompositeOperation = "source-over";
     drawWorldScene(sctx, titleMode);
-    // clip light map to scene alpha
-    lctx.setTransform(DPR, 0, 0, DPR, 0, 0); lctx.clearRect(0, 0, VW, VH);
-    lctx.imageSmoothingEnabled = true; lctx.globalCompositeOperation = "source-over";
+    // darken the world buffer with the light map (source-atop leaves transparent pixels alone)
+    const TS2 = TILE * ZOOM;
     const lx = Math.round(-ecx * ZOOM + VW / 2), ly = Math.round(-ecy * ZOOM + VH / 2);
-    lctx.drawImage(world.lightCanvas, lx, ly, W * TILE * ZOOM, H * TILE * ZOOM);
-    lctx.globalCompositeOperation = "destination-in"; lctx.drawImage(sceneCv, 0, 0, VW, VH);
-    lctx.globalCompositeOperation = "source-over"; lctx.imageSmoothingEnabled = false;
-    // composite scene, then multiply by the lighting layer only over scene pixels
+    const ltx0 = Math.max(0, Math.floor(-lx / TS2)), lty0 = Math.max(0, Math.floor(-ly / TS2));
+    const ltx1 = Math.min(W, Math.ceil((VW - lx) / TS2)), lty1 = Math.min(H, Math.ceil((VH - ly) / TS2));
+    if (ltx1 > ltx0 && lty1 > lty0) {
+      sctx.imageSmoothingEnabled = true; sctx.globalCompositeOperation = "source-atop";
+      sctx.drawImage(world.lightCanvas, ltx0, lty0, ltx1 - ltx0, lty1 - lty0, lx + ltx0 * TS2, ly + lty0 * TS2, (ltx1 - ltx0) * TS2, (lty1 - lty0) * TS2);
+      sctx.globalCompositeOperation = "source-over"; sctx.imageSmoothingEnabled = false;
+    }
+    // composite the lit world over the sky
     ctx.drawImage(sceneCv, 0, 0, VW, VH);
-    ctx.globalCompositeOperation = "multiply"; ctx.drawImage(lightCv, 0, 0, VW, VH); ctx.globalCompositeOperation = "source-over";
     drawPostFx(ctx, titleMode, pal, ecx, ecy);
-    // soft vignette
-    const vg = ctx.createRadialGradient(VW / 2, VH * 0.48, Math.min(VW, VH) * 0.34, VW / 2, VH * 0.5, Math.max(VW, VH) * 0.74);
-    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(0.74, "rgba(0,0,0,.08)"); vg.addColorStop(1, "rgba(0,0,0,.44)");
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+    // soft vignette (pre-rendered once per size)
+    if (!vignetteCv) {
+      vignetteCv = document.createElement("canvas"); vignetteCv.width = VW; vignetteCv.height = VH;
+      const vc = vignetteCv.getContext("2d");
+      const vg = vc.createRadialGradient(VW / 2, VH * 0.48, Math.min(VW, VH) * 0.34, VW / 2, VH * 0.5, Math.max(VW, VH) * 0.74);
+      vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(0.74, "rgba(0,0,0,.08)"); vg.addColorStop(1, "rgba(0,0,0,.44)");
+      vc.fillStyle = vg; vc.fillRect(0, 0, VW, VH);
+    }
+    ctx.drawImage(vignetteCv, 0, 0);
   }
 
   /* ---------------------------------------------------------------- HUD per-frame updates */
@@ -1849,10 +2154,13 @@
     // underwater tint
     const under = isPlaying() && P.inWater;
     if (D.underwater) { const v = under ? "1" : "0"; if (D.underwater.style.opacity !== v) D.underwater.style.opacity = v; }
-    // prompt: heart
-    const showPrompt = isPlaying() && !P.dead && nearHeart() && !(S.boss && !S.boss.dead);
+    // prompt: heart or campfire rest
+    const showHeart = isPlaying() && !P.dead && nearHeart() && !(S.boss && !S.boss.dead);
+    const showFire = isPlaying() && !P.dead && !showHeart && nearCampfire() && !(S.boss && !S.boss.dead);
+    const showPrompt = showHeart || showFire;
     D.prompt.classList.toggle("hidden", !showPrompt);
-    if (showPrompt) elText(D.promptTxt, "Take the Sunken Rootheart");
+    if (showHeart) elText(D.promptTxt, "Take the Sunken Rootheart");
+    else if (showFire) elText(D.promptTxt, "Rest by the fire until dawn");
     // contextual tile tip
     let tip = "";
     if (isPlaying() && !isTouch && !P.dead) {
@@ -1879,6 +2187,11 @@
     window.addEventListener("keydown", (e) => {
       const code = e.code;
       if (e.repeat && (code === "KeyE" || code === "Tab" || code === "KeyP" || code === "Escape")) { e.preventDefault(); return; }
+      if (S.mode === "intro") { if (code === "Space" || code === "Enter" || code === "Escape") { e.preventDefault(); skipIntro(); } return; }
+      if (S.mode === "title") {
+        if (code === "Enter") { e.preventDefault(); unlockAudio(); const qs = new URLSearchParams(location.search), seed = qs.get("seed") ? (Number(qs.get("seed")) >>> 0) : 0; startNewWorld(seed, false); }
+        return;
+      }
       if (code === "Escape") {
         if (S.mode === "inventory") { e.preventDefault(); closeInventory(); return; }
         if (S.howReturn) { e.preventDefault(); closeHow(); return; }
@@ -1896,7 +2209,7 @@
       keys[code] = true;
       if (code === "Space" || code === "KeyW" || code === "ArrowUp") { if (!e.repeat) jumpPressed = true; }
       if (code === "Tab") { openInventory(); return; }
-      if (code === "KeyE") { if (nearHeart()) takeHeart(); else openInventory(); return; }
+      if (code === "KeyE") { if (nearHeart()) takeHeart(); else if (nearCampfire() && !(S.boss && !S.boss.dead)) restAtCamp(); else openInventory(); return; }
       if (code === "KeyP") { pauseGame(); return; }
       if (code.indexOf("Digit") === 0) {
         const d = Number(code.slice(5)); if (d >= 1 && d <= 9) selectSlot(d - 1); else if (d === 0) selectSlot(9);
@@ -1999,9 +2312,10 @@
     D.startBtn.addEventListener("click", () => {
       unlockAudio(); AU.sfx("click");
       const qs = new URLSearchParams(location.search), seed = qs.get("seed") ? (Number(qs.get("seed")) >>> 0) : 0;
-      startNewWorld(seed);
+      startNewWorld(seed, false);
     });
-    D.continueBtn.addEventListener("click", () => { unlockAudio(); AU.sfx("click"); continueGame(); });
+    D.continueBtn.addEventListener("click", () => { unlockAudio(); AU.sfx("click"); continueGame(false); });
+    if (D.intro) D.intro.addEventListener("click", () => { skipIntro(); });
     D.howBtn.addEventListener("click", () => openHow("title"));
     D.howClose.addEventListener("click", closeHow); D.howClose2.addEventListener("click", closeHow);
     D.titleMute.addEventListener("click", toggleMute); D.muteBtn.addEventListener("click", toggleMute);
@@ -2047,6 +2361,8 @@
     S.animT += dt;
     if (S.mode === "title") {
       updateTitle(dt); renderScene(true);
+    } else if (S.mode === "intro") {
+      updateIntro(dt); renderScene(false);
     } else if (S.mode === "playing") {
       if (S.hitstop > 0) S.hitstop -= dt;
       else updatePlaying(dt);
@@ -2080,15 +2396,21 @@
           enemies: enemies.map((e) => ({ type: e.type, hp: e.hp, x: Math.round(e.x), y: Math.round(e.y), dead: !!e.dead, state: e.state })),
           drops: drops.length, projectiles: projectiles.map((p) => ({ type: p.type, x: Math.round(p.x), y: Math.round(p.y) })),
           mining: { active: mining.active, progress: mining.progress, tx: mining.tx, ty: mining.ty },
-          nearHeart: P ? nearHeart() : false, hasWorkbench: hasNearbyWorkbench(),
+          nearHeart: P ? nearHeart() : false, nearFire: P ? nearCampfire() : false, hasWorkbench: hasNearbyWorkbench(), combo: S.combo,
           camera: { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10 }, screen: { w: VW, h: VH, dpr: DPR }
         };
       },
       worldInfo() { return world ? { seed: world.seed, startX: world.startX, campY: world.campY, spawn: Object.assign({}, world.spawn), caveX: world.caveX, caveMouthY: world.caveMouthY, sx: world.sx, yShrine: world.yShrine, floorY: world.floorY, heart: Object.assign({}, world.heart), pedestal: Object.assign({}, world.pedestal), waterLevel: world.waterLevel, lakeX: world.lakeX, lakeR: world.lakeR } : null; },
       player() { return P; },
-      newWorld(seed) { AU.unlock(); return startNewWorld(seed || 0); },
-      startNew(seed) { AU.unlock(); return startNewWorld(seed || 0); },
-      continueGame() { AU.unlock(); return continueGame(); },
+      newWorld(seed) { AU.unlock(); return startNewWorld(seed || 0, true); },
+      startNew(seed) { AU.unlock(); return startNewWorld(seed || 0, true); },
+      startNewWithIntro(seed) { AU.unlock(); return startNewWorld(seed || 0, false); },
+      continueGame() { AU.unlock(); return continueGame(true); },
+      continueWithIntro() { AU.unlock(); return continueGame(false); },
+      skipIntro() { skipIntro(); return S.mode; },
+      introActive() { return S.mode === "intro"; },
+      rest() { return restAtCamp(); },
+      combo() { return { n: S.combo, t: S.comboT }; },
       teleport(tx, ty) {
         if (!P || !world) return false;
         P.x = tx * TILE + 8; P.y = (ty + 1) * TILE - 0.5; P.vx = 0; P.vy = 0; P.onGround = false; P.inWater = false;
@@ -2127,7 +2449,7 @@
         const e = makeEnemy(type || "bramble", sp.x, sp.y, { dir: -1 }); if (type === "duskwing") { e.x = P.x + (dx == null ? 5 : dx) * TILE; e.y = P.y - 4 * TILE; }
         enemies.push(e); return true;
       },
-      killEnemies() { let n = 0; for (const e of enemies) if (e.type !== "mossback" && !e.dead) { e.hp = 0; e.dead = true; n++; } return n; },
+      killEnemies() { let n = 0; for (const e of enemies) if (e.type !== "mossback" && !e.dead) { e.hp = 0; e.dead = true; e.deadT = 0.05; n++; } return n; },
       hurt(n) { if (!P) return false; P.iframes = 0; return hurtPlayer(n || 10, P.x - P.facing * 20, 80); },
       interact() { interactOrUse(); return true; },
       takeHeart() { return takeHeart(); },

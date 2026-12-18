@@ -13,48 +13,92 @@
   body{font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;background:#0b0710;color:#fff2e2;overflow:hidden;display:flex;align-items:center;justify-content:center}
   #wrap{position:relative;width:100%;max-width:1100px;aspect-ratio:16/9;margin:auto;border-radius:16px;overflow:hidden;background:#1a1024;box-shadow:0 30px 90px rgba(0,0,0,.65)}
   canvas#c{width:100%;height:100%;display:block;touch-action:none}
-  .hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none;opacity:0;transition:opacity .3s}
+  .hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;opacity:0;transition:opacity .3s}
   .hud.on{opacity:1}
-  .pill{background:rgba(20,10,24,.6);border:1px solid rgba(255,214,170,.22);border-radius:12px;padding:7px 13px;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;backdrop-filter:blur(8px)}
-  .pill span{display:block;color:#e0a97c;font-size:9px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;margin-bottom:1px}
-  .fuel{width:120px;height:8px;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:5px;border:1px solid rgba(255,255,255,.15)}
+  .pill{background:rgba(24,10,26,.62);border:1px solid rgba(255,214,170,.24);border-radius:12px;padding:6px 12px;font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;backdrop-filter:blur(8px);line-height:1.15}
+  .pill span{display:block;color:#e6ac80;font-size:9px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;margin-bottom:1px}
+  .fuel{width:110px;height:7px;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:5px;border:1px solid rgba(255,255,255,.15)}
   .fuel i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#fbbf24,#f97316);transition:width .2s}
-  .combo{position:absolute;left:50%;top:20%;transform:translateX(-50%);font-weight:900;font-size:26px;letter-spacing:.04em;color:#ffd166;text-shadow:0 6px 24px rgba(0,0,0,.7);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;text-align:center}
-  .combo.on{opacity:1;transform:translateX(-50%) translateY(-6px)}
-  .ov{position:absolute;inset:0;display:grid;place-items:center;padding:22px;text-align:center;background:radial-gradient(120% 100% at 50% 10%,rgba(60,22,60,.85),rgba(8,5,14,.94));backdrop-filter:blur(5px);z-index:4}
+  .combo{position:absolute;left:50%;top:17%;transform:translate(-50%,8px);font-weight:900;font-size:24px;letter-spacing:.04em;color:#ffd166;text-shadow:0 6px 24px rgba(0,0,0,.75),0 2px 0 rgba(0,0,0,.3);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;text-align:center;white-space:nowrap}
+  .combo.on{opacity:1;transform:translate(-50%,0)}
+  .ov{position:absolute;inset:0;display:grid;place-items:center;padding:22px;text-align:center;z-index:4}
   .ov.hide{display:none}
-  .kicker{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#ffb066;font-weight:800;margin-bottom:8px}
-  h1{font-size:44px;line-height:1;font-weight:900;letter-spacing:-.02em;background:linear-gradient(100deg,#ffe6b0,#ff8f5a 55%,#ff4d6d);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{color:#e4b9a2;font-size:14px;margin:12px 0 20px;max-width:430px;line-height:1.5}
-  .btn{display:inline-flex;gap:8px;align-items:center;padding:13px 26px;border-radius:12px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:15px;color:#2b0d00;background:linear-gradient(100deg,#ffd166,#ff8f5a);box-shadow:0 12px 30px rgba(255,120,60,.3)}
-  .btn:hover{filter:brightness(1.07)}
-  .btn.ghost{background:transparent;color:#ffd9c4;border:1px solid rgba(255,200,160,.3);box-shadow:none}
-  .keys{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;color:#c79b8a;font-size:12px;margin-top:18px}
+  /* title: live scene with a left-docked panel */
+  #menu{justify-items:start;text-align:left;padding:26px 30px;pointer-events:none;
+    background:linear-gradient(90deg,rgba(18,6,20,.9) 0%,rgba(22,8,22,.72) 34%,rgba(22,8,22,.2) 56%,rgba(22,8,22,0) 78%)}
+  #menu .panel{max-width:430px;width:100%;pointer-events:auto}
+  #over{background:radial-gradient(120% 100% at 50% 0%,rgba(80,28,52,.82),rgba(8,5,14,.95));backdrop-filter:blur(7px)}
+  .kicker{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#ffb066;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  #menu .kicker::before{content:"";display:block;width:26px;height:2px;border-radius:2px;background:linear-gradient(90deg,#ffd166,#ff4d6d);animation:lineGrow .7s .1s cubic-bezier(.2,.9,.25,1) both}
+  @keyframes lineGrow{from{width:0;opacity:0}to{width:26px;opacity:1}}
+  h1{font-size:46px;line-height:1;font-weight:900;letter-spacing:-.02em;background:linear-gradient(100deg,#ffe6b0,#ff8f5a 55%,#ff4d6d);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #menu h1{font-size:56px;animation:logoIn .85s cubic-bezier(.16,.9,.25,1.12) both}
+  @keyframes logoIn{0%{opacity:0;transform:translateY(20px) scale(.93) rotate(-1.5deg);filter:blur(9px)}55%{opacity:1;filter:blur(0)}100%{opacity:1;transform:none;filter:blur(0)}}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  .sub{color:#e4b9a2;font-size:14px;margin:10px 0 14px;max-width:430px;line-height:1.5}
+  #menu .sub{animation:rise .6s .16s both}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;animation:rise .6s .24s both}
+  .badges i{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#ffe2c8;background:rgba(255,220,180,.08);border:1px solid rgba(255,214,170,.2);border-radius:999px;padding:4px 9px}
+  .btn{display:inline-flex;gap:8px;align-items:center;justify-content:center;padding:13px 26px;border-radius:12px;border:0;cursor:pointer;font:inherit;font-weight:800;font-size:15px;color:#2b0d00;background:linear-gradient(100deg,#ffd166,#ff8f5a);box-shadow:0 12px 30px rgba(255,120,60,.3);transition:transform .12s,filter .12s}
+  .btn:hover{filter:brightness(1.07);transform:translateY(-1px)}
+  .btn:active{transform:translateY(1px) scale(.98)}
+  .btn.ghost{background:rgba(255,255,255,.05);color:#ffd9c4;border:1px solid rgba(255,200,160,.3);box-shadow:none}
+  .keys{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;color:#c79b8a;font-size:12px;margin-top:14px}
+  #menu .keys{justify-content:flex-start;gap:10px 14px;animation:rise .6s .58s both}
   kbd{display:inline-block;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-bottom-width:2px;border-radius:5px;padding:1px 6px;font:inherit;font-size:11px;color:#ffe9d8;margin-right:3px}
   .res{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:18px 0;text-align:left}
-  .rivalRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px}
-  .rivalRow>span{color:#e0a97c;font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:800}
-  .rivalBtns{display:flex;gap:6px}
-  .rivalBtns button{border:1px solid rgba(255,214,170,.28);background:rgba(40,18,32,.55);color:#ffe0c8;border-radius:9px;padding:6px 14px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+  .rivalRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 14px;animation:rise .6s .4s both}
+  #menu .rivalRow{justify-content:flex-start}
+  .rivalRow>span{color:#e0a97c;font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:800}
+  .rivalBtns{display:flex;gap:5px}
+  .rivalBtns button{border:1px solid rgba(255,214,170,.28);background:rgba(40,18,32,.55);color:#ffe0c8;border-radius:9px;padding:5px 13px;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
   .rivalBtns button.sel{background:linear-gradient(100deg,rgba(255,209,102,.3),rgba(255,143,90,.3));border-color:#ffb066;color:#fff}
+  #menu .btn{animation:rise .6s .48s both}
   .res div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:10px 12px}
   .res span{display:block;color:#c79b8a;font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:3px}
   .res b{font-size:19px;font-variant-numeric:tabular-nums}
+  .ctl{position:absolute;left:12px;bottom:12px;display:flex;gap:7px;z-index:5}
+  .mute{width:40px;height:40px;border-radius:11px;background:rgba(24,10,26,.62);border:1px solid rgba(255,214,170,.25);color:#ffd9c4;font-size:16px;cursor:pointer;backdrop-filter:blur(6px)}
+  .mute:hover{background:rgba(54,22,40,.8)}
   .touch{position:absolute;bottom:0;left:0;right:0;display:none;justify-content:space-between;padding:14px;z-index:3;pointer-events:none}
   .touch .g{display:flex;gap:10px}
-  .touch button{pointer-events:auto;width:76px;height:70px;border-radius:16px;border:1px solid rgba(255,214,170,.3);background:rgba(40,18,32,.6);color:#fff;font-size:22px;backdrop-filter:blur(6px)}
-  @media(pointer:coarse){.touch{display:flex}}
-  @media(max-width:640px){
+  .touch button{pointer-events:auto;width:76px;height:70px;border-radius:16px;border:1px solid rgba(255,214,170,.3);background:rgba(40,18,32,.55);color:#fff;font-size:22px;font-weight:800;backdrop-filter:blur(6px);touch-action:none;user-select:none}
+  .touch button:active{background:rgba(255,143,90,.32)}
+  .touch button#bg{font-size:15px;letter-spacing:.05em}
+  .go{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.6);font-size:96px;font-weight:900;letter-spacing:-.02em;background:linear-gradient(100deg,#ffe6b0,#ffb066 50%,#ff4d6d);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;pointer-events:none;z-index:3;filter:drop-shadow(0 10px 34px rgba(255,120,60,.55));white-space:nowrap}
+  .go.on{animation:goPop 1.1s cubic-bezier(.18,.9,.25,1) both}
+  @keyframes goPop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}72%{opacity:1;transform:translate(-50%,-50%) scale(1.02)}100%{opacity:0;transform:translate(-50%,-56%) scale(.9)}}
+  #pause{background:rgba(14,5,16,.72);backdrop-filter:blur(8px)}
+  #pause .panel{max-width:340px}
+  #pause .btn{display:flex;width:100%;margin-top:8px}
+  #pause .sub{margin-bottom:6px}
+  @media(pointer:coarse){.touch{display:flex}.ctl{bottom:96px}#wrap.in-menu .touch,#wrap.in-menu .ctl{display:none}}
+  #wrap.in-menu .touch{display:none}
+  @media(max-width:680px){
     #wrap{position:fixed;inset:0;max-width:none;width:100%;height:100%;aspect-ratio:auto;border-radius:0}
-    .ov{align-items:flex-start;overflow-y:auto;padding:18px 14px 26px}
-    h1{font-size:32px}.res{grid-template-columns:1fr 1fr}.sub{font-size:13px;margin:8px 0 16px}
+    #menu{justify-items:center;align-items:end;text-align:left;padding:10px 12px 14px;
+      background:linear-gradient(180deg,rgba(18,6,20,0) 0%,rgba(18,6,20,.42) 22%,rgba(18,6,20,.93) 48%)}
+    #menu .panel{max-width:460px;width:100%}
+    #menu h1{font-size:38px}
+    h1{font-size:32px}
+    #menu .kicker{margin-bottom:4px}
+    .sub{font-size:11px;margin:5px 0 8px;line-height:1.4}
+    .badges{display:none}
+    .rivalRow{margin-bottom:8px}
+    #menu .keys{display:none}
+    #menu .btn{padding:11px 22px;font-size:14px}
+    #wrap.in-menu .ctl{display:none}
+    .res{grid-template-columns:1fr 1fr}
+    #over{padding:14px;align-items:start;overflow-y:auto}
+    .go{font-size:64px}
   }
-  .mute{position:absolute;left:12px;bottom:12px;width:40px;height:40px;border-radius:11px;background:rgba(20,10,24,.6);border:1px solid rgba(255,214,170,.25);color:#ffd9c4;font-size:16px;cursor:pointer;z-index:5}
-  @media(pointer:coarse){.mute{bottom:96px}}
+  @media(max-height:520px){
+    #menu{padding:12px 20px}#menu h1{font-size:34px}#menu .sub{display:none}#menu .keys{display:none}
+  }
 </style>
 </head>
 <body>
-<div id="wrap">
+<div id="wrap" class="in-menu">
   <canvas id="c"></canvas>
   <div class="hud" id="hud">
     <div class="pill"><span>Distance</span><b id="dist">0 m</b></div>
@@ -63,31 +107,47 @@
     <div class="pill"><span>Best</span><b id="best">0 m</b></div>
   </div>
   <div class="combo" id="combo"></div>
-  <button class="mute" id="mute" aria-label="Sound on or off">♪</button>
+  <div class="go" id="goBanner">GO!</div>
+  <div class="ctl">
+    <button class="mute" id="mute" aria-label="Sound on or off">♪</button>
+    <button class="mute" id="pauseBtn" aria-label="Pause">⏸</button>
+  </div>
   <div class="touch">
-    <div class="g"><button id="bl">◀</button><button id="br">▶</button></div>
+    <div class="g"><button id="bl" aria-label="Brake / spin left">◀</button><button id="br" aria-label="Gas / spin right">▶</button></div>
     <div class="g"><button id="bg">GAS</button></div>
   </div>
 
   <div class="ov" id="menu">
-    <div>
+    <div class="panel">
       <div class="kicker">Stunt driving</div>
       <h1>Canyon Flip</h1>
-      <p class="sub">Race the dunes, launch off the crests and spin in the air. Land on your wheels, grab fuel and go as far as you can — and outride your rival.</p>
+      <p class="sub">Race the dunes, launch off the crests and spin in the air. Land on your wheels, grab fuel and nitro, and go as far as you can — and outride your rival.</p>
+      <div class="badges"><i>Flips &amp; combos</i><i>Nitro cans</i><i>Rival rider</i></div>
       <div class="rivalRow"><span>Rival rider</span><div class="rivalBtns" id="rivalBtns"><button type="button" data-on="1">On</button><button type="button" data-on="0">Off</button></div></div>
       <button class="btn" id="startBtn">Start driving ▶</button>
       <div class="keys">
         <div><kbd>→</kbd><kbd>D</kbd> gas</div>
         <div><kbd>←</kbd><kbd>A</kbd> brake / reverse</div>
         <div>in the air: <kbd>←</kbd><kbd>→</kbd> spin</div>
-        <div><kbd>R</kbd> restart</div>
+        <div><kbd>P</kbd> pause</div>
       </div>
     </div>
   </div>
 
+  <div class="ov hide" id="pause">
+    <div class="panel">
+      <div class="kicker" style="justify-content:center">Paused</div>
+      <h1>Engine idling</h1>
+      <p class="sub" style="margin-left:auto;margin-right:auto">The canyon will wait.</p>
+      <button class="btn" id="resumeBtn">Resume ride</button>
+      <button class="btn ghost" id="pauseRestart">Restart</button>
+      <button class="btn ghost" id="pauseMenu">Menu</button>
+    </div>
+  </div>
+
   <div class="ov hide" id="over">
-    <div>
-      <div class="kicker" id="ovKicker">Run over</div>
+    <div class="panel">
+      <div class="kicker" style="justify-content:center" id="ovKicker">Run over</div>
       <h1 id="ovTitle">Nice ride</h1>
       <div class="res">
         <div><span>Distance</span><b id="rDist">0 m</b></div>

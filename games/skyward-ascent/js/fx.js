@@ -145,6 +145,8 @@
       this.ctx = null;
       this.noiseBuf = null;
       this.muted = false;
+      this.music = { on: false, next: 0, step: 0 };
+      this.wind = null;
     }
     get off() {
       if (this.muted) return true;
@@ -224,6 +226,95 @@
     }
     fall() { this.tone(320, 110, 0.38, "sawtooth", 0.035); }
     respawn() { this.tone(220, 540, 0.22, "sine", 0.035); }
+    whoosh() { this.noise(0.55, 0.065, 1300); this.tone(180, 540, 0.5, "sine", 0.03); }
+    highFive() { this.tone(392, 392, 0.12, "triangle", 0.04); this.tone(587, 587, 0.2, "triangle", 0.035, 0.07); }
+    finalBeam() {
+      [130.8, 196, 261.6, 392, 523.2, 659.2].forEach((f, i) => this.tone(f, f, 1.8, i < 2 ? "sine" : "triangle", 0.05 - i * 0.004, i * 0.07));
+    }
+    pad(freq, dur, vol, type, attack) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      try {
+        const t = ctx.currentTime;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + (attack || 0.5));
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        g.connect(ctx.destination);
+        for (let i = 0; i < 2; i++) {
+          const o = ctx.createOscillator();
+          o.type = type || "sine";
+          o.frequency.value = freq * (i ? 1.006 : 1);
+          o.connect(g);
+          o.start(t);
+          o.stop(t + dur + 0.05);
+        }
+      } catch (e) {}
+    }
+    startAmbient() {
+      const ctx = this.ensure();
+      if (!ctx || this.music.on) return;
+      this.music.on = true;
+      try {
+        const len = Math.floor(ctx.sampleRate * 2.4);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          last = last * 0.955 + (Math.random() * 2 - 1) * 0.045;
+          d[i] = last * 3.4;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const f = ctx.createBiquadFilter();
+        f.type = "bandpass";
+        f.frequency.value = 460;
+        f.Q.value = 0.6;
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        src.connect(f); f.connect(g); g.connect(ctx.destination);
+        src.start();
+        this.wind = { gain: g, filter: f, src: src };
+      } catch (e) {}
+    }
+    /* Call every frame: wind noise follows speed and height, a soft pad and
+       sparse bells play a slow four-chord loop. */
+    updateAmbient(dt, info) {
+      if (this.off) {
+        if (this.wind) { try { this.wind.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2); } catch (e) {} }
+        return;
+      }
+      if (!this.music.on) this.startAmbient();
+      const ctx = this.ctx;
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      try {
+        if (this.wind) {
+          const w = Math.min(0.05, 0.011 + (info.speed || 0) * 0.0016 + (info.air ? 0.015 : 0) + (info.height || 0) * 0.00022);
+          this.wind.gain.gain.setTargetAtTime(w, t, 0.35);
+          this.wind.filter.frequency.setTargetAtTime(340 + (info.speed || 0) * 24 + (info.air ? 190 : 0), t, 0.3);
+        }
+      } catch (e) {}
+      if (t < this.music.next) return;
+      const chords = [
+        [220, 277.18, 329.63, 440],
+        [174.61, 220, 261.63, 329.63],
+        [196, 246.94, 293.66, 392],
+        [164.81, 196, 246.94, 329.63]
+      ];
+      const bar = Math.floor(this.music.step / 8) % chords.length;
+      const chord = chords[bar];
+      const beat = this.music.step % 8;
+      if (beat === 0) {
+        for (let i = 0; i < chord.length; i++) this.pad(chord[i], 4.6, 0.022 / (1 + i * 0.35), "sine", i === 0 ? 0.6 : 2.6);
+      }
+      const notes = [0, 2, 1, 3, 2, 1, 3, 2];
+      const base = chord[notes[beat]] * (beat % 4 === 3 ? 2 : 1) * 2;
+      this.tone(base, base, 0.5, "triangle", (info.height || 0) > 42 ? 0.013 : 0.009);
+      this.music.step++;
+      this.music.next = t + 0.62;
+    }
   }
   FX.Sound = Sound;
 

@@ -10,7 +10,7 @@
   var B = {
     AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, COBBLE: 4, SAND: 5, LOG: 6, LEAVES: 7,
     PLANKS: 8, WATER: 9, COAL: 10, IRON: 11, SNOW: 12, GLASS: 13, TORCH: 14,
-    BRICKS: 15, WORKBENCH: 16, BEDROCK: 17
+    BRICKS: 15, WORKBENCH: 16, BEDROCK: 17, FURNACE: 18
   };
 
   /* Atlas tile indices */
@@ -18,7 +18,7 @@
     GRASS_TOP: 0, GRASS_SIDE: 1, DIRT: 2, STONE: 3, COBBLE: 4, SAND: 5,
     LOG_SIDE: 6, LOG_TOP: 7, LEAVES: 8, PLANKS: 9, WATER: 10, COAL: 11,
     IRON: 12, SNOW: 13, GLASS: 14, TORCH: 15, BRICKS: 16, WB_TOP: 17,
-    WB_SIDE: 18, BEDROCK: 19
+    WB_SIDE: 18, BEDROCK: 19, FURN_TOP: 20, FURN_SIDE: 21, FURN_FRONT: 22
   };
 
   /* tiles: [top, bottom, side]. solid: blocks the player. opaque: used for face culling.
@@ -41,6 +41,7 @@
   DEFS[B.BRICKS] = { name: "Stone Bricks", tiles: [T.BRICKS, T.BRICKS, T.BRICKS], solid: true, opaque: true, pick: 1, hard: 1.5, drop: "stone_bricks", snd: "stone" };
   DEFS[B.WORKBENCH] = { name: "Workbench", tiles: [T.WB_TOP, T.PLANKS, T.WB_SIDE], solid: true, opaque: true, pick: 0, hard: 0.9, drop: "workbench", snd: "wood" };
   DEFS[B.BEDROCK] = { name: "Bedrock", tiles: [T.BEDROCK, T.BEDROCK, T.BEDROCK], solid: true, opaque: true, pick: 0, hard: 9999, drop: null, snd: "stone" };
+  DEFS[B.FURNACE] = { name: "Furnace", tiles: [T.FURN_TOP, T.FURN_SIDE, T.FURN_FRONT], solid: true, opaque: true, pick: 1, hard: 1.7, drop: "furnace", snd: "stone" };
 
   /* Items: block items point at a block id. Tools and materials are not placeable. */
   var ITEM_DEFS = {
@@ -56,26 +57,34 @@
     torch: { name: "Torch", block: B.TORCH, tile: T.TORCH },
     stone_bricks: { name: "Stone Bricks", block: B.BRICKS, tile: T.BRICKS },
     workbench: { name: "Workbench", block: B.WORKBENCH, tile: T.WB_SIDE },
+    furnace: { name: "Furnace", block: B.FURNACE, tile: T.FURN_FRONT },
     stick: { name: "Stick", custom: "stick" },
     coal: { name: "Coal", custom: "coal" },
     iron: { name: "Iron Nugget", custom: "iron" },
     apple: { name: "Wild Apple", custom: "apple", food: 4 },
+    roasted_apple: { name: "Roasted Apple", custom: "roasted_apple", food: 7 },
     pick_wood: { name: "Wooden Pickaxe", custom: "pick_wood", tool: "pick", tier: 1, dmg: 3 },
     pick_stone: { name: "Stone Pickaxe", custom: "pick_stone", tool: "pick", tier: 2, dmg: 4 },
-    sword_stone: { name: "Stone Sword", custom: "sword_stone", tool: "sword", tier: 2, dmg: 7 }
+    pick_iron: { name: "Iron Pickaxe", custom: "pick_iron", tool: "pick", tier: 3, dmg: 5 },
+    sword_stone: { name: "Stone Sword", custom: "sword_stone", tool: "sword", tier: 2, dmg: 7 },
+    sword_iron: { name: "Iron Sword", custom: "sword_iron", tool: "sword", tier: 3, dmg: 10 }
   };
-  var ITEM_ORDER = ["planks", "log", "cobblestone", "dirt", "grass_block", "sand", "stone_bricks", "workbench", "torch", "glass", "leaves", "snow", "stick", "coal", "iron", "apple", "pick_wood", "pick_stone", "sword_stone"];
+  var ITEM_ORDER = ["planks", "log", "cobblestone", "dirt", "grass_block", "sand", "stone_bricks", "workbench", "furnace", "torch", "glass", "leaves", "snow", "stick", "coal", "iron", "apple", "roasted_apple", "pick_wood", "pick_stone", "pick_iron", "sword_stone", "sword_iron"];
 
   var RECIPES = [
     { id: "planks", out: "planks", n: 4, need: { log: 1 }, station: null },
     { id: "sticks", out: "stick", n: 4, need: { planks: 2 }, station: null },
     { id: "workbench", out: "workbench", n: 1, need: { planks: 4 }, station: null },
+    { id: "furnace", out: "furnace", n: 1, need: { cobblestone: 8 }, station: null },
     { id: "pick_wood", out: "pick_wood", n: 1, need: { planks: 3, stick: 2 }, station: null },
     { id: "torches", out: "torch", n: 4, need: { stick: 1, coal: 1 }, station: null },
     { id: "bricks", out: "stone_bricks", n: 4, need: { cobblestone: 4 }, station: null },
     { id: "glass", out: "glass", n: 2, need: { sand: 2, coal: 1 }, station: null },
     { id: "pick_stone", out: "pick_stone", n: 1, need: { cobblestone: 3, stick: 2 }, station: "workbench" },
-    { id: "sword_stone", out: "sword_stone", n: 1, need: { cobblestone: 2, stick: 1 }, station: "workbench" }
+    { id: "sword_stone", out: "sword_stone", n: 1, need: { cobblestone: 2, stick: 1 }, station: "workbench" },
+    { id: "pick_iron", out: "pick_iron", n: 1, need: { iron: 3, stick: 2 }, station: "workbench" },
+    { id: "sword_iron", out: "sword_iron", n: 1, need: { iron: 2, stick: 1 }, station: "workbench" },
+    { id: "roasted_apple", out: "roasted_apple", n: 1, need: { apple: 1, coal: 1 }, station: "furnace" }
   ];
 
   /* ---------------------------------------------------------------- RNG / noise */
@@ -496,13 +505,14 @@
       var r = mulberry32(108);
       var pal = ["#2f6b2a", "#397a31", "#438b39", "#32712c", "#4f983f", "#2a6126"];
       for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) {
-        if (r() < 0.11) continue; /* sparse see-through gaps */
         px(ctx, x, y, pal[Math.floor(r() * pal.length)]);
       }
-      /* soft leafy clumps */
-      for (var i = 0; i < 18; i++) {
-        var x = Math.floor(r() * 14), y2 = Math.floor(r() * 14), c = i % 3 === 0 ? "#58a345" : i % 3 === 1 ? "#2e6a29" : "#488f3c";
+      /* soft leafy clumps: dark underside, bright top highlight */
+      for (var i = 0; i < 24; i++) {
+        var x = Math.floor(r() * 14), y2 = Math.floor(r() * 14), c = i % 3 === 0 ? "#5daa48" : i % 3 === 1 ? "#2e6a29" : "#488f3c";
         px(ctx, x, y2, c); px(ctx, x + 1, y2, c); px(ctx, x, y2 + 1, c); px(ctx, x + 1, y2 + 1, "#3a7c32");
+        if (i % 4 === 0) px(ctx, x, y2, "#74bd58");
+        if (i % 5 === 0) px(ctx, x + 1, y2 + 2, "#235621");
       }
     })();
     tileEnd(ctx);
@@ -611,6 +621,38 @@
     noiseTile(ctx, T.BEDROCK, ["#2c3037", "#353a42", "#24282e", "#3e444c", "#1f2328"], 119, function (c, r) {
       for (var i = 0; i < 10; i++) { var x = Math.floor(r() * 14), y = Math.floor(r() * 15); c.fillStyle = i % 2 ? "#4a515a" : "#171a1e"; c.fillRect(x, y, 2, 2); }
     });
+    /* 20 furnace top */
+    tileStart(ctx, T.FURN_TOP);
+    (function () {
+      ctx.fillStyle = "#747b82"; ctx.fillRect(0, 0, 16, 16);
+      for (var i = 0; i < 16; i++) { px(ctx, i, 0, "#5a6068"); px(ctx, i, 15, "#5a6068"); px(ctx, 0, i, "#5a6068"); px(ctx, 15, i, "#5a6068"); }
+      for (var j = 3; j < 13; j++) for (var k = 3; k < 13; k++) px(ctx, j, k, ((j + k) % 2) ? "#3c4148" : "#2c3035");
+      ctx.fillStyle = "#8a9198"; ctx.fillRect(2, 2, 12, 1); ctx.fillRect(2, 13, 12, 1);
+      px(ctx, 7, 7, "#ffb347"); px(ctx, 8, 8, "#ff8a2a"); px(ctx, 6, 9, "#5a2d10");
+    })();
+    tileEnd(ctx);
+    /* 21 furnace side (stone body with iron bands and rivets) */
+    noiseTile(ctx, T.FURN_SIDE, ["#7b8289", "#858c93", "#727980", "#8e959c"], 121, function (c, r) {
+      for (var row = 0; row < 4; row++) {
+        var y = row * 4;
+        for (var x = 0; x < 16; x++) if ((x + (row % 2) * 4) % 8 === 0) { px(c, x, y, "#5a6067"); px(c, x, y + 1, "#5a6067"); px(c, x, y + 2, "#5a6067"); }
+      }
+      c.fillStyle = "#3a3f45"; c.fillRect(0, 6, 16, 2); c.fillRect(0, 13, 16, 1);
+      [[2, 6], [7, 6], [13, 6], [4, 13], [11, 13]].forEach(function (p) { px(c, p[0], p[1], "#c7ced4"); px(c, p[0] + 1, p[1] + 1, "#22262a"); });
+      for (var i = 0; i < 6; i++) px(c, Math.floor(r() * 16), Math.floor(r() * 16), r() < 0.5 ? "#666d74" : "#9aa1a8");
+    });
+    /* 22 furnace front (dark firebox with glowing embers and grate) */
+    noiseTile(ctx, T.FURN_FRONT, ["#7b8289", "#858c93", "#727980", "#8e959c"], 122, function (c) {
+      c.fillStyle = "#4a5057"; c.fillRect(0, 0, 16, 16);
+      for (var i = 0; i < 16; i++) { px(c, i, 0, "#5a6067"); px(c, i, 15, "#4a5057"); px(c, 0, i, "#5a6067"); px(c, 15, i, "#4a5057"); }
+      c.fillStyle = "#14171a"; c.fillRect(3, 4, 10, 9);
+      c.fillStyle = "#ff8a24"; c.fillRect(4, 10, 8, 2);
+      c.fillStyle = "#ffc44f"; c.fillRect(5, 10, 3, 1); c.fillRect(10, 10, 2, 1);
+      c.fillStyle = "#ff5a14"; c.fillRect(4, 9, 8, 1); px(c, 7, 8, "#ffb43a"); px(c, 9, 8, "#ff7a1f");
+      c.fillStyle = "#2a2e33"; c.fillRect(3, 7, 10, 1); c.fillRect(7, 4, 1, 6); c.fillRect(5, 4, 1, 4); c.fillRect(10, 4, 1, 4);
+      c.fillStyle = "#8e959c"; c.fillRect(2, 2, 12, 1); c.fillStyle = "#c7ced4"; c.fillRect(3, 2, 2, 1); c.fillRect(11, 2, 2, 1);
+    });
+    tileEnd(ctx);
 
     var tex = new THREE.CanvasTexture(cv);
     tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
@@ -663,22 +705,29 @@
       } else if (d.custom === "iron") {
         [[4, 6, 8, 3], [3, 9, 10, 3], [4, 12, 8, 1]].forEach(function (r) { P(r[0], r[1], "#c88b61", r[2], r[3]); });
         P(4, 6, "#f0c39d", 7); P(4, 7, "#d99a70", 6); P(5, 11, "#a76e4a", 8);
-      } else if (d.custom === "apple") {
-        [[5, 5, 6, 2], [4, 7, 8, 4], [5, 11, 6, 2], [6, 13, 4, 1]].forEach(function (r) { P(r[0], r[1], "#d33a34", r[2], r[3]); });
-        P(5, 6, "#f06a5a", 2, 2); P(6, 12, "#9c2422", 4); P(8, 2, "#6b4a2c", 1, 3); P(9, 2, "#69a83b", 3, 2); P(10, 3, "#4d8b2d", 2, 1);
-      } else if (d.custom === "pick_wood" || d.custom === "pick_stone") {
-        var head = d.custom === "pick_wood" ? "#b8834b" : "#8d959c"; var hi = d.custom === "pick_wood" ? "#d6a56e" : "#bcc4ca";
-        for (var j = 0; j < 9; j++) { P(3 + j, 13 - j, "#8f6038", 2, 2); if (j < 8) P(3 + j, 13 - j, "#b88452"); }
+      } else if (d.custom === "apple" || d.custom === "roasted_apple") {
+        var roast = d.custom === "roasted_apple";
+        [[5, 5, 6, 2], [4, 7, 8, 4], [5, 11, 6, 2], [6, 13, 4, 1]].forEach(function (r) { P(r[0], r[1], roast ? "#b96b2e" : "#d33a34", r[2], r[3]); });
+        P(5, 6, roast ? "#f2b55a" : "#f06a5a", 2, 2); P(6, 12, roast ? "#7a431c" : "#9c2422", 4); P(8, 2, "#6b4a2c", 1, 3); P(9, 2, roast ? "#9c7a36" : "#69a83b", 3, 2); P(10, 3, roast ? "#7c5f28" : "#4d8b2d", 2, 1);
+        if (roast) { P(9, 9, "#6b3a18", 2, 2); P(4, 10, "#d98a3e", 2, 1); }
+      } else if (d.custom === "pick_wood" || d.custom === "pick_stone" || d.custom === "pick_iron") {
+        var ironP = d.custom === "pick_iron";
+        var head = d.custom === "pick_wood" ? "#b8834b" : ironP ? "#a9bccb" : "#8d959c"; var hi = d.custom === "pick_wood" ? "#d6a56e" : ironP ? "#e8f3fb" : "#bcc4ca";
+        var hcol = ironP ? "#7a4c2a" : "#8f6038", hhi = ironP ? "#9a6a3f" : "#b88452";
+        for (var j = 0; j < 9; j++) { P(3 + j, 13 - j, hcol, 2, 2); if (j < 8) P(3 + j, 13 - j, hhi); }
         for (var k = 0; k < 7; k++) { P(6 + k, 2 + Math.abs(k - 3) * 0 - (k < 3 ? k : 0), head, 2, 2); }
         /* hook-shaped head: row of pixels curving down on the right */
         [[5, 5], [6, 3], [8, 2], [10, 2], [12, 3], [13, 5], [13, 7], [12, 7], [11, 5], [9, 4], [7, 5], [6, 7]].forEach(function (p) { P(p[0], p[1], head, 2, 2); });
         [[6, 3], [8, 2], [10, 2]].forEach(function (p) { P(p[0], p[1], hi, 2, 1); });
-      } else if (d.custom === "sword_stone") {
-        for (var s = 0; s < 9; s++) { P(6 + s, 9 - s, "#b8c0c7", 2, 2); P(6 + s, 9 - s, "#8d959c"); P(7 + s, 9 - s, "#e2e8ec"); }
-        P(10, 2, "#e8eef2", 2, 2); P(11, 2, "#f4f8fb");
-        for (var q = 0; q < 4; q++) P(4 + q, 8 + q, "#7c5632", 2, 1);
-        P(3, 12, "#6d4827", 2, 2); P(2, 13, "#8b623a", 2, 1); P(4, 10, "#5d3c20", 2, 1);
-        for (var g = 0; g < 3; g++) P(2 + g, 10 - g + 4, "#b88452", 1, 1);
+        if (ironP) { P(4, 6, "#5e6f7c", 2, 2); P(12, 8, "#5e6f7c", 2, 2); }
+      } else if (d.custom === "sword_stone" || d.custom === "sword_iron") {
+        var ironS = d.custom === "sword_iron";
+        var bl = ironS ? "#c3d4e2" : "#b8c0c7", bm = ironS ? "#8a9db0" : "#8d959c", bh = ironS ? "#f4fbff" : "#e2e8ec";
+        for (var s = 0; s < 9; s++) { P(6 + s, 9 - s, bl, 2, 2); P(6 + s, 9 - s, bm); P(7 + s, 9 - s, bh); }
+        P(10, 2, ironS ? "#f4fbff" : "#e8eef2", 2, 2); P(11, 2, "#ffffff");
+        for (var q = 0; q < 4; q++) P(4 + q, 8 + q, ironS ? "#8fd0d6" : "#7c5632", 2, 1);
+        P(3, 12, ironS ? "#6d4526" : "#6d4827", 2, 2); P(2, 13, "#8b623a", 2, 1); P(4, 10, ironS ? "#d9b04a" : "#5d3c20", 2, 1);
+        for (var g = 0; g < 3; g++) P(2 + g, 10 - g + 4, ironS ? "#d9b04a" : "#b88452", 1, 1);
       }
       icons[id] = cv.toDataURL("image/png");
     }
@@ -708,6 +757,7 @@
     var op = { p: [], n: [], u: [], c: [], i: [] };
     var tr = { p: [], n: [], u: [], c: [], i: [] };
     var to = { p: [], n: [], u: [], c: [], i: [] };
+    var wa = { p: [], n: [], u: [], c: [], i: [] };
     var x0 = cx * CH, z0 = cz * CH;
     var data = w.data;
     function at(x, y, z) {
@@ -740,7 +790,7 @@
         continue;
       }
       var isTrans = (b === B.WATER || b === B.GLASS);
-      var bag = isTrans ? tr : op;
+      var bag = b === B.WATER ? wa : isTrans ? tr : op;
       var yScale = b === B.WATER ? 0.88 : 1.0;
       for (var fi = 0; fi < 6; fi++) {
         var f = FACES[fi];
@@ -774,7 +824,7 @@
             shade = b === B.WATER ? 0.96 : 1.0;
           }
           shade = clamp(shade, 0.32, 1.05);
-          var uv = uvFor(tile, cc[3], cc[4]);
+          var uv = b === B.WATER ? [cc[3], cc[4]] : uvFor(tile, cc[3], cc[4]);
           vc.push([vx, vy, vz, shade, uv]);
         }
         var base = bag.p.length / 3;
@@ -797,7 +847,7 @@
       g.computeBoundingSphere();
       return g;
     }
-    return { opaque: geo(op), trans: geo(tr), torch: geo(to) };
+    return { opaque: geo(op), trans: geo(tr), torch: geo(to), water: geo(wa) };
   }
 
   window.BRWorld = {

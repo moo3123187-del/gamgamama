@@ -342,3 +342,99 @@ h2{font-family:var(--serif);font-weight:900;letter-spacing:-.5px;margin:0}
   .stick-knob{width:50px;height:50px}
   .touch-buttons{right:8px;bottom:12px;transform:scale(.9);transform-origin:right bottom}
 }
+
+/* ============================================================ motion + cinematics */
+/* ---------- title entrance ---------- */
+.title-screen .kicker{animation:cbRise .7s cubic-bezier(.2,.9,.3,1.2) backwards}
+.title-screen .logo-top{animation:cbDrop .8s cubic-bezier(.2,1.3,.4,1) .08s backwards}
+.title-screen .logo-bottom{animation:cbDrop .8s cubic-bezier(.2,1.3,.4,1) .2s backwards}
+.title-screen .tagline{animation:cbRise .6s ease .42s backwards}
+.title-screen .title-btns{animation:cbRise .6s ease .55s backwards}
+.title-screen .title-best{animation:cbRise .6s ease .68s backwards}
+.title-screen .title-feats{animation:cbRise .6s ease .78s backwards}
+.logo{position:relative}
+.logo::after{content:"";position:absolute;inset:-12% -22%;background:linear-gradient(105deg,transparent 36%,rgba(255,255,255,.6) 47%,rgba(255,255,255,.18) 54%,transparent 64%);mix-blend-mode:screen;transform:translateX(-130%);animation:cbSheen 4.8s ease-in-out 1.3s infinite;pointer-events:none}
+@keyframes cbSheen{0%,52%{transform:translateX(-130%)}86%,100%{transform:translateX(130%)}}
+@keyframes cbDrop{0%{opacity:0;transform:translateY(-48px) scale(1.12) rotate(-2deg)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes cbRise{0%{opacity:0;transform:translateY(18px)}100%{opacity:1;transform:none}}
+.title-btns .btn.primary{animation:cbPulse 2.8s ease-in-out 1.5s infinite}
+@keyframes cbPulse{0%,100%{box-shadow:0 4px 0 var(--ink),0 8px 18px rgba(0,0,0,.28),0 0 0 0 rgba(246,196,83,.55)}50%{box-shadow:0 4px 0 var(--ink),0 8px 22px rgba(0,0,0,.32),0 0 0 10px rgba(246,196,83,0)}}
+
+/* ---------- stage intro ---------- */
+#hud{transition:opacity .25s ease}
+body.intro #hud,body.intro #touch{opacity:0;pointer-events:none}
+.intro{position:absolute;inset:0;z-index:45;pointer-events:none;overflow:hidden;transition:opacity .28s ease}
+.intro.out{opacity:0}
+.intro-bar{position:absolute;left:0;right:0;height:11vh;background:#0b0710;transition:transform .55s cubic-bezier(.2,.9,.3,1)}
+.intro-bar.top{top:0;transform:translateY(-102%);box-shadow:0 6px 22px rgba(0,0,0,.55)}
+.intro-bar.bot{bottom:0;transform:translateY(102%);box-shadow:0 -6px 22px rgba(0,0,0,.55)}
+.intro.show .intro-bar{transform:translateY(0)}
+.intro.out .intro-bar.top{transform:translateY(-102%)}
+.intro.out .intro-bar.bot{transform:translateY(102%)}
+.intro-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,860px);text-align:center;padding:16px 18px;opacity:0}
+.intro.show .intro-card{animation:cbIntroIn .6s cubic-bezier(.2,1.25,.4,1) .12s both}
+@keyframes cbIntroIn{0%{opacity:0;transform:translate(-50%,-38%) scale(.84)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.intro-kicker{margin:0 0 6px;font-size:clamp(11px,1.4vw,15px);font-weight:800;letter-spacing:5px;text-transform:uppercase;color:#ffe08a;text-shadow:0 2px 0 #2a1a12,0 4px 14px rgba(0,0,0,.7)}
+.intro-title{margin:0;font-family:var(--serif);font-weight:900;font-size:clamp(40px,7.6vw,92px);line-height:.95;letter-spacing:-2px;color:#fff3d6;-webkit-text-stroke:2px #2a1a12;paint-order:stroke fill;text-shadow:0 6px 0 #2a1a12,0 16px 34px rgba(0,0,0,.65)}
+.intro-zone{display:inline-block;margin:12px 0 0;padding:5px 18px;font-size:clamp(12px,1.5vw,16px);font-weight:800;letter-spacing:2.4px;text-transform:uppercase;color:#2a1a12;background:linear-gradient(180deg,#ffe08a,#f2a92f);border:2px solid var(--ink);border-radius:999px;box-shadow:0 4px 0 rgba(0,0,0,.4)}
+.intro-goal{margin:12px auto 0;max-width:560px;font-size:clamp(13px,1.5vw,17px);font-weight:600;line-height:1.4;color:#f4e6c8;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.intro-skip,.boss-card-skip{position:absolute;left:0;right:0;bottom:calc(11vh + 12px);margin:0;text-align:center;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:rgba(255,243,214,.72);text-shadow:0 1px 4px rgba(0,0,0,.8);animation:cbBlink 1.4s ease-in-out infinite}
+@keyframes cbBlink{0%,100%{opacity:.45}50%{opacity:.95}}
+
+/* ---------- boss card ---------- */
+.boss-card{position:absolute;inset:0;z-index:46;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,rgba(120,20,20,0) 26%,rgba(12,4,8,.62) 100%);transition:opacity .26s ease}
+.boss-card.out{opacity:0}
+.boss-card::before,.boss-card::after{content:"";position:absolute;left:0;right:0;height:9vh;background:#0b0710;transition:transform .5s cubic-bezier(.2,.9,.3,1)}
+.boss-card::before{top:0;transform:translateY(-102%);box-shadow:0 6px 22px rgba(0,0,0,.55)}
+.boss-card::after{bottom:0;transform:translateY(102%);box-shadow:0 -6px 22px rgba(0,0,0,.55)}
+.boss-card.show::before,.boss-card.show::after{transform:translateY(0)}
+.boss-card.out::before{transform:translateY(-102%)}
+.boss-card.out::after{transform:translateY(102%)}
+.boss-card-inner{position:relative;text-align:center;width:min(94vw,900px);padding:14px 16px;opacity:0}
+.boss-card.show .boss-card-inner{animation:cbBossIn .55s cubic-bezier(.2,1.35,.4,1) .1s both}
+@keyframes cbBossIn{0%{opacity:0;transform:scale(1.5) rotate(-2deg)}100%{opacity:1;transform:none}}
+.boss-card-kicker{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 0 4px;font-size:clamp(12px,1.6vw,17px);font-weight:900;letter-spacing:8px;text-transform:uppercase;color:#ff8a6a;text-shadow:0 2px 0 #2a1a12,0 0 18px rgba(255,90,60,.7)}
+.boss-card-kicker i{display:block;width:clamp(30px,7vw,90px);height:3px;background:linear-gradient(90deg,transparent,#ff8a6a);border-radius:2px}
+.boss-card-kicker i:last-child{transform:scaleX(-1)}
+.boss-card-title{margin:0;font-size:clamp(12px,1.7vw,18px);font-weight:800;letter-spacing:3px;text-transform:uppercase;color:#ffe08a;text-shadow:0 2px 0 #2a1a12}
+.boss-card-name{margin:4px 0 0;font-family:var(--serif);font-weight:900;font-size:clamp(38px,7.4vw,88px);line-height:.95;letter-spacing:-2px;color:#ffd6a0;-webkit-text-stroke:2px #2a1a12;paint-order:stroke fill;text-shadow:0 6px 0 #2a1a12,0 16px 34px rgba(0,0,0,.7);animation:cbBossPulse 1.15s ease-in-out infinite}
+@keyframes cbBossPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
+.boss-card-sub{margin:12px auto 0;display:inline-block;padding:5px 16px;font-size:clamp(11px,1.4vw,14px);font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#fff3d6;background:rgba(20,12,24,.78);border:1.5px solid rgba(255,138,106,.6);border-radius:999px}
+.boss-card-skip{bottom:calc(9vh + 12px)}
+
+/* ---------- combo + results + map motion ---------- */
+.combo-wrap.pop{animation:cbComboPop .34s cubic-bezier(.2,1.5,.4,1)}
+@keyframes cbComboPop{0%{transform:scale(1)}38%{transform:scale(1.24) rotate(-2deg)}100%{transform:scale(1)}}
+.pause-panel,.over-panel,.result-panel,.victory-panel{animation:cbPanelIn .42s cubic-bezier(.2,1.2,.4,1) backwards}
+@keyframes cbPanelIn{0%{opacity:0;transform:translateY(26px) scale(.94)}100%{opacity:1;transform:none}}
+.rank-badge{animation:cbStamp .6s cubic-bezier(.2,1.6,.4,1) .28s backwards}
+@keyframes cbStamp{0%{opacity:0;transform:scale(2.5) rotate(-20deg)}68%{opacity:1;transform:scale(.9) rotate(5deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+.kcard{animation:cbCardIn .46s cubic-bezier(.2,1.2,.4,1) backwards}
+.kcard:nth-child(2){animation-delay:.06s}.kcard:nth-child(3){animation-delay:.12s}.kcard:nth-child(4){animation-delay:.18s}
+@keyframes cbCardIn{0%{opacity:0;transform:translateY(26px) scale(.94)}100%{opacity:1;transform:none}}
+.map-node{animation:cbNodeIn .42s cubic-bezier(.2,1.35,.4,1) backwards}
+.map-node:nth-child(2){animation-delay:.07s}.map-node:nth-child(3){animation-delay:.14s}.map-node:nth-child(4){animation-delay:.21s}
+@keyframes cbNodeIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.map-marker{animation:cbBob 1.7s ease-in-out infinite}
+@keyframes cbBob{0%,100%{margin-top:0}50%{margin-top:-7px}}
+.camp-panel{animation:cbPanelIn .46s cubic-bezier(.2,1.2,.4,1) .1s backwards}
+.map-parchment{animation:cbPanelIn .46s cubic-bezier(.2,1.2,.4,1) backwards}
+@media (max-width:700px){
+  .intro-bar{height:8vh}
+  .boss-card::before,.boss-card::after{height:7vh}
+  .intro-skip{bottom:calc(8vh + 8px)}
+  .boss-card-skip{bottom:calc(7vh + 8px)}
+  .intro-zone{letter-spacing:1.6px;padding:4px 12px}
+  .boss-card-kicker{letter-spacing:5px}
+}
+@media (prefers-reduced-motion:reduce){
+  .logo::after,.title-btns .btn.primary,.map-marker,.boss-card-name,.intro-skip,.boss-card-skip{animation:none}
+}
+
+/* boss bar sits below the side HUDs on narrow screens so nothing overlaps */
+@media (max-width:700px) and (min-width:431px){
+  .boss-bar{top:146px;width:min(88vw,560px)}
+}
+@media (max-width:430px){
+  .boss-bar{top:180px;width:92vw}
+}

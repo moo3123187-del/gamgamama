@@ -50,6 +50,7 @@
     waypoint: $("waypoint"), wpTxt: $("wpTxt"), wpDist: $("wpDist"),
     banner: $("banner"), bannerTop: $("bannerTop"), bannerMain: $("bannerMain"), bannerSub: $("bannerSub"),
     radio: $("radio"), radioTxt: $("radioTxt"), toast: $("toast"), dmgLayer: $("dmgLayer"), hurt: $("hurt"), o2vig: $("o2vig"), hintBar: $("hintBar"),
+    dossierPop: $("dossierPop"), dpIcon: $("dpIcon"), dpName: $("dpName"), dpRole: $("dpRole"), dpNote: $("dpNote"), descent: $("descent"),
     stickZone: $("stickZone"), stickBase: $("stickBase"), stickKnob: $("stickKnob"),
     tUp: $("tUp"), tDown: $("tDown"), tBoost: $("tBoost"), tProd: $("tProd"), tUse: $("tUse"), tScan: $("tScan"), tKnife: $("tKnife"),
     loader: $("loader"), loadBar: $("loadBar"), loadTxt: $("loadTxt"),
@@ -106,7 +107,7 @@
     resources: { scrap: 0, quartz: 0, kelp: 0 }, upgrades: { tank: false, fins: false, seaglide: false, prod: false },
     scans: {}, repelled: 0, zone: "shelf", visited: { shelf: true }, near: null, nearKey: "",
     scanCandidate: null, scanProgress: 0, scanId: "", scanSoundT: 0, scanHitT: 0,
-    best: null, introSlide: 0, endingBeat: 0, endingT: 0, storyAuto: 0, resultsWin: false, deathCause: "drowned",
+    best: null, introSlide: 0, descentT: 0, descentSfx: false, dossierTimer: 0, endingBeat: 0, endingT: 0, storyAuto: 0, resultsWin: false, deathCause: "drowned",
     howReturn: "title", logTab: "obj", beaconLit: false, flagFirstRes: false, flagFirstCraft: false,
     flagPred: false, lowO2Warned: false, danger: false, hintT: 22, prodHintT: 0, autoSaveT: 0, snowT: 0, ventT: 0, bubbleT: 0,
     locked: false, lastRadioCore: -1, combatT: 0,
@@ -667,12 +668,14 @@
     // Small reef fish schools (decorative, not scan targets)
     var schools = [
       { x: 10, y: -12.4, z: 25, col: 0xc8ecff, ph: 0.4 },
-      { x: 82, y: -15.4, z: 22, col: 0xffe0b0, ph: 2.3 }
+      { x: 82, y: -15.4, z: 22, col: 0xffe0b0, ph: 2.3 },
+      { x: 4, y: -11.0, z: 20, col: 0xffe0b0, ph: 1.2 },
+      { x: -70, y: -5.6, z: 16, col: 0xc8ecff, ph: 3.4 }
     ];
     for (var sc = 0; sc < schools.length; sc++) {
       var sd = schools[sc], srig = FA.creature("school", { seed: sd.ph, tint: sd.col });
       if (!srig) continue;
-      var sg = srig.root; sg.position.set(sd.x, sd.y, sd.z); scene.add(sg);
+      var sg = srig.root; sg.position.set(sd.x, sd.y, sd.z); sg.scale.setScalar(1.22); scene.add(sg);
       ambient.push({ species: "school", kind: "school", noScan: true, group: sg, rig: srig, cx: sd.x, cy: sd.y, cz: sd.z, phase: sd.ph, x: sd.x, y: sd.y, z: sd.z });
     }
   }
@@ -708,8 +711,11 @@
         e.x = jx; e.y = jy; e.z = jz;
         if (e.glow) e.glow.material.opacity = 0.17 + 0.09 * Math.sin(time * 1.55 + e.phase * 1.4);
       } else if (e.kind === "school") {
-        var sx = e.cx + Math.sin(time * 0.085 + e.phase) * 2.4, sy = e.cy + Math.sin(time * 0.21 + e.phase) * 0.7, sz = e.cz + Math.cos(time * 0.075 + e.phase) * 2.4;
+        var sw = time * 0.085 + e.phase;
+        var sx = e.cx + Math.sin(sw) * 6.0, sz = e.cz + Math.cos(sw * 0.92) * 5.2, sy = e.cy + Math.sin(time * 0.21 + e.phase) * 0.7;
+        var svx = Math.cos(sw) * 6.0 * 0.085, svz = -Math.sin(sw * 0.92) * 5.2 * 0.085 * 0.92;
         g.position.set(sx, sy, sz); e.x = sx; e.y = sy; e.z = sz;
+        g.rotation.y = Math.atan2(-svx, -svz);
         if (e.rig) { e.rig.u.uTime.value = time; e.rig.u.uSeed.value = e.phase; }
       }
     }
@@ -984,10 +990,45 @@
       var m = centeredMesh(name, toolMat, scale, false); if (m) w.add(m);
       g.add(w); return g;
     }
-    // cutter used as the dive knife
-    knifeTool = toolFromKit("cutter", 0.2);
-    knifeTool.children[0].children[0].rotation.x = -1.2;
-    knifeTool.children[0].rotation.set(0.0, -0.22, 0.5);
+    // dive knife: custom multi-part blade (grip, guard, beveled steel, glowing edge, wrist pod)
+    (function () {
+      var kb = new GBatch();
+      var steel = rgb(0xdde8f0), steelD = rgb(0x98adbd), dark = rgb(0x17232c), mid = rgb(0x2f4350), amber = rgb(0xe8a13c), cyan = rgb(0x8fefff);
+      var t = 0.012, tE = 0.003;
+      /* grip, ribs and pommel */
+      addBoxGeo(kb, -0.03, -0.038, 0.0, 0.03, 0.038, 0.17, mid, dark);
+      for (var gi = 0; gi < 4; gi++) addBoxGeo(kb, -0.033, -0.041, 0.014 + gi * 0.034, 0.033, 0.041, 0.024 + gi * 0.034, dark, dark);
+      addBoxGeo(kb, -0.038, -0.045, 0.17, 0.038, 0.045, 0.208, amber, dark);
+      /* guard */
+      addBoxGeo(kb, -0.078, -0.054, -0.062, 0.078, 0.054, -0.032, amber, dark);
+      /* blade: flat steel with bevel, shoulder at z=-0.36, tip at z=-0.52 */
+      var Z0 = -0.062, Z1 = -0.36, ZT = -0.52, SP = 0.038, RD = 0.004, ED = -0.036;
+      function side(sx, col) {
+        var x1 = t * sx, x2 = tE * sx;
+        kb.quad([x1, SP, Z0], [x1, SP, Z1], [x1, RD, Z1], [x1, RD, Z0], col, 0);
+        kb.quad([x2, RD, Z0], [x2, RD, Z1], [x2, ED, Z1], [x2, ED, Z0], col, 0);
+        kb.tri([x1, SP, Z1], [0, 0.002, ZT], [x2, RD, Z1], col, 0);
+        kb.tri([x2, RD, Z1], [0, 0.002, ZT], [x2, ED, Z1], col, 0);
+      }
+      side(1, steel); side(-1, steelD);
+      /* spine and glowing cutting edge */
+      kb.quad([t, SP, Z0], [-t, SP, Z0], [-t, SP, Z1], [t, SP, Z1], steel, 0);
+      kb.tri([t, SP, Z1], [-t, SP, Z1], [0, 0.002, ZT], steel, 0);
+      kb.quad([tE + 0.0008, ED, Z0], [tE + 0.0008, ED, Z1], [tE + 0.0008, ED + 0.008, Z1], [tE + 0.0008, ED + 0.008, Z0], cyan, 0.95);
+      kb.quad([-tE - 0.0008, ED, Z0], [-tE - 0.0008, ED + 0.008, Z0], [-tE - 0.0008, ED + 0.008, Z1], [-tE - 0.0008, ED, Z1], cyan, 0.95);
+      kb.tri([tE + 0.0008, ED, Z1], [0, -0.004, ZT], [tE + 0.0008, ED + 0.008, Z1], cyan, 0.95);
+      kb.tri([-tE - 0.0008, ED, Z1], [-tE - 0.0008, ED + 0.008, Z1], [0, -0.004, ZT], cyan, 0.95);
+      /* fuller grooves */
+      kb.quad([t + 0.001, 0.03, -0.12], [t + 0.001, 0.03, -0.32], [t + 0.001, 0.016, -0.32], [t + 0.001, 0.016, -0.12], dark, 0);
+      kb.quad([-t - 0.001, 0.03, -0.12], [-t - 0.001, 0.016, -0.12], [-t - 0.001, 0.016, -0.32], [-t - 0.001, 0.03, -0.32], dark, 0);
+      /* wrist readout pod */
+      addBoxGeo(kb, 0.03, -0.026, 0.035, 0.058, 0.036, 0.125, mid, dark);
+      kb.quad([0.059, 0.028, 0.048], [0.059, 0.028, 0.115], [0.059, -0.014, 0.115], [0.059, -0.014, 0.048], cyan, 0.9);
+      var kMat = ML.makeMaterial({ glow: 0.5, roughness: 0.4, metalness: 0.42, flatShading: true });
+      kMat.side = THREE.DoubleSide;
+      knifeTool = new THREE.Group();
+      knifeTool.add(new THREE.Mesh(kb.geo(), kMat));
+    })();
     viewGroup.add(knifeTool);
     // hand-held scanner unit (custom mesh: body, screen, grip, lens and antenna)
     var scMat = ML.makeMaterial({ glow: 1.15, roughness: 0.42, metalness: 0.38, flatShading: true });
@@ -1047,6 +1088,10 @@
       var tgt = e.target;
       if (tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA")) return;
       if (e.code === "Tab") { e.preventDefault(); if (state.mode === "playing") toggleLog(); return; }
+      if (state.mode === "descent") {
+        if (e.code === "Space" || e.code === "Enter" || e.code === "Escape") { e.preventDefault(); endDescent(); }
+        return;
+      }
       if (e.code === "Escape") {
         if (state.mode === "playing") { if (state.overlay) closeOverlay(); else pauseGame(); }
         else if (state.mode === "paused" && !D.how.classList.contains("show")) { /* let pause menu hold */ }
@@ -1074,6 +1119,7 @@
     });
     c.addEventListener("contextmenu", function (e) { e.preventDefault(); });
     c.addEventListener("mousedown", function (e) {
+      if (state.mode === "descent") { endDescent(); return; }
       if (state.mode !== "playing") return;
       if (IS_TOUCH) return;
       if (state.overlay) { closeOverlay(); return; }
@@ -1271,8 +1317,8 @@
     // motion fx
     p.moving = damp(p.moving, moving ? 1 : 0, 6, dt);
     p.bob += dt * (1.5 + p.moving * 2.6 + p.boostT * 2.2);
-    if (wantBoost && state.upgrades.seaglide && Math.random() < dt * 22) {
-      bubbles(p.x - wx * 0.6, p.y - 0.45, p.z - wz * 0.6, 1, { size: 0.14, life: 0.8, alpha: 0.55, jit: 0.3 });
+    if (wantBoost && Math.random() < dt * (state.upgrades.seaglide ? 22 : 10)) {
+      bubbles(p.x - wx * 0.6, p.y - 0.45, p.z - wz * 0.6, 1, { size: state.upgrades.seaglide ? 0.14 : 0.11, life: 0.8, alpha: 0.55, jit: 0.3 });
     }
     // survival toasts on first actions
     state.autoSaveT -= dt; if (state.autoSaveT <= 0) { state.autoSaveT = 8; saveRun(); }
@@ -1362,6 +1408,13 @@
     toast("Dossier logged: " + c.name + " (" + known + " / 6)", "gold");
     radio(ST.sextant.scannedNew, true);
     if (PRED_SPECIES[sp]) { toast(c.name + " bites now deal 25% less damage", "gold"); radio(ST.sextant.scannedPred); }
+    if (D.dossierPop) {
+      txt(D.dpIcon, SPECIES_ICON[sp] || "✦"); txt(D.dpName, c.name);
+      txt(D.dpRole, c.role + " · " + c.danger); txt(D.dpNote, c.note);
+      D.dossierPop.classList.remove("hidden", "show"); void D.dossierPop.offsetWidth; D.dossierPop.classList.add("show");
+      clearTimeout(state.dossierTimer);
+      state.dossierTimer = setTimeout(function () { D.dossierPop.classList.add("hidden"); }, 3800);
+    }
     saveRun();
   }
   function updateScan(dt) {
@@ -1805,7 +1858,7 @@
     for (var key in state.scans) if (state.scans[key]) state.flagSk = true;
   }
   function hideScreens() {
-    [D.title, D.how, D.intro, D.ending, D.pause, D.fab, D.log, D.results].forEach(function (el) { if (el) el.classList.add("hidden"); });
+    [D.title, D.how, D.intro, D.ending, D.pause, D.fab, D.log, D.results, D.descent].forEach(function (el) { if (el) el.classList.add("hidden"); });
   }
   function enterPlaying() {
     state.mode = "playing"; state.overlay = null;
@@ -1836,11 +1889,51 @@
   function advanceIntro() {
     var slides = ST.intro.slides;
     if (state.introSlide < slides.length - 1) { state.introSlide++; renderIntro(); sfx("click", 0.5); }
-    else finishIntro();
+    else beginDescent();
   }
   function finishIntro() {
+    if (state.mode === "descent") { endDescent(); return; }
     if (state.mode !== "intro") return;
     D.intro.classList.add("hidden");
+    enterPlaying();
+    banner("DAY 01 · DROP POD 7", ST.zones.shelf.name, "Find the three drive cores", "");
+    addTimer(1.3, function () { radio(ST.sextant.start, true); });
+  }
+  /* Short skippable descent from above the surface down to the drop pod. */
+  function beginDescent() {
+    unlockAudio(); hideScreens(); hideTools(); clearInputs(); exitLock();
+    D.hud.classList.add("hidden"); D.touch.classList.add("hidden");
+    document.body.classList.remove("playing", "locked");
+    state.mode = "descent"; state.overlay = null; state.descentT = 0; state.descentSfx = false;
+    D.descent.classList.remove("hidden");
+    var pf = world.pf;
+    camera.position.set(0, pf + 34, 34);
+    camera.lookAt(0, pf + 4, 0);
+    camera.fov = 64; camera.updateProjectionMatrix();
+    audio.setMusic("explore");
+    sfx("splash", 0.75);
+  }
+  function updateDescent(dt) {
+    state.descentT += dt;
+    var dur = 2.4, k = clamp(state.descentT / dur, 0, 1);
+    var e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    var pf = world.pf;
+    var ex = player.x, ey = player.y, ez = player.z;
+    var x = lerp(0, ex, e) + Math.sin(e * Math.PI) * 7;
+    var y = lerp(pf + 34, ey, e) - Math.sin(e * Math.PI) * 2;
+    var z = lerp(34, ez, e);
+    camera.position.set(x, y, z);
+    camera.lookAt(lerp(0, ex, e), lerp(pf + 4, ey - 0.55, e), lerp(0, ez - 10, e));
+    camera.rotation.z += Math.sin(e * Math.PI) * 0.1;
+    camera.fov = lerp(64, 72, e); camera.updateProjectionMatrix();
+    if (Math.random() < dt * 26) bubbles(x + rand(-2.6, 2.6), y + rand(-2, 1.4), z + rand(-2.6, 2.6), 1, { size: rand(0.1, 0.2), life: 1.5, up: 3.2, alpha: 0.5 });
+    if (state.descentT >= 1.15 && !state.descentSfx) { state.descentSfx = true; sfx("bubble", 0.7, 0.65); }
+    if (state.descentT >= dur) endDescent();
+  }
+  function endDescent() {
+    if (state.mode !== "descent") return;
+    D.descent.classList.add("hidden");
+    state.descentSfx = false;
     enterPlaying();
     banner("DAY 01 · DROP POD 7", ST.zones.shelf.name, "Find the three drive cores", "");
     addTimer(1.3, function () { radio(ST.sextant.start, true); });
@@ -1855,9 +1948,7 @@
     addTimer(1.0, function () { radio(ST.sextant.start, true); });
   }
   function freshFromResults() {
-    unlockAudio(); ensureGameplay(); resetRunState(); enterPlaying();
-    banner("DAY 01 · DROP POD 7", ST.zones.shelf.name, "Find the three drive cores", "");
-    addTimer(1.3, function () { radio(ST.sextant.start, true); });
+    unlockAudio(); ensureGameplay(); resetRunState(); beginDescent();
   }
   function goTitle() {
     unlockAudio(); clearInputs(); exitLock();
@@ -1869,10 +1960,10 @@
     updateMuteUI();
   }
   function updateTitleCamera(dt) {
-    var a = time * 0.055 + 0.9, r = 30 + Math.sin(time * 0.09) * 4;
-    camera.position.set(Math.cos(a) * r, world.pf + 6.0 + Math.sin(time * 0.13) * 1.2, Math.sin(a) * r);
-    camera.lookAt(0, world.pf + 5.0, 0);
-    camera.fov = damp(camera.fov, 56, 2.5, dt || 0.016); camera.updateProjectionMatrix();
+    var a = time * 0.055 + 0.9, r = 29.5 + Math.sin(time * 0.09) * 4.5;
+    camera.position.set(Math.cos(a) * r, world.pf + 6.0 + Math.sin(time * 0.13) * 1.35, Math.sin(a) * r);
+    camera.lookAt(Math.sin(time * 0.07) * 1.4, world.pf + 5.0 + Math.sin(time * 0.11) * 0.45, Math.cos(time * 0.05) * 1.0);
+    camera.fov = damp(camera.fov, 55.5 + Math.sin(time * 0.08) * 1.4, 2.5, dt || 0.016); camera.updateProjectionMatrix();
   }
   function updateEndingCamera(dt) {
     var b = world.beacon || { x: -5.8, z: 4.4 }, pf = world.pf;
@@ -2017,6 +2108,7 @@
     D.logTabObj.addEventListener("click", function () { state.logTab = "obj"; renderLog(); sfx("click", 0.4); });
     D.logTabDossier.addEventListener("click", function () { state.logTab = "dossier"; renderLog(); sfx("click", 0.4); });
     D.introNext.addEventListener("click", advanceIntro); D.introSkip.addEventListener("click", finishIntro);
+    window.addEventListener("pointerdown", function () { if (state.mode === "descent" && state.descentT > 0.2) endDescent(); });
     D.endingNext.addEventListener("click", advanceEnding); D.endingSkip.addEventListener("click", skipEnding);
     D.resumeBtn.addEventListener("click", resumeGame);
     D.pauseHowBtn.addEventListener("click", function () { showHow("pause"); });
@@ -2028,6 +2120,7 @@
       if (e.code !== "Escape") return;
       if (D.how && !D.how.classList.contains("hidden")) { closeHow(); return; }
       if (state.mode === "intro") finishIntro();
+      else if (state.mode === "descent") endDescent();
       else if (state.mode === "ending" && state.endingPanelShown) skipEnding();
     });
     var hoverable = document.querySelectorAll("button");
@@ -2248,6 +2341,18 @@
     var mode = state.mode;
     if (mode === "title" || mode === "intro") {
       time += dt; updateTitleCamera(dt); updateAmbient(dt); world.update(dt, camera, post, time); tickFx(dt);
+      if (mode === "title") {
+        state.bubbleT -= dt;
+        if (state.bubbleT <= 0) {
+          state.bubbleT = 0.11;
+          bubbles(rand(-9, 9), world.pf + rand(0.2, 2.2), rand(-6, 9), 1, { size: rand(0.08, 0.2), life: rand(1.6, 3.0), up: rand(1.0, 2.0), alpha: 0.5, jit: 0.8 });
+        }
+      }
+      post.u.uExposure.value = damp(post.u.uExposure.value, 1.08, 3, dt);
+      renderFrame(dt);
+    } else if (mode === "descent") {
+      /* real elapsed time: the swoop is 2.4 s on any frame rate, even very slow software WebGL */
+      time += dt; updateDescent(Math.min(0.5, raw)); updateAmbient(dt); tickFx(dt); world.update(dt, camera, post, time);
       post.u.uExposure.value = damp(post.u.uExposure.value, 1.08, 3, dt);
       renderFrame(dt);
     } else if (mode === "playing") {
@@ -2319,6 +2424,7 @@
       creatures: creatures, nodes: nodes, ambient: ambient, gear: GEAR,
       get mode() { return state.mode; },
       start: startNewFromTitle, advanceIntro: advanceIntro, finishIntro: finishIntro, continueRun: continueFromTitle,
+      beginDescent: beginDescent, skipDescent: endDescent, descentActive: function () { return state.mode === "descent"; },
       restart: function () { ensureGameplay(); resetRunState(); enterPlaying(); addTimer(1.2, function () { radio(ST.sextant.start, true); }); },
       goTitle: goTitle, pause: pauseGame, resume: resumeGame,
       openFab: function () { state.overlay = null; openFab(); }, closeOverlay: closeOverlay, renderFab: renderFab,

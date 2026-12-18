@@ -66,7 +66,10 @@
 
   /* ------------------------------------------------------------------ HUSK */
   function buildHusk() {
-    var ms = makeMats({ hide: ["hideAsh"], bone: ["ivory"], dark: ["gunMetal", { color: 0x4b433e }] }, { eye: [0xff8a2a, 0xffb65c, 2.4] });
+    var ms = makeMats(
+      { hide: ["hideAsh", { emissive: 0x3a1206, emissiveIntensity: 0.35 }], bone: ["ivory", { color: 0xb9ac8d }], dark: ["gunMetal", { color: 0x3a3330 }] },
+      { eye: [0xff8a2a, 0xffc070, 2.5], seam: [0xff5a14, 0xff8a2a, 1.5] }
+    );
     var M = ms.mats;
     var root = g.makeRoot(), rig = grp(root, 0, 0, 0);
     var P = { root: root, rig: rig, mats: M, set: ms, flashMats: ms.flash };
@@ -74,35 +77,59 @@
     ["L", "R"].forEach(function (sd, i) {
       var s = i === 0 ? -1 : 1;
       var hip = grp(rig, s * 0.24, 0.88, 0), knee = grp(hip, 0, -0.4, 0.02);
-      mk(hip, limb("huskThigh", 0.16, 0.115, 0.42, 6), M.hide, 0, 0.02, 0, -0.28, 0, 0);
-      mk(knee, limb("huskShin", 0.11, 0.085, 0.4, 6), M.hide, 0, 0.02, 0, 0.5, 0, 0);
+      mk(hip, limb("huskThigh", 0.17, 0.12, 0.42, 7), M.hide, 0, 0.02, 0, -0.28, 0, 0);
+      mk(hip, ext("huskThighPlate", [[-0.1, 0.1], [0.1, 0.1], [0.13, -0.08], [0.04, -0.2], [-0.08, -0.12]], 0.2, 0.03), M.dark, s * 0.06, -0.16, 0.05, 0, 0, s * 0.2);
+      mk(knee, limb("huskShin", 0.115, 0.085, 0.4, 7), M.hide, 0, 0.02, 0, 0.5, 0, 0);
+      mk(knee, ext("huskShinGuard", [[-0.07, 0.12], [0.07, 0.12], [0.09, -0.1], [0.0, -0.2], [-0.09, -0.1]], 0.16, 0.025), M.dark, 0, -0.2, 0.07, 0.5, 0, 0);
       mk(knee, ext("huskFoot", [[-0.09, 0.04], [0.09, 0.04], [0.15, -0.08], [0.09, -0.03], [-0.07, -0.03]], 0.2, 0.025), M.bone, 0, -0.38, 0.07, 1.35, 0, 0);
+      mk(knee, ext("huskToeClaw", [[-0.03, 0.03], [0.03, 0.03], [0.0, -0.12]], 0.07, 0.015), M.bone, 0.05, -0.44, 0.2, 1.35, 0, 0);
       P["hip" + sd] = hip; P["knee" + sd] = knee;
     });
+    // tattered waist wrap breaks up the silhouette
+    mk(rig, ext("huskSkirt", [[-0.34, 0.12], [0.34, 0.12], [0.42, -0.16], [0.22, -0.34], [0.06, -0.2], [-0.1, -0.36], [-0.3, -0.18], [-0.42, -0.12]], 0.46, 0.04), M.dark, 0, 0.98, 0.02);
     // hunched torso
     var spine = grp(rig, 0, 1.13, 0.03); spine.rotation.x = 0.16; P.spine = spine;
-    mk(spine, ext("huskTorso", [[-0.32, -0.42], [0.32, -0.42], [0.46, -0.2], [0.5, 0.14], [0.4, 0.4], [0.18, 0.5], [-0.2, 0.5], [-0.42, 0.36], [-0.5, 0.1], [-0.4, -0.18]], 0.5, 0.07), M.hide, 0, 0, 0);
-    // rib plates
-    mk(spine, ext("huskRib", [[-0.26, 0.08], [0.26, 0.08], [0.2, -0.05], [0.0, -0.12], [-0.2, -0.05]], 0.1, 0.02), M.bone, 0, 0.1, 0.29);
-    mk(spine, ext("huskRib2", [[-0.22, 0.05], [0.22, 0.05], [0.16, -0.06], [0.0, -0.1], [-0.16, -0.06]], 0.09, 0.02), M.bone, 0, -0.09, 0.3);
+    mk(spine, ext("huskTorso", [[-0.3, -0.42], [0.3, -0.42], [0.44, -0.22], [0.5, 0.12], [0.42, 0.38], [0.2, 0.5], [-0.2, 0.5], [-0.42, 0.36], [-0.5, 0.1], [-0.4, -0.18]], 0.46, 0.07), M.hide, 0, 0, 0);
+    // charred chest plate with a molten furnace crack down the middle
+    mk(spine, ext("huskChestPlate", [[-0.26, 0.3], [0.26, 0.3], [0.34, 0.06], [0.2, -0.2], [0.0, -0.3], [-0.2, -0.2], [-0.34, 0.06]], 0.14, 0.035), M.dark, 0, 0.06, 0.26);
+    mk(spine, ext("huskChestGlow", [[-0.07, 0.14], [0.07, 0.14], [0.11, 0.0], [0.0, -0.16], [-0.11, 0.0]], 0.05, 0.012), M.seam, 0, 0.06, 0.335);
+    [-1, 1].forEach(function (s) {
+      mk(spine, ext("huskSeam", [[-0.025, 0.16], [0.025, 0.16], [0.02, -0.16], [-0.02, -0.16]], 0.04, 0.008), M.seam, s * 0.17, 0.06, 0.33, 0, 0, s * -0.35);
+    });
+    // rib bones on the flanks (smaller, layered)
+    [-1, 1].forEach(function (s) {
+      for (var r = 0; r < 3; r++) {
+        mk(spine, ext("huskRib", [[-0.11, 0.035], [0.11, 0.035], [0.08, -0.03], [0.0, -0.055], [-0.08, -0.03]], 0.07, 0.016), M.bone, s * 0.3, 0.14 - r * 0.13, 0.17, 0, s * 0.5, s * -0.25);
+      }
+    });
+    // glowing spine embers on the back
+    for (var b = 0; b < 4; b++) mk(spine, ext("huskBackEmber", [[-0.05, 0.04], [0.05, 0.04], [0.03, -0.04], [-0.03, -0.04]], 0.05, 0.012), M.seam, 0, 0.3 - b * 0.17, -0.25, 0, 0, 0);
     // shoulder knobs + arms
     ["L", "R"].forEach(function (sd, i) {
       var s = i === 0 ? -1 : 1;
       var arm = grp(spine, s * 0.54, 0.28, 0.02), elbow = grp(arm, 0, -0.46, 0.02);
-      mk(arm, lat("huskPauldron", [[0.1, -0.08], [0.23, -0.02], [0.25, 0.14], [0.13, 0.22], [0.0, 0.2]], 7), M.hide, 0, 0.02, 0);
-      mk(arm, limb("huskUpper", 0.15, 0.11, 0.48, 6), M.hide, 0, 0, 0);
-      mk(elbow, limb("huskFore", 0.11, 0.15, 0.5, 6), M.hide, 0, 0, 0);
-      mk(elbow, ext("huskBlade", [[-0.15, 0.03], [0.15, 0.03], [0.12, -0.22], [0.02, -0.44], [-0.07, -0.25], [-0.14, -0.1]], 0.12, 0.03), M.bone, 0, -0.46, 0.03);
+      mk(arm, lat("huskPauldron", [[0.1, -0.08], [0.23, -0.02], [0.25, 0.14], [0.13, 0.22], [0.0, 0.2]], 8), M.dark, 0, 0.02, 0);
+      mk(arm, cone("huskShoulderSpike", 0.085, 0.42, 6), M.bone, s * 0.12, 0.2, -0.04, -0.2, 0, s * -0.85);
+      mk(arm, cone("huskShoulderSpike2", 0.06, 0.28, 5), M.bone, s * 0.2, 0.1, 0.02, 0, 0, s * -1.15);
+      mk(arm, limb("huskUpper", 0.15, 0.11, 0.48, 7), M.hide, 0, 0, 0);
+      mk(arm, ext("huskArmSeam", [[-0.02, 0.14], [0.02, 0.14], [0.018, -0.14], [-0.018, -0.14]], 0.03, 0.006), M.seam, s * 0.11, -0.22, 0.03);
+      mk(elbow, limb("huskFore", 0.11, 0.15, 0.5, 7), M.hide, 0, 0, 0);
+      mk(elbow, ext("huskBracer", [[-0.13, 0.14], [0.13, 0.14], [0.16, -0.06], [0.08, -0.22], [-0.08, -0.22], [-0.16, -0.06]], 0.2, 0.03), M.dark, 0, -0.26, 0.02);
+      mk(elbow, ext("huskBlade", [[-0.11, 0.03], [0.11, 0.03], [0.09, -0.2], [0.02, -0.42], [-0.05, -0.24], [-0.1, -0.1]], 0.09, 0.025), M.bone, 0, -0.46, 0.03);
+      mk(elbow, ext("huskClaw", [[-0.025, 0.02], [0.025, 0.02], [0.0, -0.16]], 0.05, 0.012), M.bone, s * 0.06, -0.44, 0.09, 0.2, 0, s * -0.25);
       P["arm" + sd] = arm; P["elbow" + sd] = elbow;
     });
     // head
     var head = grp(spine, 0, 0.52, 0.3); head.rotation.x = -0.1; P.head = head;
-    mk(head, ext("huskSkull", [[-0.2, -0.16], [0.2, -0.16], [0.25, 0.0], [0.17, 0.2], [0.0, 0.27], [-0.17, 0.2], [-0.25, 0.02]], 0.34, 0.055), M.hide, 0, 0, 0);
-    mk(head, ext("huskJaw", [[-0.16, 0.06], [0.16, 0.06], [0.11, -0.08], [0.0, -0.12], [-0.11, -0.08]], 0.24, 0.025), M.bone, 0, -0.2, 0.08);
+    mk(head, limb("huskNeck", 0.12, 0.15, 0.16, 7), M.hide, 0, -0.1, -0.06);
+    mk(head, ext("huskSkull", [[-0.18, -0.14], [0.18, -0.14], [0.23, 0.0], [0.16, 0.18], [0.0, 0.25], [-0.16, 0.18], [-0.23, 0.02]], 0.32, 0.055), M.hide, 0, 0, 0);
+    mk(head, ext("huskBrow", [[-0.2, 0.1], [0.2, 0.1], [0.15, 0.02], [-0.15, 0.02]], 0.1, 0.02), M.dark, 0, 0.06, 0.16);
+    mk(head, ext("huskJaw", [[-0.13, 0.05], [0.13, 0.05], [0.09, -0.06], [0.0, -0.1], [-0.09, -0.06]], 0.2, 0.02), M.bone, 0, -0.18, 0.07);
+    for (var tt = -2; tt <= 2; tt++) mk(head, cone("huskTooth", 0.022, 0.09, 4), M.bone, tt * 0.045, -0.13, 0.16, Math.PI, 0, 0);
     [-1, 1].forEach(function (s) {
-      mk(head, cone("huskTusk", 0.045, 0.2, 5), M.bone, s * 0.13, -0.22, 0.2, -1.25, 0, s * 0.15);
-      mk(head, cone("huskHorn", 0.085, 0.46, 5), M.bone, s * 0.24, 0.22, -0.05, -0.45, 0, s * -0.75);
-      mk(head, ext("huskEye", [[-0.075, -0.028], [0.075, -0.028], [0.075, 0.028], [-0.075, 0.028]], 0.04, 0.01), M.eye, s * 0.105, 0.045, 0.2, 0, 0, s * -0.3);
+      mk(head, cone("huskTusk", 0.04, 0.17, 5), M.bone, s * 0.12, -0.2, 0.18, -1.25, 0, s * 0.15);
+      mk(head, cone("huskHorn", 0.08, 0.52, 6), M.bone, s * 0.22, 0.2, -0.06, -0.5, 0, s * -0.78);
+      mk(head, ext("huskEye", [[-0.075, -0.026], [0.075, -0.026], [0.075, 0.026], [-0.075, 0.026]], 0.04, 0.01), M.eye, s * 0.1, 0.035, 0.19, 0, 0, s * -0.32);
     });
     P.root.scale.setScalar(1);
     var dispose = function () { disposeSet(ms); };
@@ -111,7 +138,7 @@
 
   /* ---------------------------------------------------------------- SPITTER */
   function buildSpitter() {
-    var ms = makeMats({ sac: ["spitterSac"], dark: ["gunMetal", { color: 0x3f4430 }], bone: ["ivory"] }, { iris: [0xb8ff4a, 0xc8ff5a, 2.0], pupil: [0x101408, 0x000000, 0] });
+    var ms = makeMats({ sac: ["spitterSac", { emissive: 0x3a5a14, emissiveIntensity: 0.5 }], dark: ["gunMetal", { color: 0x3f4430 }], bone: ["ivory"] }, { iris: [0xb8ff4a, 0xc8ff5a, 2.0], pupil: [0x101408, 0x000000, 0] });
     // iris is an emitter; pupil should not glow, build separate flat material below
     ms.mats.pupil = new THREE.MeshBasicMaterial({ color: 0x0b0f08 }); ms.mats.pupil.userData = { baseE: 0, baseI: 0, alwaysGlow: true };
     var M = ms.mats;
@@ -157,7 +184,7 @@
 
   /* ----------------------------------------------------------------- BRUTE */
   function buildBrute() {
-    var ms = makeMats({ plate: ["brutePlate"], dark: ["gunMetal", { color: 0x4f4a45 }], brass: ["brass"] }, { eye: [0xff7a22, 0xffb050, 2.3], core: [0xff6a1a, 0xffb050, 2.0] });
+    var ms = makeMats({ plate: ["brutePlate"], dark: ["gunMetal", { color: 0x4f4a45 }], brass: ["brass"] }, { eye: [0xff7a22, 0xffb050, 2.3], core: [0xff6a1a, 0xffb050, 2.0], seam: [0xff5a14, 0xff9a3a, 1.4] });
     var M = ms.mats;
     var root = g.makeRoot(), rig = grp(root, 0, 0, 0);
     var P = { root: root, rig: rig, mats: M, set: ms, flashMats: ms.flash };
@@ -165,24 +192,28 @@
       var s = i === 0 ? -1 : 1;
       var hip = grp(rig, s * 0.48, 0.86, 0), knee = grp(hip, 0, -0.42, 0.02);
       mk(hip, limb("bruteThigh", 0.27, 0.22, 0.46, 6), M.plate, 0, 0, 0);
+      mk(hip, ext("bruteLegSeam", [[-0.035, 0.14], [0.035, 0.14], [0.03, -0.14], [-0.03, -0.14]], 0.05, 0.012), M.seam, 0, -0.22, 0.24);
       mk(knee, limb("bruteShin", 0.22, 0.27, 0.42, 6), M.plate, 0, 0, 0);
+      mk(knee, ext("bruteShinSeam", [[-0.03, 0.12], [0.03, 0.12], [0.025, -0.12], [-0.025, -0.12]], 0.05, 0.01), M.seam, 0, -0.2, 0.27);
       mk(knee, ext("bruteFoot", [[-0.22, 0.12], [0.22, 0.12], [0.3, -0.12], [-0.18, -0.12]], 0.44, 0.045), M.dark, 0, -0.38, 0.12, 1.25, 0, 0);
       P["hip" + sd] = hip; P["knee" + sd] = knee;
     });
     var spine = grp(rig, 0, 1.72, 0); P.spine = spine;
     mk(spine, ext("bruteTorso", [[-0.68, -0.6], [0.68, -0.6], [0.9, -0.24], [1.0, 0.32], [0.72, 0.68], [0.22, 0.82], [-0.22, 0.82], [-0.72, 0.68], [-1.0, 0.32], [-0.9, -0.24]], 0.94, 0.1), M.plate, 0, 0, 0);
-    // furnace chest: dark iron frame, glowing mouth, two grate bars
-    mk(spine, tor("bruteFrame", 0.39, 0.1, 6, 12), M.dark, 0, 0.06, 0.53);
-    mk(spine, disc("bruteMouth", 0.36, 14), M.core, 0, 0.06, 0.545);
-    [-0.16, 0.16].forEach(function (x) { mk(spine, ext("bruteBar", [[-0.038, 0.33], [0.038, 0.33], [0.038, -0.33], [-0.038, -0.33]], 0.05, 0.012), M.dark, x, 0.06, 0.58); });
+    // furnace chest: dark iron frame, glowing mouth, two grate bars (in front of the torso face)
+    mk(spine, tor("bruteFrame", 0.4, 0.11, 6, 14), M.dark, 0, 0.06, 0.6);
+    mk(spine, disc("bruteMouth", 0.37, 16), M.core, 0, 0.06, 0.6);
+    [-0.16, 0.16].forEach(function (x) { mk(spine, ext("bruteBar", [[-0.04, 0.34], [0.04, 0.34], [0.04, -0.34], [-0.04, -0.34]], 0.05, 0.012), M.dark, x, 0.06, 0.645); });
+    mk(spine, ext("bruteMouthLip", [[-0.42, 0.06], [0.42, 0.06], [0.34, -0.08], [-0.34, -0.08]], 0.1, 0.02), M.dark, 0, -0.36, 0.6);
     mk(spine, ext("bruteBelly", [[-0.44, 0.16], [0.44, 0.16], [0.36, -0.16], [0, -0.28], [-0.36, -0.16]], 0.16, 0.04), M.dark, 0, -0.55, 0.38);
     // shoulder towers
     [-1, 1].forEach(function (s) {
       mk(spine, lat("brutePauldron", [[0.24, -0.12], [0.52, 0.04], [0.58, 0.34], [0.42, 0.56], [0.16, 0.6], [0.0, 0.5]], 8), M.plate, s * 1.0, 0.38, 0);
       mk(spine, cone("bruteSpike", 0.15, 0.55, 5), M.brass, s * 1.14, 0.88, -0.05, 0, 0, s * -0.45);
+      for (var vs = 0; vs < 3; vs++) mk(spine, ext("bruteVent", [[-0.12, 0.035], [0.12, 0.035], [0.1, -0.035], [-0.1, -0.035]], 0.06, 0.012), M.seam, s * 1.18, 0.5 - vs * 0.13, 0.42, 0, s * 0.5, 0);
     });
-    // head
-    var head = grp(spine, 0, 1.02, 0.26); P.head = head;
+    // head (pushed forward so it clears the chest face)
+    var head = grp(spine, 0, 1.04, 0.6); P.head = head;
     mk(head, ext("bruteHelm", [[-0.26, -0.24], [0.26, -0.24], [0.31, 0.04], [0.18, 0.32], [0, 0.42], [-0.18, 0.32], [-0.31, 0.04]], 0.36, 0.055), M.plate, 0, 0, 0);
     mk(head, ext("bruteBrow", [[-0.3, 0.09], [0.3, 0.09], [0.24, -0.02], [-0.24, -0.02]], 0.14, 0.02), M.dark, 0, 0.08, 0.2);
     [-1, 1].forEach(function (s) {
@@ -210,7 +241,7 @@
 
   /* ------------------------------------------------------------------ BOSS */
   function buildBoss() {
-    var ms = makeMats({ iron: ["bossIron"], dark: ["gunMetal", { color: 0x54504a }], brass: ["brass"], bone: ["ivory"] }, { eye: [0xff8a26, 0xffc060, 2.4], core: [0xff7a1e, 0xffd070, 2.4] });
+    var ms = makeMats({ iron: ["bossIron"], dark: ["gunMetal", { color: 0x54504a }], brass: ["brass"], bone: ["ivory"] }, { eye: [0xff8a26, 0xffc060, 2.4], core: [0xff7a1e, 0xffd070, 2.4], seam: [0xff6a1a, 0xffb050, 1.6] });
     var M = ms.mats;
     var root = g.makeRoot(), rig = grp(root, 0, 0, 0);
     var P = { root: root, rig: rig, mats: M, set: ms, flashMats: ms.flash };
@@ -219,7 +250,9 @@
       var s = i === 0 ? -1 : 1;
       var hip = grp(rig, s * 0.82, 1.52, 0), knee = grp(hip, 0, -0.76, 0.04);
       mk(hip, limb("bossThigh", 0.46, 0.38, 0.8, 7), M.iron, 0, 0, 0);
+      mk(hip, ext("bossLegSeam", [[-0.05, 0.24], [0.05, 0.24], [0.045, -0.24], [-0.045, -0.24]], 0.07, 0.015), M.seam, 0, -0.4, 0.4);
       mk(knee, limb("bossShin", 0.38, 0.48, 0.7, 7), M.iron, 0, 0, 0);
+      mk(knee, ext("bossShinSeam", [[-0.045, 0.2], [0.045, 0.2], [0.04, -0.2], [-0.04, -0.2]], 0.07, 0.012), M.seam, 0, -0.34, 0.46);
       mk(knee, ext("bossFoot", [[-0.4, 0.24], [0.4, 0.24], [0.58, -0.2], [-0.32, -0.2]], 0.8, 0.07), M.dark, 0, -0.62, 0.2, 1.3, 0, 0);
       mk(knee, ext("bossToe", [[-0.2, 0.05], [0.2, 0.05], [0.12, -0.16], [-0.12, -0.16]], 0.5, 0.03), M.brass, 0, -0.78, 0.72, 0, 0, 0);
       P["hip" + sd] = hip; P["knee" + sd] = knee;
@@ -231,13 +264,13 @@
     mk(spine, ext("bossTorso", [[-1.04, -0.86], [1.04, -0.86], [1.42, -0.38], [1.56, 0.34], [1.18, 0.86], [0.36, 1.02], [-0.36, 1.02], [-1.18, 0.86], [-1.56, 0.34], [-1.42, -0.38]], 1.34, 0.13), M.iron, 0, 0, 0);
     mk(spine, ext("bossChestPlate", [[-0.9, 0.42], [0.9, 0.42], [0.72, 0.62], [-0.72, 0.62]], 0.2, 0.04), M.brass, 0, 0, 0.62);
     // furnace mouth + core + sliding grille
-    mk(spine, tor("bossMouthFrame", 0.64, 0.14, 6, 16), M.dark, 0, 0.06, 0.69);
-    var mouthGlow = mk(spine, disc("bossMouthGlow", 0.58, 16), M.core, 0, 0.06, 0.71); P.mouthGlow = mouthGlow;
-    var coreGrp = grp(spine, 0, 0.06, 0.76); P.coreGrp = coreGrp;
+    mk(spine, tor("bossMouthFrame", 0.64, 0.14, 6, 16), M.dark, 0, 0.06, 0.8);
+    var mouthGlow = mk(spine, disc("bossMouthGlow", 0.58, 16), M.core, 0, 0.06, 0.815); P.mouthGlow = mouthGlow;
+    var coreGrp = grp(spine, 0, 0.06, 0.86); P.coreGrp = coreGrp;
     mk(coreGrp, lat("bossCore", [[0.0, -0.3], [0.2, -0.2], [0.29, 0.0], [0.2, 0.22], [0.0, 0.32]], 8), M.core, 0, 0, 0, Math.PI / 2, 0, 0);
     mk(coreGrp, tor("bossCoreRing", 0.39, 0.055, 5, 14), M.brass, 0, 0, 0);
     // sliding furnace grilles
-    var gl = grp(spine, 0, 0.06, 0.78), gr = grp(spine, 0, 0.06, 0.78); P.grilleL = gl; P.grilleR = gr;
+    var gl = grp(spine, 0, 0.06, 0.9), gr = grp(spine, 0, 0.06, 0.9); P.grilleL = gl; P.grilleR = gr;
     mk(gl, ext("bossGrilleL", [[-0.56, 0.56], [0.02, 0.56], [0.02, -0.56], [-0.56, -0.56]], 0.07, 0.02), M.dark, 0, 0, 0);
     mk(gr, ext("bossGrilleR", [[-0.02, 0.56], [0.56, 0.56], [0.56, -0.56], [-0.02, -0.56]], 0.07, 0.02), M.dark, 0, 0, 0);
     [-0.34, 0, 0.34].forEach(function (x) {
@@ -249,6 +282,7 @@
       mk(spine, lat("bossShoulder", [[0.42, -0.25], [0.84, 0.0], [0.9, 0.5], [0.66, 0.9], [0.34, 1.0], [0.16, 0.82]], 9), M.iron, s * 1.58, 0.58, 0);
       mk(spine, lat("bossChimney", [[0.22, 0], [0.27, 0.16], [0.19, 0.8], [0.3, 1.05], [0.24, 1.14]], 7), M.dark, s * 1.44, 1.36, -0.34);
       mk(spine, cone("bossShoulderHorn", 0.18, 0.95, 5), M.brass, s * 1.98, 1.26, -0.05, -0.1, 0, s * -0.62);
+      for (var bv = 0; bv < 3; bv++) mk(spine, ext("bossVent", [[-0.2, 0.05], [0.2, 0.05], [0.16, -0.05], [-0.16, -0.05]], 0.08, 0.015), M.seam, s * 1.86, 0.74 - bv * 0.19, 0.62, 0, s * 0.55, 0);
     });
     // back furnace ring
     mk(spine, tor("bossHalo", 1.24, 0.11, 6, 20, Math.PI * 1.3), M.brass, 0, 0.75, -0.66, 0, 0, -Math.PI * 0.15);
@@ -268,7 +302,9 @@
       var s = i === 0 ? -1 : 1;
       var arm = grp(spine, s * 1.62, 0.56, 0.03), elbow = grp(arm, 0, -1.0, 0.04);
       mk(arm, limb("bossUpper", 0.44, 0.36, 1.04, 8), M.iron, 0, 0, 0);
+      mk(arm, ext("bossArmSeam", [[-0.055, 0.3], [0.055, 0.3], [0.05, -0.3], [-0.05, -0.3]], 0.07, 0.015), M.seam, s * 0.4, -0.5, 0.06, 0, 0, s * -0.12);
       mk(elbow, limb("bossFore", 0.36, 0.52, 1.24, 8), M.iron, 0, 0, 0);
+      mk(elbow, ext("bossForeSeam", [[-0.05, 0.34], [0.05, 0.34], [0.045, -0.34], [-0.045, -0.34]], 0.07, 0.015), M.seam, s * 0.44, -0.6, 0.06, 0, 0, s * -0.1);
       mk(elbow, lat("bossFist", [[0.3, -0.6], [0.64, -0.52], [0.72, -0.18], [0.64, 0.14], [0.36, 0.24], [0.16, 0.08]], 9), M.dark, 0, -1.26, 0.03);
       mk(elbow, tor("bossCuff", 0.52, 0.075, 5, 12), M.brass, 0, -1.02, 0, Math.PI / 2, 0, 0);
       mk(elbow, cone("bossKnuck", 0.16, 0.42, 5), M.brass, 0, -1.56, 0.42, 1.05, 0, 0);

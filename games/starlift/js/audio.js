@@ -90,6 +90,10 @@
       }
       else if (name === "boom") { noiseBurst(t, 1.4, 0.4, 90, 0.4); note(48, t, 1.0, "sawtooth", 0.16); }
       else if (name === "unlock") { note(659, t, 0.12, "triangle", 0.09); note(880, t + 0.1, 0.16, "triangle", 0.09); note(1175, t + 0.2, 0.25, "triangle", 0.08); }
+      else if (name === "ignition") { noiseBurst(t, 1.9, 0.22, 170, 0.45); note(46, t, 1.2, "sawtooth", 0.1); note(92, t + 0.25, 1.0, "triangle", 0.05); note(184, t + 0.5, 0.8, "sine", 0.03); }
+      else if (name === "liftoff") { noiseBurst(t, 2.1, 0.28, 105, 0.4); note(58, t, 1.5, "sawtooth", 0.13); note(116, t + 0.08, 1.1, "triangle", 0.06); note(233, t + 0.16, 0.9, "sine", 0.04); }
+      else if (name === "chime") { note(784, t, 0.16, "sine", 0.06); note(1047, t + 0.09, 0.3, "sine", 0.05); note(1319, t + 0.18, 0.36, "triangle", 0.035); }
+      else if (name === "whoosh") { noiseBurst(t, 0.55, 0.14, 520, 0.5); note(220, t, 0.4, "sine", 0.04); note(330, t + 0.18, 0.5, "triangle", 0.035); }
     } catch (e) {}
   }
 

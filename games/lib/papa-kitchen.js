@@ -226,8 +226,19 @@
       pointer: { x: 0, y: 0, inside: false },
       toast: '',
       toastT: 0,
-      t: 0
+      t: 0,
+      titleT: 0,
+      intro: null,
+      ticketT: 1,
+      stationT: 1,
+      serveT: 1,
+      dayEndT: 0,
+      dayStarsShown: 0,
+      starsShown: 0,
+      foodKick: 0,
+      cutsFx: []
     };
+    var fx = [];
     try { state.muted = localStorage.getItem(saveKey + '.muted') === '1'; } catch (e) { /* ignore */ }
 
     /* Kitchen bot: a helper that reads the ticket and runs the shift for you.
@@ -355,6 +366,11 @@
       else if (name === 'bad') tone(180, 0.24, 'sawtooth', 0.04);
       else if (name === 'coin') { tone(988, 0.09, 'sine', 0.05); tone(1319, 0.14, 'sine', 0.045, 0.08); }
       else if (name === 'day') { tone(523, 0.12, 'triangle', 0.05); tone(659, 0.12, 'triangle', 0.05, 0.12); tone(784, 0.2, 'triangle', 0.05, 0.24); }
+      else if (name === 'stamp') { tone(170, 0.09, 'square', 0.045); tone(90, 0.14, 'sine', 0.06, 0.02); }
+      else if (name === 'bell') { tone(1320, 0.22, 'sine', 0.045); tone(1760, 0.3, 'sine', 0.03, 0.05); }
+      else if (name === 'drop') tone(420, 0.05, 'triangle', 0.035);
+      else if (name === 'sizzle') { tone(2400, 0.12, 'sawtooth', 0.012); tone(1800, 0.1, 'sawtooth', 0.01, 0.05); }
+      else if (name === 'star') { var sn = arguments[1] || 1; tone(660 + sn * 110, 0.12, 'sine', 0.05); tone(990 + sn * 110, 0.16, 'sine', 0.035, 0.06); }
     }
     function toggleSound() {
       state.muted = !state.muted;
@@ -366,17 +382,138 @@
 
     function toast(msg) { state.toast = msg; state.toastT = 2; }
 
+    /* ---------------- animation helpers ---------------- */
+    function easeOutCubic(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+    function easeOutBack(t) {
+      t = clamp(t, 0, 1);
+      var c1 = 1.70158, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+    function addFx(p) {
+      if (fx.length > 120) fx.shift();
+      fx.push(p);
+    }
+    function burstFx(x, y, n, o) {
+      o = o || {};
+      var cols = o.cols || [o.col || '#fff3d6'];
+      for (var i = 0; i < n; i++) {
+        var a = Math.random() * Math.PI * 2;
+        var sp = (o.speed || 120) * (0.35 + Math.random() * 0.75);
+        addFx({
+          kind: o.kind || 'dot',
+          x: x + (Math.random() - 0.5) * (o.spread || 10),
+          y: y + (Math.random() - 0.5) * (o.spread || 10),
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - (o.up || 0),
+          g: o.g || 0, drag: o.drag || 0,
+          t: 0, life: (o.life || 0.5) * (0.7 + Math.random() * 0.6),
+          size: (o.size || 3) * (0.7 + Math.random() * 0.6),
+          col: cols[Math.floor(Math.random() * cols.length)],
+          rot: Math.random() * 6.28, spin: (Math.random() - 0.5) * 10
+        });
+      }
+    }
+    function updateFx(dt) {
+      for (var i = fx.length - 1; i >= 0; i--) {
+        var p = fx[i];
+        p.t += dt;
+        if (p.t >= p.life) { fx.splice(i, 1); continue; }
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.vy += (p.g || 0) * dt;
+        if (p.drag) { var d = Math.max(0, 1 - p.drag * dt); p.vx *= d; p.vy *= d; }
+      }
+      for (var c = state.cutsFx.length - 1; c >= 0; c--) {
+        state.cutsFx[c].t += dt;
+        if (state.cutsFx[c].t > 0.35) state.cutsFx.splice(c, 1);
+      }
+    }
+    function drawFx() {
+      for (var i = 0; i < fx.length; i++) {
+        var p = fx[i];
+        var k = clamp(p.t / p.life, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * (p.kind === 'steam' ? 0.75 : 1);
+        if (p.kind === 'ring') {
+          ctx.strokeStyle = p.col;
+          ctx.lineWidth = 2.6;
+          circle(ctx, p.x, p.y, p.size + (p.grow || 22) * k);
+          ctx.stroke();
+        } else if (p.kind === 'star') {
+          star(p.x, p.y, p.size * (0.55 + 0.45 * (1 - k)));
+          ctx.fillStyle = p.col;
+          ctx.fill();
+        } else if (p.kind === 'confetti') {
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot + p.t * p.spin);
+          ctx.fillStyle = p.col;
+          ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
+        } else {
+          circle(ctx, p.x, p.y, p.size * (p.kind === 'steam' ? 0.6 + k * 1.3 : 1));
+          ctx.fillStyle = p.col;
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    function drawSteam(cx, cy, spread, n, tt, strength) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (var i = 0; i < n; i++) {
+        var ph = (tt * 0.32 + i / n) % 1;
+        var x = cx + (i - (n - 1) / 2) * spread + Math.sin(tt * 1.7 + i * 2.3) * 10 * ph;
+        var y = cy - ph * 92;
+        var a = Math.sin(ph * Math.PI) * (strength == null ? 0.3 : strength);
+        ctx.strokeStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+        ctx.lineWidth = 6 + ph * 5;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.bezierCurveTo(x - 12, y - 14, x + 14, y - 26, x + Math.sin(tt * 2 + i) * 8, y - 40);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     /* ---------------- flow ---------------- */
 
-    function startDay(day) {
+    function startDay(day, skipIntro) {
       state.day = day;
       state.qi = 0;
       state.qCount = Math.min(7, 2 + day);
       state.tipToday = 0;
       state.starToday = 0;
       state.streak = 0;
+      state.customer = null;
+      state.order = [];
+      state.placed = [];
+      state.paint = blankPaint();
+      state.paintV++;
+      state.spread = null;
+      state.station = 'build';
+      state.patience = 1;
+      state.results = null;
+      state.ticketT = 0;
+      state.stationT = 0;
+      state.serveT = 1;
+      state.starsShown = 0;
+      state.foodKick = 0;
+      state.cutsFx.length = 0;
+      fx.length = 0;
+      if (skipIntro) {
+        state.mode = 'play';
+        state.intro = null;
+        spawnCustomer();
+      } else {
+        state.mode = 'intro';
+        state.intro = { t: 0, dur: 1.9, day: day };
+        sfx('bell');
+      }
+    }
+    function finishIntro() {
+      if (state.mode !== 'intro') return;
       state.mode = 'play';
+      state.intro = null;
       spawnCustomer();
+      sfx('day');
     }
 
     var NAMES = ['Mia', 'Leo', 'Sam', 'Nora', 'Kai', 'Ivy', 'Ben', 'Zoe', 'Rex', 'Ada',
@@ -386,11 +523,21 @@
     function spawnCustomer() {
       if (state.qi >= state.qCount) {
         state.mode = 'dayEnd';
+        state.dayEndT = 0;
+        state.dayStarsShown = 0;
+        burstFx(500, 60, 46, { kind: 'confetti', cols: ['#f2b322', '#2f8f4e', '#d9532b', '#3b82f6', '#ec4899', '#8b5cf6'], speed: 260, up: 60, spread: 520, life: 2.2, size: 5, g: 190, drag: 0.5 });
         sfx('day');
         save();
         return;
       }
       state.qi++;
+      state.ticketT = 0;
+      state.stationT = 0;
+      state.serveT = 1;
+      state.starsShown = 0;
+      state.foodKick = 0;
+      state.cutsFx.length = 0;
+      sfx('stamp');
       var used = [];
       state.customer = {
         name: pick(NAMES),
@@ -453,8 +600,8 @@
         if ((counts()[id] || 0) >= 8) return;
         var sa = Math.random() * Math.PI * 2;
         var sr = Math.sqrt(Math.random()) * (cfg.spread || 0.56);
-        state.placed.push({ id: id, x: Math.cos(sa) * sr, y: Math.sin(sa) * sr, rot: Math.random() * 6.28 });
-        sfx('tap');
+        state.placed.push({ id: id, x: Math.cos(sa) * sr, y: Math.sin(sa) * sr, rot: Math.random() * 6.28, t: 0 });
+        dropFx(Math.cos(sa) * sr, Math.sin(sa) * sr);
         return;
       }
       if (fills.indexOf(id) >= 0) {
@@ -462,16 +609,24 @@
       }
       var a = Math.random() * Math.PI * 2;
       var r = Math.sqrt(Math.random()) * (cfg.spread || 0.56);
-      state.placed.push({ id: id, x: Math.cos(a) * r, y: Math.sin(a) * r, rot: Math.random() * 6.28 });
-      sfx('tap');
+      state.placed.push({ id: id, x: Math.cos(a) * r, y: Math.sin(a) * r, rot: Math.random() * 6.28, t: 0 });
+      dropFx(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    function dropFx(nx, ny) {
+      var spot = foodSpot();
+      var px = spot.x + nx * spot.r, py = spot.y + ny * spot.r;
+      state.foodKick = 0.22;
+      sfx('drop');
+      burstFx(px, py, 5, { kind: 'crumb', col: '#fff3d6', speed: 70, life: 0.32, size: 2.4, g: 190 });
+      addFx({ kind: 'ring', x: px, y: py, vx: 0, vy: 0, t: 0, life: 0.26, size: 8, grow: 26, col: 'rgba(255,248,225,.85)' });
     }
 
     function addFinish(id) {
       if (state.station !== 'finish' || finishKind !== 'top') return;
       var a = Math.random() * Math.PI * 2;
       var r = Math.sqrt(Math.random()) * (cfg.spread || 0.5);
-      state.placed.push({ id: id, x: Math.cos(a) * r, y: Math.sin(a) * r, rot: Math.random() * 6.28, top: true });
-      sfx('tap');
+      state.placed.push({ id: id, x: Math.cos(a) * r, y: Math.sin(a) * r, rot: Math.random() * 6.28, top: true, t: 0 });
+      dropFx(Math.cos(a) * r, Math.sin(a) * r);
     }
 
     function undo() {
@@ -498,9 +653,12 @@
     function toCook() {
       if (state.station !== 'build' || !state.placed.length) return;
       state.station = 'cook';
+      state.stationT = 0;
+      state.foodKick = 0.22;
       state.cooking = true;
       state.cook = 0;
       sfx('oven');
+      sfx('sizzle');
     }
 
     function takeOut(auto) {
@@ -510,6 +668,10 @@
       var d = Math.abs(v - 0.77);
       state.cookScore = auto ? 0 : clamp(1 - d / 0.19, 0, 1);
       sfx(auto ? 'bad' : state.cookScore > 0.55 ? 'out' : 'bad');
+      var spot = foodSpot();
+      burstFx(spot.x, spot.y - 10, 10, { kind: 'steam', col: 'rgba(255,255,255,.55)', speed: 40, up: 50, spread: 90, life: 0.8, size: 7, g: -20 });
+      if (!auto && state.cookScore > 0.55) burstFx(spot.x, spot.y, 10, { kind: 'star', cols: ['#ffe08a', '#8fe3a0'], speed: 120, life: 0.6, size: 5, g: 40 });
+      state.stationT = 0;
       if (finishKind === 'cut' || finishKind === 'top') {
         state.station = 'finish';
         state.cutAngle = -Math.PI / 2;
@@ -525,6 +687,12 @@
       var piece = clamp(1 - err / 0.30, 0, 1);
       state.cuts.push({ a: angle, p: piece });
       state.flash = 0.3;
+      state.cutsFx.push({ a: angle, t: 0 });
+      var ccx = 660, ccy = 246, cR = cfg.radius || 124;
+      for (var ci = 0; ci < 6; ci++) {
+        var cr = cR * (0.25 + Math.random() * 0.75);
+        addFx({ kind: 'crumb', x: ccx + Math.cos(angle) * cr, y: ccy + Math.sin(angle) * cr, vx: Math.cos(angle + 1.57) * (Math.random() - 0.5) * 90, vy: -30 - Math.random() * 50, g: 220, t: 0, life: 0.4 + Math.random() * 0.2, size: 2.6, col: '#ffe9b8', rot: 0, spin: 0 });
+      }
       sfx('cut');
       if (state.cuts.length === slices) {
         var sum = 0;
@@ -608,6 +776,14 @@
         bonus: bonus, streak: state.streak
       };
       state.station = 'serve';
+      state.stationT = 0;
+      state.serveT = 0;
+      state.starsShown = 0;
+      state.cutsFx.length = 0;
+      if (!left) {
+        burstFx(660, 250, 26, { kind: 'confetti', cols: ['#f2b322', '#2f8f4e', '#d9532b', '#3b82f6', '#ec4899'], speed: 200, life: 1.3, size: 5, g: 260, drag: 0.8 });
+        burstFx(500, 170, 10, { kind: 'star', cols: ['#f2b322', '#ffe08a'], speed: 110, life: 0.9, size: 6, g: 60 });
+      }
       sfx(left ? 'bad' : total > 0.85 ? 'good' : 'out');
       save();
     }
@@ -615,7 +791,10 @@
     function nextAfterServe() {
       if (state.qi >= state.qCount) {
         state.mode = 'dayEnd';
+        state.dayEndT = 0;
+        state.dayStarsShown = 0;
         state.stars[state.day] = Math.max(1, Math.round(state.starToday / Math.max(1, state.qCount * 5) * 5));
+        burstFx(500, 60, 46, { kind: 'confetti', cols: ['#f2b322', '#2f8f4e', '#d9532b', '#3b82f6', '#ec4899', '#8b5cf6'], speed: 260, up: 60, spread: 520, life: 2.2, size: 5, g: 190, drag: 0.5 });
         sfx('day');
         save();
       } else {
@@ -626,6 +805,7 @@
     function primary() {
       if (state.help) { closeHelp(); return; }
       if (state.mode === 'title') { startDay(saved.day); return; }
+      if (state.mode === 'intro') { finishIntro(); return; }
       if (state.mode === 'dayEnd') { startDay(state.day + 1); return; }
       if (state.station === 'build') {
         if (state.placed.length) toCook();
@@ -643,8 +823,36 @@
       state.t += dt;
       if (state.flash > 0) state.flash = Math.max(0, state.flash - dt);
       if (state.toastT > 0) state.toastT = Math.max(0, state.toastT - dt);
+      updateFx(dt);
+      if (state.mode === 'title') { state.titleT += dt; return; }
+      if (state.mode === 'intro') {
+        state.intro.t += dt;
+        if (state.intro.t >= state.intro.dur) finishIntro();
+        return;
+      }
+      if (state.mode === 'dayEnd') {
+        state.dayEndT += dt;
+        var rating = state.stars[state.day] || 0;
+        var shown = clamp(Math.floor((state.dayEndT - 0.45) / 0.16) + 1, 0, rating);
+        if (shown > state.dayStarsShown) { state.dayStarsShown = shown; sfx('star', shown); }
+        return;
+      }
       if (state.mode !== 'play') return;
       if (state.paused || state.help) return;
+      state.ticketT += dt;
+      state.stationT += dt;
+      if (state.station === 'serve') {
+        state.serveT += dt;
+        if (state.results && !state.results.left) {
+          var sn = 0;
+          for (var si = 0; si < 5; si++) if (si < state.results.stars && state.serveT >= 0.3 + si * 0.13) sn++;
+          if (sn > state.starsShown) { state.starsShown = sn; sfx('star', sn); }
+        }
+      }
+      for (var pi = 0; pi < state.placed.length; pi++) {
+        if (state.placed[pi].t != null && state.placed[pi].t < 1) state.placed[pi].t = Math.min(1, state.placed[pi].t + dt / 0.28);
+      }
+      if (state.foodKick > 0) state.foodKick = Math.max(0, state.foodKick - dt);
       if (state.station !== 'serve') {
         state.patience -= dt / state.patienceMax;
         if (state.patience <= 0) {
@@ -1492,11 +1700,19 @@
        every non-fill piece is drawn on top here so the order is stable. */
     function drawFood(cx, cy, R) {
       var c = counts();
+      var kick = state.foodKick > 0 ? 1 + Math.sin((0.22 - state.foodKick) / 0.22 * Math.PI) * 0.03 : 1;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(kick, kick);
+      ctx.translate(-cx, -cy);
       var base = drawBaseInked(cx, cy, R, c);
       for (var i = 0; i < state.placed.length; i++) {
         var p = state.placed[i];
         if (fills.indexOf(p.id) >= 0 || stackItems.indexOf(p.id) >= 0) continue;
-        itemAt(p.id, cx + p.x * R, cy + p.y * R, p.top ? 0.9 : 1, p.rot * 0.45);
+        var pt = p.t == null ? 1 : clamp(p.t, 0, 1);
+        var pop = p.t == null ? 1 : easeOutBack(pt);
+        var drop = p.t == null ? 0 : -(1 - pt) * 30;
+        itemAt(p.id, cx + p.x * R, cy + p.y * R + drop, (p.top ? 0.9 : 1) * (0.35 + 0.65 * pop), p.rot * 0.45);
       }
       if (state.cook > 0.03) {
         ctx.save();
@@ -1504,6 +1720,7 @@
         ctx.drawImage(state.cook >= 1 ? base.slot.charred : base.slot.warm, base.x, base.y, base.w, base.h);
         ctx.restore();
       }
+      ctx.restore();
     }
 
     /* ---------------- screens ---------------- */
@@ -1611,14 +1828,44 @@
       var cw = 94, gap = 8;
       var sx = 500 - (n * cw + (n - 1) * gap) / 2;
       var active = stepIndex();
+      var pop = easeOutBack(clamp(state.stationT / 0.32, 0, 1));
       for (var i = 0; i < n; i++) {
-        rr(ctx, sx + i * (cw + gap), 17, cw, 30, 15);
-        if (i === active) ctx.fillStyle = pal.accent;
-        else if (i < active) ctx.fillStyle = 'rgba(255,255,255,.16)';
-        else ctx.fillStyle = 'rgba(255,255,255,.07)';
-        ctx.fill();
-        text(stationNames[i], sx + i * (cw + gap) + cw / 2, 38, 12, i === active ? 800 : 600,
-          i === active ? '#fff' : 'rgba(255,255,255,.62)', 'center');
+        var px0 = sx + i * (cw + gap);
+        if (i === active) {
+          var pk = 0.84 + 0.16 * pop;
+          ctx.save();
+          ctx.translate(px0 + cw / 2, 32);
+          ctx.scale(pk, pk);
+          ctx.translate(-(px0 + cw / 2), -32);
+          rr(ctx, px0 - 3, 14, cw + 6, 36, 18);
+          ctx.fillStyle = 'rgba(255,170,110,' + (0.28 * (1 - clamp(state.stationT / 0.45, 0, 1))).toFixed(3) + ')';
+          ctx.fill();
+          rr(ctx, px0, 17, cw, 30, 15);
+          ctx.fillStyle = pal.accent;
+          ctx.fill();
+          if (state.stationT < 0.5) {
+            ctx.save();
+            rr(ctx, px0, 17, cw, 30, 15);
+            ctx.clip();
+            var shx = px0 - 40 + (state.stationT / 0.5) * (cw + 80);
+            ctx.fillStyle = 'rgba(255,255,255,.28)';
+            ctx.beginPath();
+            ctx.moveTo(shx, 14);
+            ctx.lineTo(shx + 22, 14);
+            ctx.lineTo(shx + 8, 50);
+            ctx.lineTo(shx - 14, 50);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+          text(stationNames[i], px0 + cw / 2, 38, 12, 800, '#fff', 'center');
+          ctx.restore();
+        } else {
+          rr(ctx, px0, 17, cw, 30, 15);
+          ctx.fillStyle = i < active ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.07)';
+          ctx.fill();
+          text(stationNames[i], px0 + cw / 2, 38, 12, 600, 'rgba(255,255,255,.62)', 'center');
+        }
       }
 
       text('$' + state.cash, 976, 31, 21, 800, '#fff', 'right');
@@ -1642,6 +1889,10 @@
 
     function drawTicket() {
       var x = 18, y = 84, w = 304, h = 540;
+      var slide = easeOutBack(clamp(state.ticketT / 0.4, 0, 1));
+      ctx.save();
+      ctx.translate(-(1 - slide) * 330, (1 - slide) * 14);
+      ctx.rotate(-(1 - slide) * 0.05);
 
       rr(ctx, x + 4, y + 8, w, h, 12);
       ctx.fillStyle = 'rgba(52,30,16,.25)';
@@ -1831,6 +2082,26 @@
         }
         text('stars earned today', x + 144, y + 479, 13, 400, pal.muted, 'left', true);
       }
+
+      /* a red stamp thumps onto the slip as the new order arrives */
+      if (state.ticketT < 1.25 && state.customer) {
+        var stk = easeOutBack(clamp((state.ticketT - 0.16) / 0.22, 0, 1));
+        var sta = clamp((1.25 - state.ticketT) / 0.3, 0, 1);
+        if (stk > 0.01 && sta > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = sta;
+          ctx.translate(x + 152, y + 46);
+          ctx.rotate(-0.1);
+          ctx.scale(stk, stk);
+          rr(ctx, -48, -17, 96, 34, 7);
+          ctx.strokeStyle = '#c0392b';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          text('NEW ORDER', 0, 5, 13, 800, '#c0392b', 'center');
+          ctx.restore();
+        }
+      }
+      ctx.restore();
     }
 
     function foodSpot() { return { x: 660, y: 246, r: cfg.radius || 112 }; }
@@ -2130,13 +2401,15 @@
       drawMachine(366, 106, 588, 308);
 
       var spot = foodSpot();
+      var pulse = state.cooking ? (0.5 + Math.sin(state.t * 6.2) * 0.5) : 0;
       var glow = ctx.createRadialGradient(spot.x, spot.y, spot.r * 0.4, spot.x, spot.y, spot.r * 2.1);
-      glow.addColorStop(0, 'rgba(255,160,70,' + (0.12 + state.cook * 0.26) + ')');
+      glow.addColorStop(0, 'rgba(255,160,70,' + (0.12 + state.cook * 0.26 + pulse * 0.09).toFixed(3) + ')');
       glow.addColorStop(1, 'rgba(255,120,40,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(366, 106, 588, 308);
 
       drawFood(spot.x, spot.y, spot.r);
+      if (state.cooking) drawSteam(spot.x, spot.y - spot.r * 0.35, 26, 4, state.t, 0.16 + state.cook * 0.22);
 
       var v = state.cook;
       var mx = 348, my = 468, mw = 624, mh = 28;
@@ -2161,6 +2434,13 @@
       ctx.stroke();
 
       var px = mx + mw * v;
+      if (state.cooking && v >= 0.68 && v <= 0.86) {
+        var gg = ctx.createRadialGradient(px, my + mh / 2, 2, px, my + mh / 2, 34);
+        gg.addColorStop(0, 'rgba(140,240,160,.55)');
+        gg.addColorStop(1, 'rgba(140,240,160,0)');
+        ctx.fillStyle = gg;
+        ctx.fillRect(px - 34, my - 20, 68, mh + 40);
+      }
       ctx.fillStyle = '#fffdf4';
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1.6;
@@ -2222,11 +2502,27 @@
         ctx.stroke();
       }
 
+      /* bright flash along each fresh cut */
+      for (i = 0; i < state.cutsFx.length; i++) {
+        var cf = state.cutsFx[i], ck = clamp(cf.t / 0.35, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = 1 - ck;
+        ctx.strokeStyle = '#fff8d8';
+        ctx.lineWidth = 7 * (1 - ck) + 1;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(cf.a) * R * 0.1, cy + Math.sin(cf.a) * R * 0.1);
+        ctx.lineTo(cx + Math.cos(cf.a) * (R + 16 + ck * 14), cy + Math.sin(cf.a) * (R + 16 + ck * 14));
+        ctx.stroke();
+        ctx.restore();
+      }
+
       var ka = state.cuts.length < slices
         ? Math.atan2(state.pointer.y - cy, state.pointer.x - cx)
         : state.cutAngle;
       if (!state.pointer.inside) ka = 0.72;
       if (!isFinite(ka)) ka = -Math.PI / 2;
+      ka += Math.sin(state.t * 3.2) * 0.025;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(ka);
@@ -2336,15 +2632,16 @@
       return n;
     }
 
-    function scoreRow(label, value, y) {
+    function scoreRow(label, value, y, k) {
+      var v = value * (k == null ? 1 : k);
       text(label, 400, y + 5, 15, 600, pal.ink);
       rr(ctx, 560, y - 6, 330, 14, 7);
       ctx.fillStyle = 'rgba(0,0,0,.10)';
       ctx.fill();
-      rr(ctx, 560, y - 6, Math.max(4, 330 * value), 14, 7);
-      ctx.fillStyle = value > 0.7 ? pal.accent2 : value > 0.4 ? '#e0a02c' : '#c25a48';
+      rr(ctx, 560, y - 6, Math.max(4, 330 * v), 14, 7);
+      ctx.fillStyle = v > 0.7 ? pal.accent2 : v > 0.4 ? '#e0a02c' : '#c25a48';
       ctx.fill();
-      text(Math.round(value * 100) + '%', 902, y + 5, 15, 700, pal.muted);
+      text(Math.round(v * 100) + '%', 902, y + 5, 15, 700, pal.muted);
     }
 
     function drawServe() {
@@ -2360,7 +2657,8 @@
       cbg.addColorStop(1, '#efd3a4');
       ctx.fillStyle = cbg;
       ctx.fillRect(pX, pY, pW, pH);
-      face(pX + pW / 2, pY + 62, 46, state.customer, state.results.left ? 'sad' : 'ok');
+      var fb = state.results.left ? 0 : Math.sin(clamp(state.serveT / 0.55, 0, 1) * Math.PI) * -7;
+      face(pX + pW / 2, pY + 62 + fb, 46, state.customer, state.results.left ? 'sad' : 'ok');
       ctx.restore();
       rr(ctx, pX, pY, pW, pH, 18);
       ctx.strokeStyle = INK;
@@ -2374,7 +2672,8 @@
       /* the pass: a bag, a receipt and the service bell */
       paperBag(716, 208, 0.9);
       receiptPaper(792, 208, 0.9);
-      bell(880, 232, 0.95);
+      var bs = state.results.left ? 0 : Math.sin(state.serveT * 26) * Math.max(0, 1 - state.serveT * 1.6) * 4;
+      bell(880 + bs, 232, 0.95);
       rr(ctx, 690, 232, 224, 9, 5);
       ctx.fillStyle = 'rgba(120,86,50,.20)';
       ctx.fill();
@@ -2386,15 +2685,34 @@
       text(sub, 548, 178, 16, 400, pal.muted, 'left', true);
 
       for (var i = 0; i < 5; i++) {
-        star(772 + i * 32, 154, 14);
-        ctx.fillStyle = i < state.results.stars ? '#f2b322' : 'rgba(0,0,0,.12)';
-        ctx.fill();
+        var sk = i < state.results.stars ? easeOutBack(clamp((state.serveT - 0.3 - i * 0.13) / 0.22, 0, 1)) : 0;
+        if (sk > 0.01) {
+          ctx.save();
+          ctx.translate(772 + i * 32, 154);
+          ctx.scale(sk, sk);
+          if (sk < 1.1) {
+            ctx.globalAlpha = clamp((1.1 - sk) * 3, 0, 0.32);
+            circle(ctx, 0, 0, 18);
+            ctx.fillStyle = '#ffe08a';
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+          star(0, 0, 14);
+          ctx.fillStyle = '#f2b322';
+          ctx.fill();
+          ctx.restore();
+        } else {
+          star(772 + i * 32, 154, 14);
+          ctx.fillStyle = 'rgba(0,0,0,.12)';
+          ctx.fill();
+        }
       }
 
-      scoreRow(labels.build, state.results.build, 252);
-      scoreRow(labels.cook, state.results.cook, 296);
-      if (finishKind !== 'none') scoreRow(labels.finish, state.results.finish, 340);
-      scoreRow(labels.speed, state.results.speed, finishKind !== 'none' ? 384 : 340);
+      var bk = easeOutCubic(clamp((state.serveT - 0.12) / 0.55, 0, 1));
+      scoreRow(labels.build, state.results.build, 252, bk);
+      scoreRow(labels.cook, state.results.cook, 296, bk);
+      if (finishKind !== 'none') scoreRow(labels.finish, state.results.finish, 340, bk);
+      scoreRow(labels.speed, state.results.speed, finishKind !== 'none' ? 384 : 340, bk);
 
       ctx.strokeStyle = pal.line;
       ctx.beginPath();
@@ -2402,8 +2720,23 @@
       ctx.lineTo(910, 424);
       ctx.stroke();
       text('TIP', 400, 452, 12, 700, pal.muted);
-      text('$' + state.results.tip, 400, 486, 30, 800, pal.ink);
+      var tipK = easeOutCubic(clamp((state.serveT - 0.2) / 0.7, 0, 1));
+      var tipPop = 1 + Math.max(0, Math.sin(clamp((state.serveT - 0.9) / 0.3, 0, 1) * Math.PI)) * 0.16;
+      ctx.save();
+      ctx.translate(400, 486);
+      ctx.scale(tipPop, tipPop);
+      text('$' + Math.round(state.results.tip * tipK), 0, 0, 30, 800, pal.ink);
+      ctx.restore();
       if (state.results.bonus > 0) text('+' + state.results.bonus + ' streak', 486, 480, 13, 700, pal.accent2);
+      if (!state.results.left && state.serveT > 0.7) {
+        var pa = clamp((2.1 - state.serveT) / 0.6, 0, 1);
+        if (pa > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = pa;
+          text('+$' + state.results.tip + ' tip!', 486, 444 - (state.serveT - 0.7) * 62, 19, 800, pal.accent2, 'left', true);
+          ctx.restore();
+        }
+      }
       text(state.results.left ? 'No tip this time.' : 'Rating ' + state.results.stars + ' / 5',
         910, 474, 15, 700, pal.muted, 'right');
 
@@ -2412,16 +2745,292 @@
         nextAfterServe, { kind: 'primary' });
     }
 
-    function drawTitle() {
+    /* a small chef who waves from the corner of the title screen */
+    function drawChef(x, y, s, tt) {
+      ctx.save();
+      ctx.translate(x, y + Math.sin(tt * 2.1) * 3);
+      ctx.scale(s, s);
+      ctx.fillStyle = 'rgba(40,20,8,.18)';
+      ctx.beginPath();
+      ctx.ellipse(0, 74, 46, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      /* body and apron */
+      rr(ctx, -30, 6, 60, 68, 20);
+      ctx.fillStyle = '#fff6e6';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      rr(ctx, -22, 22, 44, 52, 12);
+      ctx.fillStyle = '#f4e6cd';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(63,36,22,.35)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      /* neckerchief */
+      ctx.beginPath();
+      ctx.moveTo(-20, 8);
+      ctx.lineTo(0, 24);
+      ctx.lineTo(20, 8);
+      ctx.closePath();
+      ctx.fillStyle = pal.accent;
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      /* waving arm */
+      ctx.save();
+      ctx.translate(28, 22);
+      ctx.rotate(-0.5 + Math.sin(tt * 4.2) * 0.38);
+      rr(ctx, -8, -6, 16, 44, 8);
+      ctx.fillStyle = '#fff6e6';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      circle(ctx, 0, 42, 9);
+      ctx.fillStyle = '#f2c9a0';
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      /* head */
+      circle(ctx, 0, -18, 30);
+      ctx.fillStyle = '#f2c9a0';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      /* chef hat */
+      ctx.fillStyle = '#fffdf6';
+      ctx.beginPath();
+      ctx.ellipse(-16, -52, 18, 15, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(16, -52, 18, 15, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, -60, 20, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      rr(ctx, -24, -44, 48, 14, 6);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      /* face */
+      var blink = (tt % 3.7) < 0.12;
+      ctx.fillStyle = '#2b1b12';
+      if (blink) {
+        ctx.fillRect(-15, -20, 8, 2.4);
+        ctx.fillRect(7, -20, 8, 2.4);
+      } else {
+        circle(ctx, -11, -20, 3.4);
+        ctx.fill();
+        circle(ctx, 11, -20, 3.4);
+        ctx.fill();
+      }
+      /* moustache and smile */
+      ctx.fillStyle = '#5a3825';
+      ctx.beginPath();
+      ctx.ellipse(-8, -8, 10, 5, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(8, -8, 10, 5, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#5a2a1c';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, -2, 7, 0.3, Math.PI - 0.3);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* a shop cat on the pass shelf */
+    function drawCat(x, y, s, tt) {
+      ctx.save();
+      ctx.translate(x, y + Math.sin(tt * 1.7) * 1.5);
+      ctx.scale(s, s);
+      /* tail */
+      ctx.strokeStyle = '#d98a3a';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(18, -6);
+      ctx.quadraticCurveTo(40 + Math.sin(tt * 2.4) * 8, -10, 34 + Math.sin(tt * 2.4) * 12, -34);
+      ctx.stroke();
+      /* body */
+      ctx.fillStyle = '#e8a04c';
+      ctx.beginPath();
+      ctx.ellipse(0, -14, 20, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      /* stripes */
+      ctx.strokeStyle = 'rgba(140,74,24,.55)';
+      ctx.lineWidth = 3;
+      for (var i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(-12 + i * 10, -32);
+        ctx.lineTo(-10 + i * 10, -22);
+        ctx.stroke();
+      }
+      /* head */
+      circle(ctx, 0, -40, 15);
+      ctx.fillStyle = '#e8a04c';
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      /* ears */
+      ctx.fillStyle = '#e8a04c';
+      ctx.beginPath();
+      ctx.moveTo(-13, -48); ctx.lineTo(-9, -64); ctx.lineTo(-2, -52); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(13, -48); ctx.lineTo(9, -64); ctx.lineTo(2, -52); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      /* eyes */
+      var blink = ((tt + 1.3) % 4.1) < 0.13;
+      ctx.fillStyle = '#2b1b12';
+      if (blink) {
+        ctx.fillRect(-9, -42, 6, 2);
+        ctx.fillRect(3, -42, 6, 2);
+      } else {
+        circle(ctx, -6, -42, 2.6); ctx.fill();
+        circle(ctx, 6, -42, 2.6); ctx.fill();
+      }
+      /* nose and whiskers */
+      ctx.fillStyle = '#c96a5a';
+      ctx.beginPath();
+      ctx.moveTo(-2.5, -37); ctx.lineTo(2.5, -37); ctx.lineTo(0, -34.5); ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(63,36,22,.5)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-8, -36); ctx.lineTo(-20, -38);
+      ctx.moveTo(-8, -34); ctx.lineTo(-20, -32);
+      ctx.moveTo(8, -36); ctx.lineTo(20, -38);
+      ctx.moveTo(8, -34); ctx.lineTo(20, -32);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* the short "open shop" intro that plays when a day starts */
+    function drawIntro() {
+      var it = state.intro ? state.intro.t : 0;
+      var dur = state.intro ? state.intro.dur : 1.9;
+      var k = clamp(it / dur, 0, 1);
       if (!wallCache) wallCache = buildWall();
       ctx.drawImage(wallCache, 0, 0, W, H);
-      hangingLamp(604, 0, 22, 0.8);
+      /* the kitchen lights flicker on */
+      var on = easeOutCubic(clamp(it / 0.5, 0, 1));
+      hangingLamp(604 + Math.sin(it * 1.4) * 3, 0, 22, 0.8);
       menuBoard(774, 20, 184, 100);
       var glow = ctx.createRadialGradient(762, 290, 40, 762, 300, 430);
-      glow.addColorStop(0, 'rgba(255,240,200,.75)');
+      glow.addColorStop(0, 'rgba(255,240,200,' + (0.18 + 0.57 * on).toFixed(3) + ')');
       glow.addColorStop(1, 'rgba(255,226,170,0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
+      /* the pass shelf with a bag and a ringing bell */
+      rr(ctx, 560, 552, 274, 16, 8);
+      ctx.fillStyle = shade(pal.wood, -0.2);
+      ctx.fill();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      rr(ctx, 566, 553, 262, 5, 2.5);
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ctx.fill();
+      paperBag(640, 530, 0.95);
+      var bs = Math.sin(it * 22) * Math.max(0, 1 - it * 0.9) * 5;
+      bell(772 + bs, 552, 1.05);
+      drawCat(592, 548, 0.88, it);
+      if (on < 1) {
+        ctx.fillStyle = 'rgba(18,10,6,' + (0.72 * (1 - on)).toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+      }
+      /* letterbox bars slide in */
+      var lb = easeOutCubic(clamp(it / 0.28, 0, 1)) * 54;
+      ctx.fillStyle = '#140c08';
+      ctx.fillRect(0, 0, W, lb);
+      ctx.fillRect(0, H - lb, W, lb);
+      /* the day ticket drops in and gets stamped OPEN */
+      var drop = easeOutBack(clamp((it - 0.22) / 0.42, 0, 1));
+      var bw = 470, bh = 196, bx = 500 - bw / 2, by = -bh + (232 + bh) * drop;
+      ctx.save();
+      ctx.translate(500, by + bh / 2);
+      ctx.rotate((1 - clamp((it - 0.22) / 0.42, 0, 1)) * -0.06);
+      ctx.translate(-500, -(by + bh / 2));
+      rr(ctx, bx + 5, by + 8, bw, bh, 20);
+      ctx.fillStyle = 'rgba(20,10,4,.35)';
+      ctx.fill();
+      rr(ctx, bx, by, bw, bh, 20);
+      ctx.fillStyle = pal.card;
+      ctx.fill();
+      grain(bx, by, bw, bh, 0.55);
+      rr(ctx, bx, by, bw, bh, 20);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      rr(ctx, bx + 10, by + 10, bw - 20, bh - 20, 14);
+      ctx.strokeStyle = 'rgba(217,83,43,.5)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      text('DAY ' + (state.intro ? state.intro.day : state.day), 500, by + 64, 22, 800, pal.accent, 'center');
+      text('OPEN SHOP!', 500, by + 124, 54, 800, pal.ink, 'center');
+      text(cfg.title, 500, by + 162, 18, 700, pal.muted, 'center', true);
+      var st = easeOutBack(clamp((it - 0.78) / 0.26, 0, 1));
+      if (st > 0.01) {
+        ctx.save();
+        ctx.translate(bx + bw - 78, by + 42);
+        ctx.rotate(-0.16);
+        ctx.scale(st, st);
+        rr(ctx, -52, -19, 104, 38, 8);
+        ctx.strokeStyle = '#c0392b';
+        ctx.lineWidth = 3.4;
+        ctx.stroke();
+        rr(ctx, -46, -13, 92, 26, 5);
+        ctx.strokeStyle = 'rgba(192,57,43,.55)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        text('OPEN', 0, 7, 20, 800, '#c0392b', 'center');
+        ctx.restore();
+      }
+      ctx.restore();
+      /* progress dots and the skip hint */
+      var dots = 3;
+      for (var d = 0; d < dots; d++) {
+        circle(ctx, 500 - (dots - 1) * 9 + d * 18, 590, 4.5);
+        ctx.fillStyle = d <= Math.floor(k * dots) ? pal.accent : 'rgba(255,250,240,.28)';
+        ctx.fill();
+      }
+      text('Click or press Space to skip', 500, 620, 13, 600, 'rgba(255,250,240,.72)', 'center', true);
+    }
+
+    function drawTitle() {
+      if (!wallCache) wallCache = buildWall();
+      ctx.drawImage(wallCache, 0, 0, W, H);
+      var tt = state.titleT;
+      hangingLamp(604 + Math.sin(tt * 0.9) * 3, 0, 22, 0.8);
+      menuBoard(774, 20, 184, 100);
+      var glow = ctx.createRadialGradient(762, 290, 40, 762, 300, 430);
+      glow.addColorStop(0, 'rgba(255,240,200,' + (0.68 + Math.sin(tt * 2.3) * 0.05 + Math.sin(tt * 7.1) * 0.02).toFixed(3) + ')');
+      glow.addColorStop(1, 'rgba(255,226,170,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+      /* warm dust motes drift through the light */
+      for (var dm = 0; dm < 16; dm++) {
+        var dx = 520 + hash('dustx' + dm) * 460 + Math.sin(tt * 0.5 + dm) * 16;
+        var dy = 90 + ((hash('dusty' + dm) * 520 + tt * (8 + (dm % 4) * 3)) % 520);
+        var da = 0.10 + 0.10 * Math.sin(tt * 1.3 + dm * 1.7);
+        if (da > 0.01) {
+          circle(ctx, dx, dy, 1.4 + (dm % 3) * 0.7);
+          ctx.fillStyle = 'rgba(255,236,190,' + da.toFixed(3) + ')';
+          ctx.fill();
+        }
+      }
 
       /* the title pizza shows a full coat of sauce */
       if (paintItems.length && !state.demoSauced) {
@@ -2441,10 +3050,11 @@
 
       /* A pizza peel under the pie and a little steam make the first screen
          feel like the shop. */
-      /* the peel, tilted a little */
+      /* the peel, tilted a little, with the hot pie bobbing above it */
+      var bob = Math.sin(tt * 1.4) * 3;
       ctx.save();
-      ctx.translate(762, 302);
-      ctx.rotate(-0.045);
+      ctx.translate(762, 302 + bob);
+      ctx.rotate(-0.045 + Math.sin(tt * 0.8) * 0.012);
       ctx.fillStyle = 'rgba(40,20,8,.22)';
       ctx.beginPath();
       ctx.ellipse(6, 12, 168, 168, 0, 0, Math.PI * 2);
@@ -2467,26 +3077,15 @@
       ctx.restore();
 
       /* steam from the hot pizza */
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255,255,255,.30)';
-      ctx.lineWidth = 7;
-      ctx.lineCap = 'round';
-      for (var st = 0; st < 3; st++) {
-        var sx0 = 700 + st * 44;
-        ctx.beginPath();
-        ctx.moveTo(sx0, 176);
-        ctx.bezierCurveTo(sx0 - 16, 152, sx0 + 20, 136, sx0 + 4, 108);
-        ctx.stroke();
-      }
-      ctx.restore();
+      drawSteam(762, 190 + bob, 34, 4, tt, 0.3);
 
-      drawBaseInked(762, 300, 136, { sauce: 1, cheese: 1 });
+      drawBaseInked(762, 300 + bob, 136, { sauce: 1, cheese: 1 });
       var demo = cfg.demo || [];
       for (var i = 0; i < demo.length; i++) {
-        itemAt(demo[i][0], 762 + demo[i][1], 300 + demo[i][2], (demo[i][3] || 1) * 1.1, i * 0.8);
+        itemAt(demo[i][0], 762 + demo[i][1], 300 + bob + demo[i][2], (demo[i][3] || 1) * 1.1, i * 0.8);
       }
 
-      /* a small pass shelf with a bag and the bell */
+      /* a small pass shelf with a bag, the bell, the shop cat and the chef */
       rr(ctx, 560, 552, 274, 16, 8);
       ctx.fillStyle = shade(pal.wood, -0.2);
       ctx.fill();
@@ -2497,7 +3096,9 @@
       ctx.fillStyle = 'rgba(255,255,255,.18)';
       ctx.fill();
       paperBag(640, 530, 0.95);
-      bell(772, 552, 1.05);
+      bell(772 + Math.sin(tt * 1.8) * 1.5, 552, 1.05);
+      drawCat(592, 548, 0.88, tt);
+      drawChef(930, 496, 0.95, tt);
 
       var size = 60;
       ctx.font = F(size, 800);
@@ -2521,9 +3122,11 @@
       ctx.lineTo(sx + sw - 34, sy + 8);
       ctx.stroke();
 
+      var se = easeOutBack(clamp((tt - 0.05) / 0.55, 0, 1));
       ctx.save();
       ctx.translate(sx + sw / 2, sy + sh / 2);
-      ctx.rotate(-0.014);
+      ctx.scale(0.8 + 0.2 * se, 0.8 + 0.2 * se);
+      ctx.rotate(-0.014 + Math.sin(tt * 0.9) * 0.006);
       ctx.translate(-(sx + sw / 2), -(sy + sh / 2));
       rr(ctx, sx + 4, sy + 6, sw, sh, 12);
       ctx.fillStyle = 'rgba(52,30,16,.32)';
@@ -2540,6 +3143,18 @@
       ctx.lineWidth = 1.6;
       ctx.stroke();
       text(cfg.title.toUpperCase(), sx + sw / 2, sy + sh / 2 + size * 0.33, size, 800, pal.card, 'center');
+      /* a soft sheen sweeps across the sign */
+      ctx.save();
+      rr(ctx, sx, sy, sw, sh, 12);
+      ctx.clip();
+      var shx = sx - 140 + ((tt * 0.28) % 1.5) * (sw + 280);
+      var shg = ctx.createLinearGradient(shx, sy, shx + 90, sy + sh);
+      shg.addColorStop(0, 'rgba(255,255,255,0)');
+      shg.addColorStop(0.5, 'rgba(255,255,255,.22)');
+      shg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = shg;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.restore();
       ctx.restore();
 
       text('RESTAURANT SHIFT', sx, sy + sh + 28, 14, 700, pal.accent);
@@ -2558,6 +3173,13 @@
       }
 
       var startY = Math.max(430, Math.min(cy + cfg.controls.length * 28 + 24, 500));
+      var pg = 0.5 + Math.sin(tt * 3.2) * 0.5;
+      ctx.save();
+      ctx.globalAlpha = 0.16 + pg * 0.16;
+      rr(ctx, sx - 5 - pg * 5, startY - 5 - pg * 5, 278 + pg * 10, 74 + pg * 10, 22);
+      ctx.fillStyle = pal.accent;
+      ctx.fill();
+      ctx.restore();
       button(sx, startY, 268, 64,
         'Start day ' + saved.day, function () { startDay(saved.day); }, { kind: 'primary' });
       text('How to play  ›', 380, startY + 40, 18, 400, pal.accent, 'left', true);
@@ -2581,26 +3203,63 @@
     }
 
     function drawDayEnd() {
+      var et = state.dayEndT;
       ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, W, H);
+      var pop = easeOutBack(clamp(et / 0.45, 0, 1));
+      ctx.save();
+      ctx.translate(500, 320);
+      ctx.scale(0.86 + 0.14 * pop, 0.86 + 0.14 * pop);
+      ctx.translate(-500, -320);
       panel(250, 108, 500, 424, pal.card, 24);
       text('DAY ' + state.day + ' COMPLETE', 500, 178, 30, 800, pal.ink, 'center', true);
       text('The rush is over. Count your tips.', 500, 208, 15, 500, pal.muted, 'center');
 
+      var ck = easeOutCubic(clamp((et - 0.22) / 0.8, 0, 1));
       text('Tips today', 340, 274, 16, 600, pal.muted);
-      text('$' + state.tipToday, 660, 274, 26, 800, pal.ink, 'right');
+      text('$' + Math.round(state.tipToday * ck), 660, 274, 26, 800, pal.ink, 'right');
       text('Cash in the till', 340, 320, 16, 600, pal.muted);
-      text('$' + state.cash, 660, 320, 26, 800, pal.ink, 'right');
+      text('$' + Math.round((state.cash - state.tipToday) + state.tipToday * ck), 660, 320, 26, 800, pal.ink, 'right');
       text('Best single tip', 340, 366, 16, 600, pal.muted);
-      text('$' + state.best, 660, 366, 26, 800, pal.accent2, 'right');
+      text('$' + Math.round(state.best * ck), 660, 366, 26, 800, pal.accent2, 'right');
 
       var rating = state.stars[state.day] || 0;
       for (var s = 0; s < 5; s++) {
-        star(438 + s * 31, 404, 13);
-        ctx.fillStyle = s < rating ? '#f2b322' : 'rgba(0,0,0,.12)';
-        ctx.fill();
+        var lit = s < state.dayStarsShown;
+        var sp = lit ? easeOutBack(clamp((et - 0.45 - s * 0.16) / 0.22, 0, 1)) : 0;
+        if (lit && sp > 0.01) {
+          ctx.save();
+          ctx.translate(438 + s * 31, 404);
+          ctx.scale(sp, sp);
+          star(0, 0, 13);
+          ctx.fillStyle = '#f2b322';
+          ctx.fill();
+          ctx.restore();
+        } else {
+          star(438 + s * 31, 404, 13);
+          ctx.fillStyle = 'rgba(0,0,0,.12)';
+          ctx.fill();
+        }
       }
+      if (rating >= 5 && state.dayStarsShown >= 5) {
+        var bp = easeOutBack(clamp((et - 1.3) / 0.3, 0, 1));
+        if (bp > 0.01) {
+          ctx.save();
+          ctx.translate(500, 236);
+          ctx.scale(bp, bp);
+          text('PERFECT DAY!', 0, 0, 15, 800, pal.accent, 'center');
+          ctx.restore();
+        }
+      }
+      ctx.restore();
 
+      var pg = 0.5 + Math.sin(state.t * 3.2) * 0.5;
+      ctx.save();
+      ctx.globalAlpha = 0.14 + pg * 0.14;
+      rr(ctx, 376 - pg * 4, 430 - pg * 4, 248 + pg * 8, 70 + pg * 8, 20);
+      ctx.fillStyle = pal.accent;
+      ctx.fill();
+      ctx.restore();
       button(382, 436, 236, 58, 'Start day ' + (state.day + 1), function () {
         startDay(state.day + 1);
       }, { kind: 'primary' });
@@ -2625,6 +3284,7 @@
       ctx.fillRect(0, 0, W, H);
       buttons.length = 0;
       if (state.mode === 'title') drawTitle();
+      else if (state.mode === 'intro') drawIntro();
       else if (state.mode === 'dayEnd') drawDayEnd();
       else {
         drawBackdrop();
@@ -2636,7 +3296,24 @@
           if (finishKind === 'cut') drawCutStation();
           else drawTopStation();
         } else drawServe();
+        /* a soft light wipe sweeps the station as it changes */
+        if (state.stationT < 0.36) {
+          var wk = clamp(state.stationT / 0.36, 0, 1);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(340, 84, 640, 528);
+          ctx.clip();
+          var wx = 300 + wk * 760;
+          var wg = ctx.createLinearGradient(wx - 90, 0, wx + 90, 0);
+          wg.addColorStop(0, 'rgba(255,255,255,0)');
+          wg.addColorStop(0.5, 'rgba(255,250,235,' + (0.22 * (1 - wk)).toFixed(3) + ')');
+          wg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = wg;
+          ctx.fillRect(340, 84, 640, 528);
+          ctx.restore();
+        }
       }
+      drawFx();
       if (state.toastT > 0) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, state.toastT * 2);
@@ -2714,6 +3391,7 @@
       var p = localPoint(e);
       state.pointer = { x: p.x, y: p.y, inside: true };
       state.dragging = true;
+      if (state.mode === 'intro') { finishIntro(); return; }
       var spot = foodSpot();
       var dx = (p.x - spot.x) / (spot.r + 30), dy = (p.y - spot.y) / (spot.r + 30);
       var onFood = dx * dx + dy * dy <= 1;
@@ -2745,6 +3423,7 @@
         primary();
         return;
       }
+      if (e.key === 'Escape' && state.mode === 'intro') { finishIntro(); return; }
       var n = parseInt(e.key, 10);
       if (n >= 1 && n <= 9) {
         var list = state.station === 'build' ? items : state.station === 'finish' ? finishing : [];
@@ -2771,7 +3450,11 @@
     requestAnimationFrame(loop);
 
     window.__papaKitchen = {
-      cfg: cfg, state: state, start: startDay, addItem: addItem, addFinish: addFinish,
+      cfg: cfg, state: state,
+      start: function (day) { startDay(day, true); },
+      startWithIntro: function (day) { startDay(day); },
+      finishIntro: finishIntro,
+      addItem: addItem, addFinish: addFinish,
       toCook: toCook, takeOut: takeOut, finish: finishCustomer, next: nextAfterServe,
       cut: commitCut, bot: bot, toggleBot: toggleBot
     };

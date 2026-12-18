@@ -174,6 +174,17 @@ kbd{font-family:var(--mono);font-size:10.5px;font-weight:700;color:#ffe0b8;backg
 .titleBadges span{padding:5px 9px;border:1px solid rgba(255,170,90,.21);border-radius:4px;background:rgba(13,8,6,.5);font-size:9px;font-weight:800;letter-spacing:1.6px;color:#c8b19b}
 .titleFoot{position:absolute;left:clamp(24px,6vw,90px);bottom:16px;z-index:2;margin:0;font-size:10px;letter-spacing:.6px;color:rgba(214,191,167,.58)}
 .titleMute{position:absolute;right:clamp(12px,2vw,24px);top:clamp(12px,2vh,20px);z-index:5}
+.title .logo span{animation:logoIn .72s cubic-bezier(.16,.84,.3,1) both}
+.title .logo b{animation:logoIn .72s .1s cubic-bezier(.16,.84,.3,1) both}
+.title .kicker{animation:riseIn .5s .05s both}
+.title .tagline{animation:riseIn .55s .3s both}
+.title .titleButtons{animation:riseIn .55s .4s both}
+.title .titleMeta,.title .titleBadges{animation:riseIn .55s .52s both}
+.title .titleFoot{animation:riseIn .6s .64s both}
+.title .titleShade{animation:titleGlow 5.5s ease-in-out infinite alternate}
+@keyframes logoIn{from{opacity:0;transform:translateY(30px) skewY(-2.4deg)}to{opacity:1;transform:none}}
+@keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes titleGlow{from{opacity:.62}to{opacity:1}}
 
 /* how to play */
 .howPanel{width:min(100%,1010px)}
@@ -249,6 +260,33 @@ kbd{font-family:var(--mono);font-size:10.5px;font-weight:700;color:#ffe0b8;backg
 body.touchOn #hudBottom{bottom:138px}
 body.touchOn #hintBar,body.touchOn #lockHint{display:none!important}
 body.touchOn #tStick,body.touchOn #tBtns{pointer-events:auto}
+
+/* ============================== INTRO CARDS & DAMAGE ARROWS ============================== */
+#dmgDirs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#dmgDirs i{position:absolute;left:50%;top:50%;width:0;height:0;margin:-8px 0 0 -13px;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:24px solid #ff5a3a;opacity:0;filter:drop-shadow(0 0 10px rgba(255,70,40,.95));will-change:transform,opacity}
+.introCard{position:absolute;inset:0;z-index:22;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;color:var(--cream)}
+.introCard .introBar{position:absolute;left:0;right:0;height:10vh;background:#060302}
+.introCard .introBar.top{top:0;transform:translateY(-101%)}
+.introCard .introBar.bot{bottom:0;transform:translateY(101%)}
+.introCard.show .introBar.top,.introCard.show .introBar.bot{animation:introBar .5s cubic-bezier(.16,.8,.24,1) forwards}
+@keyframes introBar{to{transform:translateY(0)}}
+.introBody{text-align:center;padding:0 20px;opacity:0;transform:translateY(18px)}
+.introCard.show .introBody{animation:introBody .55s .12s cubic-bezier(.16,.8,.24,1) forwards}
+@keyframes introBody{to{opacity:1;transform:none}}
+.introNum{margin:0 0 8px;font-family:var(--mono);font-size:clamp(10px,1.3vw,13px);font-weight:700;letter-spacing:.42em;color:var(--amber);text-shadow:0 2px 10px rgba(0,0,0,.8)}
+.introName{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(38px,6.7vw,88px);line-height:.92;letter-spacing:.04em;text-transform:uppercase;color:#fff3df;text-shadow:0 5px 0 rgba(0,0,0,.5),0 0 44px rgba(255,110,40,.42)}
+.introObj{margin:14px auto 0;max-width:640px;font-size:clamp(12px,1.5vw,15px);line-height:1.5;color:#e7d2bc;text-shadow:0 2px 8px rgba(0,0,0,.9)}
+.introTip{margin:10px auto 0;max-width:640px;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:#ffc98f;text-shadow:0 2px 8px rgba(0,0,0,.9)}
+.introSkip{position:absolute;left:0;right:0;bottom:16px;margin:0;text-align:center;font-family:var(--mono);font-size:9.5px;letter-spacing:.32em;color:rgba(255,224,190,.62);opacity:0}
+.introCard.show .introSkip{animation:skipIn .5s 1s ease forwards}
+@keyframes skipIn{to{opacity:1}}
+.introCard.boss .introNum{color:#ff7051;letter-spacing:.36em}
+.introCard.boss .introName{color:#ffe0cf;text-shadow:0 5px 0 rgba(40,6,2,.7),0 0 54px rgba(255,60,24,.6)}
+.introCard.boss::before{content:"";position:absolute;left:0;right:0;top:0;bottom:0;background:radial-gradient(ellipse at center,rgba(255,60,20,.16),transparent 62%);animation:bossPulse .9s ease-in-out infinite alternate}
+@keyframes bossPulse{from{opacity:.4}to{opacity:1}}
+#hud{transition:opacity .35s ease}
+#hud.inIntro{opacity:0}
+#hitmark.kill i{background:#ff5a3a;box-shadow:0 0 8px rgba(255,80,40,1)}
 
 /* ============================== RESPONSIVE ============================== */
 @media (max-width:1000px){

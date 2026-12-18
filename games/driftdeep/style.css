@@ -151,6 +151,17 @@ body.is-muted .mm-off{display:inline}
 .title .kicker{color:var(--cyan);font-size:12px;letter-spacing:.32em;margin-bottom:clamp(14px,2.6vh,24px)}
 .title .kicker i{width:34px}
 .title .logo{font-size:clamp(66px,11vw,152px)}
+.title .kicker,.title .logo,.title .tagline,.title .title-actions,.title .best-line{animation:titleRise .85s cubic-bezier(.2,.75,.2,1) both}
+.title .kicker{animation-delay:.05s}
+.title .logo{animation-delay:.14s}
+.title .tagline{animation-delay:.26s}
+.title .title-actions{animation-delay:.36s}
+.title .best-line{animation-delay:.48s}
+@keyframes titleRise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.title .logo b{background-size:220% 100%;animation:logoSheen 5.5s ease-in-out infinite}
+@keyframes logoSheen{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.title .logo span{animation:logoGlow 4.2s ease-in-out infinite}
+@keyframes logoGlow{0%,100%{text-shadow:0 14px 44px rgba(0,14,28,.65)}50%{text-shadow:0 14px 44px rgba(0,14,28,.65),0 0 34px rgba(125,238,255,.35)}}
 .tagline{margin:clamp(16px,3vh,28px) 0 clamp(22px,3.6vh,34px);font-size:clamp(16px,1.8vw,20px);line-height:1.55;color:#d5eaf3;font-weight:500;max-width:460px;text-shadow:0 2px 14px rgba(0,10,20,.6)}
 .title-actions{display:flex;flex-wrap:wrap;gap:11px;align-items:center}
 .title-actions .btn.ghost{background:rgba(5,24,42,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -168,6 +179,45 @@ body.is-muted .mm-off{display:inline}
 }
 .title-foot i{width:4px;height:4px;border-radius:50%;background:rgba(196,226,240,.45)}
 #muteTitle{position:absolute;top:clamp(16px,3vh,26px);right:clamp(16px,3vw,28px);z-index:3;pointer-events:auto}
+
+/* ---------- dive intro cinematic ---------- */
+.intro{position:absolute;inset:0;z-index:35;pointer-events:none;overflow:hidden}
+.intro-bars i{position:absolute;left:0;right:0;height:8.5vh;background:#01070d;box-shadow:0 0 30px rgba(0,0,0,.55)}
+.intro-bars i:first-child{top:0;animation:barIn .55s cubic-bezier(.2,.8,.2,1) both}
+.intro-bars i:last-child{bottom:0;animation:barIn .55s cubic-bezier(.2,.8,.2,1) both}
+@keyframes barIn{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.intro-bars i:first-child{transform-origin:top}
+.intro-bars i:last-child{transform-origin:bottom}
+.intro-card{position:absolute;left:clamp(24px,6vw,88px);bottom:clamp(96px,17vh,160px);max-width:min(620px,86vw);animation:introCard 3.4s cubic-bezier(.2,.7,.2,1) both}
+.intro-kicker{display:flex;align-items:center;gap:12px;margin:0 0 12px;font-size:11px;font-weight:800;letter-spacing:.32em;color:var(--cyan);text-shadow:0 2px 12px rgba(0,10,20,.8)}
+.intro-kicker i{width:26px;height:1px;background:var(--cyan);opacity:.7}
+.intro-title{margin:0;font-size:clamp(44px,6.6vw,92px);line-height:.92;font-weight:900;letter-spacing:-.03em;color:#f4fbff;text-shadow:0 16px 44px rgba(0,10,22,.85)}
+.intro-title b{font-weight:900;background:linear-gradient(178deg,#c8fbff 4%,#63dfef 46%,#1c95c2 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.intro-sub{margin:14px 0 0;font-size:clamp(14px,1.5vw,18px);line-height:1.5;color:#d5eaf3;font-weight:500;text-shadow:0 2px 16px rgba(0,10,20,.85);max-width:520px}
+.intro-skip{position:absolute;right:clamp(18px,4vw,40px);bottom:calc(8.5vh + 18px);font-size:10px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:rgba(214,238,248,.72);text-shadow:0 2px 10px rgba(0,0,0,.8);animation:skipBlink 2s ease-in-out infinite}
+@keyframes introCard{0%{opacity:0;transform:translateY(26px)}14%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+@keyframes skipBlink{0%,100%{opacity:.45}50%{opacity:.9}}
+body.in-intro #hud,body.in-intro #touch{opacity:0!important;pointer-events:none!important}
+body.in-intro #hud *,body.in-intro #touch *{pointer-events:none!important}
+
+/* ---------- creature dossier card ---------- */
+.dossier{position:absolute;left:50%;top:59%;width:min(390px,84vw);transform:translateX(-50%);padding:14px 18px 14px 20px;border-radius:16px;pointer-events:none;
+  background:linear-gradient(160deg,rgba(8,36,56,.94),rgba(4,18,34,.97));border:1px solid rgba(116,255,212,.42);
+  box-shadow:0 22px 54px -18px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.08),0 0 26px rgba(116,255,212,.12);
+  animation:dosIn .4s cubic-bezier(.2,.8,.2,1) both;text-align:left}
+.dossier.show{animation:dosIn .4s cubic-bezier(.2,.8,.2,1) both}
+.dossier .dos-kicker{display:block;font-size:9.5px;font-weight:800;letter-spacing:.26em;color:var(--mint);margin-bottom:5px}
+.dossier b{display:block;font-size:20px;font-weight:850;letter-spacing:-.01em;color:#f2fbff}
+.dossier em{display:block;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);margin-top:3px}
+.dossier p{margin:7px 0 0;font-size:12px;line-height:1.45;color:#b9d6e4}
+@keyframes dosIn{from{opacity:0;transform:translate(-50%,14px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media (max-width:560px){.dossier{top:56%;padding:11px 14px}.dossier b{font-size:17px}.dossier p{font-size:11px}}
+@media (max-width:700px){
+  .intro-card{left:20px;right:20px;bottom:clamp(112px,18vh,170px)}
+  .intro-skip{top:calc(8.5vh + 14px);bottom:auto;right:18px;font-size:9px}
+  .intro-title{font-size:clamp(40px,13vw,64px)}
+  .intro-sub{font-size:13.5px}
+}
 
 /* ---------- overlays & panels ---------- */
 .overlay{

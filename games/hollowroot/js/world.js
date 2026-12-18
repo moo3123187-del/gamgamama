@@ -59,6 +59,7 @@
     gel: { name: "Bramble Gel", short: "Crafting · Torches & salve", desc: "Springy green gel dropped by Bramblelings. Sticks to planks to make torches.", icon: "gel" },
     herb: { name: "Glowherb", short: "Crafting · Healing", desc: "A fragrant little herb. Two gels and one herb make a Healing Salve.", icon: "herb" },
     salve: { name: "Healing Salve", short: "Restores 45 HP · RMB to use", desc: "A small clay pot of green salve. Right-click (or Use on touch) to restore 45 health.", heal: 45, icon: "salve" },
+    stew: { name: "Hearth Stew", short: "Restores 70 HP · RMB to use", desc: "A warm clay bowl of root stew, simmered on the campfire. Right-click (or Use on touch) to restore 70 health.", heal: 70, icon: "stew" },
     apple: { name: "Moss Apple", short: "Restores 18 HP · RMB to use", desc: "A crisp apple with a faint mossy sweetness. Right-click (or Use on touch) to restore 18 health.", heal: 18, icon: "apple" },
     coin: { name: "Grove Coin", short: "Currency", desc: "A little gold coin stamped with a leaf.", currency: true, icon: "coin" }
   };
@@ -71,6 +72,7 @@
     { id: "pick_copper", out: "pick_copper", n: 1, req: { planks: 2, copper: 3 }, wb: true },
     { id: "sword_copper", out: "sword_copper", n: 1, req: { planks: 2, copper: 3 }, wb: true },
     { id: "salve", out: "salve", n: 1, req: { gel: 2, herb: 1 }, wb: false },
+    { id: "stew", out: "stew", n: 1, req: { apple: 1, herb: 1, gel: 1 }, wb: false, fire: true },
     { id: "pick_iron", out: "pick_iron", n: 1, req: { planks: 2, iron: 3 }, wb: true },
     { id: "sword_iron", out: "sword_iron", n: 1, req: { planks: 2, iron: 4 }, wb: true },
     { id: "lantern", out: "lantern", n: 1, req: { copper: 3, gel: 1 }, wb: true }
@@ -154,110 +156,159 @@
       px(c, x, y, s + 1, s, pal[0]); px(c, x, y, s, s - 1, pal[1]); px(c, x + (s > 2 ? 1 : 0), y + (s > 2 ? 1 : 0), 1, 1, pal[2]);
     }
   }
+  /* Rich 16x16 tile art. Each tile has 4 variants (v = 0..3). */
   function drawTileArt(c, id, v) {
     const rng = mulberry32(id * 977 + v * 131 + 7);
     c.clearRect(0, 0, 16, 16);
+    const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+    const P = (x, y, col) => { c.fillStyle = col; c.fillRect(x, y, 1, 1); };
     switch (id) {
       case T.GRASS: {
-        drawDirtBase(c, rng, "#744f33", "#8a603e", "#5b3b25");
+        R(0, 0, 16, 16, "#6f4c31");
+        for (let i = 0; i < 9; i++) { const x = (rng() * 14) | 0, y = 5 + ((rng() * 10) | 0); R(x, y, 1 + ((rng() * 2) | 0), 1, rng() < 0.5 ? "#8a6240" : "#5a3c26"); }
+        R(2 + ((rng() * 9) | 0), 9 + ((rng() * 4) | 0), 2, 2, "#9a7a58"); P(2 + ((rng() * 8) | 0), 12, "#4a301d");
+        c.strokeStyle = "rgba(70,45,26,.7)"; c.lineWidth = 1; c.beginPath(); c.moveTo(4 + v, 5); c.lineTo(5 + v, 9); c.lineTo(3 + v, 12); c.moveTo(11 - v, 6); c.lineTo(10 - v, 10); c.stroke();
         const top = 3 + (v % 2);
-        px(c, 0, 0, 16, top, "#4ea24e");
-        px(c, 0, 0, 16, 1, "#86d46a");
-        px(c, 0, top, 16, 1, "#3a7d44");
+        R(0, 0, 16, top, "#3f8747");
+        R(0, 0, 16, 1, "#7fd066");
         for (let x = 0; x < 16; x++) {
-          if (rng() < 0.45) px(c, x, top, 1, 1 + Math.floor(rng() * 2), "#3a7d44");
-          if (rng() < 0.28) px(c, x, 0, 1, 2, "#b4ec7e");
+          const h = rng();
+          if (h < 0.5) R(x, top, 1, 1 + ((rng() * 2) | 0), "#2f6b3a");
+          if (h > 0.62) R(x, 0, 1, 2, "#a8e87c");
+          if (h > 0.86) R(x, 1, 1, 2, "#5cb85c");
         }
-        if (v === 1) { px(c, 3, 0, 1, 4, "#3f8747"); px(c, 4, 1, 1, 2, "#7ed16a"); }
-        if (v === 2) { px(c, 11, 0, 1, 3, "#3f8747"); px(c, 7, top + 2, 2, 1, "#a07a4f"); }
+        if (v === 0) { R(3, 0, 1, 4, "#3f8747"); R(4, 1, 1, 2, "#7ed16a"); R(11, 0, 1, 3, "#4a9a4a"); }
+        if (v === 1) { R(7, 0, 1, 5, "#2f6b3a"); R(8, 1, 1, 3, "#8ad873"); R(13, 0, 1, 3, "#4a9a4a"); }
+        if (v === 2) { R(2, 0, 1, 3, "#4a9a4a"); R(9, 0, 1, 4, "#3f8747"); R(10, 1, 1, 2, "#a8e87c"); P(5, 5, "#a07a4f"); }
+        if (v === 3) { R(5, 0, 1, 3, "#3f8747"); R(6, 0, 1, 2, "#7fd066"); P(12, 1, "#ffe58a"); P(13, 1, "#fff3c4"); P(12, 2, "#f3a6d8"); }
         break;
       }
-      case T.DIRT: drawDirtBase(c, rng, "#6f4c31", "#8a6240", "#5a3c26"); break;
+      case T.DIRT: {
+        R(0, 0, 16, 16, "#6f4c31");
+        for (let i = 0; i < 14; i++) { const x = (rng() * 14) | 0, y = (rng() * 14) | 0; R(x, y, 1 + ((rng() * 2) | 0), 1 + ((rng() * 2) | 0), rng() < 0.5 ? "#8a6240" : "#5a3c26"); }
+        R(3 + v, 4, 2, 2, "#9a7a58"); P(3 + v, 4, "#b99a78");
+        R(9 - v, 10, 2, 1, "#4a301d"); P(6, 12 - v, "#8a6240");
+        c.strokeStyle = "rgba(60,38,22,.6)"; c.beginPath(); c.moveTo(11, 2); c.lineTo(12, 5); c.lineTo(11, 7); c.stroke();
+        break;
+      }
       case T.SAND: {
-        px(c, 0, 0, 16, 16, "#d9bd7a");
-        speckle(c, rng, 11, ["#ecd79b", "#bfa05d", "#d1b16d"], 0, 0, 16, 16, 1, 2);
-        px(c, 2, 4 + v, 6, 1, "#c5a662"); px(c, 8, 10 - v, 5, 1, "#eedaa1");
-        px(c, 15, 0, 1, 16, "rgba(90,60,20,.2)"); px(c, 0, 15, 16, 1, "rgba(90,60,20,.24)");
+        R(0, 0, 16, 16, "#d9bd7a");
+        for (let i = 0; i < 12; i++) { const x = (rng() * 14) | 0, y = (rng() * 14) | 0; R(x, y, 1 + ((rng() * 2) | 0), 1, rng() < 0.5 ? "#ecd79b" : "#c5a662"); }
+        R(2, 4 + v, 6, 1, "#c5a662"); R(8, 10 - v, 5, 1, "#eedaa1"); R(4 + v, 13, 4, 1, "#bfa05d");
+        P(11 - v, 3, "#f6e7b8"); P(3, 8, "#a98a4c");
+        if (v === 2) { R(10, 6, 2, 2, "#f3e3b0"); P(10, 6, "#fff6d8"); }
         break;
       }
-      case T.STONE: drawStoneBase(c, rng, "#687079", "#8a929b", "#4e555d"); break;
+      case T.STONE: {
+        R(0, 0, 16, 16, "#687079");
+        for (let i = 0; i < 8; i++) { const x = (rng() * 13) | 0, y = (rng() * 13) | 0; R(x, y, 2 + ((rng() * 2) | 0), 1 + ((rng() * 2) | 0), rng() < 0.5 ? "#8a929b" : "#4e555d"); }
+        R(2 + v, 2, 5, 1, "#8a929b"); R(3 + v, 3, 1, 3, "#4e555d");
+        R(9 - v, 8, 4, 1, "#8a929b"); R(12 - v, 9, 1, 3, "#4e555d");
+        c.strokeStyle = "rgba(40,46,52,.8)"; c.lineWidth = 1; c.beginPath(); c.moveTo(6, 6); c.lineTo(8, 9); c.lineTo(7, 12); c.moveTo(8, 9); c.lineTo(11, 10); c.stroke();
+        P(4, 11, "#a3abb3"); P(13, 4, "#a3abb3");
+        break;
+      }
       case T.MOSS: {
-        drawStoneBase(c, rng, "#646c6c", "#828b85", "#4b5355");
-        px(c, 0, 0, 16, 3, "#4d8a58"); px(c, 0, 0, 16, 1, "#82c777");
-        for (let x = 0; x < 16; x++) if (rng() < 0.5) px(c, x, 3, 1, 1 + Math.floor(rng() * 3), "#3f7550");
+        R(0, 0, 16, 16, "#646c6c");
+        for (let i = 0; i < 7; i++) { const x = (rng() * 13) | 0, y = (rng() * 13) | 0; R(x, y, 2, 1 + ((rng() * 2) | 0), rng() < 0.5 ? "#828b85" : "#4b5355"); }
+        R(0, 0, 16, 3, "#4d8a58"); R(0, 0, 16, 1, "#82c777");
+        for (let x = 0; x < 16; x++) if (rng() < 0.55) R(x, 3, 1, 1 + ((rng() * 3) | 0), rng() < 0.5 ? "#3f7550" : "#5f9e63");
+        R(2 + v, 8, 3, 2, "#4d8a58"); P(3 + v, 8, "#82c777");
+        c.strokeStyle = "rgba(40,46,52,.7)"; c.beginPath(); c.moveTo(10, 6); c.lineTo(11, 10); c.lineTo(9, 13); c.stroke();
         break;
       }
       case T.LOG: {
-        px(c, 0, 0, 16, 16, "#674326");
-        px(c, 0, 0, 16, 1, "#8b5d36"); px(c, 0, 15, 16, 1, "#3e2716");
-        px(c, 2, 0, 2, 16, "#52341e"); px(c, 7, 1, 1, 15, "#7e5532"); px(c, 10, 0, 2, 16, "#563820"); px(c, 13, 2, 1, 13, "#7a5130");
-        px(c, 5, 5 + v, 2, 3, "#3e2716"); px(c, 5, 5 + v, 1, 2, "#8a5f3a");
-        px(c, 15, 0, 1, 16, "rgba(0,0,0,.22)");
+        R(0, 0, 16, 16, "#674326");
+        R(0, 0, 16, 1, "#8b5d36"); R(0, 15, 16, 1, "#3e2716");
+        R(2, 0, 2, 16, "#52341e"); R(7, 1, 1, 15, "#7e5532"); R(10, 0, 2, 16, "#563820"); R(13, 2, 1, 13, "#7a5130");
+        R(4, 3 + v, 2, 3, "#3e2716"); P(4, 3 + v, "#8a5f3a"); R(11, 9 + ((v * 2) % 4), 1, 3, "#3e2716");
+        R(0, 0, 1, 16, "#4a2f1b"); R(15, 0, 1, 16, "rgba(0,0,0,.25)");
+        if (v % 2) { R(0, 12, 3, 4, "#4e8d58"); P(1, 12, "#7cc16d"); R(13, 0, 3, 3, "#4e8d58"); }
         break;
       }
       case T.LEAF: {
-        const cols = ["#1f5a38", "#2b7443", "#3d9551", "#5cba5e", "#8cdc78"];
-        for (let i = 0; i < 22; i++) {
-          const x = Math.floor(rng() * 13), y = Math.floor(rng() * 13), s = 2 + Math.floor(rng() * 3), col = cols[Math.min(4, Math.floor(rng() * 5))];
-          px(c, x, y, s + 1, s, col);
+        const cols = ["#1c4f33", "#276b3f", "#3a8f4e", "#5cba5e", "#8cdc78"];
+        for (let i = 0; i < 38; i++) {
+          const x = ((rng() * 14) | 0), y = ((rng() * 14) | 0);
+          if ((x < 2 || x > 12) && (y < 2 || y > 12)) continue;
+          const s = 2 + ((rng() * 3) | 0);
+          R(x, y, s, s, cols[(rng() * 5) | 0]);
         }
-        if (v === 0) { px(c, 2, 2, 3, 1, "#a5e98a"); px(c, 11, 4, 2, 2, "#2b7443"); }
-        if (v === 2) { px(c, 4, 11, 3, 2, "#1c4e32"); px(c, 10, 10, 2, 1, "#a5e98a"); }
+        // soft dark pockets instead of a hard bottom row
+        for (let i = 0; i < 4; i++) { const x = 1 + ((rng() * 11) | 0), y = 9 + ((rng() * 5) | 0); R(x, y, 3 + ((rng() * 2) | 0), 2, "#1c4f33"); }
+        R(3, 2, 3, 2, "#8cdc78"); P(4, 2, "#c4f7a4"); R(9, 4, 2, 2, "#5cba5e"); P(10, 4, "#a8e87c");
+        if (v === 1) { R(6, 7, 2, 2, "#276b3f"); R(11, 8, 2, 2, "#8cdc78"); P(12, 8, "#c4f7a4"); }
+        if (v === 2) { R(4, 9, 3, 2, "#1c4f33"); R(9, 2, 2, 1, "#c4f7a4"); R(2, 6, 2, 2, "#3a8f4e"); }
+        if (v === 3) { R(7, 3, 2, 2, "#5cba5e"); P(8, 3, "#c4f7a4"); R(3, 8, 2, 2, "#276b3f"); R(10, 9, 2, 2, "#3a8f4e"); }
         break;
       }
       case T.WATER: {
-        px(c, 0, 0, 16, 16, "rgba(30,100,164,.82)");
+        R(0, 0, 16, 16, "rgba(28,96,160,.84)");
+        R(0, 6, 16, 10, "rgba(18,72,132,.5)");
         const wave = [0, 1, 2, 1, 0, 0, 1, 2, 2, 1, 0, 0, 1, 0, 0, 1];
         const off = v * 3;
         for (let x = 0; x < 16; x++) {
           const h = wave[(x + off) % 16];
-          px(c, x, 0, 1, 1 + h, "rgba(124,212,240,.58)");
-          if (h === 2) px(c, x, 0, 1, 1, "rgba(214,248,255,.75)");
+          R(x, 0, 1, 1 + h, "rgba(124,212,240,.6)");
+          if (h === 2) R(x, 0, 1, 1, "rgba(224,250,255,.85)");
         }
-        px(c, 2 + v * 3, 8 + (v % 2) * 2, 5, 1, "rgba(130,215,240,.3)");
-        px(c, 9, 12 - v, 4, 1, "rgba(18,70,125,.35)");
+        R(2 + v * 3, 8 + (v % 2) * 2, 5, 1, "rgba(150,224,246,.34)"); R(9, 12 - v, 4, 1, "rgba(14,60,112,.4)");
+        P(4 + v, 10, "rgba(214,248,255,.7)"); P(12 - v, 5, "rgba(214,248,255,.55)");
         break;
       }
       case T.PLANK: {
-        px(c, 0, 0, 16, 16, "#b4854c");
-        px(c, 0, 0, 16, 1, "#d7a96b"); px(c, 0, 5, 16, 1, "#7b552d"); px(c, 0, 6, 16, 1, "#c7975d");
-        px(c, 0, 11, 16, 1, "#7b552d"); px(c, 0, 12, 16, 1, "#c7975d"); px(c, 0, 15, 16, 1, "#6b4826");
+        R(0, 0, 16, 16, "#b4854c");
+        R(0, 0, 16, 1, "#d7a96b"); R(0, 5, 16, 1, "#7b552d"); R(0, 6, 16, 1, "#c7975d");
+        R(0, 11, 16, 1, "#7b552d"); R(0, 12, 16, 1, "#c7975d"); R(0, 15, 16, 1, "#6b4826");
         const sx = (v * 5 + 3) % 14;
-        px(c, sx, 1, 1, 4, "#8c6236"); px(c, (sx + 7) % 15, 7, 1, 4, "#8c6236"); px(c, (sx + 3) % 15, 13, 1, 3, "#8c6236");
-        px(c, 2 + (v % 3), 2, 1, 1, "#5f421f"); px(c, 12, 8, 1, 1, "#5f421f"); px(c, 6, 13, 1, 1, "#5f421f");
-        px(c, 15, 0, 1, 16, "rgba(0,0,0,.2)");
+        R(sx, 1, 1, 4, "#8c6236"); R((sx + 7) % 15, 7, 1, 4, "#8c6236"); R((sx + 3) % 15, 13, 1, 3, "#8c6236");
+        P(2 + (v % 3), 2, "#5f421f"); P(12, 8, "#5f421f"); P(6, 13, "#5f421f"); P(10, 3, "#e2b77c");
+        R(15, 0, 1, 16, "rgba(0,0,0,.2)");
         break;
       }
       case T.WORKBENCH: {
-        // little work table with a tool on top
-        px(c, 0, 5, 16, 2, "#d6a66a"); px(c, 0, 5, 16, 1, "#f0c48a"); px(c, 0, 7, 16, 2, "#96683a");
-        px(c, 1, 9, 2, 7, "#6f4a29"); px(c, 13, 9, 2, 7, "#6f4a29"); px(c, 1, 15, 2, 1, "#4d321a"); px(c, 13, 15, 2, 1, "#4d321a");
-        px(c, 5, 9, 6, 4, "#7c5630"); px(c, 6, 10, 4, 2, "#b4854c"); px(c, 8, 11, 1, 1, "#f2d07a");
-        px(c, 3, 2, 8, 2, "#c7d0d2"); px(c, 3, 2, 8, 1, "#eef4f4"); px(c, 10, 3, 1, 2, "#8a6a3f");
-        px(c, 5, 1, 4, 1, "#a9b5b8");
-        if (v % 2) { px(c, 11, 1, 2, 3, "#e9c46a"); px(c, 11, 4, 2, 1, "#8d6b2a"); }
+        R(0, 5, 16, 2, "#d6a66a"); R(0, 5, 16, 1, "#f0c48a"); R(0, 7, 16, 2, "#96683a");
+        R(1, 9, 2, 7, "#6f4a29"); R(13, 9, 2, 7, "#6f4a29"); R(1, 15, 2, 1, "#4d321a"); R(13, 15, 2, 1, "#4d321a");
+        R(5, 9, 6, 4, "#7c5630"); R(6, 10, 4, 2, "#b4854c"); P(8, 11, "#f2d07a");
+        R(3, 2, 8, 2, "#c7d0d2"); R(3, 2, 8, 1, "#eef4f4"); R(10, 3, 1, 2, "#8a6a3f"); R(5, 1, 4, 1, "#a9b5b8");
+        if (v % 2) { R(11, 1, 2, 3, "#e9c46a"); R(11, 4, 2, 1, "#8d6b2a"); }
+        if (v >= 2) { R(2, 3, 2, 2, "#9aa2a8"); P(2, 3, "#e6edf0"); }
         break;
       }
       case T.TORCH: {
-        px(c, 7, 7, 2, 9, "#8b5c34"); px(c, 8, 7, 1, 9, "#5f3c20"); px(c, 6, 9, 4, 1, "#5a3a21");
+        R(7, 7, 2, 9, "#8b5c34"); R(8, 7, 1, 9, "#5f3c20"); R(6, 9, 4, 1, "#5a3a21");
         const f = v % 2;
-        px(c, 6 - f, 3, 4, 5, "#e97b24"); px(c, 5 + f, 4, 1, 3, "#f39a35"); px(c, 10 - f, 4, 1, 3, "#f39a35");
-        px(c, 6, 2 + (v === 3 ? 1 : 0), 3, 4, "#ffc94f"); px(c, 7, 1 + (v === 3 ? 1 : 0), 1, 3, "#ffe98f"); px(c, 6, 6, 4, 1, "#ffb23e");
-        px(c, 7, 5, 1, 2, "#fff6d0");
-        if (v === 2) px(c, 11, 2, 1, 1, "#ffd36b");
+        R(6 - f, 3, 4, 5, "#e97b24"); R(5 + f, 4, 1, 3, "#f39a35"); R(10 - f, 4, 1, 3, "#f39a35");
+        R(6, 2 + (v === 3 ? 1 : 0), 3, 4, "#ffc94f"); R(7, 1 + (v === 3 ? 1 : 0), 1, 3, "#ffe98f"); R(6, 6, 4, 1, "#ffb23e");
+        R(7, 5, 1, 2, "#fff6d0");
+        if (v === 2) P(11, 2, "#ffd36b");
+        if (v === 1) P(4, 2, "#ffd36b");
         break;
       }
-      case T.COPPER: case T.IRON: case T.GOLD: drawOre(c, id, rng); break;
+      case T.COPPER: case T.IRON: case T.GOLD: {
+        R(0, 0, 16, 16, "#5f666e");
+        for (let i = 0; i < 6; i++) { const x = (rng() * 13) | 0, y = (rng() * 13) | 0; R(x, y, 2, 1 + ((rng() * 2) | 0), rng() < 0.5 ? "#7b838b" : "#4a5058"); }
+        const pal = id === T.COPPER ? ["#a85b2e", "#de8846", "#ffc078", "#fff0d0"] : id === T.IRON ? ["#8a7c70", "#cbbaa5", "#f3e6d2", "#ffffff"] : ["#a97a1c", "#efbc2d", "#ffe785", "#fffbd0"];
+        const spots = [[2, 3], [9, 2], [5, 8], [11, 9], [3, 12], [8, 12]];
+        for (let i = 0; i < 5; i++) {
+          const sp = spots[(i + v) % spots.length], x = sp[0], y = sp[1], s = 2 + ((i + v) % 2);
+          R(x, y, s + 1, s, pal[0]); R(x, y, s, s - 1, pal[1]); R(x + (s > 2 ? 1 : 0), y + (s > 2 ? 1 : 0), 1, 1, pal[2]);
+          if (i === 0) P(x, y, pal[3]);
+        }
+        R(15, 0, 1, 16, "rgba(0,0,0,.22)"); R(0, 15, 16, 1, "rgba(0,0,0,.24)");
+        break;
+      }
       case T.CRYSTAL: {
-        drawStoneBase(c, rng, "#3f4c5a", "#5b6b7a", "#2e3945");
-        px(c, 5, 6, 3, 8, "#3f9cc0"); px(c, 6, 4, 2, 10, "#66d4ef"); px(c, 6, 5, 1, 5, "#c9f8ff");
-        px(c, 9, 8, 3, 6, "#2e86ae"); px(c, 10, 6, 2, 8, "#7fe3fa"); px(c, 10, 7, 1, 3, "#effdff");
-        px(c, 3, 10, 2, 4, "#367f9f"); px(c, 4, 9, 1, 4, "#9eecff");
-        px(c, 12, 11, 2, 3, "#4fb4d6");
+        R(0, 0, 16, 16, "#3f4c5a");
+        for (let i = 0; i < 5; i++) { const x = (rng() * 13) | 0, y = (rng() * 13) | 0; R(x, y, 2, 2, rng() < 0.5 ? "#5b6b7a" : "#2e3945"); }
+        R(5, 6, 3, 8, "#3f9cc0"); R(6, 4, 2, 10, "#66d4ef"); R(6, 5, 1, 5, "#c9f8ff");
+        R(9, 8, 3, 6, "#2e86ae"); R(10, 6, 2, 8, "#7fe3fa"); R(10, 7, 1, 3, "#effdff");
+        R(3, 10, 2, 4, "#367f9f"); R(4, 9, 1, 4, "#9eecff"); R(12, 11, 2, 3, "#4fb4d6");
+        if (v % 2) { P(7, 3, "#ffffff"); P(11, 5, "#ffffff"); }
         break;
       }
       case T.BRICK: {
-        px(c, 0, 0, 16, 16, "#4a2f2a");
+        R(0, 0, 16, 16, "#4a2f2a");
         const bcols = ["#a85c48", "#b46750", "#9a5140"];
         for (let row = 0; row < 4; row++) {
           const y = row * 4, off = (row % 2) * 4;
@@ -265,52 +316,57 @@
             const x = bx + off;
             const x0 = Math.max(0, x), x1 = Math.min(16, x + 7);
             if (x1 > x0) {
-              px(c, x0, y, x1 - x0, 3, bcols[(row + bx / 8 + 10) % 3 | 0]);
-              px(c, x0, y, x1 - x0, 1, "rgba(255,220,190,.2)");
+              R(x0, y, x1 - x0, 3, bcols[((row + bx / 8 + 10 + v) % 3 + 3) % 3 | 0]);
+              R(x0, y, x1 - x0, 1, "rgba(255,220,190,.22)");
+              if (v === 2 && row === 1) R(x0 + 1, y + 2, 2, 1, "#6a3a30");
             }
           }
         }
+        if (v === 3) { R(0, 0, 4, 2, "#4d8a58"); P(1, 0, "#82c777"); }
         break;
       }
       case T.LANTERN: {
-        px(c, 7, 0, 2, 2, "#4a3b2d"); px(c, 6, 2, 4, 1, "#6a533b"); px(c, 5, 3, 6, 2, "#c09653"); px(c, 5, 3, 6, 1, "#f0cd85");
-        px(c, 4, 5, 1, 7, "#574433"); px(c, 11, 5, 1, 7, "#574433"); px(c, 8, 5, 1, 7, "#6e573d");
-        px(c, 5, 6, 3, 5, "#ffd873"); px(c, 9, 6, 2, 5, "#ffc75c"); px(c, 6, 7, 1, 3, "#fff5c4");
-        px(c, 5, 12, 6, 1, "#c09653"); px(c, 6, 13, 4, 1, "#6a533b");
-        if (v === 1) px(c, 7, 7, 1, 2, "#ffffff");
+        R(7, 0, 2, 2, "#4a3b2d"); R(6, 2, 4, 1, "#6a533b"); R(5, 3, 6, 2, "#c09653"); R(5, 3, 6, 1, "#f0cd85");
+        R(4, 5, 1, 7, "#574433"); R(11, 5, 1, 7, "#574433"); R(8, 5, 1, 7, "#6e573d");
+        R(5, 6, 3, 5, "#ffd873"); R(9, 6, 2, 5, "#ffc75c"); R(6, 7, 1, 3, "#fff5c4");
+        R(5, 12, 6, 1, "#c09653"); R(6, 13, 4, 1, "#6a533b");
+        if (v === 1) R(7, 7, 1, 2, "#ffffff");
+        if (v === 2) P(10, 8, "#fff5c4");
         break;
       }
       case T.THORN: {
-        px(c, 0, 0, 16, 16, "#241b17");
-        for (let i = 0; i < 6; i++) {
-          const x = Math.floor(rng() * 14), y = Math.floor(rng() * 14);
-          px(c, x, y, 2, 4 + Math.floor(rng() * 3), i % 2 ? "#382920" : "#483326");
-          px(c, x + (i % 2), y - 1, 1, 2, "#9c4438");
+        R(0, 0, 16, 16, "#241b17");
+        for (let i = 0; i < 7; i++) {
+          const x = (rng() * 14) | 0, y = (rng() * 14) | 0;
+          R(x, y, 2, 4 + ((rng() * 3) | 0), i % 2 ? "#382920" : "#483326");
+          R(x + (i % 2), y - 1, 1, 2, "#9c4438"); P(x + (i % 2), y - 1, "#e07a5f");
         }
-        px(c, 0, 0, 16, 1, "#15100d");
+        R(0, 0, 16, 1, "#15100d"); R(0, 15, 16, 1, "#15100d");
+        c.strokeStyle = "rgba(120,60,48,.55)"; c.beginPath(); c.moveTo(2, 3 + v); c.lineTo(6, 6 + v); c.lineTo(5, 11); c.stroke();
         break;
       }
       case T.HERB: {
-        px(c, 7, 7, 2, 9, "#4a8f4b"); px(c, 8, 8, 1, 8, "#31693b");
-        px(c, 4, 8, 4, 2, "#7fd16e"); px(c, 4, 7, 2, 1, "#a9e98e"); px(c, 9, 10, 4, 2, "#6cc263"); px(c, 12, 9, 1, 1, "#a9e98e");
-        px(c, 3, 12, 4, 2, "#5eb35d"); px(c, 9, 5, 3, 2, "#86d672");
-        px(c, 6, 3 + (v % 2), 4, 4, "#f0cf5c"); px(c, 7, 2 + (v % 2), 2, 2, "#fff0a4"); px(c, 8, 4, 1, 1, "#c38d2c");
-        if (v === 2) px(c, 4, 2, 1, 2, "#ffe9a1");
+        R(7, 7, 2, 9, "#4a8f4b"); R(8, 8, 1, 8, "#31693b");
+        R(4, 8, 4, 2, "#7fd16e"); R(4, 7, 2, 1, "#a9e98e"); R(9, 10, 4, 2, "#6cc263"); R(12, 9, 1, 1, "#a9e98e");
+        R(3, 12, 4, 2, "#5eb35d"); R(9, 5, 3, 2, "#86d672");
+        R(6, 3 + (v % 2), 4, 4, "#f0cf5c"); R(7, 2 + (v % 2), 2, 2, "#fff0a4"); R(8, 4, 1, 1, "#c38d2c");
+        if (v === 2) R(4, 2, 1, 2, "#ffe9a1");
+        if (v === 3) { P(11, 3, "#fff0a4"); P(5, 5, "#ffe9a1"); }
         break;
       }
       case T.SHROOM: {
-        px(c, 6, 8, 3, 8, "#a7c5b8"); px(c, 8, 8, 1, 8, "#6f968c");
-        px(c, 3, 6, 9, 2, "#47b5b6"); px(c, 4, 4, 7, 2, "#6fe0dc"); px(c, 5, 3, 5, 1, "#a9fbef"); px(c, 6, 5, 2, 1, "#ebffff"); px(c, 10, 5, 1, 1, "#d5fff8");
-        px(c, 11, 11, 2, 5, "#b7d6cb"); px(c, 9, 9, 6, 2, "#7676dc"); px(c, 10, 8, 4, 1, "#aaa8ff"); px(c, 11, 9, 1, 1, "#f0eaff");
-        px(c, 2, 12, 2, 2, "#4d8f91"); px(c, 3, 13, 2, 1, "#5fb8ae");
+        R(6, 8, 3, 8, "#a7c5b8"); R(8, 8, 1, 8, "#6f968c");
+        R(3, 6, 9, 2, "#47b5b6"); R(4, 4, 7, 2, "#6fe0dc"); R(5, 3, 5, 1, "#a9fbef"); R(6, 5, 2, 1, "#ebffff"); R(10, 5, 1, 1, "#d5fff8");
+        R(11, 11, 2, 5, "#b7d6cb"); R(9, 9, 6, 2, "#7676dc"); R(10, 8, 4, 1, "#aaa8ff"); R(11, 9, 1, 1, "#f0eaff");
+        R(2, 12, 2, 2, "#4d8f91"); R(3, 13, 2, 1, "#5fb8ae");
+        if (v % 2) { P(5, 4, "#ffffff"); P(12, 8, "#e6e2ff"); }
         break;
       }
     }
-    // gentle edge shading for solid blocks
     if (TILES[id].solid && id !== T.THORN) {
-      px(c, 0, 0, 16, 1, "rgba(255,255,255,.08)");
-      px(c, 15, 0, 1, 16, "rgba(0,0,0,.16)");
-      px(c, 0, 15, 16, 1, "rgba(0,0,0,.2)");
+      R(0, 0, 16, 1, "rgba(255,255,255,.08)");
+      R(15, 0, 1, 16, "rgba(0,0,0,.16)");
+      R(0, 15, 16, 1, "rgba(0,0,0,.2)");
     }
   }
 
@@ -362,9 +418,13 @@
       const br = mulberry32(5521 + v * 97);
       bw.save(); bw.translate(v * 16, 0);
       px(bw, 0, 0, 16, 16, "#2a3239");
-      speckle(bw, br, 8, ["#323c44", "#252c32", "#37424a", "#20272c"], 0, 0, 16, 16, 2, 4);
+      speckle(bw, br, 9, ["#323c44", "#252c32", "#37424a", "#20272c"], 0, 0, 16, 16, 2, 4);
       for (let i = 0; i < 3; i++) { const x = 1 + Math.floor(br() * 10), y = 1 + Math.floor(br() * 10); px(bw, x, y, 4, 1, "#3b464f"); px(bw, x + 3, y + 1, 1, 3, "#1f262b"); }
-      if (v === 1 || v === 3) { px(bw, 3 + v, 2, 1, 6, "#33443c"); px(bw, 4 + v, 5, 2, 1, "#3d5346"); }
+      // cracks and embedded roots
+      bw.strokeStyle = "rgba(16,20,24,.8)"; bw.lineWidth = 1; bw.beginPath(); bw.moveTo(3 + v, 2); bw.lineTo(5 + v, 6); bw.lineTo(4 + v, 10); bw.lineTo(7, 14); bw.stroke();
+      bw.strokeStyle = "rgba(74,58,38,.75)"; bw.beginPath(); bw.moveTo(12 - v, 0); bw.quadraticCurveTo(10, 5, 12, 9); bw.quadraticCurveTo(13, 12, 11, 16); bw.stroke();
+      if (v === 1 || v === 3) { px(bw, 3 + v, 2, 1, 6, "#33443c"); px(bw, 4 + v, 5, 2, 1, "#3d5346"); px(bw, 2 + v, 12, 3, 1, "#3a4d42"); }
+      if (v === 2) { px(bw, 9, 3, 2, 2, "#3f5a52"); px(bw, 10, 4, 1, 1, "#6fe0dc"); }
       px(bw, 0, 0, 1, 16, "rgba(255,255,255,.035)"); px(bw, 15, 0, 1, 16, "rgba(0,0,0,.25)"); px(bw, 0, 15, 16, 1, "rgba(0,0,0,.25)");
       bw.restore();
     }
@@ -467,6 +527,11 @@
       px(c, 6, 10, 12, 10, "#cf9f68"); px(c, 6, 10, 12, 2, "#efc690"); px(c, 7, 12, 5, 6, "#7bd07e"); px(c, 8, 12, 4, 3, "#a4e89f");
       px(c, 13, 13, 4, 4, "#4f8f57"); px(c, 14, 14, 3, 2, "#e9f5d8"); px(c, 15, 13, 1, 4, "#e9f5d8");
       px(c, 16, 10, 2, 10, "#a87a4a"); px(c, 9, 18, 5, 1, "#8a5c34");
+    } else if (id === "stew") {
+      px(c, 4, 12, 16, 7, "#8a5a34"); px(c, 5, 11, 14, 3, "#c98a4a"); px(c, 6, 10, 12, 2, "#e8b06a");
+      px(c, 7, 11, 3, 2, "#e2653f"); px(c, 12, 11, 2, 2, "#7fbf5a"); px(c, 10, 12, 2, 1, "#f3d27a"); px(c, 15, 12, 2, 1, "#e2653f");
+      px(c, 4, 17, 16, 2, "#6a4326"); px(c, 6, 19, 12, 1, "#4c2f1a"); px(c, 7, 13, 2, 1, "#f6d79a");
+      px(c, 9, 6, 1, 3, "rgba(255,244,220,.7)"); px(c, 12, 4, 1, 4, "rgba(255,244,220,.55)"); px(c, 15, 6, 1, 3, "rgba(255,244,220,.6)");
     } else if (id === "apple") {
       px(c, 7, 8, 10, 12, "#d8524a"); px(c, 6, 10, 12, 8, "#e66557"); px(c, 8, 7, 8, 2, "#ef7f67"); px(c, 8, 10, 3, 3, "#ffb09e");
       px(c, 15, 12, 2, 6, "#b23b3a"); px(c, 11, 4, 2, 5, "#6b4528"); px(c, 13, 5, 5, 3, "#6cc267"); px(c, 14, 4, 3, 2, "#9ae285");
@@ -923,14 +988,14 @@
     const data = world.lightImg.data;
     for (let i = 0, p = 0; i < N; i++, p += 4) {
       const wv = warm[i], cv = cool[i];
-      let r = sr[i] + wv * 1.04 + cv * 0.42;
-      let g = sg[i] + wv * 0.74 + cv * 0.88;
-      let b = sb[i] + wv * 0.44 + cv * 1.02;
-      // add a little warm/cool body even where sky is bright so torches glow in daytime caves
-      data[p] = r >= 1 ? 255 : (r <= 0 ? 0 : (r * 255) | 0);
-      data[p + 1] = g >= 1 ? 255 : (g <= 0 ? 0 : (g * 255) | 0);
-      data[p + 2] = b >= 1 ? 255 : (b <= 0 ? 0 : (b * 255) | 0);
-      data[p + 3] = 255;
+      const r = Math.min(1, sr[i] + wv * 1.04 + cv * 0.42);
+      const g = Math.min(1, sg[i] + wv * 0.74 + cv * 0.88);
+      const b = Math.min(1, sb[i] + wv * 0.44 + cv * 1.02);
+      // Darkness layer: black with alpha = 1 - light. Drawn with source-atop over the
+      // world buffer so the sky and parallax layers stay untouched.
+      const lum = r * 0.4 + g * 0.45 + b * 0.15;
+      data[p] = 0; data[p + 1] = 0; data[p + 2] = 0;
+      data[p + 3] = lum >= 1 ? 0 : (lum <= 0 ? 255 : ((1 - lum) * 255) | 0);
     }
     world.lightCtx.putImageData(world.lightImg, 0, 0);
     world.lightUpdated = true;

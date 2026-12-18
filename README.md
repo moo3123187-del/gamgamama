@@ -22,6 +22,15 @@ have an optional Kitchen bot that cooks each order. Poly Circuit and Canyon Flip
 bots, and Crownbreakers has an AI ally knight. These bots run on your device; the site has no
 online multiplayer server.
 
+Every game written for the site has an animated title scene and a short, skippable starting
+animation that leads into play: camera fly-ins and countdowns in the 3D games, chapter and boss
+cards in the brawler and shooter, a launch sequence in Starlift Program, a descent to the drop pod
+in Tidelock Forge, and a "DAY 1 - OPEN SHOP!" intro in the sixteen restaurant games. The
+restaurant engine also animates the order ticket, ingredient drops, oven glow, cutting, serving,
+tips and the end-of-day star count. The 3D games use rebuilt multi-part models and richer worlds
+(Neon Ridge and Stonewatch use the Model Forge models listed below), and the hub thumbnails show
+the current games.
+
 Blender is not installed in this project, so the site has its own Blender-style modeling system,
 **Model Forge** (`games/lib/model-forge.js`, `tools/model-forge/`). It has editable polygon
 meshes, Add primitives, edit operators (extrude, inset, bevel, subdivide, smooth, mirror, loft,
@@ -30,7 +39,8 @@ lathe), Principled-style PBR materials, keyframe actions and `.glb` export. Its 
 GLB export. Run `node tools/model-forge/build-assets.mjs` to rebuild the models from
 `tools/model-forge/models/*.mjs`, and `node tools/model-forge/test.mjs` to check that parts-only
 nodes export and animate through the runtime. Neon Ridge (hover bike, barriers, gates, orbs,
-crags) and Stonewatch (arc rifle, drones, brutes, pillars, braziers, Core, pickups) load these
+crags) and Stonewatch (arc rifle, drones, brutes, pillars, braziers, guardian statues, Core,
+pickups) load these
 `.glb` models with `games/lib/model-forge-runtime.js` and play their animation clips. The
 exported GLBs use indexed, quantized vertex data, and repeated static props (crags, pillars,
 braziers) are drawn with instancing. Both games bake the scene light rig into vertex colors

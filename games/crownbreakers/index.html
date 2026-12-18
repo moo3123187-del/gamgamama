@@ -10,7 +10,7 @@
 <meta name="description" content="Crownbreakers — an original storybook beat 'em up. Pick a knight, brawl through four hand-painted stages, topple four bosses and rebuild your camp.">
 <title>Crownbreakers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231a1220'/%3E%3Cpath d='M18 66l8-34 16 16 8-24 8 24 16-16 8 34z' fill='%23f6c453' stroke='%232b1a12' stroke-width='5' stroke-linejoin='round'/%3E%3Crect x='18' y='66' width='64' height='12' rx='4' fill='%23f6c453' stroke='%232b1a12' stroke-width='5'/%3E%3Ccircle cx='50' cy='72' r='4' fill='%23d6453d'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body data-screen="title">
 <div id="app">
@@ -48,6 +48,29 @@
   </div>
 
   <div id="banner" class="banner" aria-live="polite"><b id="bannerTitle"></b><span id="bannerSub"></span></div>
+
+  <!-- ============ STAGE INTRO ============ -->
+  <div id="intro" class="intro hidden" aria-hidden="true">
+    <i class="intro-bar top"></i><i class="intro-bar bot"></i>
+    <div class="intro-card">
+      <p class="intro-kicker" id="introKicker">CHAPTER ONE</p>
+      <h2 class="intro-title" id="introTitle">Thornwood Trail</h2>
+      <p class="intro-zone" id="introZone">The Old Road</p>
+      <p class="intro-goal" id="introGoal">Push down the old road</p>
+    </div>
+    <p class="intro-skip">Click or press Space to skip</p>
+  </div>
+
+  <!-- ============ BOSS CARD ============ -->
+  <div id="bossCard" class="boss-card hidden" aria-hidden="true">
+    <div class="boss-card-inner">
+      <p class="boss-card-kicker"><i></i>BOSS<i></i></p>
+      <p class="boss-card-title" id="bossCardTitle">Tollkeeper of Thornwood</p>
+      <h2 class="boss-card-name" id="bossCardName">The Gilded Taxman</h2>
+      <p class="boss-card-sub" id="bossCardSub">Defeat the Gilded Taxman</p>
+    </div>
+    <p class="boss-card-skip">Click or press Space to skip</p>
+  </div>
 
   <!-- ============ TOUCH ============ -->
   <div id="touch" class="touch hidden" aria-hidden="true">
@@ -278,8 +301,8 @@
   </section>
 </div>
 
-<script src="js/audio.js?v=1"></script>
-<script src="js/art.js?v=1"></script>
-<script src="js/game.js?v=1"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/art.js?v=2"></script>
+<script src="js/game.js?v=2"></script>
 </body>
 </html>

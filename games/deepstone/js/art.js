@@ -1,5 +1,10 @@
 /* Deepstone — all art is drawn in code: tiles, item icons, creatures and sky. */
-import { T, TILES, ITEMS, TS } from "./data.js?v=6";
+import { T, TILES, ITEMS, TS } from "./data.js?v=7";
+import { buildTiles2 } from "./art-tiles.js?v=6";
+import {
+  drawPlayer2, drawMob2, drawCaveBackdrop, drawCampfire, drawGlowshroom,
+  drawVine, drawFlower, drawStalactite, drawBirds, drawShootingStar
+} from "./art-actors.js?v=6";
 
 const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -292,6 +297,23 @@ function iconFor(id, getTile) {
     x.strokeStyle = "rgba(0,0,0,.25)"; x.lineWidth = 1; x.strokeRect(0.5, 0.5, 31, 31);
     return c;
   }
+  if (ic.k === "food") {
+    // roasted skewer: stick with mushroom caps and a pepper
+    x.lineCap = "round";
+    x.strokeStyle = "#8a6b42"; x.lineWidth = 2.4;
+    x.beginPath(); x.moveTo(5, 27); x.lineTo(27, 5); x.stroke();
+    x.strokeStyle = "#c9a66b"; x.lineWidth = 1;
+    x.beginPath(); x.moveTo(5, 26); x.lineTo(26, 5); x.stroke();
+    const caps = [[11, 21, "#e8a24a", "#ffd08a"], [16, 16, "#d98a4a", "#ffc07a"], [21, 11, "#e8a24a", "#ffd08a"]];
+    for (const [cx, cy, c1, c2] of caps) {
+      x.fillStyle = "#5a3a22"; x.beginPath(); x.arc(cx + 0.8, cy + 1, 5.2, 0, 7); x.fill();
+      x.fillStyle = c1; x.beginPath(); x.arc(cx, cy, 4.6, 0, 7); x.fill();
+      x.fillStyle = c2; x.beginPath(); x.arc(cx - 1.4, cy - 1.6, 2, 0, 7); x.fill();
+      x.fillStyle = "rgba(255,255,255,.5)"; x.beginPath(); x.arc(cx - 2, cy - 2.2, 0.9, 0, 7); x.fill();
+    }
+    x.fillStyle = "#6fbf5a"; x.beginPath(); x.ellipse(8, 24, 3.4, 2, -0.7, 0, 7); x.fill();
+    return c;
+  }
   if (ic.k === "bow") {
     const col = ic.c, dk = shade(col, -55), lt = shade(col, 50);
     x.lineCap = "round";
@@ -427,7 +449,7 @@ function iconFor(id, getTile) {
 
 /* ---------------- art object ---------------- */
 export function buildArt() {
-  const tiles = buildTiles();
+  const tiles = buildTiles2();
   const icons = {};
   const urls = {};
   for (const id in ITEMS) {
@@ -621,6 +643,8 @@ export function buildArt() {
       haze.addColorStop(0, "rgba(255,255,255,0)");
       haze.addColorStop(1, dl > 0.4 ? "rgba(220,240,245,.14)" : "rgba(120,160,190,.06)");
       ctx.fillStyle = haze; ctx.fillRect(0, h * 0.55, w, h * 0.3);
+      drawBirds(ctx, w, h, time, dl);
+      drawShootingStar(ctx, w, h, time, night);
     },
 
     crack(ctx, x, y, s, stage) {
@@ -640,7 +664,9 @@ export function buildArt() {
       ctx.restore();
     },
 
-    player(ctx, p, t) {
+    player(ctx, p, t) { return drawPlayer2(ctx, p, t, icons); },
+
+    _playerLegacy(ctx, p, t) {
       const x = p.x, y = p.y, face = p.face || 1;
       const moving = Math.abs(p.vx) > 6 && p.onGround;
       const ph = moving ? Math.sin(t * 13) : 0;
@@ -736,7 +762,9 @@ export function buildArt() {
       ctx.restore();
     },
 
-    mob(ctx, m, t) {
+    mob(ctx, m, t) { return drawMob2(ctx, m, t); },
+
+    _mobLegacy(ctx, m, t) {
       const x = m.x, y = m.y, w = m.w, h = m.h;
       ctx.save();
       ctx.translate(Math.round(x), Math.round(y));
@@ -935,7 +963,16 @@ export function buildArt() {
       ctx.strokeStyle = `rgba(255,240,255,${(a * 0.8).toFixed(3)})`;
       ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, 7); ctx.stroke();
       ctx.restore();
-    }
+    },
+
+    caveBackdrop(ctx, w, h, time, camX, camY, depth) {
+      drawCaveBackdrop(ctx, w, h, time, camX, camY, depth);
+    },
+    campfireFlame(ctx, x, y, t, seed) { drawCampfire(ctx, x, y, t, seed); },
+    glowshroomGlow(ctx, x, y, t, seed) { drawGlowshroom(ctx, x, y, t, seed); },
+    vine(ctx, x, y, t, seed) { drawVine(ctx, x, y, t, seed); },
+    flower(ctx, x, y, t, seed) { drawFlower(ctx, x, y, t, seed); },
+    stalactite(ctx, x, y, t, seed) { drawStalactite(ctx, x, y, t, seed); }
   };
 
   return art;

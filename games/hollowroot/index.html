@@ -10,7 +10,7 @@
 <meta name="description" content="Hollowroot — an original pixel-art sandbox adventure. Explore a living grove, mine and build, craft gear, delve into torch-lit caves and face the Rootbound Warden.">
 <title>Hollowroot</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1a13'/%3E%3Cpath d='M32 54V26' stroke='%23e9c46a' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M32 32C20 32 14 24 14 14c11 0 18 7 18 18z' fill='%235fbf6b'/%3E%3Cpath d='M32 38c12 0 18-8 18-18-11 0-18 7-18 18z' fill='%238bd267'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <canvas id="game" aria-label="Hollowroot pixel world"></canvas>
@@ -47,6 +47,7 @@
   <div id="prompt" class="hidden"><kbd id="promptKey">E</kbd><span id="promptTxt">Take the Sunken Rootheart</span></div>
   <div id="tileTip" class="hidden"></div>
   <div id="toast" aria-live="polite"></div>
+  <div id="combo" class="hidden" aria-live="polite"><b id="comboN">x2</b><span>COMBO</span></div>
 
   <div id="hotbarWrap">
     <div id="itemName"></div>
@@ -210,11 +211,26 @@
 </section>
 
 <div id="fade" aria-hidden="true"></div>
+<div id="intro" class="hidden" aria-hidden="true">
+  <div class="introBar top"></div>
+  <div class="introBar bot"></div>
+  <div class="introCard">
+    <p class="kicker" id="introKicker">DAY 1</p>
+    <h2 id="introTitle">The Quiet Grove</h2>
+    <p id="introSub">Chop wood, craft a pick, and follow the torch trail.</p>
+  </div>
+  <div class="introSkip">Click or press <kbd>Space</kbd> to skip</div>
+</div>
+<div id="bossCard" class="hidden" aria-hidden="true">
+  <p class="kicker">THE HEART WAKES</p>
+  <h2>THE ROOTBOUND WARDEN</h2>
+  <p>Keeper of the Sunken Root</p>
+</div>
 <div id="boot" class="screen"><div class="bootBox"><div class="bootSprout">❧</div><h1>HOLLOWROOT</h1><p id="bootTxt">Waking the grove…</p></div></div>
 
-<script src="js/audio.js?v=1"></script>
-<script src="js/world.js?v=1"></script>
-<script src="js/art.js?v=1"></script>
-<script src="js/game.js?v=1"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/world.js?v=2"></script>
+<script src="js/art.js?v=2"></script>
+<script src="js/game.js?v=2"></script>
 </body>
 </html>
