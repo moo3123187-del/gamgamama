@@ -20,7 +20,12 @@
 
   /* ================================================================ Sunfin */
   function sunfinGeometry() {
-    var body = G.loftRings([
+    var L = DW.LOW_SPEC;
+    var body = G.loftRings(L ? [
+      ringXY(0.012, 0.03, -0.38, 6, 0, 0.01), ringXY(0.075, 0.12, -0.22, 6, 0, 0.01),
+      ringXY(0.105, 0.17, -0.02, 6, 0, 0), ringXY(0.07, 0.12, 0.16, 6, 0, 0),
+      ringXY(0.018, 0.04, 0.32, 6, 0, 0)
+    ] : [
       ringXY(0.012, 0.03, -0.38, 8, 0, 0.01), ringXY(0.07, 0.11, -0.24, 8, 0, 0.01),
       ringXY(0.105, 0.17, -0.05, 8, 0, 0), ringXY(0.085, 0.145, 0.13, 8, 0, 0),
       ringXY(0.045, 0.08, 0.26, 8, 0, 0), ringXY(0.018, 0.04, 0.32, 8, 0, 0)
@@ -47,7 +52,7 @@
 
   function buildSunfins(scene) {
     var geo = sunfinGeometry();
-    var mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.22, side: T.DoubleSide, emissive: new T.Color(0x6b3606), emissiveIntensity: 0.55 });
+    var mat = DW.smat({ vertexColors: true, roughness: 0.36, metalness: 0.22, side: T.DoubleSide, emissive: new T.Color(0x6b3606), emissiveIntensity: 0.55 });
     var defs = [
       { ax: 3.2, ay: -5.0, az: 1.8, rx: 7.6, rz: 5.0, speed: 0.33, phase: 0.55, n: 18, spread: 2.3 },
       { ax: -9.5, ay: -5.2, az: -6.0, rx: 8.8, rz: 5.8, speed: -0.26, phase: 2.2, n: 16, spread: 2.5 },
@@ -62,14 +67,14 @@
     }
     var c1 = new T.Vector3(), c2 = new T.Vector3(), p1 = new T.Vector3(), p2 = new T.Vector3();
     defs.forEach(function (def, si) {
-      var R = rng(880 + si * 37), fish = [];
-      for (var i = 0; i < def.n; i++) {
+      var R = rng(880 + si * 37), fish = [], n = DW.LOW_SPEC ? Math.max(8, Math.round(def.n * 0.65)) : def.n;
+      for (var i = 0; i < n; i++) {
         fish.push({
           or: 0.35 + Math.sqrt(R()) * def.spread, oa: R() * TAU, os: 0.55 + R() * 0.8,
           oy: (R() - 0.5) * 1.5, scale: 0.85 + R() * 0.55, phase: R() * TAU, wob: 0.25 + R() * 0.4
         });
       }
-      var mesh = new T.InstancedMesh(geo, mat, def.n);
+      var mesh = new T.InstancedMesh(geo, mat, n);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.frustumCulled = false;
       scene.add(mesh);
@@ -164,7 +169,7 @@
 
   function buildRays(scene) {
     var bodyGeo = rayBodyGeometry(), wingR = rayWingGeometry(1), wingL = rayWingGeometry(-1), tailGeo = rayTailGeometry();
-    var mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.12, side: T.DoubleSide, emissive: new T.Color(0x0b1540), emissiveIntensity: 0.6 });
+    var mat = DW.smat({ vertexColors: true, roughness: 0.48, metalness: 0.12, side: T.DoubleSide, emissive: new T.Color(0x0b1540), emissiveIntensity: 0.6 });
     var defs = [
       { cx: 6.5, cy: -4.4, cz: 2.5, rx: 13.5, rz: 9.5, speed: 0.16, phase: 0.35, scale: 0.94, bob: 1.0 },
       { cx: -24, cy: -8.0, cz: -14, rx: 16, rz: 13, speed: -0.13, phase: 2.65, scale: 0.84, bob: 1.25 }
@@ -324,7 +329,7 @@
   }
   function buildSkitters(scene) {
     var bodyGeo = skitterGeometry(), clawGeo = skitterClawGeometry();
-    var mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, side: T.DoubleSide, emissive: new T.Color(0x351008), emissiveIntensity: 0.5 });
+    var mat = DW.smat({ vertexColors: true, roughness: 0.5, metalness: 0.1, side: T.DoubleSide, emissive: new T.Color(0x351008), emissiveIntensity: 0.5 });
     var defs = [
       { ax: 2.8, az: 14.4, rx: 1.2, rz: 1.0, speed: 0.42, phase: 0.3, scale: 1.0 },
       { ax: -6.2, az: -3.8, rx: 1.7, rz: 1.3, speed: -0.34, phase: 1.8, scale: 1.12 },
@@ -440,15 +445,15 @@
   }
   function buildDuskjaws(scene) {
     var bodyGeo = duskBodyGeometry(), glowGeo = duskGlowGeometry(), jawGeo = duskJawGeometry();
-    var baseMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.22, side: T.DoubleSide, emissive: new T.Color(0x160c3a), emissiveIntensity: 0.7 });
+    var baseMat = DW.smat({ vertexColors: true, roughness: 0.4, metalness: 0.22, side: T.DoubleSide, emissive: new T.Color(0x160c3a), emissiveIntensity: 0.7 });
     var phases = [0.4, 2.1, 4.4];
     var list = [];
     for (var i = 0; i < 3; i++) {
       var group = new T.Group(); group.rotation.order = "YXZ";
       var uniforms = { uTime: { value: 0 }, uPhase: { value: phases[i] }, uSwim: { value: 1 } };
-      var bodyMat = baseMat.clone(); bodyMat.onBeforeCompile = null; applySwim(bodyMat, uniforms);
+      var bodyMat = DW.cloneMat(baseMat); bodyMat.onBeforeCompile = null; applySwim(bodyMat, uniforms);
       var glowMat = applySwim(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), uniforms);
-      var jawMat = baseMat.clone();
+      var jawMat = DW.cloneMat(baseMat);
       var body = new T.Mesh(bodyGeo, bodyMat); group.add(body);
       var glow = new T.Mesh(glowGeo, glowMat); group.add(glow);
       var jaw = new T.Mesh(jawGeo, jawMat); jaw.position.set(0, -0.16, -1.16); group.add(jaw);

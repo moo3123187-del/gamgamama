@@ -28,7 +28,7 @@
   }
 
   function buildTerrain(scene, env) {
-    var N = DW.LOW_SPEC ? 72 : 112, SIZE = 170, half = SIZE / 2;
+    var N = DW.LOW_SPEC ? 30 : 112, SIZE = 170, half = SIZE / 2;
     var pos = new Float32Array((N + 1) * (N + 1) * 3), col = new Float32Array((N + 1) * (N + 1) * 3), uv = new Float32Array((N + 1) * (N + 1) * 2);
     var idx = [];
     var i, j, p = 0;
@@ -62,7 +62,7 @@
     var grain = DW.TEX.grain(); grain.repeat.set(28, 28);
     var ctex = env.causticTex.clone(); ctex.needsUpdate = true;
     ctex.wrapS = ctex.wrapT = T.RepeatWrapping; ctex.repeat.set(14, 14);
-    var mat = new T.MeshStandardMaterial({
+    var mat = DW.smat({
       map: grain, vertexColors: true, roughness: 0.94, metalness: 0.02,
       emissiveMap: ctex, emissive: new T.Color(0x36c4d8), emissiveIntensity: 0.62
     });
@@ -269,7 +269,7 @@
 
   /* ------------------------------------------------------------- kelp & seagrass */
   function makeSwayMat(uniform, amp, freq, opts) {
-    var m = new T.MeshStandardMaterial(Object.assign({
+    var m = DW.smat(Object.assign({
       vertexColors: true, roughness: 0.76, metalness: 0.0, side: T.DoubleSide
     }, opts || {}));
     var a = amp.toFixed(4), f = freq.toFixed(3), f2 = (freq * 0.77).toFixed(3), a2 = (amp * 0.7).toFixed(4);
@@ -291,7 +291,7 @@
   function kelpGeometry() {
     var gb = new G.GeoBuilder();
     var cBase = lin(0x2c451f), cMid = lin(0x5d8a31), cTip = lin(0xc0db62);
-    var segs = 10, H = 10, prev = null;
+    var segs = DW.LOW_SPEC ? 6 : 10, H = 10, prev = null;
     for (var i = 0; i <= segs; i++) {
       var t = i / segs;
       var cx = Math.sin(t * 2.6) * 0.35 * t, cz = Math.cos(t * 2.1 + 0.4) * 0.22 * t;
@@ -302,9 +302,9 @@
       prev = [cur[0], cur[1], c];
     }
     /* blades along the stalk */
-    var R = rng(312);
-    for (var b = 0; b < 8; b++) {
-      var bt = 0.16 + b * 0.105, side = b % 2 === 0 ? 1 : -1;
+    var R = rng(312), blades = DW.LOW_SPEC ? 5 : 8;
+    for (var b = 0; b < blades; b++) {
+      var bt = 0.16 + b * (0.735 / (blades - 1)), side = b % 2 === 0 ? 1 : -1;
       var bx = Math.sin(bt * 2.6) * 0.35 * bt, by = bt * H, bz = Math.cos(bt * 2.1 + 0.4) * 0.22 * bt;
       var len = 1.25 + R() * 0.55, rise = 0.35 + R() * 0.25;
       var c0 = mixc(cMid, cBase, 0.25), c1 = lin(0x86b742), c2 = mixc(cTip, lin(0xe8ee98), 0.35);
@@ -345,8 +345,8 @@
   function buildPlants(scene, swayUniform) {
     var dummy = new T.Object3D();
     /* kelp forest */
-    var R = rng(5521), kCount = DW.LOW_SPEC ? 58 : 72, kMesh = new T.InstancedMesh(kelpGeometry(), makeSwayMat(swayUniform, 0.048, 0.9, { fog: true }), kCount);
-    kMesh.material.emissive = new T.Color(0x0c210b); kMesh.material.emissiveIntensity = 0.65;
+    var R = rng(5521), kCount = DW.LOW_SPEC ? 42 : 72, kMesh = new T.InstancedMesh(kelpGeometry(), makeSwayMat(swayUniform, 0.048, 0.9, { fog: true }), kCount);
+    DW.setEmissive(kMesh.material, 0x0c210b); kMesh.material.emissiveIntensity = 0.65;
     var placed = [];
     for (var i = 0; i < kCount; i++) {
       var x, z, tries = 0, ok = false;
@@ -378,7 +378,7 @@
 
     /* seagrass tufts */
     var S = rng(919), sCount = DW.LOW_SPEC ? 112 : 170, sMesh = new T.InstancedMesh(seagrassGeometry(), makeSwayMat(swayUniform, 0.07, 1.35, { fog: true }), sCount);
-    sMesh.material.emissive = new T.Color(0x0a1e0a); sMesh.material.emissiveIntensity = 0.5;
+    DW.setEmissive(sMesh.material, 0x0a1e0a); sMesh.material.emissiveIntensity = 0.5;
     for (var s = 0; s < sCount; s++) {
       var tries2 = 0, gx, gz;
       do {
@@ -497,7 +497,7 @@
     var dish = G.xformGeo(G.pillowGeo(1.35, 0.95, 0.12, function (ri, ki, p) { return mixc(CREAM, STEEL_D, clamp(Math.hypot(p[0] / 0.68, p[1] / 0.48), 0, 1) * 0.65); }, { seg: 14, power: 2.6, steps: 7 }), [0.1, 3.72, 0.42], [1.05, 0.25, 0.5], [1, 1, 1]);
     parts.push(dish);
 
-    var podMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.34, side: T.DoubleSide });
+    var podMat = DW.smat({ vertexColors: true, roughness: 0.48, metalness: 0.34, side: T.DoubleSide });
     var hullMesh = new T.Mesh(G.mergeAll(parts), podMat);
     hullMesh.castShadow = true; hullMesh.receiveShadow = true;
     pod.add(hullMesh);
@@ -555,7 +555,7 @@
     var terrain = buildTerrain(scene, env);
 
     var dgeo = buildDecorGeometry(colliders);
-    var decorMat = new T.MeshStandardMaterial({
+    var decorMat = DW.smat({
       vertexColors: true, roughness: 0.68, metalness: 0.06, side: T.DoubleSide,
       emissive: new T.Color(0x0b2233), emissiveIntensity: 0.6
     });

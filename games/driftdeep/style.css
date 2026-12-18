@@ -1,4 +1,7 @@
 /* Driftdeep — deep-sea dive computer aesthetic. Original UI. */
+/* Software GL: skip backdrop blurs (they re-read the WebGL canvas on the CPU).
+   Panels stay translucent through their existing gradient fills. */
+html.soft-render .glass,html.soft-render .btn.ghost,html.soft-render .round-btn,html.soft-render .overlay,html.soft-render .prompt,html.soft-render .toastItem,html.soft-render .stick-base,html.soft-render .tbtn{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 :root{
   --ink:#03111f;
   --fg:#eefaff;

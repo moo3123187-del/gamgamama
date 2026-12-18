@@ -18,8 +18,8 @@ button{font:inherit;color:inherit}
 #vignette{position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 42%,rgba(4,2,2,.34) 76%,rgba(3,1,1,.7) 100%)}
 #hurt{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;box-shadow:inset 0 0 150px 34px rgba(255,42,18,.9),inset 0 0 38px 4px rgba(255,120,70,.7);transition:opacity .32s ease-out}
 #lowHp{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 46%,rgba(112,6,2,.62) 100%);transition:opacity .4s ease}
-body.mode-playing #lowHp{animation:lowHpPulse 1.4s ease-in-out infinite}
-@keyframes lowHpPulse{0%,100%{filter:brightness(.82)}50%{filter:brightness(1.25)}}
+/* Low-HP pulse is animated in JS through opacity (compositor-only) instead of a
+   full-screen filter, which forced a software repaint every frame. */
 
 /* ============================== HUD ============================== */
 #hud{position:absolute;inset:0;z-index:10;pointer-events:none;user-select:none}

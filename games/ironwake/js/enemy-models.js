@@ -43,15 +43,15 @@
     for (var name in clones) {
       if (!Object.prototype.hasOwnProperty.call(clones, name)) continue;
       var c = clones[name];
-      var m = T.mat(c[0], c[1] || null).clone();
-      m.userData = { baseE: m.emissive ? m.emissive.getHex() : 0, baseI: m.emissiveIntensity || 0 };
+      var m = T.cloneMat(T.mat(c[0], c[1] || null));
+      m.userData = { baseE: T.getEmissive(m), baseI: m.emissiveIntensity || 0 };
       mats[name] = m; flash.push(m);
     }
     for (var en in emitters) {
       if (!Object.prototype.hasOwnProperty.call(emitters, en)) continue;
       var e = emitters[en];
-      var em = new THREE.MeshStandardMaterial({ color: e[1] || 0x000000, emissive: e[0], emissiveIntensity: e[2] == null ? 2 : e[2], roughness: 0.4, metalness: 0.1 });
-      em.userData = { baseE: em.emissive.getHex(), baseI: em.emissiveIntensity, alwaysGlow: true };
+      var em = T.std({ color: e[1] || 0x000000, emissive: e[0], emissiveIntensity: e[2] == null ? 2 : e[2], roughness: 0.4, metalness: 0.1 });
+      em.userData = { baseE: T.getEmissive(em), baseI: em.emissiveIntensity, alwaysGlow: true };
       mats[en] = em;
     }
     return { mats: mats, flash: flash };
@@ -287,11 +287,17 @@
   g.makeRoot = makeRoot;
 
   EM.build = function (type) {
-    if (type === "husk") return buildHusk();
-    if (type === "spitter") return buildSpitter();
-    if (type === "brute") return buildBrute();
-    if (type === "boss") return buildBoss();
-    return buildHusk();
+    var m = type === "spitter" ? buildSpitter() : type === "brute" ? buildBrute() : type === "boss" ? buildBoss() : buildHusk();
+    var skip = (m.parts && m.parts.mouthGlow) ? [m.parts.mouthGlow] : [];
+    var merged = T.mergeRigid(m.root, skip);
+    if (merged.length) {
+      var oldDispose = m.dispose;
+      m.dispose = function () {
+        if (oldDispose) oldDispose();
+        for (var i = 0; i < merged.length; i++) merged[i].dispose();
+      };
+    }
+    return m;
   };
   /* Expose a few geometry helpers for other modules (pickups, pools). */
   EM.helpers = { mk: mk, grp: grp, ext: ext, lat: lat, limb: limb, cone: cone, ball: ball, tor: tor, disc: disc };

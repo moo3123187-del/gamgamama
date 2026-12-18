@@ -382,6 +382,138 @@
   };
   T.rng = rng;
 
+  /* Software-GL tier: real GPUs get full PBR materials. When the browser
+     renders WebGL on the CPU (SwiftShader / llvmpipe), lit PBR fragments cost
+     far more than the whole scene. The same materials then use unlit basic
+     shading with the texture, tint and emissive glow folded into the colour.
+     A tiny emissive shim keeps hit flashes and pulsing cores working. */
+  T.software = false;
+  T._shimMat = function (m, opts) {
+    opts = opts || {};
+    var base = new THREE.Color(opts.color != null ? opts.color : 0xffffff);
+    var em = new THREE.Color(opts.emissive != null ? opts.emissive : 0x000000);
+    var ei = opts.emissiveIntensity != null ? opts.emissiveIntensity : 1;
+    var hasEmMap = !!opts.emissiveMap;
+    m._liteBase = base;
+    m._liteEm = em;
+    m._liteEi = ei;
+    m._liteHasEmMap = hasEmMap;
+    m._liteSync = function () {
+      var k = Math.max(0, Math.min(1, (m._liteEi || 0) * (m._liteHasEmMap ? 0.55 : 0.36)));
+      m.color.copy(m._liteBase).lerp(m._liteEm, k);
+    };
+    Object.defineProperty(m, 'emissiveIntensity', {
+      configurable: true,
+      get: function () { return m._liteEi; },
+      set: function (v) { m._liteEi = +v || 0; m._liteSync(); }
+    });
+    m._liteSync();
+    return m;
+  };
+  /* Never assign .emissive on a Basic material: three.js treats any material
+     with .emissive as lit and looks up emissive uniforms that basic shaders
+     do not have. Route every dynamic glow change through these helpers. */
+  T.setEmissive = function (m, hex) {
+    if (!m) return;
+    if (m._liteBase) { m._liteEm.setHex(hex); m._liteSync(); }
+    else if (m.emissive) m.emissive.setHex(hex);
+  };
+  T.getEmissive = function (m) {
+    if (!m) return 0;
+    if (m._liteBase) return m._liteEm.getHex();
+    return m.emissive ? m.emissive.getHex() : 0;
+  };
+  T.syncEmissive = function (m) { if (m && m._liteSync) m._liteSync(); };
+  T.std = function (o) {
+    o = o || {};
+    if (!T.software) return new THREE.MeshStandardMaterial(o);
+    var m = new THREE.MeshBasicMaterial({
+      color: 0xffffff, map: o.map || null, vertexColors: !!o.vertexColors,
+      side: o.side != null ? o.side : THREE.FrontSide,
+      transparent: !!o.transparent, opacity: o.opacity != null ? o.opacity : 1,
+      depthWrite: o.depthWrite !== false, depthTest: o.depthTest !== false,
+      fog: o.fog !== false, toneMapped: o.toneMapped !== false,
+      blending: o.blending != null ? o.blending : THREE.NormalBlending
+    });
+    return T._shimMat(m, o);
+  };
+  T.cloneMat = function (m) {
+    if (!m) return m;
+    if (!m._liteBase) return m.clone();
+    var c = m.clone();
+    c._liteBase = m._liteBase.clone();
+    c._liteEm = m._liteEm.clone();
+    c._liteEi = m._liteEi;
+    c._liteHasEmMap = m._liteHasEmMap;
+    c._liteSync = function () {
+      var k = Math.max(0, Math.min(1, (c._liteEi || 0) * (c._liteHasEmMap ? 0.55 : 0.36)));
+      c.color.copy(c._liteBase).lerp(c._liteEm, k);
+    };
+    Object.defineProperty(c, 'emissiveIntensity', {
+      configurable: true,
+      get: function () { return c._liteEi; },
+      set: function (v) { c._liteEi = +v || 0; c._liteSync(); }
+    });
+    c._liteSync();
+    return c;
+  };
+
+  /* Merge static direct-child meshes of each Group by material. Keeps the
+     articulated rig (groups) intact while cutting draw calls on CPU WebGL. */
+  T.mergeRigid = function (root, skip) {
+    var merged = [];
+    if (!root || !root.traverse) return merged;
+    var groups = [];
+    root.traverse(function (o) { if (o.isGroup || o === root) groups.push(o); });
+    for (var gi = 0; gi < groups.length; gi++) {
+      var grp = groups[gi], kids = grp.children.slice(), buckets = [], mats = [];
+      for (var ki = 0; ki < kids.length; ki++) {
+        var kid = kids[ki];
+        if (!kid.isMesh || kid.isInstancedMesh || kid.isSkinnedMesh || kid.children.length) continue;
+        if (skip && skip.indexOf(kid) !== -1) continue;
+        if (!kid.visible) continue;
+        var mat = kid.material;
+        if (!mat || Array.isArray(mat) || mat.transparent) continue;
+        kid.updateMatrix();
+        if (kid.matrix.determinant() < 0) continue;
+        var bi = mats.indexOf(mat);
+        if (bi === -1) { mats.push(mat); buckets.push([kid]); } else buckets[bi].push(kid);
+      }
+      for (var b = 0; b < buckets.length; b++) {
+        var list = buckets[b];
+        if (list.length < 2) continue;
+        var pos = [], nor = [], uv = [], total = 0, ok = true;
+        for (var j = 0; j < list.length; j++) {
+          var src = list[j].geometry;
+          if (!src || !src.getAttribute("position")) { ok = false; break; }
+          var g = src.index ? src.toNonIndexed() : src.clone();
+          g.applyMatrix4(list[j].matrix);
+          var pa = g.getAttribute("position"), na = g.getAttribute("normal"), ua = g.getAttribute("uv");
+          if (!na) { g.computeVertexNormals(); na = g.getAttribute("normal"); }
+          for (var q = 0; q < pa.count; q++) {
+            pos.push(pa.getX(q), pa.getY(q), pa.getZ(q));
+            nor.push(na.getX(q), na.getY(q), na.getZ(q));
+            if (ua) uv.push(ua.getX(q), ua.getY(q)); else uv.push(0, 0);
+          }
+          total += pa.count;
+          g.dispose();
+        }
+        if (!ok || !total) continue;
+        var out = new THREE.BufferGeometry();
+        out.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+        out.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(nor), 3));
+        out.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(uv), 2));
+        out.computeBoundingSphere();
+        var mesh = new THREE.Mesh(out, mats[b]);
+        mesh.name = "merged";
+        grp.add(mesh);
+        for (var r = 0; r < list.length; r++) grp.remove(list[r]);
+        merged.push(out);
+      }
+    }
+    return merged;
+  };
+
   /* Shared material factory. Avoids creating the same material twice. */
   var mats = {};
   var matDefs = {
@@ -414,7 +546,7 @@
     for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k)) o[k] = d[k];
     if (o.map) o.map = T.get(o.map);
     if (tweaks) for (var j in tweaks) o[j] = tweaks[j];
-    var m = new THREE.MeshStandardMaterial(o);
+    var m = T.std(o);
     if (o.map) m.map.needsUpdate = true;
     if (!tweaks) mats[key] = m;
     return m;

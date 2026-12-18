@@ -38,14 +38,14 @@
     function std(map, color, rough, metal, extra) {
       var o = { map: T.get(map), color: color, roughness: rough, metalness: metal };
       if (extra) for (var k in extra) o[k] = extra[k];
-      return new THREE.MeshStandardMaterial(o);
+      return T.std(o);
     }
     M.steel = std("gunMetal", 0xd9dde6, 0.34, 0.78);
     M.dark = std("gunMetal", 0x6d7078, 0.5, 0.62);
     M.brass = std("brass", 0xffe4aa, 0.36, 0.82);
     M.grip = std("grip", 0xb09a86, 0.86, 0.08);
     M.wood = std("grip", 0xb98a5e, 0.82, 0.06);
-    M.red = new THREE.MeshStandardMaterial({ color: 0xc2392a, roughness: 0.55, metalness: 0.1 });
+    M.red = T.std({ color: 0xc2392a, roughness: 0.55, metalness: 0.1 });
     M.heat = std("energy", 0xffffff, 0.3, 0.25, { emissive: 0xff8a2a, emissiveMap: T.get("energy"), emissiveIntensity: 2.2 });
     M.cool = std("energy", 0xffffff, 0.3, 0.25, { emissive: 0x63e6ff, emissiveMap: T.get("energy"), emissiveIntensity: 2.0 });
     M.flashMat = new THREE.SpriteMaterial({ map: T.get("glow"), color: 0xffd27a, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
@@ -176,7 +176,9 @@
     var warm = new THREE.PointLight(0xff9a4a, 1.1, 4.5, 1.4); warm.position.set(-0.35, 0.0, -0.7); scene.add(warm);
     var models = [];
     [buildRivet, buildBreacher, buildVulcan].forEach(function (fn, i) {
-      var m = fn(); m.root.visible = i === 0; m.root.scale.setScalar(W.LIST[i].scale || 1); scene.add(m.root);
+      var m = fn();
+      T.mergeRigid(m.root, m.refs.ind ? [m.refs.ind] : []);
+      m.root.visible = i === 0; m.root.scale.setScalar(W.LIST[i].scale || 1); scene.add(m.root);
       models.push({ root: m.root, refs: m.refs, muzzle: m.muzzle, def: W.LIST[i] });
     });
     W.scene = scene; W.camera = camera; W.models = models;

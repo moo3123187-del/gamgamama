@@ -49,7 +49,7 @@
   var weapons = [{ ammo: Infinity }, { ammo: 18 }, { ammo: 90 }];
   var currentWeapon = 0, fireCd = 0, spin = 0, spinSound = false, bloom = 0, switchT = 0;
   var player = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, armor: 0, dead: false, grounded: true, bobT: 0, moveAmt: 0, stepT: 0, radius: 0.38 };
-  var keys = {}, mouseDown = false, dragging = false, lastMX = 0, lastMY = 0, locked = false, ignoreUnlock = false, hasLooked = false, lastAutoPause = 0, lockHintT = 0;
+  var keys = {}, mouseDown = false, dragging = false, lastMX = 0, lastMY = 0, locked = false, ignoreUnlock = false, hasLooked = false, lastAutoPause = 0, lockHintT = 0, fireTapT = 0;
   var stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 }, touchFire = false, lookPtr = null, lookX = 0, lookY = 0;
   var lookDX = 0, lookDY = 0, kickPitch = 0, kickYaw = 0, trauma = 0, hurtFlash = 0, invulnT = 0, muzzleFlashT = 0, hitmarkT = 0, hitmarkCritFlag = false;
   var bannerTimer = 0, titleT = 0, emberAcc = 0, worldTime = 0, visorT = 0, crossGapCache = -1, howReturn = "title", currentMusic = "none", lastT = 0, titlePopups = [], titleBoss = null, titleLights = [];
@@ -57,6 +57,16 @@
 
   /* ---------------------------------------------------------------- renderer */
   var renderer = new THREE.WebGLRenderer({ canvas: D.canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+  function isSoftwareGL(r) {
+    try {
+      var gl = r.getContext();
+      var ext = gl.getExtension("WEBGL_debug_renderer_info");
+      var name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(name || ""));
+    } catch (e) { return false; }
+  }
+  var IS_SOFT = isSoftwareGL(renderer);
+  if (IS_SOFT) Tex.software = true;
   renderer.setPixelRatio(1); renderer.autoClear = false; renderer.setClearColor(0x090504, 1); renderer.info.autoReset = false;
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(80, 1.6, 0.05, 150); camera.rotation.order = "YXZ";
@@ -67,7 +77,10 @@
 
   function resize() {
     var cw = Math.max(240, window.innerWidth || 1100), ch = Math.max(200, window.innerHeight || 720);
-    var w = clamp(Math.round(cw * (cw < 700 ? 0.62 : 0.56)), 280, 720);
+    /* Software GL pays for every fragment on the CPU. The pixel-art look stays
+       crisp at a slightly smaller internal buffer; real GPUs keep full size. */
+    var fac = IS_SOFT ? (cw < 700 ? 0.52 : 0.45) : (cw < 700 ? 0.62 : 0.56);
+    var w = clamp(Math.round(cw * fac), 260, IS_SOFT ? 600 : 720);
     var h = Math.max(170, Math.round(w * ch / cw));
     if (w === renderW && h === renderH) return;
     renderW = w; renderH = h;
@@ -81,7 +94,7 @@
   var pickMats = null, pickSprites = null;
   function initPickupAssets() {
     if (pickMats) return;
-    function std(c, em, ei, rough, metal) { return new THREE.MeshStandardMaterial({ color: c, emissive: em || 0x000000, emissiveIntensity: ei || 0, roughness: rough == null ? 0.45 : rough, metalness: metal == null ? 0.25 : metal }); }
+    function std(c, em, ei, rough, metal) { return Tex.std({ color: c, emissive: em || 0x000000, emissiveIntensity: ei || 0, roughness: rough == null ? 0.45 : rough, metalness: metal == null ? 0.25 : metal }); }
     pickMats = {
       health: std(0xff5a46, 0xff2a18, 1.05, 0.22, 0.1), white: std(0xfff0dc, 0x664433, 0.25, 0.5, 0.1), dark: std(0x2b2724, 0x000000, 0, 0.6, 0.5),
       armorCore: std(0x66dcff, 0x1a9fd0, 0.95, 0.25, 0.45), armorTrim: std(0xd8e9f2, 0x236a84, 0.2, 0.35, 0.65),
@@ -124,6 +137,7 @@
       var ring = new THREE.Mesh(new THREE.TorusGeometry(0.126, 0.022, 5, 12), pickMats.cellCap); ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; g.add(ring);
       addPickupSprite(g, "cells", 1.65, 0.02);
     }
+    Tex.mergeRigid(g);
     return g;
   }
   function disposePickupGroup(g) {
@@ -848,7 +862,8 @@ function cycleWeapon(dir) {
 function updateFiring(dt) {
   var def = Wp.LIST[currentWeapon];
   fireCd = Math.max(0, fireCd - dt);
-  var want = (mouseDown || keys.KeyJ || touchFire) && !player.dead;
+  fireTapT = Math.max(0, fireTapT - dt);
+  var want = (mouseDown || keys.KeyJ || touchFire || fireTapT > 0) && !player.dead;
   var hasAmmo = currentWeapon === 0 || weapons[currentWeapon].ammo > 0;
   if (want && hasAmmo) {
     if (currentWeapon === 2) {
@@ -868,6 +883,7 @@ function updateFiring(dt) {
   if (want && fireCd <= 0) {
     if (currentWeapon === 2 && spin < 0.999) return;
     fireShot();
+    fireTapT = 0;
     fireCd = def.fireRate + (currentWeapon === 0 ? 0.015 : 0);
   }
   bloom = Math.max(0, bloom - dt * (currentWeapon === 2 ? 2.8 : 2.2));
@@ -922,7 +938,7 @@ function stepGame(dt) {
   invulnT = Math.max(0, invulnT - dt);
   hurtFlash = Math.max(0, hurtFlash - dt * 2.4);
   D.hurt.style.opacity = Math.min(0.85, hurtFlash).toFixed(2);
-  var lowOp = (player.hp <= 32) ? (0.42 + 0.25 * Math.min(1, (32 - player.hp) / 20)) : 0;
+  var lowOp = (player.hp <= 32) ? (0.42 + 0.25 * Math.min(1, (32 - player.hp) / 20)) * (0.86 + 0.14 * Math.sin(worldTime * 4.6)) : 0;
   if (D.lowHp.__o !== lowOp.toFixed(2)) { D.lowHp.__o = lowOp.toFixed(2); D.lowHp.style.opacity = D.lowHp.__o; }
   hitmarkT = Math.max(0, hitmarkT - dt);
   muzzleFlashT = Math.max(0, muzzleFlashT - dt);
@@ -998,6 +1014,7 @@ function onKeyDown(e) {
     if (GAME_KEYS.indexOf(e.code) > -1) e.preventDefault();
     if (e.repeat) return;
     keys[e.code] = true;
+    if (e.code === "KeyJ") fireTapT = 0.14;
     if (e.code === "Digit1") switchWeapon(0, false);
     else if (e.code === "Digit2") switchWeapon(1, false);
     else if (e.code === "Digit3") switchWeapon(2, false);
@@ -1019,7 +1036,7 @@ function bindInput() {
   window.addEventListener("blur", function () { keys = {}; mouseDown = false; touchFire = false; dragging = false; });
   D.canvas.addEventListener("mousedown", function (e) {
     if (mode !== "playing" || IS_TOUCH || e.button !== 0) return;
-    mouseDown = true; dragging = true; lastMX = e.clientX; lastMY = e.clientY;
+    mouseDown = true; fireTapT = 0.14; dragging = true; lastMX = e.clientX; lastMY = e.clientY;
     try { Au.unlock(); } catch (err) {}
     if (!locked && D.canvas.requestPointerLock) {
       try { var p = D.canvas.requestPointerLock(); if (p && p.catch) p.catch(function () {}); } catch (err) {}
@@ -1071,7 +1088,7 @@ function bindTouch() {
   D.tStick.addEventListener("pointermove", function (e) { if (stick.id !== e.pointerId) return; e.preventDefault(); updateStick(e.clientX, e.clientY); });
   function endStick(e) { if (stick.id !== e.pointerId) return; stick.id = null; stick.x = 0; stick.y = 0; if (D.tKnob) D.tKnob.style.transform = "translate(-50%,-50%)"; }
   D.tStick.addEventListener("pointerup", endStick); D.tStick.addEventListener("pointercancel", endStick);
-  D.tFire.addEventListener("pointerdown", function (e) { if (mode !== "playing") return; e.preventDefault(); touchFire = true; try { Au.unlock(); } catch (err) {} });
+  D.tFire.addEventListener("pointerdown", function (e) { if (mode !== "playing") return; e.preventDefault(); touchFire = true; fireTapT = 0.14; try { Au.unlock(); } catch (err) {} });
   function endFire() { touchFire = false; }
   D.tFire.addEventListener("pointerup", endFire); D.tFire.addEventListener("pointercancel", endFire); D.tFire.addEventListener("pointerleave", endFire);
   D.tJump.addEventListener("pointerdown", function (e) { e.preventDefault(); jump(); });

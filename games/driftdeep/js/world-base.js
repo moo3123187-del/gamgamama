@@ -8,6 +8,66 @@
   /* Software-WebGL / low-power fallback: build the same shapes with a lighter
      vertex budget. Real GPUs keep the full-detail meshes. */
   DW.LOW_SPEC = false;
+  /* Software GL tier: real GPUs render full PBR materials. On CPU WebGL a lit
+     physically-based fragment costs more than the whole frame, so the same art
+     is drawn with unlit basic shading, fog and a small emissive colour shim.
+     Every mesh, texture, creature, light-driven gameplay effect and overlay
+     stays in place; only the shading model is lighter. */
+  DW.SOFT_MAT = false;
+  function syncSoftMat(m) {
+    if (!m._softBase) return;
+    var ei = m._softEi == null ? 0 : m._softEi;
+    var k = Math.max(0, Math.min(1, ei * 0.34));
+    m.color.copy(m._softBase).lerp(m._softEm, k);
+  }
+  /* Never assign a custom .emissive on a Basic material: three.js assumes any
+     material with .emissive has emissive uniforms and would fail to render it. */
+  DW.setEmissive = function (m, hex) {
+    if (!m) return;
+    if (m._softBase) { m._softEm.setHex(hex); syncSoftMat(m); }
+    else if (m.emissive) m.emissive.setHex(hex);
+  };
+  DW.smat = function (opts) {
+    opts = opts || {};
+    if (!DW.SOFT_MAT) return new T.MeshStandardMaterial(opts);
+    var m = new T.MeshBasicMaterial({
+      color: 0xffffff, map: opts.map || null, vertexColors: !!opts.vertexColors,
+      side: opts.side != null ? opts.side : T.FrontSide,
+      transparent: !!opts.transparent, opacity: opts.opacity != null ? opts.opacity : 1,
+      depthWrite: opts.depthWrite !== false, depthTest: opts.depthTest !== false,
+      fog: opts.fog !== false, toneMapped: opts.toneMapped !== false,
+      blending: opts.blending != null ? opts.blending : T.NormalBlending
+    });
+    m._softBase = new T.Color(opts.color != null ? opts.color : 0xffffff);
+    m._softEm = new T.Color(opts.emissive != null ? opts.emissive : 0x000000);
+    m._softEi = opts.emissiveIntensity != null ? opts.emissiveIntensity : 1;
+    m._softHasEmMap = !!opts.emissiveMap;
+    m.syncSoft = function () { syncSoftMat(m); };
+    Object.defineProperty(m, 'emissiveIntensity', {
+      configurable: true,
+      get: function () { return m._softEi; },
+      set: function (v) { m._softEi = +v || 0; syncSoftMat(m); }
+    });
+    syncSoftMat(m);
+    return m;
+  };
+  DW.cloneMat = function (m) {
+    if (!m) return m;
+    if (!m._softBase) return m.clone();
+    var c = m.clone();
+    c._softBase = m._softBase.clone();
+    c._softEm = m._softEm.clone();
+    c._softEi = m._softEi;
+    c._softHasEmMap = m._softHasEmMap;
+    c.syncSoft = function () { syncSoftMat(c); };
+    Object.defineProperty(c, 'emissiveIntensity', {
+      configurable: true,
+      get: function () { return c._softEi; },
+      set: function (v) { c._softEi = +v || 0; syncSoftMat(c); }
+    });
+    syncSoftMat(c);
+    return c;
+  };
 
   /* ------------------------------------------------------------- helpers */
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -127,7 +187,7 @@
   GeoBuilder.prototype.addTube = function (points, radii, sides, c0, c1, tipCol, flatTip) {
     var n = points.length, rings = [], i, k;
     tipCol = tipCol || c1;
-    if (DW.LOW_SPEC) sides = Math.max(3, Math.round(sides * 0.55));
+    if (DW.LOW_SPEC) sides = Math.max(3, Math.round(sides * 0.38));
     for (i = 0; i < n; i++) {
       var p = points[i];
       var prev = points[Math.max(0, i - 1)], next = points[Math.min(n - 1, i + 1)];
@@ -167,7 +227,7 @@
   };
   GeoBuilder.prototype.addBlob = function (cx, cy, cz, rx, ry, rz, cTop, cBot, seg, rings) {
     seg = seg || 8; rings = rings || 5;
-    if (DW.LOW_SPEC) { seg = Math.max(4, Math.round(seg * 0.6)); rings = Math.max(3, Math.round(rings * 0.6)); }
+    if (DW.LOW_SPEC) { seg = Math.max(4, Math.round(seg * 0.4)); rings = Math.max(3, Math.round(rings * 0.4)); }
     var rows = [], i, k;
     for (i = 0; i <= rings; i++) {
       var lat = -PI / 2 + (i / rings) * PI;
@@ -281,6 +341,7 @@
 
   function blobGeo(cx, cy, cz, rx, ry, rz, colorTop, colorBot, seg, rings, opts) {
     seg = seg || 12; rings = rings || 7;
+    if (DW.LOW_SPEC) { seg = Math.max(5, Math.round(seg * 0.55)); rings = Math.max(3, Math.round(rings * 0.5)); }
     var list = [];
     for (var i = 0; i <= rings; i++) {
       var lat = -PI / 2 + (i / rings) * PI;
@@ -301,6 +362,7 @@
   function pillowGeo(w, h, d, colorFn, opts) {
     opts = opts || {};
     var n = opts.seg || 16, steps = opts.steps || 10, p = opts.power || 4.2;
+    if (DW.LOW_SPEC) { n = Math.max(6, Math.round(n * 0.55)); steps = Math.max(3, Math.round(steps * 0.5)); }
     var rings = [];
     for (var s = 0; s <= steps; s++) {
       var u = -1 + 2 * (s / steps);
@@ -321,7 +383,7 @@
   }
 
   function torusGeo(R, r, major, minor, colorFn, axis) {
-    if (DW.LOW_SPEC) { major = Math.max(5, Math.round(major * 0.55)); minor = Math.max(3, Math.round(minor * 0.55)); }
+    if (DW.LOW_SPEC) { major = Math.max(5, Math.round(major * 0.38)); minor = Math.max(3, Math.round(minor * 0.42)); }
     var rings = [], i, k;
     for (i = 0; i < major; i++) {
       var a = i / major * TAU, row = [];
@@ -654,7 +716,7 @@
     env.beams = beams;
 
     /* drifting plankton that follows the camera */
-    var pCount = 460, pPos = new Float32Array(pCount * 3);
+    var pCount = DW.LOW_SPEC ? 300 : 460, pPos = new Float32Array(pCount * 3);
     var rndP = rng(7301);
     for (var pi = 0; pi < pCount; pi++) {
       pPos[pi * 3] = (rndP() - 0.5) * 46;

@@ -148,20 +148,57 @@
     if (creatures) {
       var i, list;
       list = (creatures.sunfins && creatures.sunfins.list) || [];
-      for (i = 0; i < list.length; i++) list[i].mesh.visible = !low || i < 2;
+      for (i = 0; i < list.length; i++) { list[i].mesh.visible = !low || i < 2; list[i].mesh.userData.cullOk = !low || i < 2; }
       list = (creatures.rays && creatures.rays.list) || [];
-      for (i = 0; i < list.length; i++) list[i].group.visible = !low || i < 1;
+      for (i = 0; i < list.length; i++) { list[i].group.visible = !low || i < 1; list[i].group.userData.cullOk = !low || i < 1; }
       list = (creatures.jellies && creatures.jellies.list) || [];
-      for (i = 0; i < list.length; i++) list[i].group.visible = !low || i === 0 || i === 2;
+      for (i = 0; i < list.length; i++) { list[i].group.visible = !low || i === 0 || i === 2; list[i].group.userData.cullOk = !low || i === 0 || i === 2; }
       list = (creatures.skitters && creatures.skitters.list) || [];
-      for (i = 0; i < list.length; i++) list[i].group.visible = !low || i === 0 || i === 2;
+      for (i = 0; i < list.length; i++) { list[i].group.visible = !low || i === 0 || i === 2; list[i].group.userData.cullOk = !low || i === 0 || i === 2; }
+    }
+  }
+  /* Hide whole objects that sit just short of the fog's far plane (they are
+     already ~100% fog colour). This cuts vertex work without changing what
+     the player can see. */
+  function cullDistant() {
+    if (!scene || !scene.fog || !camera) return;
+    var cut = Math.max(20, scene.fog.far - 12), cut2 = cut * cut;
+    var cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    camera.getWorldDirection(_fwd);
+    function far(x, y, z) {
+      var dx = x - cx, dy = y - cy, dz = z - cz, d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > cut2) return true;
+      return dx * _fwd.x + dy * _fwd.y + dz * _fwd.z < -0.12 * Math.sqrt(d2);
+    }
+    if (world) {
+      if (world.cargo && world.cargo.group) { var cp = world.cargo.group.position; world.cargo.group.visible = !far(cp.x, cp.y, cp.z); }
+      if (world.trench && world.trench.group) { var tp = world.trench.group.position; world.trench.group.visible = !far(tp.x, tp.y, tp.z); }
+    }
+    if (creatures) {
+      var i, list;
+      list = creatures.sunfins.list;
+      for (i = 0; i < list.length; i++) { var s = list[i]; if (s.mesh.userData.cullOk === false) continue; s.mesh.visible = !far(s.pos.x, s.pos.y, s.pos.z); }
+      list = creatures.rays.list;
+      for (i = 0; i < list.length; i++) { var r = list[i]; if (r.group.userData.cullOk === false) continue; r.group.visible = !far(r.pos.x, r.pos.y, r.pos.z); }
+      list = creatures.jellies.list;
+      for (i = 0; i < list.length; i++) { var j = list[i]; if (j.group.userData.cullOk === false) continue; j.group.visible = !far(j.pos.x, j.pos.y, j.pos.z); }
+      list = creatures.skitters.list;
+      for (i = 0; i < list.length; i++) { var k = list[i]; if (k.group.userData.cullOk === false) continue; k.group.visible = !far(k.pos.x, k.pos.y, k.pos.z); }
+      /* Duskjaws keep their group.visible flag for AI/HUD/tests; hide only their
+         child meshes while they are lost in the fog or behind the camera. */
+      for (i = 0; i < dusk.length; i++) {
+        var d = dusk[i], m = d.model;
+        if (!m || !m.group.visible) continue;
+        var show = d.respawnT > 0 ? false : !far(d.pos.x, d.pos.y, d.pos.z);
+        for (var ci = 0; ci < m.group.children.length; ci++) m.group.children[ci].visible = show;
+      }
     }
   }
   function applyQuality(q, initial) {
     var res = resolveQuality(q);
     S.resolvedQuality = res;
     if (!renderer) return;
-    var pr = S.renderScaleOverride != null ? S.renderScaleOverride : (res === "low" ? (S.autoLow && S.softwareGL ? 0.5 : 0.72) : 1.5);
+    var pr = S.renderScaleOverride != null ? S.renderScaleOverride : (res === "low" ? (S.softwareGL ? 0.36 : 0.72) : 1.5);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pr));
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     if (env) { env.setRenderer(renderer); env.applyQuality(res); }
@@ -455,7 +492,7 @@
 
   /* ------------------------------------------------------------ first-person tool models */
   function viewMaterial() {
-    return new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.42, side: T.DoubleSide, emissive: new T.Color(0x0b1b28), emissiveIntensity: 0.75 });
+    return DW.smat({ vertexColors: true, roughness: 0.38, metalness: 0.42, side: T.DoubleSide, emissive: new T.Color(0x0b1b28), emissiveIntensity: 0.75 });
   }
   function buildViewModels() {
     var G = DW.GEO, lin = DW.U.lin, clamp = DW.U.clamp, mixc = DW.U.mixc;
@@ -600,6 +637,8 @@
     var fq = (QS.get("quality") || "").toLowerCase();
     S.autoLow = S.softwareGL && fq !== "high" && fq !== "low";
     DW.LOW_SPEC = !!(S.softwareGL && fq !== "high");
+    DW.SOFT_MAT = !!(S.softwareGL && fq !== "high");
+    if (S.softwareGL) document.documentElement.className += " soft-render";
     var q = resolveQuality(S.settings.quality);
     env = DW.createEnvironment(scene, q, renderer);
     world = DW.buildStatic(scene, env, q);
@@ -1610,7 +1649,7 @@
     m.uniforms.uSwim.value = damp(m.uniforms.uSwim.value, d.uSwim, 4, dt);
     var lunge = d.state === "lunge" && d.stunT <= 0;
     var em = lunge ? 0x4a102e : ((d.state === "circle" || d.state === "notice" || d.state === "recover") ? 0x281238 : 0x160c3a);
-    m.bodyMat.emissive.setHex(em); m.jawMat.emissive.setHex(em);
+    DW.setEmissive(m.bodyMat, em); DW.setEmissive(m.jawMat, em);
     var ei = lunge ? 1.8 : ((d.state === "circle" || d.state === "notice") ? 1.0 : 0.65);
     m.bodyMat.emissiveIntensity = ei; m.jawMat.emissiveIntensity = ei;
   }
@@ -1836,9 +1875,10 @@
 
     creatures.update(dt, vt);
     world.update(dt, vt, camera);
-    if (worldNodes) worldNodes.update(vt);
+    if (worldNodes) worldNodes.update(vt, camera);
     updateVentBubbles(dt);
     env.update(dt, vt, camera);
+    cullDistant();
 
     if (S.mode === "playing" || S.mode === "paused" || S.mode === "fabricator" || S.mode === "log") {
       updateHud(dt); updateMarkers(); updateScanUI(); updateCompass(dt);

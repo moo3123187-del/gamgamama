@@ -3,7 +3,7 @@
   "use strict";
   var IW = window.IW = window.IW || {};
   var E = IW.Enemies = {};
-  var EM = IW.EnemyModels, L = IW.Levels;
+  var EM = IW.EnemyModels, L = IW.Levels, T = IW.Tex;
   var CELL = L.CELL, WALL_H = L.WALL_H;
   var TAU = Math.PI * 2;
 
@@ -131,8 +131,8 @@
     var fl = this.model.flashMats || [];
     for (var i = 0; i < fl.length; i++) {
       var m = fl[i]; if (!m.userData) continue;
-      if (on) { m.emissive.setHex(0xffd9a8); m.emissiveIntensity = 0.9; }
-      else { m.emissive.setHex(m.userData.baseE || 0); m.emissiveIntensity = m.userData.baseI || 0; }
+      if (on) { T.setEmissive(m, 0xffd9a8); m.emissiveIntensity = 0.9; }
+      else { T.setEmissive(m, m.userData.baseE || 0); m.emissiveIntensity = m.userData.baseI || 0; }
     }
   };
   Enemy.prototype.takeDamage = function (amount, dirx, dirz, crit, ctx) {
@@ -551,7 +551,7 @@
     P.mouthGlow.scale.setScalar(0.9 + 0.18 * A.grille + (this.exposed ? 0.15 * Math.sin(t * 11) : 0));
     P.mats.core.emissiveIntensity = damp(P.mats.core.emissiveIntensity || 2.3, coreT, 10, dt);
     P.mats.eye.emissiveIntensity = damp(P.mats.eye.emissiveIntensity || 2.2, eyeT, 10, dt);
-    if (this.enraged) { P.mats.core.emissive.setHex(0xff4a1a); P.mats.eye.emissive.setHex(0xff5a22); }
+    if (this.enraged) { T.setEmissive(P.mats.core, 0xff4a1a); T.setEmissive(P.mats.eye, 0xff5a22); }
     // exhaust sprites pulse
     for (var i = 0; i < P.emitters.length; i++) {
       var sp = P.emitters[i]; sp.material.opacity = 0.35 + 0.25 * Math.sin(t * 7 + i * 2) + (this.exposed ? 0.2 : 0);

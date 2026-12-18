@@ -84,7 +84,7 @@
   }
 
   function buildCargoParts() {
-    var parts = [], sides = 18, i;
+    var parts = [], sides = DW.LOW_SPEC ? 10 : 18, i;
     var zA = [-6.4, -5.9, -4.8, -3.2, -1.6, -0.55];
     var rxA = [1.25, 1.95, 2.33, 2.42, 2.32, 2.16], ryA = [1.15, 1.72, 1.95, 2.0, 1.92, 1.8], cyA = [0.2, 0.12, 0.06, 0.04, 0.02, 0.0];
     var ringsA = zA.map(function (z, k) { return ellRing(z, rxA[k], ryA[k], 0, cyA[k], sides); });
@@ -97,7 +97,7 @@
     parts.push(G.loftRings(ringsB, function (ri, ki, p) { return cargoColor(ri + 5, ki, p, p[2], sides); }, { capStart: false, capEnd: true }));
 
     /* torn upper-hull canopy with open sides */
-    parts.push(gapRoofGeo([-0.55, -0.1, 0.5, 1.1, 1.7, 2.3, 2.95], [2.14, 2.1, 2.06, 2.02, 2.0, 1.97, 1.95], [1.8, 1.79, 1.77, 1.76, 1.74, 1.72, 1.7], 14, cargoRoofColor, 1.3));
+    parts.push(gapRoofGeo([-0.55, -0.1, 0.5, 1.1, 1.7, 2.3, 2.95], [2.14, 2.1, 2.06, 2.02, 2.0, 1.97, 1.95], [1.8, 1.79, 1.77, 1.76, 1.74, 1.72, 1.7], DW.LOW_SPEC ? 8 : 14, cargoRoofColor, 1.3));
     /* exposed ribs across the broken hold */
     var ribCols = [lin(0x3e5165), lin(0xb25c35), lin(0x4f6375), lin(0x9a4c2e)];
     var ribZ = [-0.55, 2.93];
@@ -155,7 +155,7 @@
     gg.addBlob(0.6, 1.8, 0.4, 0.09, 0.09, 0.09, warm, warm, 5, 3);
     glowParts.push(gg.geo());
 
-    var mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.3, side: T.DoubleSide });
+    var mat = DW.smat({ vertexColors: true, roughness: 0.62, metalness: 0.3, side: T.DoubleSide });
     var geo = G.mergeAll(parts);
     var mesh = new T.Mesh(geo, mat);
     mesh.castShadow = true; mesh.receiveShadow = true;
@@ -188,7 +188,7 @@
   }
 
   DW.buildTrenchWreck = function (scene) {
-    var parts = [], sides = 16, i;
+    var parts = [], sides = DW.LOW_SPEC ? 9 : 16, i;
     var zA = [-4.6, -4.0, -2.8, -1.3, -0.45];
     var rxA = [0.85, 1.42, 1.7, 1.76, 1.65], ryA = [0.8, 1.15, 1.4, 1.46, 1.36];
     var ringsA = zA.map(function (z, k) { return ellRing(z, rxA[k], ryA[k], 0, 0, sides); });
@@ -200,7 +200,7 @@
     parts.push(G.loftRings(ringsB, function (ri, ki, p) { return trenchColor(ri + 5, ki, p, p[2], sides); }, { capStart: false, capEnd: true }));
 
     var steel = lin(0x60778a), dark = lin(0x263a4e), rust = lin(0x8c5744), pale = lin(0xcbd5d8), cyan = lin(0x52c5d8);
-    parts.push(gapRoofGeo([-0.45, 0.1, 0.75, 1.4, 2.1], [1.62, 1.59, 1.57, 1.55, 1.53], [1.36, 1.34, 1.32, 1.3, 1.28], 12, trenchRoofColor, 2.6));
+    parts.push(gapRoofGeo([-0.45, 0.1, 0.75, 1.4, 2.1], [1.62, 1.59, 1.57, 1.55, 1.53], [1.36, 1.34, 1.32, 1.3, 1.28], DW.LOW_SPEC ? 7 : 12, trenchRoofColor, 2.6));
     var ribZ = [-0.45, 2.1];
     for (i = 0; i < ribZ.length; i++) {
       parts.push(G.xformGeo(G.torusGeo(i === 0 || i === 2 ? 1.54 : 1.58, 0.1, 16, 6, function (ri) { return (ri + i) % 3 === 0 ? rust : steel; }, "z"), [0, 0, ribZ[i]], [0, 0, 0], [1, 0.85, 1]));
@@ -236,7 +236,7 @@
     gg.addBlob(0.75, 1.36, -2.05, 0.09, 0.09, 0.09, cyan, cyan, 5, 3);
     gg.addBlob(-0.6, 1.2, 0.3, 0.08, 0.08, 0.08, gold, gold, 5, 3);
 
-    var mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.36, side: T.DoubleSide });
+    var mat = DW.smat({ vertexColors: true, roughness: 0.55, metalness: 0.36, side: T.DoubleSide });
     var mesh = new T.Mesh(G.mergeAll(parts), mat);
     mesh.castShadow = true; mesh.receiveShadow = true;
     var group = new T.Group();
@@ -274,7 +274,7 @@
     var rg1 = G.torusGeo(0.44, 0.055, 18, 7, function (ri, ki) { return (ri + (ki > 3 ? 1 : 0)) % 3 === 0 ? lin(0x9fefff) : lin(0xffb45e); }, "y");
     var rg2 = G.torusGeo(0.37, 0.04, 16, 6, function () { return lin(0x9fb5c7); }, "x");
     var ringGeo = G.mergeAll([rg1, rg2]);
-    var ringMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.55, side: T.DoubleSide });
+    var ringMat = DW.smat({ vertexColors: true, roughness: 0.32, metalness: 0.55, side: T.DoubleSide });
 
     var ids = ["cargo", "trench"];
     return ids.map(function (id, i) {
@@ -322,25 +322,27 @@
   };
 
   function nodeGeometry(res) {
+    var L = DW.LOW_SPEC;
     if (res === "scrap") {
       var steel = lin(0x7d909e), teal = lin(0x39a6a3), rust = lin(0xc26338), gold = lin(0xffbe62), dark = lin(0x2a3948);
-      var p1 = G.pillowGeo(0.96, 0.15, 0.62, function (ri, ki, p) { return Math.abs(p[0]) > 0.31 ? rust : teal; }, { seg: 12, power: 5, steps: 6 });
+      var p1 = G.pillowGeo(0.96, 0.15, 0.62, function (ri, ki, p) { return Math.abs(p[0]) > 0.31 ? rust : teal; }, { seg: L ? 8 : 12, power: 5, steps: L ? 4 : 6 });
       p1 = G.xformGeo(p1, [-0.18, -0.18, 0.08], [0.32, 0.35, 0.32], [1, 1, 1]);
-      var p2 = G.pillowGeo(0.78, 0.13, 0.5, function (ri, ki, p) { return Math.abs(p[0]) > 0.24 ? gold : steel; }, { seg: 12, power: 5, steps: 6 });
+      var p2 = G.pillowGeo(0.78, 0.13, 0.5, function (ri, ki, p) { return Math.abs(p[0]) > 0.24 ? gold : steel; }, { seg: L ? 8 : 12, power: 5, steps: L ? 4 : 6 });
       p2 = G.xformGeo(p2, [0.16, 0.2, -0.08], [-0.3, -0.5, -0.25], [1, 1, 1]);
-      var ring = G.xformGeo(G.torusGeo(0.24, 0.06, 14, 6, function (ri) { return ri % 4 === 0 ? rust : gold; }, "z"), [0.24, 0.02, 0.18], [1.15, 0.35, 0.2], [1, 1, 1]);
+      var ring = G.xformGeo(G.torusGeo(0.24, 0.06, L ? 10 : 14, L ? 4 : 6, function (ri) { return ri % 4 === 0 ? rust : gold; }, "z"), [0.24, 0.02, 0.18], [1.15, 0.35, 0.2], [1, 1, 1]);
       var gb = new G.GeoBuilder();
-      gb.addTube([[-0.34, -0.12, -0.26], [0.0, 0.08, 0.0], [0.34, 0.26, 0.26]], [0.06, 0.05, 0.045], 6, steel, rust, gold, false);
-      gb.addTube([[-0.2, 0.14, 0.26], [0.06, 0.28, 0.1], [0.32, 0.36, -0.12]], [0.045, 0.04, 0.035], 6, teal, steel, gold, false);
-      gb.addBlob(-0.2, -0.42, 0.05, 0.34, 0.22, 0.3, dark, lin(0x17222f), 7, 4);
+      gb.addTube([[-0.34, -0.12, -0.26], [0.0, 0.08, 0.0], [0.34, 0.26, 0.26]], [0.06, 0.05, 0.045], L ? 4 : 6, steel, rust, gold, false);
+      gb.addTube([[-0.2, 0.14, 0.26], [0.06, 0.28, 0.1], [0.32, 0.36, -0.12]], [0.045, 0.04, 0.035], L ? 4 : 6, teal, steel, gold, false);
+      gb.addBlob(-0.2, -0.42, 0.05, 0.34, 0.22, 0.3, dark, lin(0x17222f), L ? 5 : 7, L ? 3 : 4);
       return G.mergeAll([p1, p2, ring, gb.geo()]);
     }
     if (res === "quartz") {
       var gb2 = new G.GeoBuilder();
       var deep = lin(0x177c9e), mid = lin(0x55d5ee), tip = lin(0xf2ffff);
+      var sides = L ? 4 : 6;
       function shard(bx, by, bz, tx, ty, tz, r) {
         var pts = [[bx, by, bz], [bx + (tx - bx) * 0.42, by + (ty - by) * 0.42, bz + (tz - bz) * 0.42], [bx + (tx - bx) * 0.8, by + (ty - by) * 0.8, bz + (tz - bz) * 0.8], [tx, ty, tz]];
-        gb2.addTube(pts, [r * 0.8, r, r * 0.72, r * 0.14], 6, deep, mid, tip, true);
+        gb2.addTube(pts, [r * 0.8, r, r * 0.72, r * 0.14], sides, deep, mid, tip, true);
       }
       shard(0, -0.55, 0, 0.02, 0.66, 0.02, 0.2);
       shard(-0.1, -0.5, 0.06, -0.42, 0.25, 0.14, 0.14);
@@ -348,14 +350,15 @@
       shard(0.04, -0.52, 0.06, 0.1, 0.38, 0.42, 0.12);
       shard(-0.05, -0.52, -0.02, -0.2, 0.28, -0.36, 0.105);
       shard(0.0, -0.5, 0.02, 0.3, 0.5, 0.18, 0.075);
-      gb2.addBlob(0, -0.56, 0, 0.5, 0.22, 0.45, lin(0x44556a), lin(0x1f2d3d), 7, 4);
+      gb2.addBlob(0, -0.56, 0, 0.5, 0.22, 0.45, lin(0x44556a), lin(0x1f2d3d), L ? 5 : 7, L ? 3 : 4);
       return gb2.geo();
     }
     if (res === "kelp") {
       var gb3 = new G.GeoBuilder();
       var dk = lin(0x2a4d24), md = lin(0x6da236), lt = lin(0xd6e56e), gold = lin(0xffd477);
-      for (var s = 0; s < 5; s++) {
-        var a = s * 1.26, bx = Math.cos(a) * 0.16, bz = Math.sin(a) * 0.16;
+      var stalks = L ? 4 : 5;
+      for (var s = 0; s < stalks; s++) {
+        var a = s / stalks * TAU + 0.4, bx = Math.cos(a) * 0.16, bz = Math.sin(a) * 0.16;
         var prev = null;
         for (var k = 0; k <= 4; k++) {
           var t = k / 4, cy = -0.82 + t * 1.62;
@@ -368,7 +371,7 @@
           prev = [pL, pR, cc];
         }
       }
-      var tie = G.xformGeo(G.torusGeo(0.26, 0.055, 14, 6, function (ri) { return ri % 3 === 0 ? gold : lin(0x9c6b3a); }, "y"), [0, -0.58, 0], [0, 0, 0], [1, 1, 1]);
+      var tie = G.xformGeo(G.torusGeo(0.26, 0.055, L ? 10 : 14, L ? 4 : 6, function (ri) { return ri % 3 === 0 ? gold : lin(0x9c6b3a); }, "y"), [0, -0.58, 0], [0, 0, 0], [1, 1, 1]);
       return G.mergeAll([gb3.geo(), tie]);
     }
     /* bio gel */
@@ -376,15 +379,15 @@
     var stalkC = lin(0x164a52), midT = lin(0x24c8b6), tipT = lin(0xbcfff2), goldT = lin(0xffd477);
     function pod(px, py, pz, r, h, col) {
       var top = mixc(col, lin(0xffffff), 0.45), bot = mixc(col, stalkC, 0.5);
-      gb4.addBlob(px, py, pz, r, h, r, top, bot, 8, 5);
-      gb4.addTube([[px * 0.5, -0.88, pz * 0.5], [px * 0.8, py - h * 0.9, pz * 0.8], [px, py - h * 0.3, pz]], [0.07, 0.085, 0.06], 5, stalkC, midT, midT, false);
-      gb4.addBlob(px + r * 0.85, py + h * 0.2, pz + r * 0.25, r * 0.36, r * 0.34, r * 0.36, mixc(goldT, tipT, 0.5), goldT, 6, 3);
-      gb4.addBlob(px - r * 0.5, py - h * 0.15, pz + r * 0.75, r * 0.27, r * 0.26, r * 0.27, tipT, tipT, 6, 3);
+      gb4.addBlob(px, py, pz, r, h, r, top, bot, L ? 6 : 8, L ? 3 : 5);
+      gb4.addTube([[px * 0.5, -0.88, pz * 0.5], [px * 0.8, py - h * 0.9, pz * 0.8], [px, py - h * 0.3, pz]], [0.07, 0.085, 0.06], L ? 4 : 5, stalkC, midT, midT, false);
+      gb4.addBlob(px + r * 0.85, py + h * 0.2, pz + r * 0.25, r * 0.36, r * 0.34, r * 0.36, mixc(goldT, tipT, 0.5), goldT, L ? 5 : 6, L ? 2 : 3);
+      gb4.addBlob(px - r * 0.5, py - h * 0.15, pz + r * 0.75, r * 0.27, r * 0.26, r * 0.27, tipT, tipT, L ? 5 : 6, L ? 2 : 3);
     }
     pod(0.0, 0.3, -0.05, 0.25, 0.36, midT);
     pod(-0.36, -0.02, 0.14, 0.2, 0.28, mixc(midT, lin(0x7dffca), 0.5));
     pod(0.3, 0.04, 0.26, 0.21, 0.3, mixc(midT, lin(0x57d7ff), 0.45));
-    gb4.addBlob(0, -0.76, 0.1, 0.36, 0.2, 0.32, lin(0x3c6268), lin(0x1a303b), 7, 4);
+    gb4.addBlob(0, -0.76, 0.1, 0.36, 0.2, 0.32, lin(0x3c6268), lin(0x1a303b), L ? 5 : 7, L ? 3 : 4);
     return gb4.geo();
   }
 
@@ -393,10 +396,10 @@
     var groups = { scrap: [], quartz: [], kelp: [], bio: [] };
     list.forEach(function (n) { groups[n.res].push(n); });
     var materials = {
-      scrap: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.62, side: T.DoubleSide }),
-      quartz: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, metalness: 0.08, side: T.DoubleSide, emissive: new T.Color(0x1b93b3), emissiveIntensity: 0.75 }),
-      kelp: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.0, side: T.DoubleSide, emissive: new T.Color(0x123c18), emissiveIntensity: 0.75 }),
-      bio: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.02, side: T.DoubleSide, emissive: new T.Color(0x17c7b2), emissiveIntensity: 0.9 })
+      scrap: DW.smat({ vertexColors: true, roughness: 0.42, metalness: 0.62, side: T.DoubleSide }),
+      quartz: DW.smat({ vertexColors: true, roughness: 0.2, metalness: 0.08, side: T.DoubleSide, emissive: new T.Color(0x1b93b3), emissiveIntensity: 0.75 }),
+      kelp: DW.smat({ vertexColors: true, roughness: 0.72, metalness: 0.0, side: T.DoubleSide, emissive: new T.Color(0x123c18), emissiveIntensity: 0.75 }),
+      bio: DW.smat({ vertexColors: true, roughness: 0.28, metalness: 0.02, side: T.DoubleSide, emissive: new T.Color(0x17c7b2), emissiveIntensity: 0.9 })
     };
     var haloGeo = new T.IcosahedronGeometry(1, 1);
     var batches = {};
@@ -413,26 +416,36 @@
       batches[res] = { mesh: mesh, halo: halo, arr: arr };
       scene.add(halo); scene.add(mesh);
     });
-    var dummy = new T.Object3D();
-    function refresh(time) {
+    var dummy = new T.Object3D(), cullFwd = new T.Vector3();
+    function refresh(time, cam) {
+      /* Compact live instances to the front of each batch and drop nodes that
+         sit past the fog's far plane or behind the camera, so hidden resources
+         cost nothing to draw. */
+      var cut2 = (cam && scene.fog) ? Math.pow(Math.max(20, scene.fog.far - 12), 2) : 1e12;
+      var cx = cam ? cam.position.x : 0, cy = cam ? cam.position.y : 0, cz = cam ? cam.position.z : 0;
+      if (cam) cam.getWorldDirection(cullFwd);
       ["scrap", "quartz", "kelp", "bio"].forEach(function (res) {
-        var b = batches[res], meta = NODE_META[res];
+        var b = batches[res], meta = NODE_META[res], k = 0;
         for (var i = 0; i < b.arr.length; i++) {
           var n = b.arr[i];
-          if (n.taken) {
-            dummy.position.set(n.x, n.y, n.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(0.0001, 0.0001, 0.0001); dummy.updateMatrix(); b.mesh.setMatrixAt(i, dummy.matrix);
-            dummy.scale.set(0.0001, 0.0001, 0.0001); dummy.updateMatrix(); b.halo.setMatrixAt(i, dummy.matrix);
-            continue;
+          if (n.taken) continue;
+          if (cam) {
+            var nx = n.x - cx, ny = n.y - cy, nz = n.z - cz;
+            var nd2 = nx * nx + ny * ny + nz * nz;
+            if (nd2 > cut2) continue;
+            if (nx * cullFwd.x + ny * cullFwd.y + nz * cullFwd.z < -0.12 * Math.sqrt(nd2)) continue;
           }
           var bob = Math.sin(time * 1.45 + n.phase) * 0.07;
           dummy.position.set(n.x, n.y + bob, n.z);
           dummy.rotation.set(0, time * 0.32 + n.phase, 0);
           dummy.scale.set(meta.scale, meta.scale, meta.scale);
-          dummy.updateMatrix(); b.mesh.setMatrixAt(i, dummy.matrix);
+          dummy.updateMatrix(); b.mesh.setMatrixAt(k, dummy.matrix);
           var hs = meta.haloScale * (1 + 0.1 * Math.sin(time * 2.1 + n.phase));
           dummy.position.set(n.x, n.y + bob, n.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(hs, hs, hs);
-          dummy.updateMatrix(); b.halo.setMatrixAt(i, dummy.matrix);
+          dummy.updateMatrix(); b.halo.setMatrixAt(k, dummy.matrix);
+          k++;
         }
+        b.mesh.count = k; b.halo.count = k;
         b.mesh.instanceMatrix.needsUpdate = true;
         b.halo.instanceMatrix.needsUpdate = true;
       });

@@ -107,11 +107,11 @@
     function lm(key, def2) {
       var o = { userData: { owned: true } };
       for (var k in def2) if (Object.prototype.hasOwnProperty.call(def2, k)) o[k] = def2[k];
-      var m = new THREE.MeshStandardMaterial(o); m.userData = { owned: true }; ownedMats.push(m); return m;
+      var m = T.std(o); m.userData = { owned: true }; ownedMats.push(m); return m;
     }
     function localMat(name, opts) {
       for (var i = 0; i < ownedMats.length; i++) if (ownedMats[i].name === name) return ownedMats[i];
-      var m = new THREE.MeshStandardMaterial(opts); m.name = name; m.userData = { owned: true }; ownedMats.push(m); return m;
+      var m = T.std(opts); m.name = name; m.userData = { owned: true }; ownedMats.push(m); return m;
     }
     var mats = {
       vatMetal: localMat("vatMetal", { map: T.get("gunMetal"), color: 0x7b8c8a, roughness: 0.5, metalness: 0.55 }),
@@ -158,6 +158,7 @@
           diag.position.set(0, size / 2, side * (size / 2 + 0.02)); diag.rotation.z = side * 0.72; g.add(diag);
         }
         g.position.y = st * size * 0.93;
+        T.mergeRigid(g);
         var holder = new THREE.Group(); holder.add(g);
         w = edgeToWorld(pr.x, pr.z);
         holder.position.set(w.x + (st ? 0.06 : 0), 0, w.z + (st ? -0.05 : 0)); holder.rotation.y = (pr.yaw || 0) + (st ? 0.3 : 0);
@@ -178,6 +179,7 @@
         var handle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.04, 5, 10, Math.PI), T.mat("brass"));
         handle.position.set(sx * 1.04, 0.62, 0); handle.rotation.z = sx * -Math.PI / 2; g.add(handle);
       }
+      T.mergeRigid(g);
       var sp = T.sprite(0xff7c2c, 2.7, 0.55); sp.position.y = 1.15; sp.material.userData = { owned: true }; ownedMats.push(sp.material); g.add(sp);
       if (pr.light && propLightCount < 1) {
         propLightCount++;
@@ -199,6 +201,7 @@
       var tank = new THREE.Mesh(new THREE.LatheGeometry(prof.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 14), mats.vatMetal); g.add(tank);
       var liq = new THREE.Mesh(new THREE.CircleGeometry(0.83, 16), T.mat("toxic")); liq.rotation.x = -Math.PI / 2; liq.position.y = 1.46; g.add(liq);
       var band = new THREE.Mesh(new THREE.TorusGeometry(0.935, 0.055, 5, 16), T.mat("brass")); band.rotation.x = Math.PI / 2; band.position.y = 0.95; g.add(band);
+      T.mergeRigid(g);
       var sp = T.sprite(0x59f0a8, 2.9, 0.45); sp.position.y = 1.72; sp.material.userData = { owned: true }; ownedMats.push(sp.material); g.add(sp);
       if (pr.light && propLightCount < 1) {
         propLightCount++;
@@ -217,6 +220,7 @@
       ], 10), T.mat("bossIron")); g.add(bowl);
       var emberMat = lm("brazierGlow", { color: col, emissive: col, emissiveIntensity: 2.2, roughness: 0.5 });
       var ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), emberMat); ember.position.y = 1.01; g.add(ember);
+      T.mergeRigid(g);
       var sp = T.sprite(col, 2.0, 0.55); sp.position.y = 1.12; sp.material.userData = { owned: true }; ownedMats.push(sp.material); g.add(sp);
       if (pr.light && propLightCount < 1) {
         propLightCount++;
@@ -230,12 +234,14 @@
       var a = edgeToWorld(pr.a[0], pr.a[1]), b = edgeToWorld(pr.b[0], pr.b[1]), y = pr.y || 4.0;
       var mid = new THREE.Vector3((a.x + b.x) / 2, y + 0.12, (a.z + b.z) / 2);
       var curve = new THREE.CatmullRomCurve3([new THREE.Vector3(a.x, y, a.z), mid, new THREE.Vector3(b.x, y, b.z)]);
-      var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.105, 6, false), T.mat("brass")); group.add(tube);
+      var g = new THREE.Group(); group.add(g);
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.105, 6, false), T.mat("brass")); g.add(tube);
       [0.06, 0.94].forEach(function (t) {
         var p = curve.getPoint(t);
         var fl = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.05, 5, 8), mats.darkIron);
-        fl.position.copy(p); fl.lookAt(curve.getTangent(t).add(p)); group.add(fl);
+        fl.position.copy(p); fl.lookAt(curve.getTangent(t).add(p)); g.add(fl);
       });
+      T.mergeRigid(g);
     }
 
     (def.props || []).forEach(function (pr) {
@@ -249,7 +255,7 @@
     /* ---------- exit portal ---------- */
     var ex = cellCenter(def.exit.c, def.exit.r);
     var pg = new THREE.Group(); pg.position.set(ex.x, 0, ex.z);
-    var portalMat = T.mat("energy").clone(); portalMat.name = "portalMat"; portalMat.userData = { owned: true }; ownedMats.push(portalMat);
+    var portalMat = T.cloneMat(T.mat("energy")); portalMat.name = "portalMat"; portalMat.userData = { owned: true }; ownedMats.push(portalMat);
     var pad = new THREE.Mesh(new THREE.CircleGeometry(1.18, 24), portalMat); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.035; pg.add(pad);
     var padRing = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 24), T.mat("brass")); padRing.rotation.x = Math.PI / 2; padRing.position.y = 0.05; pg.add(padRing);
     var pylonGeo = new THREE.LatheGeometry([
@@ -264,13 +270,14 @@
     ]), 12, 0.09, 6, false), portalMat); pg.add(arc);
     var ray = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.12, 3.3, 14, 1, true), portalMat);
     ray.position.y = 1.68; ray.material = portalMat; ray.material.side = THREE.DoubleSide; ray.material.transparent = true; ray.material.opacity = 0.22; ray.material.depthWrite = false; pg.add(ray);
+    T.mergeRigid(pg);
     var portalSprite = T.sprite(0xffffff, 4.6, 0.35); portalSprite.position.y = 1.5; portalSprite.material.userData = { owned: true }; ownedMats.push(portalSprite.material); pg.add(portalSprite);
     group.add(pg);
     var portalOpen = false;
     function setPortal(open) {
       portalOpen = !!open;
       portalMat.color.setHex(open ? 0xffffff : 0x4a4542);
-      portalMat.emissive.setHex(open ? pal.accentB : 0x4a1f12);
+      T.setEmissive(portalMat, open ? pal.accentB : 0x4a1f12);
       portalMat.emissiveIntensity = open ? 1.9 : 0.55;
       portalMat.opacity = open ? 1 : 0.55; portalMat.transparent = true;
       ray.material.opacity = open ? 0.22 : 0.06;
