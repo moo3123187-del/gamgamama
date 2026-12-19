@@ -748,6 +748,8 @@
       leviathan.group.rotation.x = Math.sin(time * 0.2) * 0.04;
       leviathan.group.rotation.y = Math.atan2(-ltx, -ltz);
       leviathan.group.rotation.z = Math.sin(la) * 0.05;
+      /* software-GL tier: the warden is fully fogged out past this range */
+      if (SOFT_GL) leviathan.group.visible = dist3(camera.position.x, camera.position.y, camera.position.z, lx, ly, lz) < 130;
       if (leviathan.rig) {
         var wu = leviathan.rig.u;
         wu.uTime.value = time; wu.uSeed.value = 0.7; wu.uWalk.value = 0.35;
@@ -2330,6 +2332,7 @@
     var ph = renderer.domElement.height || 720;
     var sc = ph / (2 * Math.tan(camera.fov * Math.PI / 360));
     fx.pA.setScale(sc); fx.pN.setScale(sc);
+    if (world.decorGlowMat) world.decorGlowMat.uniforms.uScale.value = sc;
     renderer.info.reset();
     perf.cost.shadowCalls = 0; perf.cost.shadowTris = 0;
     post.render(dt);

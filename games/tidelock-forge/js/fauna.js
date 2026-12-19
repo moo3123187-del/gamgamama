@@ -58,6 +58,8 @@
   /* rings: [{z, cy, rx, ry, cx?}] along +Z. Outward winding. */
   function addLoft(b, o) {
     var rings = o.rings, seg = o.seg || 14, base = b.n, i, j;
+    /* software-GL tier: same silhouette and rig, fewer segments around the body */
+    if (window.TL_SOFT) seg = Math.max(5, Math.round(seg * 0.72));
     for (i = 0; i < rings.length; i++) {
       var r = rings[i], t = i / (rings.length - 1);
       for (j = 0; j < seg; j++) {
@@ -89,6 +91,7 @@
   /* Tube along an arbitrary path. radii: number | array | fn(t)->{rx,ry}. */
   function addTube(b, o) {
     var pts = o.pts, n = pts.length, seg = o.seg || 6, base = b.n, i, j;
+    if (window.TL_SOFT) seg = Math.max(3, Math.round(seg * 0.75));
     var frames = [];
     for (i = 0; i < n; i++) {
       var pa = pts[Math.max(0, i - 1)], pb = pts[Math.min(n - 1, i + 1)];
@@ -137,6 +140,7 @@
   /* Parametric surface grid; fn(u,v) -> {x,y,z,c,g,rig,piv}. Default winding +Y for u->x, v->z. */
   function addSurface(b, o) {
     var nu = o.nu || 8, nv = o.nv || 4, base = b.n, i, j;
+    if (window.TL_SOFT) { nu = Math.max(1, Math.round(nu * 0.7)); nv = Math.max(1, Math.round(nv * 0.75)); }
     for (i = 0; i <= nu; i++) for (j = 0; j <= nv; j++) {
       var u = i / nu, v = j / nv, q = o.fn(u, v);
       var rg = q.rig || (o.rig ? o.rig(u, v, q) : [0, u, 0, 0]);
@@ -151,6 +155,7 @@
   /* Cone / fang from p0 to p1. */
   function addSpike(b, o) {
     var p0 = o.p0, p1 = o.p1, seg = o.seg || 5, base = b.n;
+    if (window.TL_SOFT) seg = Math.max(3, Math.round(seg * 0.75));
     var ax = norm3([p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]]);
     var ref = Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     var right = norm3(cross3(ref, ax)), up = cross3(ax, right);
@@ -172,6 +177,7 @@
   function addSphere(b, o) {
     var cx = o.cx || 0, cy = o.cy || 0, cz = o.cz || 0, rx = o.rx, ry = o.ry != null ? o.ry : rx, rz = o.rz != null ? o.rz : rx;
     var rows = o.rows || 5, seg = o.seg || 8, base = b.n, rig = o.rig || RIG0, piv = o.pivot || PIV0, i, j;
+    if (window.TL_SOFT) { rows = Math.max(2, Math.round(rows * 0.75)); seg = Math.max(4, Math.round(seg * 0.75)); }
     for (i = 0; i < rows; i++) {
       var lat = -Math.PI / 2 + Math.PI * (i + 1) / (rows + 1);
       for (j = 0; j < seg; j++) {
@@ -1043,8 +1049,9 @@
     var b = new Builder(), i, k;
     b.extraCenter = []; b.extraPhase = [];
     var rand = rng(7331);
-    for (var m = 0; m < 5; m++) {
-      var a = m / 5 * TAU + 0.3, rad = 0.55 + (m % 2) * 0.55 + rand() * 0.25;
+    var mothN = window.TL_SOFT ? 4 : 5;
+    for (var m = 0; m < mothN; m++) {
+      var a = m / mothN * TAU + 0.3, rad = 0.55 + (m % 2) * 0.55 + rand() * 0.25;
       b.curCenter = [Math.cos(a) * rad, (rand() - 0.5) * 0.7, Math.sin(a) * rad];
       b.curPhase = rand();
       function mrig(part, w) { return [part, w || 0, 0, 0]; }
@@ -1218,7 +1225,8 @@
     var b = new Builder(), i, k;
     b.extraCenter = []; b.extraPhase = [];
     var rand = rng(4242);
-    for (var m = 0; m < 12; m++) {
+    var fishN = window.TL_SOFT ? 8 : 12;
+    for (var m = 0; m < fishN; m++) {
       var orb = 1.9 + rand() * 3.4, ph = rand();
       b.curCenter = [(rand() - 0.5) * 3.6, (rand() - 0.5) * 1.4, (rand() - 0.5) * 3.0];
       b.curPhase = ph;

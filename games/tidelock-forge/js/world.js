@@ -528,7 +528,7 @@
     tg.computeVertexNormals();
     var terrainMat = ML.makeMaterial({ flatShading: false, roughness: 0.96, metalness: 0.02, normalScale: 0.55, glow: 0, worldSpace: true });
     var terrain;
-    if (window.TL_SOFT) terrain = chunkIndexed(tg, terrainMat, 126, false, true);
+    if (window.TL_SOFT) { terrain = chunkIndexed(tg, terrainMat, 84, false, true); terrain.userData.cullDist = 150; }
     else {
       terrain = new THREE.Mesh(tg, terrainMat);
       terrain.receiveShadow = true; terrain.castShadow = false;
@@ -599,7 +599,9 @@
     surfGeo.rotateX(Math.PI / 2);
     var surface = new THREE.Mesh(surfGeo, surfMat);
     surface.position.y = 0;
-    surface.renderOrder = -5; surface.frustumCulled = false;
+    /* Software-GL tier draws the surface after the opaque world so the depth
+       test skips every pixel that terrain, props or kelp already cover. */
+    surface.renderOrder = window.TL_SOFT ? 2 : -5; surface.frustumCulled = false;
     world.group.add(surface);
     world.surface = surface; world.surfMat = surfMat;
 
@@ -846,7 +848,7 @@
     /* ---------- merged props mesh ---------- */
     var propMat = ML.makeMaterial({ flatShading: true, roughness: 0.72, metalness: 0.2, normalScale: 0.42, glow: 1.25, worldSpace: true });
     var propMesh;
-    if (window.TL_SOFT) { propMesh = chunkMesh(props, propMat, 72, true, true); propMesh.userData.cullDist = 105; }
+    if (window.TL_SOFT) { propMesh = chunkMesh(props, propMat, 28, true, true); propMesh.userData.cullDist = 105; }
     else { propMesh = props.build(propMat); propMesh.frustumCulled = false; }
     world.group.add(propMesh);
     world.propMesh = propMesh;
@@ -898,8 +900,9 @@
       }
     })();
     var rockMat = ML.makeMaterial({ flatShading: true, roughness: 0.94, metalness: 0.03, normalScale: 0.6, glow: 1.0, worldSpace: true });
-    var rockMesh = rockBatch.build(rockMat);
-    rockMesh.frustumCulled = false;
+    var rockMesh;
+    if (window.TL_SOFT) { rockMesh = chunkMesh(rockBatch, rockMat, 72, true, true); rockMesh.userData.cullDist = 105; }
+    else { rockMesh = rockBatch.build(rockMat); rockMesh.frustumCulled = false; }
     world.group.add(rockMesh);
     world.rockMesh = rockMesh;
 
@@ -984,9 +987,9 @@
       }
     })();
     var floraMesh;
-    if (window.TL_SOFT) { floraMesh = chunkMesh(swayBatch, swayMat, 56, false, true); floraMesh.userData.cullDist = 82; }
+    if (window.TL_SOFT) { floraMesh = chunkMesh(swayBatch, swayMat, 40, false, true); floraMesh.userData.cullDist = 82; }
     else { floraMesh = swayBatch.build(swayMat); floraMesh.frustumCulled = false; }
-    if (window.TL_SOFT) world.softChunkGroups = [propMesh, floraMesh];
+    if (window.TL_SOFT) world.softChunkGroups = [propMesh, rockMesh, floraMesh, terrain];
     world.group.add(floraMesh);
     world.floraMat = swayMat;
     world.floraMesh = floraMesh;
@@ -994,6 +997,8 @@
     /* ---------- bioluminescent glows around flora and vents ---------- */
     (function () {
       var r = rng(517);
+      var soft = !!window.TL_SOFT;
+      var gp = [], gc = [], gs = [], go = [], gph = [], gr = [], gi = [];
       for (var i = 0; i < 30; i++) {
         var zone = i < 11 ? "kelp" : i < 20 ? "rift" : "shelf";
         var x, z, y;
@@ -1002,11 +1007,56 @@
         else { var a2 = r() * TAU, rad2 = 18 + r() * 62; x = Math.cos(a2) * rad2; z = Math.sin(a2) * rad2; }
         y = W.floorY(x, z) + 1.0 + r() * 5.5;
         var col = zone === "rift" ? (r() < 0.5 ? 0x7fd8ff : 0x9b8cff) : zone === "kelp" ? (r() < 0.5 ? 0x9effc4 : 0xffd27a) : 0x8feaff;
-        var decorGlow = makeGlow(x, y, z, col, 1.1 + r() * 1.4, 1.1 + r() * 1.4, 0.36 + r() * 0.2, glowTexSoft);
-        decorGlow.userData.decor = true;
+        var gsz = 1.1 + r() * 1.4, gop = 0.36 + r() * 0.2;
+        if (soft) {
+          var cc = new THREE.Color(col);
+          gp.push(x, y, z); gc.push(cc.r, cc.g, cc.b); gs.push(gsz); go.push(gop);
+          gph.push(Math.random() * 6.28); gr.push(1.2 + Math.random() * 1.4); gi.push(i);
+        } else {
+          var decorGlow = makeGlow(x, y, z, col, gsz, gsz, gop, glowTexSoft);
+          decorGlow.userData.decor = true;
+        }
+      }
+      if (soft) {
+        /* One point-sprite batch for all decor glows: same look, 1 draw call
+           instead of 30. The tier knob hides points past uCount. */
+        var dg = new THREE.BufferGeometry();
+        dg.setAttribute("position", new THREE.Float32BufferAttribute(gp, 3));
+        dg.setAttribute("aColor", new THREE.Float32BufferAttribute(gc, 3));
+        dg.setAttribute("aSize", new THREE.Float32BufferAttribute(gs, 1));
+        dg.setAttribute("aOp", new THREE.Float32BufferAttribute(go, 1));
+        dg.setAttribute("aPhase", new THREE.Float32BufferAttribute(gph, 1));
+        dg.setAttribute("aRate", new THREE.Float32BufferAttribute(gr, 1));
+        dg.setAttribute("aIdx", new THREE.Float32BufferAttribute(gi, 1));
+        var dgm = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+          uniforms: { uTime: { value: 0 }, uScale: { value: 300 }, uCount: { value: 30 }, uTex: { value: glowTexSoft } },
+          vertexShader: [
+            "attribute vec3 aColor; attribute float aSize, aOp, aPhase, aRate, aIdx;",
+            "uniform float uTime, uScale, uCount; varying vec3 vC; varying float vA;",
+            "void main(){",
+            "  vC = aColor; vA = aOp * (0.76 + 0.24 * sin(uTime * aRate + aPhase));",
+            "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+            "  gl_PointSize = clamp(aSize * uScale / max(-mv.z, 0.4), 1.0, 1023.0);",
+            "  gl_Position = projectionMatrix * mv;",
+            "  if (aIdx >= uCount) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);",
+            "}"
+          ].join("\n"),
+          fragmentShader: [
+            "uniform sampler2D uTex; varying vec3 vC; varying float vA;",
+            "void main(){ vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(vC, t.a * vA); }"
+          ].join("\n")
+        });
+        var dpts = new THREE.Points(dg, dgm);
+        dpts.frustumCulled = false; dpts.renderOrder = 5;
+        world.group.add(dpts);
+        world.decorGlowMat = dgm; world.decorGlowPoints = dpts;
+        world.decorGlows = [];
+        for (var di = 0; di < 30; di++) world.decorGlows.push({ sp: { visible: true } });
+      } else {
+        world.decorGlows = world.glows.filter(function (g) { return g.sp.userData.decor; });
       }
     })();
-    world.decorGlows = world.glows.filter(function (g) { return g.sp.userData.decor; });
 
     /* ---------- caustic light shafts ---------- */
     var shaftMat = new THREE.ShaderMaterial({
@@ -1030,21 +1080,69 @@
       [72, 4, 0.8], [106, 34, 1.2], [94, -4, 0.3], [62, 28, 1.6],
       [-92, 28, 0.4], [-70, -18, 1.3], [-108, -4, 1.0], [-76, 46, 0.6]
     ];
-    for (var si = 0; si < shaftPositions.length; si++) {
-      var sp = shaftPositions[si];
-      var sm2 = shaftMat.clone();
-      sm2.uniforms.uTime = shaftMat.uniforms.uTime;
-      var shaft = new THREE.Mesh(shaftGeo, sm2);
-      var sf = W.floorY(sp[0], sp[1]);
-      shaft.position.set(sp[0], Math.min(-8, sf + 17), sp[1]);
-      shaft.rotation.y = sp[2];
-      shaft.rotation.z = 0.13 * ((si % 2) ? 1 : -1) + 0.05;
-      shaft.renderOrder = 3;
-      shaft.material.uniforms.uOp.value = 0.75 + (si % 3) * 0.16;
-      world.group.add(shaft);
-      world.shafts.push(shaft);
+    if (window.TL_SOFT) {
+      /* One mesh for all light shafts: same quads and shader, 1 draw call.
+         The tier knob trims shafts with setDrawRange (6 indices each). */
+      var spArr = [], suvArr = [], sopArr = [], sidx = [];
+      var sM = new THREE.Matrix4(), sQ = new THREE.Quaternion(), sE = new THREE.Euler(), sV = new THREE.Vector3(), sS = new THREE.Vector3(1, 1, 1);
+      var bpos = shaftGeo.attributes.position, buv = shaftGeo.attributes.uv, bidx = shaftGeo.index;
+      for (var si = 0; si < shaftPositions.length; si++) {
+        var sp = shaftPositions[si];
+        var sf = W.floorY(sp[0], sp[1]);
+        sE.set(0, sp[2], 0.13 * ((si % 2) ? 1 : -1) + 0.05, "XYZ");
+        sQ.setFromEuler(sE);
+        sV.set(sp[0], Math.min(-8, sf + 17), sp[1]);
+        sM.compose(sV, sQ, sS);
+        var sop = 0.75 + (si % 3) * 0.16, sbase = si * 4;
+        for (var sv = 0; sv < 4; sv++) {
+          sV.set(bpos.getX(sv), bpos.getY(sv), bpos.getZ(sv)).applyMatrix4(sM);
+          spArr.push(sV.x, sV.y, sV.z); suvArr.push(buv.getX(sv), buv.getY(sv)); sopArr.push(sop);
+        }
+        for (var sk = 0; sk < bidx.count; sk++) sidx.push(sbase + bidx.getX(sk));
+      }
+      var smg = new THREE.BufferGeometry();
+      smg.setAttribute("position", new THREE.Float32BufferAttribute(spArr, 3));
+      smg.setAttribute("uv", new THREE.Float32BufferAttribute(suvArr, 2));
+      smg.setAttribute("aOp", new THREE.Float32BufferAttribute(sopArr, 1));
+      smg.setIndex(sidx);
+      smg.computeBoundingSphere();
+      var smm = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: { uTime: { value: 0 }, uCol: { value: new THREE.Color(0xbdf8ff) } },
+        vertexShader: "varying vec2 vUv; varying float vOp; attribute float aOp; void main(){ vUv = uv; vOp = aOp; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: [
+          "varying vec2 vUv; varying float vOp; uniform float uTime; uniform vec3 uCol;",
+          "void main(){",
+          "  float edge = smoothstep(0.0, 0.34, vUv.x) * smoothstep(1.0, 0.66, vUv.x);",
+          "  float fadeY = smoothstep(0.0, 0.72, vUv.y) * smoothstep(1.0, 0.9, vUv.y);",
+          "  float rays = 0.72 + 0.28 * sin(vUv.x * 19.0 + uTime * 0.5) * sin(vUv.x * 7.0 - uTime * 0.3);",
+          "  float a = edge * fadeY * rays * vOp * 0.24;",
+          "  gl_FragColor = vec4(uCol * (0.8 + 0.7 * vUv.y), a);",
+          "}"
+        ].join("\n")
+      });
+      var shaftMerged = new THREE.Mesh(smg, smm);
+      shaftMerged.frustumCulled = false; shaftMerged.renderOrder = 3;
+      world.group.add(shaftMerged);
+      world.shaftMesh = shaftMerged; world.shaftMat = smm;
+      for (var si2 = 0; si2 < shaftPositions.length; si2++) world.shafts.push({ visible: true });
+    } else {
+      for (var si = 0; si < shaftPositions.length; si++) {
+        var sp = shaftPositions[si];
+        var sm2 = shaftMat.clone();
+        sm2.uniforms.uTime = shaftMat.uniforms.uTime;
+        var shaft = new THREE.Mesh(shaftGeo, sm2);
+        var sf = W.floorY(sp[0], sp[1]);
+        shaft.position.set(sp[0], Math.min(-8, sf + 17), sp[1]);
+        shaft.rotation.y = sp[2];
+        shaft.rotation.z = 0.13 * ((si % 2) ? 1 : -1) + 0.05;
+        shaft.renderOrder = 3;
+        shaft.material.uniforms.uOp.value = 0.75 + (si % 3) * 0.16;
+        world.group.add(shaft);
+        world.shafts.push(shaft);
+      }
+      world.shaftMat = shaftMat;
     }
-    world.shaftMat = shaftMat;
 
     /* ---------- beacon socket gems (shown as cores are fitted) ---------- */
     world.beaconGems = [];
@@ -1153,7 +1251,9 @@
       surfMat.uniforms.uFog.value.copy(cFog);
       surfMat.uniforms.uFogD.value = scene.fog.density;
       swayMat.userData.uTime.value = time;
-      for (var s = 0; s < world.shafts.length; s++) if (world.shafts[s].visible) world.shafts[s].material.uniforms.uTime.value = time;
+      if (world.shaftMesh) world.shaftMat.uniforms.uTime.value = time;
+      else for (var s = 0; s < world.shafts.length; s++) if (world.shafts[s].visible) world.shafts[s].material.uniforms.uTime.value = time;
+      if (world.decorGlowMat) world.decorGlowMat.uniforms.uTime.value = time;
 
       // core crystals bob and glow
       for (var i = 0; i < world.cores.length; i++) {
@@ -1201,6 +1301,8 @@
         if (on) n++;
       }
       for (i = 0; i < world.shafts.length; i++) world.shafts[i].visible = i < cfg.shafts;
+      if (world.shaftMesh) world.shaftMesh.geometry.setDrawRange(0, Math.min(world.shafts.length, cfg.shafts) * 6);
+      if (world.decorGlowMat) world.decorGlowMat.uniforms.uCount.value = cfg.glows;
       return { glows: n, shafts: Math.min(world.shafts.length, cfg.shafts), fogMul: cfg.fogMul, far: cfg.far };
     };
     world.snap = function () { world.update(0, { position: new THREE.Vector3(0, pf + 4, 24) }, null, 0); };
