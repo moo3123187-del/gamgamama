@@ -1000,6 +1000,152 @@
       this.step++;
     }
   };
+  /* Minecraft-style note block voices: 16 sounds, 25 pitches (F#3 to F#5).
+     Each sound is built live from oscillators, filters and noise. */
+  Audio.prototype.noteBlock = function (inst, pitch, vol, when) {
+    if (!this.ok || this.isMuted()) return false;
+    var c = this.ctx, self = this, t0 = (when || 0) + c.currentTime;
+    var p = Math.max(0, Math.min(24, Math.round(+pitch || 0)));
+    var f = 185 * Math.pow(2, p / 12);
+    var v = (vol == null ? 0.9 : vol) * 0.6;
+    var dest = this.sfx || this.master;
+    var voices = this._nbVoices || (this._nbVoices = []);
+    function osc(type, freq, dur, peak, o) {
+      o = o || {};
+      var nd = c.createOscillator(), g = c.createGain();
+      nd.type = type; nd.frequency.setValueAtTime(Math.max(20, freq), t0);
+      if (o.f1) nd.frequency.exponentialRampToValueAtTime(Math.max(20, o.f1), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + (o.atk == null ? 0.004 : o.atk));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      var tail = nd;
+      if (o.lp) {
+        var fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.Q.value = o.q == null ? 0.7 : o.q;
+        fl.frequency.setValueAtTime(o.lp, t0);
+        if (o.lp1) fl.frequency.exponentialRampToValueAtTime(Math.max(40, o.lp1), t0 + dur);
+        tail.connect(fl); tail = fl;
+      }
+      if (o.bp) {
+        var fb = c.createBiquadFilter(); fb.type = "bandpass"; fb.Q.value = o.bq == null ? 1.4 : o.bq;
+        fb.frequency.setValueAtTime(Math.min(c.sampleRate * 0.45, o.bp), t0);
+        tail.connect(fb); tail = fb;
+      }
+      tail.connect(g); g.connect(dest);
+      nd.start(t0); nd.stop(t0 + dur + 0.04);
+      voices.push(nd);
+      return nd;
+    }
+    function nz(dur, peak, o) {
+      o = o || {};
+      var s = c.createBufferSource(); s.buffer = self.nbuf; s.loop = true;
+      var flt = c.createBiquadFilter(); flt.type = o.type || "highpass"; flt.Q.value = o.q == null ? 0.8 : o.q;
+      flt.frequency.setValueAtTime(Math.min(c.sampleRate * 0.45, o.f0 || 3000), t0);
+      if (o.f1) flt.frequency.exponentialRampToValueAtTime(Math.max(30, o.f1), t0 + dur);
+      var g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + (o.atk == null ? 0.002 : o.atk));
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      s.connect(flt); flt.connect(g); g.connect(dest);
+      s.start(t0, Math.random() * 1.4); s.stop(t0 + dur + 0.04);
+      voices.push(s);
+      return s;
+    }
+    switch (inst) {
+      case "bass":
+        osc("triangle", f * 0.5, 0.95, v * 0.85, { lp: 560, lp1: 190, q: 0.9 });
+        osc("sawtooth", f * 0.5, 0.55, v * 0.2, { lp: 400, lp1: 150 });
+        break;
+      case "snare":
+        nz(0.16, v * 0.72, { type: "bandpass", f0: 1900 + p * 45, f1: 900, q: 0.9 });
+        nz(0.045, v * 0.34, { type: "highpass", f0: 5200 });
+        osc("triangle", 190, 0.09, v * 0.3, { f1: 110 });
+        break;
+      case "hat":
+        nz(0.045, v * 0.62, { type: "highpass", f0: 7200 + p * 70 });
+        nz(0.012, v * 0.3, { type: "bandpass", f0: 3200, q: 1.5 });
+        break;
+      case "bell":
+        osc("sine", f, 1.7, v * 0.6);
+        osc("sine", f * 2, 1.15, v * 0.3);
+        osc("sine", f * 2.76, 0.8, v * 0.16);
+        osc("sine", f * 5.4, 0.42, v * 0.07);
+        break;
+      case "flute":
+        osc("sine", f, 0.72, v * 0.6, { atk: 0.035 });
+        osc("triangle", f * 2, 0.42, v * 0.12, { atk: 0.045 });
+        nz(0.5, v * 0.07, { type: "bandpass", f0: Math.min(7000, f * 2.6), q: 2.4, atk: 0.04 });
+        break;
+      case "chime":
+        osc("sine", f * 2, 1.8, v * 0.5, { atk: 0.002 });
+        osc("sine", f * 3, 1.3, v * 0.2);
+        osc("sine", f * 4.2, 0.9, v * 0.12);
+        nz(0.03, v * 0.1, { type: "highpass", f0: 6500 });
+        break;
+      case "guitar":
+        osc("sawtooth", f, 0.78, v * 0.42, { lp: 2800, lp1: 650, q: 1.1 });
+        osc("triangle", f, 0.62, v * 0.34);
+        nz(0.022, v * 0.14, { type: "bandpass", f0: 2400, q: 1.1 });
+        break;
+      case "xylophone":
+        osc("sine", f * 2, 0.3, v * 0.62, { atk: 0.002 });
+        osc("sine", f * 5.4, 0.12, v * 0.2);
+        osc("triangle", f * 2, 0.2, v * 0.2);
+        nz(0.02, v * 0.12, { type: "bandpass", f0: 3600, q: 1.2 });
+        break;
+      case "iron_xylophone":
+        osc("sine", f, 1.35, v * 0.55, { atk: 0.003 });
+        osc("sine", f * 4, 0.62, v * 0.13);
+        osc("sine", f * 9.1, 0.3, v * 0.06);
+        osc("triangle", f * 2, 0.85, v * 0.1);
+        break;
+      case "cow_bell":
+        osc("square", f, 0.58, v * 0.28, { bp: 1100, bq: 1.7, atk: 0.003 });
+        osc("square", f * 1.48, 0.5, v * 0.2, { bp: 1700, bq: 1.7, atk: 0.003 });
+        osc("triangle", f, 0.34, v * 0.34, { atk: 0.003 });
+        break;
+      case "didgeridoo":
+        osc("sawtooth", f * 0.5, 0.62, v * 0.42, { atk: 0.045, lp: 950, lp1: 400, q: 3.2 });
+        osc("square", f * 0.5, 0.5, v * 0.13, { atk: 0.05, bp: 520, bq: 2.2 });
+        nz(0.24, v * 0.07, { type: "bandpass", f0: 620, q: 1.4, atk: 0.04 });
+        break;
+      case "bit":
+        osc("square", f, 0.28, v * 0.36, { lp: 3800 });
+        osc("square", f * 2, 0.13, v * 0.1, { lp: 4200 });
+        break;
+      case "banjo":
+        osc("sawtooth", f, 0.36, v * 0.42, { lp: 3400, lp1: 900, bp: 1500, bq: 0.9 });
+        osc("square", f, 0.24, v * 0.16, { lp: 1900 });
+        nz(0.02, v * 0.12, { type: "bandpass", f0: 2800, q: 1.2 });
+        break;
+      case "pling":
+        osc("sine", f, 1.3, v * 0.58, { atk: 0.004 });
+        osc("sine", f * 2, 0.2, v * 0.3, { atk: 0.002 });
+        osc("triangle", f * 3, 0.5, v * 0.09);
+        break;
+      case "skeleton":
+        nz(0.11, v * 0.5, { type: "bandpass", f0: 540 + p * 14, f1: 240, q: 1.2 });
+        nz(0.028, v * 0.24, { type: "highpass", f0: 2700 });
+        osc("sine", 150, 0.1, v * 0.32, { f1: 70 });
+        break;
+      default: /* harp */
+        osc("triangle", f, 1.0, v * 0.66, { lp: 4400, lp1: 1300 });
+        osc("sine", f * 2, 0.58, v * 0.17);
+        osc("sine", f * 3, 0.3, v * 0.06);
+        nz(0.018, v * 0.1, { type: "bandpass", f0: 2800, q: 1.2 });
+        break;
+    }
+    if (voices.length > 180) voices.splice(0, 90);
+    return true;
+  };
+  Audio.prototype.stopNoteBlocks = function () {
+    var vs = this._nbVoices;
+    if (!vs) return;
+    for (var i = 0; i < vs.length; i++) {
+      try { vs[i].stop(0); } catch (e) {}
+      try { vs[i].disconnect(); } catch (e) {}
+    }
+    vs.length = 0;
+  };
   FX.Audio = Audio;
 
   window.TLFX = FX;

@@ -63,7 +63,7 @@
     pause: $("pause"), resumeBtn: $("resumeBtn"), pauseHowBtn: $("pauseHowBtn"), pauseRestartBtn: $("pauseRestartBtn"), pauseQuitBtn: $("pauseQuitBtn"),
     pausePerfLine: $("pausePerfLine"), pausePerfBtn: $("pausePerfBtn"), perfBadge: $("perfBadge"),
     fab: $("fab"), fabScrap: $("fabScrap"), fabQuartz: $("fabQuartz"), fabKelp: $("fabKelp"), fabGrid: $("fabGrid"), fabClose: $("fabClose"),
-    log: $("log"), logTabObj: $("logTabObj"), logTabDossier: $("logTabDossier"), logBody: $("logBody"), logClose: $("logClose"),
+    log: $("log"), logTabObj: $("logTabObj"), logTabDossier: $("logTabDossier"), logTabNotes: $("logTabNotes"), logBody: $("logBody"), logClose: $("logClose"),
     results: $("results"), resKicker: $("resKicker"), resTitle: $("resTitle"), resTag: $("resTag"),
     resTime: $("resTime"), resCores: $("resCores"), resScans: $("resScans"), resRepelled: $("resRepelled"), resBest: $("resBest"),
     resAgain: $("resAgain"), resTitleBtn: $("resTitleBtn")
@@ -89,6 +89,26 @@
   var PRED_SPECIES = { gulp_eel: true, reef_stalker: true, brinejaw: true };
   var PROD_COOL = 4.6, KNIFE_COOL = 0.46, KNIFE_DMG = 16;
   var ENDING_BEATS = 3;
+  var NB_INSTS = [
+    { id: "harp", name: "Harp" }, { id: "bass", name: "Bass" }, { id: "snare", name: "Snare" }, { id: "hat", name: "Hat" },
+    { id: "bell", name: "Bell" }, { id: "flute", name: "Flute" }, { id: "chime", name: "Chime" }, { id: "guitar", name: "Guitar" },
+    { id: "xylophone", name: "Xylophone" }, { id: "iron_xylophone", name: "Iron Xylophone" }, { id: "cow_bell", name: "Cow Bell" }, { id: "didgeridoo", name: "Didgeridoo" },
+    { id: "bit", name: "Bit" }, { id: "banjo", name: "Banjo" }, { id: "pling", name: "Pling" }, { id: "skeleton", name: "Skeleton" }
+  ];
+  var NB_NOTES = ["F#3", "G3", "G#3", "A3", "A#3", "B3", "C4", "C#4", "D4", "D#4", "E4", "F4", "F#4", "G4", "G#4", "A4", "A#4", "B4", "C5", "C#5", "D5", "D#5", "E5", "F5", "F#5"];
+  var NB_TUNE_STEPS = 32;
+  var NB_TUNE = (function () {
+    var out = [], lead = [12, 16, 19, 16, 14, 12, 14, 16, 17, 14, 19, 17, 14, 11, 12, 14, 19, 16, 21, 19, 16, 12, 14, 16, 12, 16, 19, 24, 21, 19, 16, 12];
+    var i, s, roots = [[0, 0], [4, 7], [8, 5], [12, 12], [16, 7], [20, 12], [24, 0], [28, 7]];
+    for (i = 0; i < lead.length; i++) out.push([i, "harp", lead[i], 0.82]);
+    for (i = 0; i < roots.length; i++) out.push([roots[i][0], "bass", roots[i][1], 0.95]);
+    for (s = 0; s < NB_TUNE_STEPS; s++) {
+      out.push([s, "hat", 4 + (s % 4) * 2, 0.24]);
+      if (s % 4 === 2) out.push([s, "snare", 0, 0.58]);
+    }
+    out.push([24, "bell", 24, 0.38], [28, "bell", 19, 0.3], [30, "bell", 24, 0.26]);
+    return out;
+  })();
 
   /* ---------------------------------------------------------------- runtime */
   var renderer, scene, camera, post, world, audio, fx, glows;
@@ -108,7 +128,7 @@
     scans: {}, repelled: 0, zone: "shelf", visited: { shelf: true }, near: null, nearKey: "",
     scanCandidate: null, scanProgress: 0, scanId: "", scanSoundT: 0, scanHitT: 0,
     best: null, introSlide: 0, descentT: 0, descentSfx: false, dossierTimer: 0, endingBeat: 0, endingT: 0, storyAuto: 0, resultsWin: false, deathCause: "drowned",
-    howReturn: "title", logTab: "obj", beaconLit: false, flagFirstRes: false, flagFirstCraft: false,
+    howReturn: "title", logTab: "obj", nbInst: "harp", beaconLit: false, flagFirstRes: false, flagFirstCraft: false,
     flagPred: false, lowO2Warned: false, danger: false, hintT: 22, prodHintT: 0, autoSaveT: 0, snowT: 0, ventT: 0, bubbleT: 0,
     locked: false, lastRadioCore: -1, combatT: 0,
     fps: 0, frameMs: 0, qualityTier: 0, qualityName: "HIGH", qualityKey: "high", qualityManual: "auto", qualityBase: 0, adaptive: true, lastDrop: null
@@ -1606,9 +1626,70 @@
     state.overlay = "fab"; clearInputs(); exitLock(); renderFab();
     D.fab.classList.remove("hidden"); updatePerfBadge(); sfx("click", 0.5);
   }
+  /* ---------------------------------------------------------------- note blocks tab */
+  var nbPlay = { playing: false, timer: 0, step: 0, nextT: 0, endT: 0 };
+  function playNbNote(inst, pitch, vol) {
+    if (!audio) return;
+    if (!audio.ok) audio.unlock();
+    if (audio.ok && audio.noteBlock) audio.noteBlock(inst || state.nbInst, pitch, vol == null ? 0.95 : vol);
+  }
+  function flashNbPad(pitch) {
+    if (!D.logBody || state.overlay !== "log" || state.logTab !== "notes") return;
+    var el = D.logBody.querySelector('.nbPad[data-nb-pitch="' + pitch + '"]');
+    if (!el) return;
+    el.classList.remove("hit");
+    void el.offsetWidth;
+    el.classList.add("hit");
+    clearTimeout(el.__hitT);
+    el.__hitT = setTimeout(function () { el.classList.remove("hit"); }, 180);
+  }
+  function stopNbTune(keepVoices) {
+    if (nbPlay.timer) { clearInterval(nbPlay.timer); nbPlay.timer = 0; }
+    nbPlay.playing = false;
+    if (!keepVoices && audio && audio.stopNoteBlocks) audio.stopNoteBlocks();
+    var pb = $("nbPlay"), sb = $("nbStop");
+    if (pb) pb.disabled = false;
+    if (sb) sb.disabled = true;
+    if (D.logBody) {
+      var hs = D.logBody.querySelectorAll(".nbPad.hit");
+      for (var i = 0; i < hs.length; i++) hs[i].classList.remove("hit");
+    }
+  }
+  function startNbTune() {
+    if (!audio) return;
+    if (!audio.ok) audio.unlock();
+    if (!audio.ok || !audio.ctx) { sfx("deny", 0.5); return; }
+    stopNbTune();
+    var ctx = audio.ctx, stepDur = 0.125;
+    nbPlay.playing = true; nbPlay.step = 0;
+    nbPlay.nextT = ctx.currentTime + 0.14;
+    nbPlay.endT = nbPlay.nextT + NB_TUNE_STEPS * stepDur;
+    var pb = $("nbPlay"), sb = $("nbStop");
+    if (pb) pb.disabled = true;
+    if (sb) sb.disabled = false;
+    nbPlay.timer = setInterval(function () {
+      if (!nbPlay.playing) return;
+      var now = ctx.currentTime;
+      if (nbPlay.nextT < now - 0.3) nbPlay.nextT = now + 0.05;
+      while (nbPlay.step < NB_TUNE_STEPS && nbPlay.nextT < now + 0.22) {
+        var st = nbPlay.step, when = nbPlay.nextT - now, delay = Math.max(0, when * 1000);
+        for (var i = 0; i < NB_TUNE.length; i++) {
+          var ev = NB_TUNE[i];
+          if (ev[0] !== st) continue;
+          audio.noteBlock(ev[1], ev[2], ev[3], when);
+          (function (pitch, ms) {
+            setTimeout(function () { if (nbPlay.playing) flashNbPad(pitch); }, ms);
+          })(ev[2], delay);
+        }
+        nbPlay.nextT += stepDur; nbPlay.step++;
+      }
+      if (nbPlay.step >= NB_TUNE_STEPS && now > nbPlay.endT + 0.55) stopNbTune(true);
+    }, 25);
+  }
   function renderLog() {
     if (!D.logBody) return;
-    cls(D.logTabObj, "on", state.logTab === "obj"); cls(D.logTabDossier, "on", state.logTab === "dossier");
+    if (state.logTab !== "notes" && nbPlay.playing) stopNbTune();
+    cls(D.logTabObj, "on", state.logTab === "obj"); cls(D.logTabDossier, "on", state.logTab === "dossier"); cls(D.logTabNotes, "on", state.logTab === "notes");
     var html = "";
     if (state.logTab === "obj") {
       var sc = scanCount(), built = 0; for (var k in state.upgrades) if (state.upgrades[k]) built++;
@@ -1628,6 +1709,21 @@
         html += "<li class=\"" + (it.done ? "done" : "") + "\"><span class=\"obIcon\">" + (it.done ? "✓" : (i + 1)) + "</span><div><b>" + it.t + "</b>" + it.d + "</div></li>";
       }
       html += "</ul><p class=\"logFoot\">Dive time " + fmtTime(state.runTime) + " · Zone: " + (ST.zones[state.zone] ? ST.zones[state.zone].name : "Sunlit Shelf") + (res.length ? " · Carrying: " + res.join(", ") : " · Cargo empty") + "</p>";
+    } else if (state.logTab === "notes") {
+      var sel = NB_INSTS[0];
+      for (var a = 0; a < NB_INSTS.length; a++) if (NB_INSTS[a].id === state.nbInst) sel = NB_INSTS[a];
+      html = '<div class="nbWrap"><div class="nbTop"><p class="nbHint">Pick a sound, then tap a pad. Pitch runs from F#3 to F#5. <b id="nbNow">' + sel.name + '</b></p>' +
+        '<div class="nbBtns"><button id="nbPlay" class="nbBtn" type="button">▶ Play a tune</button><button id="nbStop" class="nbBtn ghost" type="button" disabled>■ Stop</button></div></div>' +
+        '<div class="nbInst" role="group" aria-label="Note block sound">';
+      for (a = 0; a < NB_INSTS.length; a++) {
+        var on = NB_INSTS[a].id === sel.id;
+        html += '<button type="button" class="nbInstBtn' + (on ? ' on' : '') + '" data-nb-inst="' + NB_INSTS[a].id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + NB_INSTS[a].name + '</button>';
+      }
+      html += '</div><div class="nbKeys" role="group" aria-label="Note pads">';
+      for (var n = 0; n < NB_NOTES.length; n++) {
+        html += '<button type="button" class="nbPad" data-nb-pitch="' + n + '" style="--h:' + (195 - n * 6.4).toFixed(0) + '" aria-label="Play ' + NB_NOTES[n] + '"><span>' + NB_NOTES[n] + '</span><small>' + n + '</small></button>';
+      }
+      html += '</div><p class="logFoot">16 note block sounds · 25 pitches · Made live in your browser, no audio files.</p></div>';
     } else {
       html = "<div class=\"dossierGrid\">";
       for (var s = 0; s < SPECIES.length; s++) {
@@ -1653,6 +1749,7 @@
   }
   function closeOverlay() {
     if (!state.overlay) return;
+    stopNbTune();
     state.overlay = null; D.fab.classList.add("hidden"); D.log.classList.add("hidden");
     updatePerfBadge(); sfx("click", 0.45);
     if (state.mode === "playing" && !IS_TOUCH && !state.lockFailed) lockPointer();
@@ -2134,6 +2231,32 @@
     });
     D.logTabObj.addEventListener("click", function () { state.logTab = "obj"; renderLog(); sfx("click", 0.4); });
     D.logTabDossier.addEventListener("click", function () { state.logTab = "dossier"; renderLog(); sfx("click", 0.4); });
+    D.logTabNotes.addEventListener("click", function () { state.logTab = "notes"; renderLog(); sfx("click", 0.4); });
+    D.logBody.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest ? e.target.closest("button") : null;
+      if (!t || !D.logBody.contains(t)) return;
+      if (t.hasAttribute("data-nb-inst")) {
+        state.nbInst = t.getAttribute("data-nb-inst");
+        var all = D.logBody.querySelectorAll("[data-nb-inst]"), nm = state.nbInst;
+        for (var i = 0; i < all.length; i++) {
+          var on = all[i] === t;
+          all[i].classList.toggle("on", on); all[i].setAttribute("aria-pressed", on ? "true" : "false");
+          if (on) nm = all[i].textContent;
+        }
+        txt($("nbNow"), nm);
+        sfx("click", 0.3);
+        playNbNote(state.nbInst, 12, 0.8);
+      } else if (t.hasAttribute("data-nb-pitch")) {
+        var pt = +t.getAttribute("data-nb-pitch");
+        playNbNote(state.nbInst, pt, 0.95);
+        flashNbPad(pt);
+      } else if (t.id === "nbPlay") {
+        startNbTune();
+      } else if (t.id === "nbStop") {
+        stopNbTune();
+        sfx("click", 0.35);
+      }
+    });
     D.introNext.addEventListener("click", advanceIntro); D.introSkip.addEventListener("click", finishIntro);
     window.addEventListener("pointerdown", function () { if (state.mode === "descent" && state.descentT > 0.2) endDescent(); });
     D.endingNext.addEventListener("click", advanceEnding); D.endingSkip.addEventListener("click", skipEnding);
@@ -2466,6 +2589,7 @@
       startWin: startWinSequence, advanceEnding: advanceEnding, skipEnding: skipEnding, finishRun: finishRun,
       damageCreature: damageCreature, killCreature: killCreature, hurtPlayer: hurtPlayer, die: die,
       scanHeld: function (v) { scanKey = !!v; }, look: look, toggleMute: toggleMute,
+      noteBlock: playNbNote, nbTune: function (on) { if (on) startNbTune(); else stopNbTune(); }, nbPlaying: function () { return nbPlay.playing; },
       give: function (res, n) { state.resources[res] = (state.resources[res] || 0) + n; saveRun(); },
       teleport: function (x, y, z, yaw, pitch) {
         player.x = x; player.y = y; player.z = z; player.vx = player.vy = player.vz = 0;
