@@ -311,8 +311,9 @@ body.touch-on .invGrid,body.touch-on .craftList{touch-action:pan-y}
   .invHead{flex-direction:column;align-items:flex-start;gap:6px;padding-right:26px}
   .invHead h2{font-size:21px;white-space:nowrap}
   .invHeadRight{justify-content:flex-start}
-  .invBody{grid-template-columns:1fr;overflow:visible}
-  .invCol{max-height:40vh;min-height:170px}
+  .invBody{grid-template-columns:1fr;overflow:visible;flex:0 0 auto}
+  .invCol{max-height:none;min-height:0;overflow:visible}
+  .invGrid,.craftList{overflow:visible;flex:0 0 auto;min-height:0}
   .invGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   .invItem{padding:6px 7px;gap:6px}
   .invItem img{width:28px;height:28px}
@@ -332,7 +333,7 @@ body.touch-on .invGrid,body.touch-on .craftList{touch-action:pan-y}
   .chip{padding:4px 8px;font-size:10.5px}
   #depthChip{display:none}
   .iconBtn{width:32px;height:32px;font-size:14px;border-radius:9px}
-  #quests{width:176px;padding:7px 8px 8px;border-radius:11px}
+  #quests{width:176px;padding:7px 8px 8px;border-radius:11px;margin-top:10px}
   .questHead{font-size:9px;letter-spacing:1px;margin-bottom:4px}
   #questList li{font-size:10.5px;gap:5px}
   #questList li .qsub{font-size:9.5px}
@@ -472,3 +473,10 @@ body.hardmode #depthChip{border-color:rgba(200,140,255,.4);color:#e8d4ff}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s !important;transition-duration:.001s !important}
 }
+
+/* ---------------- blood moon, new buffs, new mechanisms ---------------- */
+#bloodMoon{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .8s ease;z-index:4;background:radial-gradient(ellipse at 50% 18%,rgba(255,84,70,.2),rgba(150,16,26,.24) 58%,rgba(84,0,12,.4));mix-blend-mode:multiply}
+#bloodMoon.on{opacity:1}
+.buffChip.str{border-color:rgba(255,140,120,.55);color:#ffd0c0}
+.buffChip.mregen{border-color:rgba(140,200,255,.55);color:#c8e4ff}
+.chip.blood{border-color:rgba(255,110,100,.7) !important;color:#ffc4bc !important;box-shadow:0 0 14px rgba(255,70,60,.4)}

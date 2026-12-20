@@ -334,6 +334,20 @@
         this._noise(t, 0.22, 0.16, 500, 140, "lowpass", 0.8, b);
         this._tone(t, 120, 60, 0.16, "sine", 0.14, b);
         break;
+      case "cast":
+        this._noise(t, 0.2, 0.14, 900, 2400, "bandpass", 0.9, b);
+        this._tone(t, 220, 480, 0.16, "triangle", 0.07, b);
+        break;
+      case "bite":
+        this._tone(t, 880, 1320, 0.08, "triangle", 0.13, b);
+        this._tone(t + 0.08, 1320, 1320, 0.1, "triangle", 0.1, b);
+        this._noise(t, 0.16, 0.12, 1600, 500, "bandpass", 1, b);
+        break;
+      case "catch":
+        this._tone(t, 660, 990, 0.1, "triangle", 0.12, b);
+        this._tone(t + 0.08, 990, 1480, 0.16, "sine", 0.09, b);
+        this._noise(t, 0.14, 0.08, 1200, 600, "bandpass", 1, b);
+        break;
       default: this._tone(t, 440, 440, 0.06, "triangle", 0.08, b);
     }
   };
@@ -491,7 +505,7 @@
   };
 
   A.tick = function () {
-    if (!this.ready || !this.ctx || this.suspended || this.ctx.state !== "running" || this.scene === "none") return;
+    if (!this.ready || !this.ctx || this.suspended || this.muted || this.ctx.state !== "running" || this.scene === "none") return;
     const now = this.ctx.currentTime;
     if (this.nextT < now - 0.4) this.nextT = now + 0.05;
     const bpmMap = { title: 74, overworld: 92, victory: 82, night: 66, cave: 58, boss: this.enraged ? 142 : 132 };

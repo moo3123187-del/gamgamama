@@ -84,7 +84,8 @@
     { id: "iron_sword", name: "Ironbound Sword", type: "sword", cost: 55, dmg: 1.10, speed: 1.02, crit: 0, reach: 0, desc: "A dependable blade from the castle armoury." },
     { id: "oak_axe", name: "Oakfall Axe", type: "axe", cost: 45, dmg: 1.12, speed: 0.96, crit: 0, reach: 4, desc: "A woodcutter's axe with a heavy bite." },
     { id: "cutpurse_sting", name: "Cutpurse Sting", type: "twin", cost: 75, dmg: 0.95, speed: 1.16, crit: 8, reach: 0, desc: "Light hands, quick strikes, sharp crits." },
-    { id: "pilgrim_staff", name: "Pilgrim's Staff", type: "staff", cost: 85, dmg: 0.96, speed: 1.02, crit: 0, reach: 10, desc: "Warm wood that hums with old magic. +10% spell power, +15 mana." },
+    { id: "pilgrim_staff", name: "Pilgrim's Staff", type: "staff", cost: 85, dmg: 0.96, speed: 1.02, crit: 0, reach: 10, spell: 0.10, mana: 15, desc: "Warm wood that hums with old magic. +10% spell power, +15 mana." },
+    { id: "briar_scepter", name: "Briarwood Scepter", type: "staff", cost: 130, dmg: 1.04, speed: 1.03, crit: 2, reach: 8, spell: 0.15, mana: 15, desc: "A living branch set with a thorn gem. +15% spell power, +15 mana." },
     { id: "brigand_cleaver", name: "Brigand Cleaver", type: "axe", cost: 115, dmg: 1.19, speed: 0.95, crit: 2, reach: 4, desc: "Notched, ugly, and very effective." },
     { id: "gilded_rapier", name: "Gilded Rapier", type: "sword", cost: 150, dmg: 1.14, speed: 1.09, crit: 6, reach: 2, desc: "A duelist's blade with a golden bell guard." },
     { id: "frostfang_spear", name: "Frostfang Spear", type: "spear", cost: 175, dmg: 1.17, speed: 1.0, crit: 2, reach: 22, desc: "Long, cold and forgiving. Keeps foes at the tip." },
@@ -94,7 +95,10 @@
     { id: "crystalbreaker", name: "Crystalbreaker", type: "hammer", cost: 390, dmg: 1.43, speed: 0.93, crit: 6, reach: 4, desc: "A shard of the Sun Crystal set in a huge head." },
     { id: "crownsplitter", name: "Crownsplitter", type: "axe", cost: 470, dmg: 1.50, speed: 0.97, crit: 6, reach: 6, desc: "Forged for knights who aim a little higher." },
     { id: "starfall_lance", name: "Starfall Lance", type: "spear", cost: 530, dmg: 1.52, speed: 1.02, crit: 5, reach: 28, desc: "A long lance tipped with a fallen star." },
-    { id: "nightroot_fangs", name: "Nightroot Fangs", type: "twin", cost: 580, dmg: 1.29, speed: 1.21, crit: 12, reach: 0, desc: "Twin blades grown from a venomous root." }
+    { id: "nightroot_fangs", name: "Nightroot Fangs", type: "twin", cost: 580, dmg: 1.29, speed: 1.21, crit: 12, reach: 0, desc: "Twin blades grown from a venomous root." },
+    { id: "emberbell_maul", name: "Emberbell Maul", type: "hammer", cost: 285, dmg: 1.34, speed: 0.95, crit: 3, reach: 4, desc: "Every swing rings like a chapel bell on fire." },
+    { id: "sunpetal_kris", name: "Sunpetal Kris", type: "twin", cost: 350, dmg: 1.17, speed: 1.18, crit: 10, reach: 0, desc: "Paired wavy blades that dance in the sunlight." },
+    { id: "stormcaller_trident", name: "Stormcaller Trident", type: "spear", cost: 425, dmg: 1.38, speed: 1.04, crit: 4, reach: 24, desc: "Three prongs of cloud-forged steel. Keeps the whole lane at bay." }
   ];
 
   /* Shields change how much damage you soak while blocking (hold B). */
@@ -115,7 +119,9 @@
     { id: "sprite", name: "Glimmer Sprite", cost: 150, desc: "+15 mana and +3 mana per second.", fx: "mana" },
     { id: "beetle", name: "Stone Beetle", cost: 165, desc: "Takes 10% less damage.", fx: "armor" },
     { id: "cat", name: "Lucky Cat", cost: 185, desc: "+10% critical hit chance.", fx: "crit" },
-    { id: "phoenix", name: "Phoenix Chick", cost: 265, desc: "Rises you once per stage when you fall.", fx: "revive" }
+    { id: "phoenix", name: "Phoenix Chick", cost: 265, desc: "Rises you once per stage when you fall.", fx: "revive" },
+    { id: "bat", name: "Dusk Bat", cost: 210, desc: "Heals you for 6% of the damage you deal.", fx: "leech" },
+    { id: "bee", name: "Clockwork Bee", cost: 230, desc: "+10% attack speed.", fx: "speed" }
   ];
 
   var SUPPLIES = [
@@ -273,14 +279,23 @@
       { art: "crystal", kicker: "THE CROWN IS BROKEN", title: "The Crystal Restored",
         text: "With a final flash, Lord Maledict's staff snaps in two. The Sun Crystal floats home to the castle, and warm golden light spills over Evercrown once more." },
       { art: "party", kicker: "EVER AFTER", title: "Knights of Evercrown",
-        text: "The four princesses throw the biggest feast the kingdom has ever seen. Bards sing of the four knights who crossed twelve lands, toppled twelve champions and came home for cake." }
+        text: "The four princesses throw the biggest feast the kingdom has ever seen. Bards sing of the four knights who crossed twelve lands, toppled twelve champions and came home for cake." },
+      { art: "march", kicker: "CREDITS", title: "Crownbreakers",
+        text: "An original storybook brawler. Starring Cinder, Marigold, Tide, Bramble, Turnip, Grum, Morrow and Marrow. Every knight, champion, song and brushstroke is made in your browser." }
     ],
-    credits: "Crownbreakers — an original storybook brawler. Starring Cinder, Marigold, Tide and Bramble. Art, music and code are made in your browser."
+    credits: "Crownbreakers — an original storybook brawler. Starring Cinder, Marigold, Tide and Bramble. Art, music and code are made in your browser.",
   };
 
   var DIFFICULTY = {
     normal: { name: "Adventure", hp: 1, dmg: 1, gold: 1, xp: 1, desc: "The classic tale. A fair fight for four brave knights." },
     insane: { name: "Insane", hp: 1.35, dmg: 1.25, gold: 1.5, xp: 1.5, desc: "Foes are tougher and hit harder, but gold and experience pour in." }
+  };
+
+  /* Boss Rush: every champion in the kingdom, back to back, with a breather between each. */
+  var RUSH = {
+    name: "Boss Rush", kicker: "GAUNTLET OF CHAMPIONS", region: "Gauntlet", music: "wizard", theme: 11,
+    order: ["taxman", "treant", "mirewitch", "hydra", "scorpion", "boarbaron", "yeti", "rimeknight", "golem", "griffin", "regent", "wizard"],
+    heal: 0.3, goldBase: 55, goldStep: 16, xpBase: 80, xpStep: 24
   };
 
   var ARENA = {
@@ -300,7 +315,7 @@
   window.CBContent = {
     ELEMENTS: ELEMENTS, KNIGHTS: KNIGHTS, WEAPONS: WEAPONS, SHIELDS: SHIELDS, PETS: PETS, SUPPLIES: SUPPLIES,
     UPGRADES: UPGRADES, STAT_INFO: STAT_INFO, ENEMIES: ENEMIES, STAGES: STAGES, STORY: STORY,
-    DIFFICULTY: DIFFICULTY, ARENA: ARENA
+    DIFFICULTY: DIFFICULTY, ARENA: ARENA, RUSH: RUSH
   };
 
 })();

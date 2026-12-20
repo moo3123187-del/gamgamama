@@ -493,3 +493,12 @@ kbd{display:inline-block;padding:1px 6px;border-radius:5px;border:1px solid rgba
   #tBody{font-size:8px;letter-spacing:.3px}
   .tutorial-box{bottom:250px}
 }
+
+/* tracking station rows */
+.vessel-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(130,160,220,.16);background:rgba(12,21,42,.6);margin-top:8px}
+.vessel-row.current{border-color:rgba(95,227,240,.45);background:rgba(95,227,240,.07)}
+.vessel-row .cr-body{flex:1 1 auto;min-width:0}
+.vessel-row .cr-body em{font-style:normal;color:#5fe3f0;font-size:9px;letter-spacing:.6px;margin-left:6px;display:inline-block}
+.vessel-row .cr-reward{display:flex;align-items:center;gap:6px;font-size:10px;color:#9fe6b8;font-weight:800;flex:0 0 auto}
+.touch-flight .tbtn.on,.hud-btn.on{background:rgba(95,227,240,.22);border-color:rgba(95,227,240,.65);color:#c9fbff}
+@media (max-width:560px){ .vessel-row{flex-direction:column;align-items:stretch} .vessel-row .cr-reward{justify-content:flex-end} }

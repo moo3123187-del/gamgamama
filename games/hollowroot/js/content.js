@@ -256,6 +256,56 @@
     for (let row = 0; row < 4; row++) { const y = row * 4, off = (row % 2) * 4; for (let bx = -8; bx < 16; bx += 8) { const x0 = Math.max(0, bx + off), x1 = Math.min(16, bx + off + 7); if (x1 > x0) { R(x0, y, x1 - x0, 3, (row + bx / 8) % 2 ? "#6fb6d6" : "#5aa2c2"); R(x0, y, x1 - x0, 1, "#b6ecff"); } } }
     if (rng() < 0.4) P(7, 8, "#ffffff");
   });
+  /* mechanisms, brewing stand and starfall ore */
+  regTile(T.WIRE, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 7, 16, 2, "#7a4a28"); R(0, 7, 16, 1, "#d8944a"); R(7, 1, 2, 14, "#8a542c"); R(7, 1, 1, 14, "#e8a85a");
+    R(7, 7, 2, 2, "#ffd88a"); P(8, 8, "#fff2c8"); if (rng() < 0.5) P(3, 7, "#ffe6b0"); if (rng() < 0.5) P(12, 8, "#ffe6b0");
+  });
+  regTile(T.LAMP_OFF, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(7, 0, 2, 3, "#4a4f57"); R(5, 3, 6, 2, "#6a727c"); R(5, 3, 6, 1, "#9aa4ae");
+    R(4, 5, 8, 9, "#3a4048"); R(5, 6, 6, 7, "#525c66"); R(6, 7, 4, 5, "#3e4852"); R(5, 13, 6, 2, "#59626c");
+    R(6, 8, 1, 3, "#6c7884"); P(9, 10, "#6c7884"); R(2, 6, 1, 6, "#4a4f57"); R(13, 6, 1, 6, "#4a4f57");
+  });
+  regTile(T.LAMP_ON, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(7, 0, 2, 3, "#6a5a3a"); R(5, 3, 6, 2, "#c8a86a"); R(5, 3, 6, 1, "#f4e2a8");
+    R(4, 5, 8, 9, "#c8a23c"); R(5, 6, 6, 7, "#ffe27a"); R(6, 7, 4, 5, "#fff6c0"); R(7, 8, 2, 3, "#ffffff"); R(5, 13, 6, 2, "#b08a3a");
+    R(2, 6, 1, 6, "#e9c46a"); R(13, 6, 1, 6, "#e9c46a"); if (rng() < 0.6) { P(3, 4, "#fff0b0"); P(12, 4, "#fff0b0"); }
+  });
+  regTile(T.LEVER, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(4, 11, 8, 4, "#5a5f66"); R(4, 11, 8, 1, "#9aa4ae"); R(5, 13, 6, 1, "#3a3e44"); R(7, 9, 2, 3, "#3a3e44");
+    R(8, 4, 3, 7, "#8a6a3a"); R(8, 4, 1, 7, "#d8b46a"); R(6, 2, 6, 4, "#c8402e"); R(7, 2, 4, 2, "#ff7a5a"); P(7, 3, "#ffd0b8");
+    R(12, 12, 2, 2, "#f0c860");
+  });
+  regTile(T.SPIKE_OFF, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(1, 12, 14, 3, "#4a4f57"); R(1, 12, 14, 1, "#7c848c"); R(3, 7, 2, 6, "#5a5f66"); R(7, 6, 2, 7, "#5a5f66"); R(11, 7, 2, 6, "#5a5f66");
+    R(3, 7, 2, 1, "#aab4be"); R(7, 6, 2, 1, "#aab4be"); R(11, 7, 2, 1, "#aab4be"); P(5, 14, "#2e3136"); P(10, 14, "#2e3136");
+  });
+  regTile(T.SPIKE_ON, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(1, 13, 14, 2, "#5a4038"); R(1, 13, 14, 1, "#b06a4a"); R(2, 8, 3, 5, "#c8d0d8"); R(2, 4, 1, 5, "#eef4f8"); R(4, 9, 1, 4, "#8a949c");
+    R(6, 7, 3, 6, "#c8d0d8"); R(7, 2, 1, 6, "#f6fafc"); R(8, 8, 1, 5, "#8a949c"); R(10, 8, 3, 5, "#c8d0d8"); R(11, 4, 1, 5, "#eef4f8"); R(12, 9, 1, 4, "#8a949c");
+    P(3, 4, "#ff8a6a"); P(7, 2, "#ff8a6a"); P(11, 4, "#ff8a6a");
+  });
+  regTile(T.BREW, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(2, 9, 12, 2, "#8a6a3a"); R(2, 9, 12, 1, "#d0a860"); R(3, 11, 2, 5, "#5c4222"); R(11, 11, 2, 5, "#5c4222"); R(5, 13, 6, 1, "#5c4222");
+    R(5, 5, 6, 5, "#5a6470"); R(6, 5, 4, 1, "#9aa8b4"); R(6, 6, 4, 3, "#8fd077"); P(7, 7, "#d6ffc0"); P(9, 6, "#b8f0a0");
+    R(6, 3, 4, 2, "#7a4a8a"); R(7, 1, 2, 2, "#c88aff"); P(9, 2, "#ffe0ff"); R(12, 6, 2, 4, "#3f9ac8"); R(12, 6, 2, 1, "#9ad8ff"); P(12, 4, "#d6f2ff");
+    R(1, 6, 1, 8, "#6a5230"); R(14, 6, 1, 8, "#6a5230");
+  });
+  regTile(T.METEOR, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#3a2c4e");
+    for (let i = 0; i < 7; i++) R((rng() * 12) | 0, (rng() * 12) | 0, 2 + ((rng() * 2) | 0), 2, rng() < 0.5 ? "#52406e" : "#2a2038");
+    R(3, 4, 3, 5, "#8a4ad0"); R(4, 3, 2, 6, "#e08aff"); P(4, 4, "#fff0ff"); R(9, 8, 3, 4, "#b06aff"); R(10, 7, 2, 5, "#ffb0ff"); P(11, 8, "#ffffff");
+    R(6, 11, 4, 2, "#6a3aa8"); P(7, 11, "#d8a0ff"); R(16, 0, 0, 0, "#000"); R(0, 0, 16, 1, "rgba(255,220,255,.18)"); R(15, 0, 1, 16, "rgba(0,0,0,.2)"); R(0, 15, 16, 1, "rgba(0,0,0,.24)");
+  });
+
   const _origRegister = HW.registerTileArt;
   if (_origRegister) _origRegister(extraTileArt);
   HW.extraTileArt = extraTileArt;
@@ -364,6 +414,53 @@
   I("prime_idol", { name: "Prime Idol", short: "Hardmode · use in the dungeon", desc: "An iron idol. Use it inside the dungeon in hardmode to wake the Prime Skull.", summon: "prime", icon: "summon", c1: "#3a4a62", c2: "#e8f0f8" });
   I("iron_lure", { name: "Iron Lure", short: "Hardmode · use in the Blight", desc: "A rattling metal lure. Use it inside the Blight in hardmode to wake Ironcoil.", summon: "ironworm", icon: "summon", c1: "#5a5f70", c2: "#ffb04a" });
   I("colossus_idol", { name: "Colossus Idol", short: "Hardmode · use in the jungle temple", desc: "A stone idol carved with vines. Use it inside the jungle temple to wake the Groveheart Colossus.", summon: "golem", icon: "summon", c1: "#5c6e3e", c2: "#ffe27a" });
+  // whips and summon weapons
+  I("whip_bramble", { name: "Bramble Lash", short: "Whip · 15 dmg · boosts minions", desc: "A long thorned whip. Strikes far ahead and marks foes so your minions hit them harder for 3 seconds.", weapon: 15, kind: "whip", reach: 58, icon: "whip", c1: "#3f7f46", c2: "#8cdc78" });
+  I("whip_ember", { name: "Ember Lash", short: "Whip · 30 dmg · boosts minions", desc: "A blazing whip of linked embers. Long reach, fast swings, and lashed foes take extra damage from minions.", weapon: 30, kind: "whip", reach: 66, icon: "whip", c1: "#a3441e", c2: "#ffd07a" });
+  I("staff_thornling", { name: "Thornling Staff", short: "Summon · Thornling · 10 mana", desc: "Summons a loyal Thornling that follows you and slashes nearby foes. Uses one minion slot and 10 mana per cast.", summonStaff: "thornling", dmg: 11, mana: 10, weapon: 6, icon: "staff", c1: "#3f7f46", c2: "#b8f0a0" });
+  I("staff_wisp", { name: "Wisp Staff", short: "Summon · Ember Wisp · 12 mana", desc: "Calls a floating Ember Wisp that hurls firebolts at enemies from a distance. Uses one minion slot and 12 mana.", summonStaff: "wisp", dmg: 16, mana: 12, weapon: 7, icon: "staff", c1: "#8a3a1c", c2: "#ffb544" });
+  I("staff_sentinel", { name: "Sentinel Staff", short: "Summon · Grove Sentinel · 18 mana", desc: "Summons a hardmode Grove Sentinel that strikes fast and hard beside you. Uses one minion slot and 18 mana.", summonStaff: "sentinel", dmg: 30, mana: 18, weapon: 9, icon: "staff", c1: "#b88a22", c2: "#fff6c0" });
+  I("rod_sentry", { name: "Spore Turret Rod", short: "Sentry · Spore Turret · 12 mana", desc: "Plants a Spore Turret at the cursor for 26 seconds. It shoots nearby foes. Up to two sentries at once. Uses 12 mana.", sentryRod: "spore", dmg: 14, mana: 12, weapon: 5, icon: "staff", c1: "#4a8f5a", c2: "#c8ffb0" });
+  I("rod_sentry_lumen", { name: "Lumen Turret Rod", short: "Sentry · Lumen Turret · 16 mana", desc: "Plants a radiant Lumen Turret at the cursor for 30 seconds. It fires piercing bolts at nearby foes. Up to two sentries. Uses 16 mana.", sentryRod: "lumen", dmg: 26, mana: 16, weapon: 6, icon: "staff", c1: "#b88a22", c2: "#fff6c0" });
+  // fishing
+  I("fishing_rod", { name: "Reed Fishing Rod", short: "Fishing · cast at water", desc: "A bendy reed rod. Face water, then right-click or press Use to cast. When the bobber dips, use again to reel in fish, crates and curios.", rod: true, luck: 0, icon: "rod", c1: "#8a6a3a", c2: "#e2d0a0" });
+  I("fishing_rod_lumen", { name: "Lumen Fishing Rod", short: "Fishing · faster bites, rarer catch", desc: "A glowing rod that bites sooner and lands rarer fish and more crates.", rod: true, luck: 1, icon: "rod", c1: "#b88a22", c2: "#fff6c0" });
+  I("fish_riverfin", { name: "Riverfin", short: "Fish · cook it or eat raw", desc: "A silver meadow fish. Eat it raw for a little health, or cook it at the campfire for a hearty meal.", heal: 14, icon: "fish", c1: "#8fb8d8", c2: "#e8f6ff" });
+  I("fish_duskpike", { name: "Duskpike", short: "Fish · restores 30 HP raw", desc: "A lean night-feeding pike with dusky scales. Restores 30 health raw.", heal: 30, icon: "fish", c1: "#5a4a8c", c2: "#c3b2ff" });
+  I("fish_glowfin", { name: "Glowfin", short: "Fish · restores 20 HP and 25 mana", desc: "A luminous cave fish. Restores 20 health and 25 mana.", heal: 20, manaRestore: 25, icon: "fish", c1: "#2f8a9a", c2: "#9af0ff" });
+  I("fish_mudjaw", { name: "Mudjaw", short: "Fish · restores 40 HP raw", desc: "A big grumpy bottom-feeder from the deep pools. Restores 40 health raw.", heal: 40, icon: "fish", c1: "#6a5a3a", c2: "#d8c890" });
+  I("fish_cooked", { name: "Campfire Fish", short: "Food · restores 60 HP", desc: "A whole fish roasted over the fire. Restores 60 health.", heal: 60, icon: "fish", c1: "#c88a4a", c2: "#ffe0a8" });
+  I("fish_star", { name: "Starfin", short: "Rare fish · Pike pays well", desc: "A rare fish marked with a shining star. Pike the Angler will trade coin for it, or you can eat it for 35 health.", heal: 35, icon: "fish", c1: "#c8a23c", c2: "#fff3b0" });
+  I("junk_boot", { name: "Old Boot", short: "Junk · maybe useful?", desc: "A soggy boot fished out of the lake. Not tasty. Brann might find a use for the leather.", icon: "misc", c1: "#5a4a3a", c2: "#8a7460" });
+  I("junk_weed", { name: "Lake Weed", short: "Junk · compost and bait", desc: "A tangle of lake weed. Useless on its own — the Angler uses it for bait.", icon: "misc", c1: "#3f8a4e", c2: "#8ad890" });
+  I("crate_fish", { name: "Sunken Crate", short: "Use · open for loot", desc: "A waterlogged crate hauled from the lake. Use it to pry it open for coin and supplies.", crate: true, icon: "block", c1: "#7a5a32", c2: "#d0a860" });
+  I("scale_ancient", { name: "Ancient Scale", short: "Trophy · a rare catch", desc: "A huge iridescent scale from something old and deep. A fine trophy.", icon: "misc", c1: "#3f8a9a", c2: "#c8f8ff" });
+  // brewing
+  I("bottle", { name: "Glass Bottle", short: "Brewing · fill at water", desc: "A clear glass bottle. Use it beside water to fill it with Spring Water, then brew it at a Brewing Stand or Alchemy Table.", fillBottle: true, icon: "bottle", c1: "#9fd8e8", c2: "#ffffff" });
+  I("water_bottle", { name: "Spring Water", short: "Brewing base", desc: "A bottle of clean spring water. Brew it with herbs into potions and tonics.", icon: "bottle", c1: "#5aa8d8", c2: "#d6f2ff" });
+  I("brew_base", { name: "Herb Broth", short: "Brewing base · made at a fire", desc: "A warm broth of water and herbs. The base for stronger brews at a Brewing Stand or Alchemy Table.", icon: "bottle", c1: "#9a8a4a", c2: "#e8e0b0" });
+  I("herb_night", { name: "Nightbloom", short: "Herb · drops under the blood moon", desc: "A pale flower that opens only under a blood-red moon. Night creatures carry it.", icon: "misc", c1: "#4a3a6a", c2: "#d8b8ff" });
+  I("herb_ember", { name: "Cinder Petal", short: "Herb · from underworld foes", desc: "A warm petal that never cools. Imps and Burners shed them in the Underworld.", icon: "misc", c1: "#a3441e", c2: "#ffb544" });
+  I("herb_frost", { name: "Rimeleaf", short: "Herb · from Frostreach foes", desc: "A leaf crusted with frost. Walkers and Duskwings of the Frostreach drop them.", icon: "misc", c1: "#4a8ab8", c2: "#d6f6ff" });
+  I("potion_might", { name: "Strength Brew", short: "Buff · +18% damage (3 min)", desc: "A bitter red brew. Your strikes deal 18% more damage for 3 minutes.", buff: { id: "might", dur: 180 }, icon: "potion", c1: "#a83232", c2: "#ffb0a0" });
+  I("potion_haste", { name: "Haste Brew", short: "Buff · faster attacks (3 min)", desc: "A fizzing amber brew. Swings, shots and spells come 20% faster for 3 minutes.", buff: { id: "haste", dur: 180 }, icon: "potion", c1: "#c88a2a", c2: "#ffe9a8" });
+  I("potion_mregen", { name: "Mana Dew", short: "Buff · mana returns 3× faster (3 min)", desc: "A cool blue dew. Your mana refills three times faster for 3 minutes.", buff: { id: "mregen", dur: 180 }, icon: "potion", c1: "#2f6ac8", c2: "#b8e0ff" });
+  I("potion_feather", { name: "Feather Brew", short: "Buff · float down slowly (3 min)", desc: "A light pale brew. You fall gently like a leaf for 3 minutes.", buff: { id: "feather", dur: 180 }, icon: "potion", c1: "#9ab8c8", c2: "#ffffff" });
+  I("potion_heal3", { name: "Grove Flask", short: "Food · restores 200 HP", desc: "A flask of deep green elixir. Restores 200 health.", heal: 200, icon: "potion", c1: "#2f8a4a", c2: "#b8ffc0" });
+  // mechanisms
+  I("wire", { name: "Wire", short: "Mechanism · carries power", desc: "Copper wire. Place it in lines from a Lever to Lumen Lamps and Spike Traps. A powered wire lights lamps and arms spikes within one tile.", place: T.WIRE, icon: "misc", c1: "#b06a3a", c2: "#ffd08a" });
+  I("lever", { name: "Lever", short: "Mechanism · switches wires on and off", desc: "A sturdy wall lever. Use it (RMB or E) to switch it on and off — powered wires light lamps and arm spikes.", place: T.LEVER, icon: "misc", c1: "#8a6a3a", c2: "#f0c860" });
+  I("lamp", { name: "Lumen Lamp", short: "Mechanism · lights when powered", desc: "A hanging lamp. It stays dark until a powered wire touches it, then glows warm and bright.", place: T.LAMP_OFF, icon: "station", c1: "#5a5f66", c2: "#ffd873" });
+  I("spike_trap", { name: "Spike Trap", short: "Mechanism · hurts when armed", desc: "A spring-loaded spike plate. Wiring it to an active Lever arms the spikes; they wound foes and careless feet.", place: T.SPIKE_OFF, icon: "misc", c1: "#4a4f57", c2: "#d8e0e8" });
+  I("brew_stand", { name: "Brewing Stand", short: "Station · brews potions", desc: "Place it and stand nearby to brew potions, tonics and buffs from water, herbs and fish.", place: T.BREW, icon: "station", c1: "#7a5a3a", c2: "#9ad8ff" });
+  // events, meteor and summoner trinket
+  I("blood_tear", { name: "Blood Tear", short: "Blood moon drop · brewing reagent", desc: "A warm red droplet left by blood moon creatures. Used in potent brews and the Ember Lash.", icon: "misc", c1: "#8a1c2c", c2: "#ff8a8a" });
+  I("raider_horn", { name: "Raider Horn", short: "Use · calls a Thornraid invasion", desc: "A rough horn taken from a Thornraider. Use it on the surface to call a three-wave raid — and the loot that comes with breaking it.", eventItem: "invasion", icon: "misc", c1: "#6a4a2a", c2: "#ffd08a" });
+  I("raider_banner", { name: "Thornraid Banner", short: "Trophy · proof of a broken raid", desc: "A tattered banner dropped by the Thornraid's last champion. A mark of a defended grove.", icon: "misc", c1: "#7a2a2a", c2: "#ffd07a" });
+  I("meteor_ore", { name: "Starfall Ore", short: "Meteor metal · smelt at a furnace", desc: "Glowing ore from a fallen star. Smelt it into Starfall Bars in a furnace.", icon: "ore", c1: "#6a3e9a", c2: "#ffc8ff" });
+  I("meteor_bar", { name: "Starfall Bar", short: "Refined metal", desc: "A bar of star-metal. Forge starfall weapons at an anvil.", icon: "bar", c1: "#7a4ab0", c2: "#ffd8ff" });
+  I("sword_meteor", { name: "Starfall Blade", short: "Weapon · 48 dmg", desc: "A violet blade hammered from fallen star. Light in the hand and sharp as dusk.", weapon: 48, icon: "sword2", c1: "#5a3a92", c2: "#e6c8ff" });
+  I("acc_summoner", { name: "Summoner's Charm", short: "Trinket · +1 minion slot", desc: "A braided charm that lets you keep one extra minion at your side.", acc: "summoner", icon: "acc", c1: "#3f7f6a", c2: "#b8f0d8" });
 
   /* ---------------------------------------------------------------- custom item icons */
   const CUSTOM_ICONS = {};
@@ -450,6 +547,29 @@
     const c = newIcon(); const a = it.c1, b = it.c2;
     PX(c, 5, 15, 14, 3, a); PX(c, 19, 13, 3, 5, b); PX(c, 21, 9, 2, 4, b); PX(c, 4, 14, 4, 2, a); PX(c, 3, 16, 3, 3, b); PX(c, 8, 17, 3, 4, b); PX(c, 14, 17, 4, 4, b); return c;
   });
+  iconBase("whip", (it) => {
+    const c = newIcon(); const a = it.c1, b = it.c2;
+    c.strokeStyle = a; c.lineWidth = 3; c.beginPath(); c.moveTo(4, 20); c.quadraticCurveTo(14, 18, 12, 10); c.quadraticCurveTo(11, 5, 17, 3); c.stroke();
+    c.strokeStyle = b; c.lineWidth = 1.4; c.beginPath(); c.moveTo(5, 19); c.quadraticCurveTo(14, 17, 12, 10); c.quadraticCurveTo(11, 5, 17, 3); c.stroke();
+    PX(c, 16, 2, 4, 3, a); PX(c, 18, 2, 2, 1, b); PX(c, 8, 15, 2, 2, b); PX(c, 13, 11, 2, 2, b); PX(c, 2, 18, 4, 4, "#5c3d20"); PX(c, 3, 19, 2, 2, b); return c;
+  });
+  iconBase("rod", (it) => {
+    const c = newIcon(); const a = it.c1, b = it.c2;
+    c.strokeStyle = a; c.lineWidth = 2.4; c.beginPath(); c.moveTo(4, 21); c.lineTo(16, 3); c.stroke();
+    c.strokeStyle = b; c.lineWidth = 1.2; c.beginPath(); c.moveTo(5, 21); c.lineTo(17, 3); c.stroke();
+    c.strokeStyle = "#e8e0c8"; c.lineWidth = 1; c.beginPath(); c.moveTo(16, 3); c.lineTo(19, 14); c.stroke();
+    PX(c, 17, 14, 5, 5, "#d84a3a"); PX(c, 18, 13, 3, 2, "#f6f0e0"); PX(c, 19, 16, 2, 2, "#ffffff"); PX(c, 3, 19, 3, 3, "#f0c860"); PX(c, 15, 13, 2, 2, b); return c;
+  });
+  iconBase("fish", (it) => {
+    const c = newIcon(); const a = it.c1, b = it.c2;
+    PX(c, 5, 9, 12, 7, a); PX(c, 7, 8, 8, 9, a); PX(c, 7, 10, 8, 4, b); PX(c, 17, 7, 4, 4, a); PX(c, 19, 5, 3, 4, a); PX(c, 19, 12, 3, 4, a); PX(c, 20, 10, 2, 3, a);
+    PX(c, 8, 10, 2, 2, "#12202a"); PX(c, 9, 10, 1, 1, "#ffffff"); PX(c, 5, 12, 2, 2, b); PX(c, 11, 14, 4, 1, b); PX(c, 12, 11, 1, 3, a); PX(c, 6, 8, 4, 1, b); return c;
+  });
+  iconBase("bottle", (it) => {
+    const c = newIcon(); const a = it.c1, b = it.c2;
+    PX(c, 10, 2, 4, 2, "#d8c8a0"); PX(c, 9, 4, 6, 3, a); PX(c, 7, 7, 10, 13, a); PX(c, 8, 9, 8, 10, b); PX(c, 8, 8, 8, 2, "rgba(255,255,255,.35)");
+    PX(c, 9, 11, 2, 4, "#ffffff"); PX(c, 15, 14, 2, 3, b); PX(c, 6, 19, 12, 2, "#2a2f36"); PX(c, 10, 1, 4, 2, "#8a6a3a"); return c;
+  });
   iconBase("summon", (it) => {
     const c = newIcon(); const a = it.c1, b = it.c2;
     PX(c, 4, 7, 16, 10, a); PX(c, 6, 5, 12, 14, a); PX(c, 8, 8, 8, 8, b); PX(c, 10, 9, 4, 6, "#141018"); PX(c, 11, 10, 2, 2, "#ffffff"); PX(c, 5, 15, 4, 4, a); PX(c, 15, 15, 4, 4, a); PX(c, 9, 3, 2, 3, b); PX(c, 13, 3, 2, 3, b); return c;
@@ -534,6 +654,40 @@
   addR("prime_idol", "prime_idol", 1, { azure_bar: 3, bone: 4, crystal: 2 }, { station: "altar" });
   addR("iron_lure", "iron_lure", 1, { azure_bar: 2, amber_bar: 2, gel: 5 }, { station: "altar" });
   addR("colossus_idol", "colossus_idol", 1, { amber_bar: 3, lumen_ore: 2, bone: 3 }, { station: "altar" });
+  // summons & whips (workbench / anvil)
+  addR("whip_bramble", "whip_bramble", 1, { planks: 3, gel: 3, herb: 2 }, { wb: true });
+  addR("staff_thornling", "staff_thornling", 1, { planks: 4, herb: 3, gel: 3 }, { wb: true });
+  addR("rod_sentry", "rod_sentry", 1, { planks: 3, iron: 2, gel: 2 }, { wb: true });
+  addR("whip_ember", "whip_ember", 1, { hell_bar: 4, herb_ember: 1, blood_tear: 1 }, { station: "anvil" });
+  addR("staff_wisp", "staff_wisp", 1, { meteor_bar: 4, crystal: 2 }, { station: "anvil" });
+  addR("staff_sentinel", "staff_sentinel", 1, { lumen_bar: 4, amber_bar: 3, bone: 2 }, { station: "anvil" });
+  addR("rod_sentry_lumen", "rod_sentry_lumen", 1, { lumen_bar: 3, amber_bar: 2 }, { station: "anvil" });
+  addR("sword_meteor", "sword_meteor", 1, { meteor_bar: 6 }, { station: "anvil" });
+  addR("acc_summoner", "acc_summoner", 1, { crystal: 2, gel: 4, bone: 2, dusk_bar: 1 }, { station: "tinker" });
+  // fishing & cooking
+  addR("fishing_rod", "fishing_rod", 1, { planks: 4, herb: 2, gel: 1 }, { wb: true });
+  addR("fishing_rod_lumen", "fishing_rod_lumen", 1, { lumen_bar: 2, planks: 2 }, { station: "anvil" });
+  addR("cook_riverfin", "fish_cooked", 1, { fish_riverfin: 1 }, { fire: true });
+  addR("cook_duskpike", "fish_cooked", 1, { fish_duskpike: 1 }, { fire: true });
+  addR("cook_mudjaw", "fish_cooked", 1, { fish_mudjaw: 1 }, { fire: true });
+  addR("cook_glowfin", "fish_cooked", 1, { fish_glowfin: 1 }, { fire: true });
+  // brewing
+  addR("brew_stand", "brew_stand", 1, { planks: 6, torch: 1, gel: 2 }, { wb: true });
+  addR("smelt_bottle", "bottle", 2, { sand: 2 }, { station: "furnace" });
+  addR("brew_base", "brew_base", 1, { water_bottle: 1, herb: 1 }, { fire: true });
+  addR("potion_might", "potion_might", 1, { brew_base: 1, herb_ember: 1, blood_tear: 1 }, { station: "brew" });
+  addR("potion_haste", "potion_haste", 1, { brew_base: 1, herb: 1, gel: 3 }, { station: "brew" });
+  addR("potion_mregen", "potion_mregen", 1, { brew_base: 1, herb_night: 1, crystal: 1 }, { station: "brew" });
+  addR("potion_feather", "potion_feather", 1, { brew_base: 1, herb_frost: 1, gel: 2 }, { station: "brew" });
+  addR("potion_heal3", "potion_heal3", 1, { brew_base: 2, fish_glowfin: 1, herb: 2 }, { station: "brew" });
+  // mechanisms
+  addR("wire", "wire", 8, { copper: 1 }, { wb: true });
+  addR("lever", "lever", 1, { planks: 2, iron: 1, gel: 1 }, { wb: true });
+  addR("lamp", "lamp", 1, { planks: 2, crystal: 1, gel: 1 }, { wb: true });
+  addR("spike_trap", "spike_trap", 2, { iron: 3, stone: 2 }, { wb: true });
+  // events & meteor
+  addR("raider_horn", "raider_horn", 1, { bone: 2, planks: 2, gel: 3 }, { wb: true });
+  addR("smelt_meteor", "meteor_bar", 1, { meteor_ore: 2 }, { station: "furnace" });
 
   /* ---------------------------------------------------------------- quests */
   const NEW_QUESTS = [
@@ -551,7 +705,9 @@
     { key: "mechSkull", label: "Defeat the Prime Skull", sub: "Use a Prime Idol inside the dungeon" },
     { key: "mechWorm", label: "Defeat Ironcoil", sub: "Use an Iron Lure inside the Blight" },
     { key: "golemDead", label: "Defeat the Groveheart Colossus", sub: "Use a Colossus Idol inside the jungle temple" },
-    { key: "bossDead", label: "Defeat the Rootbound Warden", sub: "Lift the Sunken Rootheart from the shrine" }
+    { key: "bossDead", label: "Defeat the Rootbound Warden", sub: "Lift the Sunken Rootheart from the shrine" },
+    { key: "invasionDone", label: "Break a Thornraid", sub: "Use a Raider Horn on the surface and beat three waves" },
+    { key: "bloodMoonDone", label: "Survive a Blood Moon", sub: "Stay alive through a red night above ground" }
   ];
   QUESTS.length = 0;
   for (const q of NEW_QUESTS) QUESTS.push({ key: q.key, label: q.label, sub: q.sub, done: (f) => !!f[q.key] });
@@ -560,7 +716,7 @@
   const NPCS = {
     wayfarer: { id: "wayfarer", name: "The Wayfarer", role: "guide", color: "#8fd077" },
     merchant: {
-      id: "merchant", name: "Marrow the Peddler", role: "shop", color: "#e0a35a", arrive: (f) => !!f.craftedBench,
+      id: "merchant", name: "Marrow the Peddler", role: "shop", color: "#e0a35a", arrive: (f) => !!f.craftedBench, biome: "meadow", bonus: "Housed: wares cost 10% less.",
       shop: [
         { id: "torch", n: 3, price: 3 }, { id: "arrow", n: 10, price: 6 }, { id: "salve", n: 1, price: 10 }, { id: "apple", n: 1, price: 4 },
         { id: "planks", n: 8, price: 5 }, { id: "lantern", n: 1, price: 18 }, { id: "table", n: 1, price: 12 }, { id: "door", n: 1, price: 12 },
@@ -568,23 +724,27 @@
       ]
     },
     healer: {
-      id: "healer", name: "Sister Fern", role: "healer", color: "#f0e6d0", arrive: (f) => !!f.eyeDead, healCost: 15,
+      id: "healer", name: "Sister Fern", role: "healer", color: "#f0e6d0", arrive: (f) => !!f.eyeDead, healCost: 15, biome: "snow", bonus: "Housed: healing costs 5 less and restores mana too.",
       shop: [ { id: "salve", n: 1, price: 9 }, { id: "potion_heal2", n: 1, price: 24 }, { id: "potion_regen", n: 1, price: 30 } ]
     },
     tinkerer: {
-      id: "tinkerer", name: "Brann the Tinkerer", role: "shop", color: "#e08a4a", arrive: (f) => !!f.guardianDead,
+      id: "tinkerer", name: "Brann the Tinkerer", role: "shop", color: "#e08a4a", arrive: (f) => !!f.guardianDead, biome: "desert", bonus: "Housed: +6% critical chance for you.",
       shop: [
         { id: "anvil", n: 1, price: 55 }, { id: "iron", n: 3, price: 14 }, { id: "dusk_bar", n: 2, price: 20 }, { id: "arrow", n: 20, price: 9 },
         { id: "voodoo", n: 1, price: 30, when: (f) => !f.hardmode }, { id: "acc_hook", n: 1, price: 85 }
       ]
     },
     wizard: {
-      id: "wizard", name: "Mossbeard the Adept", role: "shop", color: "#b48cff", arrive: (f) => !!f.hardmode,
+      id: "wizard", name: "Mossbeard the Adept", role: "shop", color: "#b48cff", arrive: (f) => !!f.hardmode, biome: "blight", bonus: "Housed: +10 max mana for you.",
       shop: [
         { id: "staff_frost", n: 1, price: 110 }, { id: "potion_mana", n: 1, price: 16 }, { id: "crystal", n: 3, price: 18 },
         { id: "acc_cloud", n: 1, price: 70 }, { id: "mana_star", n: 1, price: 50 }, { id: "twin_lens", n: 1, price: 80, when: (f) => f.hardmode },
         { id: "prime_idol", n: 1, price: 80, when: (f) => f.hardmode }, { id: "iron_lure", n: 1, price: 80, when: (f) => f.hardmode }
       ]
+    },
+    angler: {
+      id: "angler", name: "Pike the Angler", role: "angler", color: "#7fc8d8", arrive: (f) => !!f.eyeDead, biome: "lake", bonus: "Housed: fish bite sooner and his quest pays 10 extra coin.",
+      shop: [ { id: "fishing_rod", n: 1, price: 30 }, { id: "fish_cooked", n: 2, price: 12 }, { id: "crate_fish", n: 1, price: 25 }, { id: "herb_night", n: 1, price: 10 }, { id: "herb_frost", n: 1, price: 10 } ]
     }
   };
   function guideLine(f) {
@@ -601,6 +761,8 @@
     if (!f.mechEye || !f.mechSkull || !f.mechWorm) return "Hardmode woke three nightmares: the Twin Watchers in the night sky, the Prime Skull in the dungeon, and Ironcoil beneath the Blight. Blight Altars craft their summons.";
     if (!f.golemDead) return "In the deep jungle a sunken temple hides the Groveheart Colossus. Craft a Colossus Idol at a Blight Altar and use it inside.";
     if (!f.bossDead) return "The Sunken Rootheart at the bottom of the shrine cave sleeps no more. Lift it, and face the Rootbound Warden.";
+    if (!f.invasionDone) return "Thornraiders mass on the roads. Use a Raider Horn (or wait for them at daybreak) and drive off all three waves.";
+    if (!f.bloodMoonDone) return "Some nights the moon turns red. Stay above ground, outlast the blood moon, and keep its tears for brewing.";
     return "The grove sings again. Build, dig, or rest — the world is yours now.";
   }
 

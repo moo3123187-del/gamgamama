@@ -617,3 +617,30 @@ body.intro #hud,body.intro #touch{opacity:0;pointer-events:none}
   .select-foot .btn{font-size:13px;padding:8px 10px}
   .select-hint{font-size:11px}
 }
+
+/* ---------- player 2 HUD + co-op tags ---------- */
+.p-tag{display:inline-grid;place-items:center;font-style:normal;font-family:var(--sans);font-weight:900;font-size:9px;letter-spacing:.6px;line-height:1;padding:2px 5px;border-radius:6px;background:#f6c453;color:#2a1a12;border:1.5px solid #2a1a12;margin-right:4px;vertical-align:2px}
+.p-tag.p2{background:#8fd8ff;margin-right:0}
+.p-tag.hidden{display:none}
+.hud-p2{top:96px;left:16px;padding:7px 12px 7px 10px;border-color:rgba(143,216,255,.45);gap:0}
+body.coop .boss-bar{top:162px}
+.hud-p2 .hud-vitals{min-width:190px}
+.hud-p2 .hud-name-row b{color:#e6f4ff}
+.hud-p2 .bar.hp i{background:linear-gradient(180deg,#9fe8ff,#3d9fe0 55%,#2469b3)}
+.hud-p2 .bar.mana i{background:linear-gradient(180deg,#ffe08a,#f6a23c 60%,#b56a1c)}
+.hud-p2.down{opacity:.72}
+.hud-p2.down .hud-name-row span{color:#ff9a8a}
+@media (max-width:700px){
+  .hud-p2{top:82px;left:8px;padding:5px 8px 5px 8px}
+  .hud-p2 .hud-vitals{min-width:132px}
+  body.coop .boss-bar{top:148px}
+}
+@media (max-width:430px){
+  .hud-p2{top:80px;left:8px}
+  .hud-p2 .hud-vitals{min-width:112px}
+  body.coop .boss-bar{top:146px}
+}
+.zone-pips.long i{width:11px}
+.zone-pips.long{gap:3px}
+
+.map-node.rush-node{box-shadow:0 0 0 3px rgba(255,224,138,.45)}

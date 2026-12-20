@@ -172,6 +172,21 @@
           if (ctx.orbImpact && (k2 === "mortar" || k2 === "boss" || k2 === "knight")) ctx.orbImpact(o, null, wx, wy, wz);
           continue;
         }
+        if (ctx.orbHitsEnemy) {
+          var foeHit = null;
+          for (var fe = 0; fe < ctx.enemies.length; fe++) {
+            var fo = ctx.enemies[fe];
+            if (!fo || fo.dead || fo.state === "spawn" || fo === o.src || (fo.stats && fo.stats.boss)) continue;
+            if (ctx.enemyHitByOrb(o, fo)) { foeHit = fo; break; }
+          }
+          if (foeHit) {
+            var fcol = ORB_KINDS[o.kind] || ORB_KINDS.spitter;
+            fx.burst(o.x, o.y, o.z, fcol[1], 9, 4.0, { life: 0.38, gravity: -5 });
+            deactivateOrb(o);
+            ctx.orbHitsEnemy(o, foeHit);
+            continue;
+          }
+        }
         var p = ctx.player;
         if (p && !p.dead) {
           // closest point on the step segment to the player (horizontal), plus body height check

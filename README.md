@@ -18,20 +18,28 @@ those genres with original names, art, code and synthesized Web Audio sound. Eac
 how-to-play screens, touch controls and a local progress save (localStorage).
 
 - **Blockreach**: Survival and Creative modes, health, hunger, armour, XP, farming, smelting,
-  chests, 17 mob types, 20 advancements, the Emberdepths and Pale Void dimensions and a dragon boss.
-- **Hollowroot**: ten regions, five NPCs with housing and shops, mana, armour sets, trinkets, a
-  grappling hook, nine bosses, a Hardmode world conversion and a quest journal.
-- **Driftdeep**: a seven-stage radio story, ten depth biomes, hunger and thirst, 19 recipes,
-  buildable habitat modules, two vehicles, leviathan predators, infection, a cure and an escape
-  rocket ending.
-- **Ironwake**: three episodes of five sectors, five difficulty levels, nine weapons, 14 enemy
-  types including three bosses, keycards, secret rooms, an automap, intermission stats and an ending.
+  chests, 25 mob types, 25 advancements, four villagers with trading, enchanting, brewing and
+  potions, fishing, levers/pistons/lamps, slabs and stairs, rain, the Emberdepths and Pale Void
+  dimensions and a dragon boss.
+- **Hollowroot**: ten regions, NPCs with housing, shops and a healer, mana, armour sets, trinkets,
+  a grappling hook, summon staffs, sentries and whips, fishing, brewing and potions, wired
+  mechanisms, Blood Moons, Thornraid invasions, starfall meteors, nine bosses, a Hardmode world
+  conversion and a quest journal.
+- **Driftdeep**: a seven-stage radio story, ten depth biomes, hunger, thirst and infection, 19+
+  recipes, habitat modules you can walk inside, signal beacons and a scanner, precursor caches,
+  three vehicles (Skiff, Rig and Goliath mobile base), stalking creatures and leviathans, a cure
+  and an escape rocket ending.
+- **Ironwake**: three episodes of five sectors plus three secret sectors, five difficulty levels,
+  nine weapons, 14 enemy types including three bosses, keycards, secret rooms, teleporters, piston
+  crushers, toxic floors, berserk/hazard-suit/invulnerability/area-map/backpack pickups, rival
+  infighting, an automap, intermission stats with par times, episode select and an ending.
 - **Crownbreakers**: a twelve-stage kingdom map, eight knights with four elements and four spells
-  each, XP and stat points, shops with weapons, shields and pets, twelve bosses, an arena and a
-  multi-phase wizard finale.
-- **Starlift Program**: Career, Science and Sandbox modes, five worlds, 38 rocket parts, delta-v
-  and TWR staging, a tech tree, nine experiments, story and side contracts, crew, training, EVA,
-  flags, docking, maneuver nodes, time warp, quicksave and an epilogue.
+  each, 2-player local co-op, XP and stat points, shops with weapons, shields and pets, twelve
+  bosses, Boss Rush, a trial arena, dodge/block, juggling combos and a multi-phase wizard finale.
+- **Starlift Program**: Career, Science and Sandbox modes, a star system of planets and moons, 44
+  rocket parts, delta-v and TWR staging, a tech tree, science experiments, story and side
+  contracts, crew, training, EVA, flags, a rover, multi-vessel tracking and docking, an IVA view,
+  reentry heat and ablators, maneuver nodes, time warp, quicksave and an epilogue.
 
 All 29 games written for the site load `games/lib/arcade-kit.js`. It adds a gear panel with master
 volume, calm motion mode, FPS chip, how-to-play, fullscreen and save reset, and it mirrors every

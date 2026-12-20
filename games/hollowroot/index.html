@@ -10,12 +10,13 @@
 <meta name="description" content="Hollowroot — an original pixel-art sandbox adventure. Explore a living grove, mine and build, craft gear, delve into torch-lit caves and face the Rootbound Warden.">
 <title>Hollowroot</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1a13'/%3E%3Cpath d='M32 54V26' stroke='%23e9c46a' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M32 32C20 32 14 24 14 14c11 0 18 7 18 18z' fill='%235fbf6b'/%3E%3Cpath d='M32 38c12 0 18-8 18-18-11 0-18 7-18 18z' fill='%238bd267'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <canvas id="game" aria-label="Hollowroot pixel world"></canvas>
 <div id="hurtFlash" aria-hidden="true"></div>
 <div id="underwaterTint" aria-hidden="true"></div>
+<div id="bloodMoon" aria-hidden="true"></div>
 
 <!-- ======================= HUD ======================= -->
 <div id="hud" class="hidden">
@@ -111,13 +112,16 @@
         <p>Chop trees with your <b>Worn Pickaxe</b> (hold <b>LMB</b> on a trunk) and gather herbs. Press <b>Tab</b> for your bag, recipes and equipment. Press <b>E</b> to talk to people, open chests and read doors.</p>
         <p>Wood becomes <b>Planks</b>. Place a <b>Workbench</b>, stand near it, then forge a <b>Copper Pickaxe</b>. Better picks open iron, gold, dusk and hardmode ores. Smoke <b>Furnaces</b>, <b>Anvils</b>, <b>Alchemy Tables</b> and <b>Tinkerer's Benches</b> unlock new recipes.</p>
         <p><b>Torches</b> keep caves readable. Gel and herbs make <b>Healing Salve</b>. Bows use <b>Arrows</b>; staffs and some weapons spend <b>Mana</b> (the blue bar). Drink brews for buffs.</p>
+        <p>Cast a <b>Fishing Rod</b> at water and reel in fish, crates and relics when the bobber dips. Smelt sand into <b>Glass Bottles</b>, fill them at the lake, brew <b>Herb Broth</b> on the campfire, then mix potions at a <b>Brewing Stand</b> or Alchemy Table.</p>
         <p>Find <b>Life Crystals</b> and fallen <b>Mana Stars</b> underground or at night to raise your maximums.</p>
       </div>
       <div class="howCard">
         <h3><span>02</span> Fight &amp; delve</h3>
         <p>Swing swords with <b>LMB</b>; fire bows and staffs with <b>RMB</b> (or Use on touch). Wear armour and trinkets from the Equipment panel. <b>F</b> fires an equipped <b>Root Hook</b> toward a solid tile.</p>
-        <p>Build a house — roof, door, table, chair and torch — and neighbours move in. They sell gear, brew healing, and the <b>Wayfarer</b> always tells you the next step.</p>
+        <p><b>Summons:</b> summon staffs call minions, turret rods plant sentries, and whips strike far and mark foes so your minions hit harder. Build mechanisms from <b>Wire</b>, <b>Lever</b>, <b>Lumen Lamp</b> and <b>Spike Trap</b> — use a lever to power what its wires touch.</p>
+        <p>Build a house — roof, door, table, chair and torch — and neighbours move in. They sell gear, brew healing, fish, and the <b>Wayfarer</b> always tells you the next step.</p>
         <p>The road runs: <b>Duskwing Matriarch</b> (Gloom Lens at night) → <b>Blightcoil</b> (break three Blight Orbs in the eastern Blight) → <b>Hollow Guardian</b> (the old dungeon's vault) → <b>Hollow Maw</b> (a Guiding Effigy beside underworld lava). Beating the Maw starts <b>Hardmode</b>: new ores, new foes, three nightmares, the jungle temple's <b>Colossus</b>, and at last the <b>Rootbound Warden</b> beneath the shrine.</p>
+        <p>On the side: red <b>blood moons</b> rise every few nights, <b>Thornraids</b> march after the Matriarch falls (use a Raider Horn to call one), and <b>starfall meteors</b> drop glowing ore into the meadow.</p>
         <p>You respawn at camp and keep your things. Every goal is listed in the top-right journal.</p>
       </div>
       <div class="howCard">
@@ -273,10 +277,10 @@
 </div>
 <div id="boot" class="screen"><div class="bootBox"><div class="bootSprout">❧</div><h1>HOLLOWROOT</h1><p id="bootTxt">Waking the grove…</p></div></div>
 
-<script src="js/audio.js?v=4"></script>
-<script src="js/world.js?v=4"></script>
-<script src="js/content.js?v=2"></script>
-<script src="js/art.js?v=4"></script>
-<script src="js/game.js?v=4"></script>
+<script src="js/audio.js?v=6"></script>
+<script src="js/world.js?v=5"></script>
+<script src="js/content.js?v=3"></script>
+<script src="js/art.js?v=5"></script>
+<script src="js/game.js?v=6"></script>
 </body>
 </html>

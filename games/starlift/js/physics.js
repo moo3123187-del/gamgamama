@@ -32,6 +32,17 @@
     this.hasAntenna = this.partsList.some(function (q) { var p = PARTS[q.id]; return p && p.antenna; });
     this.hasHeatShield = this.partsList.some(function (q) { var p = PARTS[q.id]; return p && p.heatShield; });
     this.hasLegs = this.partsList.some(function (q) { var p = PARTS[q.id]; return p && p.legs; });
+    this.hasRover = this.partsList.some(function (q) { var p = PARTS[q.id]; return p && p.rover; });
+    this.hasLadder = this.partsList.some(function (q) { var p = PARTS[q.id]; return p && p.ladder; });
+    this.wingCount = this.design.radials.filter(function (q) { var p = PARTS[q.id]; return p && p.wing; }).length;
+    this.fairingCount = this.design.stack.filter(function (q) { var p = PARTS[q.id]; return p && p.fairing; }).length;
+    this.ablatorMax = 0;
+    this.partsList.forEach(function (q) { var p = PARTS[q.id]; if (p && p.ablator) self.ablatorMax += p.ablator; });
+    this.stageJet = this.stages.map(function (st) {
+      var jt = 0, ji = 0;
+      for (var k = 0; k < st.parts.length; k++) { var p = PARTS[st.parts[k].id]; if (p && p.airBreathing) { jt += p.thrust || 0; ji += (p.thrust || 0) / (p.isp || 1); } }
+      return { t: jt, i: ji };
+    });
     var sci = [];
     this.partsList.forEach(function (q) { var p = PARTS[q.id]; if (p && p.science) sci.push(p.science); });
     this.scienceParts = sci;
@@ -60,6 +71,7 @@
     this.moonVel = this.moonVelocity(0);
     this.visited = {}; this.flags = []; this.eva = null; this.evaSpace = false; this.evaBodies = {};
     this.docked = false; this.heat = 0; this.charge = this.ecMax; this.chargeMax = this.ecMax;
+    this.ablator = this.ablatorMax || 0; this.rov = null;
     this.scienceData = []; this.scienceRuns = {}; this.node = null; this.landedEvent = null;
     this.landAngle = 0; this.recoveredScience = null; this.surfaceSampleDone = false;
   };
@@ -121,9 +133,15 @@
   };
   SLSim.prototype.engineInfo = function () {
     var core = this.stages[this.stageIndex];
-    var coreOn = !!(core && core.thrust > 0 && this.stageFuel[this.stageIndex] > 0.00001);
-    var coreThrust = coreOn ? core.thrust : 0;
-    var coreIsp = coreOn ? core.isp : 0;
+    var sj = (this.stageJet && this.stageJet[this.stageIndex]) || { t: 0, i: 0 };
+    /* air-breathing engines (Zephyr jet) only push inside an atmosphere below 22 km */
+    var jetOn = sj.t > 0 && this.airborne && !this.landed && this.bodyObj().atmo > 0 && this.relAltitude() < 22000;
+    var rawT = core ? core.thrust : 0, rawI = core && core.thrust > 0 ? core.thrust / core.isp : 0;
+    var coreT = rawT, coreI = rawI;
+    if (sj.t > 0 && !jetOn) { coreT = Math.max(0, rawT - sj.t); coreI = Math.max(0, rawI - sj.i); }
+    var coreOn = !!(core && coreT > 0.001 && this.stageFuel[this.stageIndex] > 0.00001);
+    var coreThrust = coreOn ? coreT : 0;
+    var coreIsp = coreOn && coreI > 0 ? coreT / coreI : 0;
     var bThrust = 0, bIspSum = 0, bAlive = 0;
     for (var i = 0; i < this.boosters.length; i++) {
       var b = this.boosters[i];
@@ -158,8 +176,8 @@
     var b = this.bodyObj();
     if (!b.atmo) return false;
     var alt = this.relAltitude(), sp = this.relSpeed();
-    if (alt > (manual ? 3000 : 900) || alt < 0) return false;
-    if (sp > (manual ? 900 : 800)) return false;
+    if (alt > (manual ? 3500 : 1100) || alt < 0) return false;
+    if (sp > (manual ? 2600 : 2200)) return false;
     if (!manual && this.radialSpeed() > 0) return false;
     this.chuteDeployed = true;
     this.events.push({ type: "chute" });
@@ -230,6 +248,7 @@
       this.x = bp.x + Math.sin(la) * b.radius; this.y = bp.y + Math.cos(la) * b.radius;
       this.vx = bv.x; this.vy = bv.y; this.angle = la; this.omega = 0; this.throttle = 0;
       this.assistActive = false;
+      if (this.rov) this.stepRover(dt);
       this.checkDock();
       return;
     }
@@ -256,27 +275,45 @@
     if (this.body !== "verdant") {
       var gM = b.mu / (rel.dist * rel.dist);
       ax += -rel.x / rel.dist * gM; ay += -rel.y / rel.dist * gM;
+      /* a moon of another planet: keep the parent planet's pull (Verdant's pull is already added above) */
+      var parB = b.parent && b.parent !== "verdant" ? BODY[b.parent] : null;
+      if (parB) {
+        var parP = D.bodyPos(parB, this.missionTime), pdx = this.x - parP.x, pdy = this.y - parP.y, pd = len(pdx, pdy) || 1;
+        var gPar = parB.mu / (pd * pd);
+        ax += -pdx / pd * gPar; ay += -pdy / pd * gPar;
+      }
     }
     // Atmosphere drag on the current body
     var speed = len(this.vx, this.vy);
     var inAtmo = b.atmo > 0 && alt < b.atmo && alt > -40;
     if (inAtmo) {
       var rho = b.rho0 * Math.exp(-Math.max(alt, 0) / b.scaleH);
-      var CdA = 0.22 + 0.012 * this.stackCount + 0.035 * this.fins;
-      if (this.chuteOpen > 0) CdA += 0.19 * mass * this.chuteOpen;
+      var CdA = 0.22 + 0.012 * this.stackCount + 0.035 * this.fins + 0.02 * (this.wingCount || 0) - 0.06 * (this.fairingCount || 0);
+      if (CdA < 0.1) CdA = 0.1;
+      if (this.chuteOpen > 0) CdA += 0.32 * mass * this.chuteOpen;
       if (speed > 0.01) {
         var dragN = 0.5 * rho * speed * speed * CdA;
         var dragAcc = dragN / mass;
         ax += -this.vx / speed * dragAcc; ay += -this.vy / speed * dragAcc;
+        /* wings: pitch up against the flight path to trade speed for lift */
+        if (this.wingCount > 0 && speed > 25) {
+          var aoa = clamp(wrap(Math.atan2(this.vx, this.vy) - this.angle), -0.5, 0.5);
+          var liftA = 0.000016 * this.wingCount * rho * speed * speed * aoa;
+          ax += -(this.vy / speed) * liftA; ay += (this.vx / speed) * liftA;
+        }
       }
-      // Re-entry heating
+      // Re-entry heating and ablator
       var relSp = rel.speed;
       var dense = clamp(1 - alt / b.atmo, 0, 1);
       var heatRate = dense * Math.pow(relSp / 2600, 3) * (b.id === "ember" ? 1.6 : 1);
-      if (relSp > 1400) this.heat = Math.min(2, this.heat + heatRate * dt * 0.45);
-      else this.heat = Math.max(0, this.heat - dt * 0.25);
+      if (relSp > 1400) {
+        var dh = heatRate * dt * 0.45;
+        if (dh > 0 && this.heat <= 0.15 && this.heat + dh > 0.15) this.events.push({ type: "reentry" });
+        this.heat = Math.min(2, this.heat + dh);
+        if (this.ablatorMax > 0 && this.ablator > 0 && this.heat > 0.1) this.ablator = Math.max(0, this.ablator - heatRate * dt * 2.2);
+      } else this.heat = Math.max(0, this.heat - dt * 0.25);
       var burnSpeed = b.id === "ember" ? 2100 : 3000;
-      if (this.heat > 1 && relSp > burnSpeed && !this.hasHeatShield) {
+      if (this.heat > 1 && relSp > burnSpeed && this.ablator <= 0) {
         this.crashed = true; this.active = false; this.landedOn = this.body; this.result = "burned";
         this.events.push({ type: "crashed", on: this.body, speed: relSp, burned: true });
         return;
@@ -292,14 +329,22 @@
       var tanx = -rhaty, tany = rhatx;
       var vr = rel.vx * rhatx + rel.vy * rhaty;
       var vt = rel.vx * tanx + rel.vy * tany;
-      var wantR = rel.alt > 2500 ? -110 : (rel.alt > 350 ? -28 : -5.0), wantT = 0;
-      var aRx = (wantR - vr) * 1.4, aTx = (wantT - vt) * 1.1;
+      /* descent rate follows a braking curve from the stage's own thrust; the assist never thrusts downward and only brakes */
+      var aMaxNow = info.thrust > 0 ? (info.thrust * 1000 / mass) : 0;
+      var gRad = rel.dist > 1 ? b.mu / (rel.dist * rel.dist) : 0;
+      var safeV = Math.sqrt(Math.max(0, 2 * aMaxNow * 0.5 * Math.max(0, rel.alt - 12)));
+      var wantR = -clamp(safeV * 0.64, 1.6, 340), wantT = 0;
+      var aRx = (wantR - vr) * 3.4 + gRad;
+      if (aRx < 0) aRx = 0;
+      var aTx = (wantT - vt) * 2.2;
       var desx = rhatx * aRx + tanx * aTx, desy = rhaty * aRx + tany * aTx;
       var maxA = info.thrust > 0 ? (info.thrust * 1000 / mass) * 0.92 : 0;
       var dm = len(desx, desy);
       if (dm > maxA && dm > 0) { desx *= maxA / dm; desy *= maxA / dm; }
-      if (info.thrust > 0 && this.remainingFuel() > 0.00001) {
-        this.burnFuel(dt, 1);
+      /* only burn what the guidance asks for: no fuel is spent when the ship is coasting or hovering */
+      var demand = maxA > 0 ? clamp(dm / maxA, 0, 1) : 0;
+      if (demand > 0.01 && info.thrust > 0 && this.remainingFuel() > 0.00001) {
+        this.burnFuel(dt, Math.min(1, demand * 1.06));
         ax += desx; ay += desy;
         this.assistActive = true;
       }
@@ -344,7 +389,7 @@
     }
     // Chute opening animation and auto-deploy
     if (this.chuteDeployed) this.chuteOpen = Math.min(1, this.chuteOpen + dt / 1.15);
-    else if (this.hasChute && this.airborne && b.atmo > 0 && this.body === "verdant" && alt < 900 && alt > 20 && rel.vy < 0 && speed < 800) {
+    else if (this.hasChute && this.airborne && b.atmo > 0 && this.body === "verdant" && alt < 1100 && alt > 20 && rel.vy < 0 && rel.speed < 2200) {
       this.deployChute(false);
     }
     // Landing and crash checks
@@ -436,7 +481,8 @@
   };
   SLSim.prototype.boardEva = function (force) {
     if (!this.eva) return false;
-    if (!force && this.evaDistance() > 30) return false;
+    var ladderWalk = !!(this.hasLadder && this.eva.onGround && this.eva.body === this.body);
+    if (!force && this.evaDistance() > 30 && !ladderWalk) return false;
     if (this.eva.onGround && this.body !== this.eva.body) return false;
     this.eva = null; this.events.push({ type: "boarded" });
     return true;
@@ -487,6 +533,46 @@
     var ev = this.eva, b = BODY[ev.body], bp = D.bodyPos(b, this.missionTime), bv = D.bodyVel(b, this.missionTime);
     return { x: bp.x + ev.rx, y: bp.y + ev.ry, vx: ev.vx + bv.x, vy: ev.vy + bv.y, onGround: ev.onGround, prop: ev.prop, body: ev.body };
   };
+  /* ---------------------------------------------------------- rover */
+  SLSim.prototype.canDeployRover = function () {
+    return !!(this.hasRover && !this.rov && this.landed && !this.crashed && this.active);
+  };
+  SLSim.prototype.deployRover = function () {
+    if (!this.canDeployRover()) return false;
+    this.rov = { body: this.body, ang: wrap(this.landAngle + 0.03), rv: 0, drive: 0, odo: 0, battery: 100, head: this.landAngle, wheel: 0 };
+    this.events.push({ type: "rover" });
+    return true;
+  };
+  SLSim.prototype.recallRover = function () {
+    if (!this.rov) return false;
+    this.rov = null; this.events.push({ type: "roverStow" });
+    return true;
+  };
+  SLSim.prototype.stepRover = function (dt) {
+    var r = this.rov; if (!r) return;
+    var b = BODY[r.body] || BODY.verdant;
+    var drive = clamp(r.drive || 0, -1, 1);
+    var power = r.battery > 0.01 ? 1 : 0;
+    if (drive !== 0 && power) r.battery = Math.max(0, r.battery - (0.05 + 0.22 * Math.abs(drive)) * dt);
+    else r.battery = Math.min(100, r.battery + 0.55 * dt);
+    var maxV = 10 + Math.min(12, b.g * 2);
+    var accel = drive !== 0 && power ? drive * (5 + Math.min(7, b.g)) : 0;
+    r.rv += accel * dt;
+    if (drive === 0 && power) r.rv *= Math.exp(-1.4 * dt);
+    if (!power) r.rv *= Math.exp(-0.5 * dt);
+    r.rv = clamp(r.rv, -maxV, maxV);
+    if (Math.abs(r.rv) < 0.02 && drive === 0) r.rv = 0;
+    r.ang = wrap(r.ang + (r.rv / b.radius) * dt);
+    r.odo = (r.odo || 0) + Math.abs(r.rv) * dt;
+    r.wheel = (r.wheel || 0) + (r.rv * dt) / 0.24;
+    r.head = r.ang;
+  };
+  SLSim.prototype.roverWorld = function () {
+    if (!this.rov) return null;
+    var b = BODY[this.rov.body] || BODY.verdant, bp = D.bodyPos(b, this.missionTime);
+    return { x: bp.x + Math.sin(this.rov.ang) * b.radius, y: bp.y + Math.cos(this.rov.ang) * b.radius, body: b.id };
+  };
+
   SLSim.prototype.plantFlag = function () {
     if (!this.eva && !this.landed) return false;
     var b = this.bodyObj();
@@ -512,10 +598,17 @@
     var biome = D.biomeFor(b, rel.x, rel.y, alt);
     return { body: b, bodyId: b.id, situation: sit, biome: biome, landed: landed, alt: alt };
   };
+  SLSim.prototype.roverContext = function () {
+    if (!this.rov) return null;
+    var b = BODY[this.rov.body] || BODY.verdant;
+    var rx = Math.sin(this.rov.ang) * b.radius, ry = Math.cos(this.rov.ang) * b.radius;
+    return { body: b, bodyId: b.id, situation: "landed", biome: D.biomeFor(b, rx, ry, 0), landed: true, alt: 0 };
+  };
   SLSim.prototype.expAvailable = function (expId) {
     var e = D.EXP[expId]; if (!e) return { ok: false, reason: "Unknown experiment." };
-    var ctx = this.scienceContext();
     if (!this.active || this.crashed) return { ok: false, reason: "The ship is not flying." };
+    var ctx = e.rover ? this.roverContext() : this.scienceContext();
+    if (e.rover && !ctx) return { ok: false, reason: "Deploy the Pebble Rover on a surface first (H)." };
     if (e.crew && this.crew <= 0) return { ok: false, reason: "Needs a crew aboard." };
     if (e.part && this.scienceParts.indexOf(e.part) === -1) return { ok: false, reason: "Bring a " + (PARTS[e.part] ? PARTS[e.part].name : "science part") + " aboard." };
     if (e.eva) {
@@ -797,6 +890,7 @@
     this.throttle = 0; this.warp = 1; this.chuteDeployed = false; this.chuteOpen = 0;
     this.landed = false; this.airborne = true; this.crashed = false; this.result = null; this.landedOn = null; this.landedEvent = null;
     this.flagPlanted = false; this.landingAssist = false; this.docked = false; this.heat = 0; this.node = null;
+    this.rov = null; this.ablator = this.ablatorMax || 0;
     this.eva = null; this.orbitHold = 0; this.orbitHoldBy = {}; this.inCinderSOI = bodyId === "cinder"; this.body = bodyId;
     if (b.atmo > 0 && alt < b.atmo) {
       this.vx = bv.x; this.vy = bv.y - (retro ? 30 : 0);
@@ -829,7 +923,9 @@
       active: this.active, landed: this.landed, crashed: this.crashed, airborne: this.airborne, result: this.result, landedOn: this.landedOn,
       flagPlanted: this.flagPlanted, missionTime: this.missionTime, maxAlt: this.maxAlt, maxSpeed: this.maxSpeed,
       orbitHold: this.orbitHold, crew: this.crew, hasChute: this.hasChute, lastImpact: this.lastImpact,
-      heat: this.heat, charge: this.charge, chargeMax: this.chargeMax, docked: this.docked,
+      heat: this.heat, ablator: this.ablator || 0, ablatorMax: this.ablatorMax || 0, charge: this.charge, chargeMax: this.chargeMax, docked: this.docked,
+      hasRover: !!this.hasRover, hasLadder: !!this.hasLadder, canDeployRover: this.canDeployRover ? this.canDeployRover() : false,
+      rov: this.rov ? { body: this.rov.body, ang: this.rov.ang, rv: this.rov.rv, odo: this.rov.odo || 0, battery: this.rov.battery, head: this.rov.head || 0 } : null,
       eva: this.eva ? this.evaWorld() : null, evaDist: this.eva ? this.evaDistance() : 0,
       scienceCount: this.scienceData.length, scienceTotal: this.scienceTotal(), hasAntenna: this.hasAntenna, hasDock: this.hasDock,
       node: this.node ? { t: this.node.t, dv: this.nodeDv(), dvPro: this.node.dvPro, dvRad: this.node.dvRad, in: this.node.t - this.missionTime } : null,

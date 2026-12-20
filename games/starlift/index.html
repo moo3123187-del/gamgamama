@@ -11,7 +11,7 @@
 <meta name="description" content="Starlift Program — build a rocket part by part, launch from Verdant, reach orbit and explore five worlds. A 2D space-programme simulator with career mode, science, research, contracts and a full storyline.">
 <title>Starlift Program</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b1226'/%3E%3Cpath d='M50 12c14 12 18 30 14 50H36c-4-20 0-38 14-50z' fill='%23f4f1e6'/%3E%3Cpath d='M50 12c8 8 13 19 14 30H36c1-11 6-22 14-30z' fill='%23ffb454'/%3E%3Ccircle cx='50' cy='44' r='7' fill='%2322d3ee' stroke='%230b1226' stroke-width='3'/%3E%3Cpath d='M36 62l-12 16 14-4zM64 62l12 16-14-4z' fill='%23ff6b4a'/%3E%3Cpath d='M44 66h12l-6 22z' fill='%23ffd166'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body class="mode-loading">
 <canvas id="scene" aria-label="Starlift Program launch and flight view"></canvas>
@@ -24,7 +24,7 @@
     <p class="eyebrow"><span class="dot"></span> VERDANT SPACE AGENCY · FLIGHT DIRECTORATE</p>
     <h1 class="logo"><span>STARLIFT</span><b>PROGRAM</b></h1>
     <p class="tagline">Build it. Light it. Leave the ground behind.</p>
-    <p class="lede">A hands-on space programme: snap together a rocket in the hangar, fly it through the atmosphere, reach orbit around Verdant, land on the moons Cinder and Moss and cross the deep to the red world Ember. Earn science, research new parts and follow the Starlift story from a one-seat pod to a flag on another world.</p>
+    <p class="lede">A hands-on space programme: snap together a rocket in the hangar, fly it through the atmosphere, reach orbit around Verdant, land on the moons Cinder and Moss and cross the deep to the red planet Ember. Build and drive a rover, dock ships at Starlift Station, switch between vessels in flight and follow the Starlift story from a one-seat pod to a flag on another world.</p>
     <div class="title-actions">
       <button id="titleNewBtn" class="btn primary" type="button">New Game <span>→</span></button>
       <button id="titleContinueBtn" class="btn ghost hidden" type="button">Continue</button>
@@ -35,9 +35,9 @@
     <p id="titleSaveLine" class="save-line">No mission on file yet. Start a career with the Kestrel I on the pad.</p>
     <div class="title-badges">
       <span><i class="bi cyan"></i> Real gravity &amp; orbits</span>
-      <span><i class="bi amber"></i> 38 original parts</span>
-      <span><i class="bi coral"></i> 5 worlds · 10 story contracts</span>
-      <span><i class="bi green"></i> Science · R&amp;D · EVA · Docking</span>
+      <span><i class="bi amber"></i> 46 original parts</span>
+      <span><i class="bi coral"></i> A star, 3 planets &amp; 4 moons · 10 story contracts</span>
+      <span><i class="bi green"></i> Rovers · Docking · EVA · IVA · Multi-vessel tracking</span>
     </div>
   </div>
   <button id="titleMute" class="icon-btn title-mute" type="button" title="Sound on" aria-label="Mute sound" aria-pressed="false">♪</button>
@@ -58,6 +58,7 @@
       <button id="vabContractsBtn" class="btn tiny ghost" type="button">Mission Control</button>
       <button id="vabTechBtn" class="btn tiny ghost" type="button">R&amp;D</button>
       <button id="vabCrewBtn" class="btn tiny ghost" type="button">Crew</button>
+      <button id="vabTrackBtn" class="btn tiny ghost" type="button">Tracking</button>
       <button id="vabHowBtn" class="btn tiny ghost" type="button">How to Play</button>
       <button id="vabSettingsBtn" class="icon-btn" type="button" title="Settings" aria-label="Settings">⚙</button>
       <button id="vabMute" class="icon-btn" type="button" title="Sound on" aria-label="Mute sound" aria-pressed="false">♪</button>
@@ -117,6 +118,7 @@
       <button id="hudScienceBtn" class="hud-btn" type="button" title="Science (O)">SCIENCE</button>
       <button id="hudTechBtn" class="hud-btn" type="button" title="R&amp;D">R&amp;D</button>
       <button id="hudMapBtn" class="hud-btn" type="button" title="Orbit map (M)">MAP</button>
+      <button id="hudTrackBtn" class="hud-btn" type="button" title="Tracking station (U)">TRACK</button>
       <button id="hudMute" class="icon-btn" type="button" title="Sound on" aria-label="Mute sound" aria-pressed="false">♪</button>
       <button id="hudPauseBtn" class="icon-btn" type="button" title="Pause (Esc)" aria-label="Pause">II</button>
     </div>
@@ -133,7 +135,8 @@
     <div class="tele-row"><span>MISSION</span><b id="tTime">T+ 00:00</b></div>
     <div class="tele-row"><span>DATA</span><b id="tSci">none</b></div>
     <div class="tele-row"><span>BODY</span><b id="tBody">VERDANT AIRSPACE</b></div>
-    <div class="tele-hint" id="tHint">M map · O science · V EVA · N node · R recover</div>
+    <div id="roverRow" class="tele-row hidden"><span>ROVER</span><b id="tRover">—</b></div>
+    <div class="tele-hint" id="tHint">M map · O science · V EVA · N node · R recover · H rover · I IVA</div>
   </div>
 
   <div class="stage-panel panel">
@@ -144,6 +147,7 @@
     <div class="meter amber"><i id="throttleFill"></i></div>
     <div class="sp-mini">
       <span>HEAT <b id="tHeat">COLD</b></span>
+      <span>ABL <b id="tAbl">—</b></span>
       <span>CHARGE <b id="tCharge">40 / 40</b></span>
     </div>
     <div class="sp-mini wide">
@@ -159,6 +163,8 @@
       <button id="btnScience" class="hud-btn" type="button" title="Run experiments (O)">SCIENCE <kbd>O</kbd></button>
       <button id="btnFlag" class="hud-btn" type="button" title="Plant flag (F)">FLAG <kbd>F</kbd></button>
       <button id="btnSample" class="hud-btn" type="button" title="Surface sample (G)">SAMPLE <kbd>G</kbd></button>
+      <button id="btnRover" class="hud-btn hidden" type="button" title="Deploy or stow the rover (H)">DEPLOY ROVER <kbd>H</kbd></button>
+      <button id="btnIva" class="hud-btn" type="button" title="Cockpit view (I)">IVA <kbd>I</kbd></button>
       <button id="btnRecover" class="hud-btn wide hidden" type="button" title="Recover the ship (R)">RECOVER SHIP <kbd>R</kbd></button>
       <button id="btnWarpDown" class="hud-btn" type="button" title="Slower time">«</button>
       <button id="btnWarpUp" class="hud-btn" type="button" title="Faster time">»</button>
@@ -181,7 +187,7 @@
     </div>
   </div>
 
-  <div class="hud-hint" id="hudHint">W/S throttle · A/D tilt · Space stage · T SAS · P chute · M map · O science · V EVA · N node · R recover · Esc pause</div>
+  <div class="hud-hint" id="hudHint">W/S throttle · A/D tilt · Space stage · T SAS · P chute · M map · O science · V EVA · H rover · I IVA · U track · R recover · Esc pause</div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <div id="banner" class="banner" aria-live="polite"><b id="bannerTitle"></b><span id="bannerSub"></span></div>
 
@@ -199,6 +205,8 @@
       <button id="tfMap" class="tbtn" type="button">MAP</button>
       <button id="tfEva" class="tbtn" type="button">EVA</button>
       <button id="tfSci" class="tbtn" type="button">SCI</button>
+      <button id="tfIva" class="tbtn" type="button">IVA</button>
+      <button id="tfRover" class="tbtn wide hidden" type="button">ROVER</button>
     </div>
     <div class="tf-throttle">
       <button id="tfDown" class="tbtn" type="button" aria-label="Less throttle">−</button>
@@ -253,7 +261,7 @@
 <section id="training" class="screen modal-screen hidden" aria-label="Training">
   <div class="modal panel wide">
     <div class="modal-head"><div><p class="eyebrow">FLIGHT SCHOOL</p><h2>Training missions</h2></div><button id="trainingClose" class="icon-btn" type="button" aria-label="Close">✕</button></div>
-    <p class="modal-sub">Four guided lessons in an open sandbox. A checklist stays on screen while you fly. Nothing you do in training changes your saved career.</p>
+    <p class="modal-sub">Five guided lessons in an open sandbox. A checklist stays on screen while you fly. Nothing you do in training changes your saved career.</p>
     <div id="trainingList" class="training-list"></div>
   </div>
 </section>
@@ -281,10 +289,10 @@
         <p>Pick parts from the catalogue to add them. A <b>command pod</b> (or probe core) and an <b>engine</b> are required. Tanks hold fuel. A <b>decoupler</b> splits the stack into stages. Boosters, fins, landing legs, RCS blocks and solar panels strap to the sides — use <b>SYM</b> to add 2, 4 or 6 at once.</p>
         <p>Watch <b>Δv</b> (how much speed the rocket can change), <b>TWR</b> (liftoff thrust vs weight — it must be above 1.05) and <b>cost</b>. <b>Advanced Systems</b> adds docking ports, landers and vacuum engines.</p>
         <h3>2 · Fly it</h3>
-        <p>Launch starts at full throttle. Climb, then cut the throttle with <kbd>X</kbd> or <kbd>S</kbd>. Press <kbd>P</kbd> under 3 km to open the Canopy Chute, and press <kbd>R</kbd> after touchdown to recover the ship and its data.</p>
+        <p>Launch starts at full throttle. Climb, then cut the throttle with <kbd>X</kbd> or <kbd>S</kbd>. Press <kbd>P</kbd> under 3.5 km to open the Canopy Chute (it also opens by itself under 1 km once the air has slowed you), and press <kbd>R</kbd> after touchdown to recover the ship and its data.</p>
         <p>To reach orbit, climb above the thick air, tilt over with <kbd>A</kbd>/<kbd>D</kbd> and burn sideways until both <b>apoapsis</b> and <b>periapsis</b> are above 70 km.</p>
         <h3>3 · Worlds to visit</h3>
-        <p><b>Verdant</b> (home, 70 km air) → <b>Cinder</b> (grey moon at 2.1 Mm) → <b>Moss</b> (green moon at 3.9 Mm) → <b>Ember</b> (red desert world at 9.5 Mm, thin air) → <b>Halcyon</b> (golden giant at 27 Mm). Enter a world's sphere of influence to be pulled into its gravity.</p>
+        <p><b>Solace</b> is the star at the centre of the system. <b>Verdant</b> (home, 70 km air) shares its lane with <b>Ember</b> (red desert planet, thin air, starts 9.5 Mm ahead) and the golden giant <b>Halcyon</b> (27 Mm, no surface). Verdant has two moons: <b>Cinder</b> (grey, 2.1 Mm) and <b>Moss</b> (green, 3.9 Mm). Ember has its own rusty moon <b>Scoria</b>, and icy <b>Tessaly</b> circles inside Halcyon's rings. Enter a world's sphere of influence to be pulled into its gravity. Press <kbd>Z</kbd> in the map for the system view around Solace.</p>
       </div>
       <div>
         <h3>Flight controls</h3>
@@ -298,6 +306,9 @@
           <li><kbd>M</kbd> <span>Orbit map · <kbd>N</kbd> add maneuver node · <kbd>B</kbd> burn</span></li>
           <li><kbd>O</kbd> <span>Science experiments and data</span></li>
           <li><kbd>V</kbd> <span>EVA spacewalk / board the ship</span></li>
+          <li><kbd>H</kbd> <span>Deploy or stow the Pebble Rover after landing</span></li>
+          <li><kbd>I</kbd> <span>IVA cockpit view on / off</span></li>
+          <li><kbd>U</kbd> <span>Tracking station: switch vessels, keep one in flight</span></li>
           <li><kbd>F</kbd> <span>Plant a flag on the surface</span></li>
           <li><kbd>G</kbd> <span>Take a surface sample</span></li>
           <li><kbd>R</kbd> <span>Recover the ship after landing</span></li>
@@ -306,11 +317,22 @@
           <li><kbd>Esc</kbd> <span>Pause</span></li>
         </ul>
         <h3>Science, research &amp; contracts</h3>
-        <p>Run experiments in the Science panel. Data is worth full value when you recover it on Verdant; transmitting through a Relay Antenna pays half at once. Spend science in <b>R&amp;D</b> to unlock parts.</p>
-        <p>Mission Control (<kbd>C</kbd>) lists the ten story contracts, side contracts you can accept (up to three) and milestones. Docking needs a <b>Docking Port</b> and RCS — fly to Starlift Station at 150 km, match its speed and close inside 65 m under 6.5 m/s.</p>
+        <p>Run experiments in the Science panel. Data is worth full value when you recover it on Verdant; transmitting through a Relay Antenna pays half at once. Spend science in <b>R&amp;D</b> to unlock parts. <b>Exploration</b> adds the Pebble Rover, the Aegis ablative shield, ladders and big power packs; <b>Aeronautics</b> adds wings, a fairing and the air-breathing Zephyr jet.</p>
+        <p>A heat shield now carries <b>ablator</b>: it burns away to shed re-entry heat (watch the ABL gauge). A fast entry without ablator burns the ship up. Land, then press <kbd>H</kbd> to unfold the rover, drive with <kbd>A</kbd>/<kbd>D</kbd> and log Rover Surveys in different biomes.</p>
+        <p>Mission Control (<kbd>C</kbd>) lists the ten story contracts, side contracts you can accept (up to three) and milestones. Docking needs a <b>Docking Port</b> and RCS — fly to Starlift Station at 150 km, match its speed and close inside 65 m under 6.5 m/s. Press <kbd>U</kbd> for <b>Tracking</b>: leave a docked ship at the station, launch a second one and dock it too to finish <b>Station Assembly</b>.</p>
         <p class="small">On a phone, use the on-screen buttons and throttle slider. Progress saves in this browser. Use <b>Save Craft</b> / <b>Load Craft</b> in the hangar to keep a favourite design.</p>
       </div>
     </div>
+  </div>
+</section>
+
+<!-- ======================= TRACKING ======================= -->
+<section id="tracking" class="screen modal-screen hidden" aria-label="Tracking station">
+  <div class="modal panel wide">
+    <div class="modal-head"><div><p class="eyebrow">TRACKING STATION</p><h2>Vessels in flight</h2></div><button id="trackingClose" class="icon-btn" type="button" aria-label="Close">✕</button></div>
+    <p id="trackingLine" class="modal-sub"></p>
+    <div id="trackingList" class="contracts-list"></div>
+    <div class="btn-row"><button id="trackingHangarBtn" class="btn primary hidden" type="button">Leave &amp; Track · Go to Hangar</button></div>
   </div>
 </section>
 
@@ -369,9 +391,9 @@
 <div id="cineCard" class="cine-card" aria-hidden="true"></div>
 <div id="loading" class="loading"><div class="load-box"><div class="load-mark">▲</div><b>STARLIFT PROGRAM</b><span>Rolling out the rocket…</span></div></div>
 
-<script src="js/data.js?v=2"></script>
-<script src="js/physics.js?v=2"></script>
-<script src="js/audio.js?v=3"></script>
-<script src="js/game.js?v=4"></script>
+<script src="js/data.js?v=3"></script>
+<script src="js/physics.js?v=5"></script>
+<script src="js/audio.js?v=4"></script>
+<script src="js/game.js?v=8"></script>
 </body>
 </html>

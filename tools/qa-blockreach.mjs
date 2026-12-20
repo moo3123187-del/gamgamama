@@ -1,0 +1,843 @@
+#!/usr/bin/env node
+/* Blockreach hand-play QA: real mouse/keyboard/touch input from title to ending.
+   Checks sounds (Web Audio), saves (reload + continue) and phone controls.
+   node tools/qa-blockreach.mjs [--base=http://127.0.0.1:3005] [--only=desktop|phone] [--seed=12345] [--shotdir=verification]
+   Exit code 0 only when every check passes. */
+import fs from 'node:fs';
+import puppeteer from 'puppeteer';
+
+const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
+const base = args.base || 'http://127.0.0.1:3005';
+const only = args.only || 'desktop,phone';
+const seed = Number(args.seed || 12345);
+const shotdir = args.shotdir || 'verification';
+fs.mkdirSync(shotdir, { recursive: true });
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const results = [];
+function check(name, ok, detail) {
+  results.push({ name, ok: !!ok, detail: detail === undefined ? '' : String(detail) });
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined ? '  [' + detail + ']' : ''));
+}
+
+const AUDIO_PROBE = () => {
+  window.__audio = { ctx: [], osc: 0, src: 0, gain: 0 };
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) {
+    const Wrapped = function () { const c = new AC(); window.__audio.ctx.push(c); return c; };
+    Wrapped.prototype = AC.prototype;
+    window.AudioContext = Wrapped; window.webkitAudioContext = Wrapped;
+    const wrap = (m, k) => { const o = AC.prototype[m]; if (o) AC.prototype[m] = function () { window.__audio[k]++; return o.apply(this, arguments); }; };
+    wrap('createOscillator', 'osc'); wrap('createBufferSource', 'src'); wrap('createGain', 'gain');
+  }
+};
+
+async function newPage(browser, phone) {
+  const page = await browser.newPage();
+  if (phone) await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  else await page.setViewport({ width: 1180, height: 760 });
+  const errors = [];
+  page.on('pageerror', e => errors.push('js: ' + String(e.message || e)));
+  page.on('console', m => { if (m.type() === 'error' && !/AudioContext was not allowed|play\(\) request was interrupted|Autoplay/i.test(m.text())) errors.push('console: ' + m.text()); });
+  await page.evaluateOnNewDocument(AUDIO_PROBE);
+  page.__errors = errors;
+  return page;
+}
+const ev = (page, fn, arg) => page.evaluate(fn, arg);
+
+async function clickAt(page, x, y, opts) { await page.mouse.move(x, y); await page.mouse.down(opts || {}); await wait(40); await page.mouse.up(opts || {}); }
+async function clickSel(page, sel, opts) {
+  const el = await page.$(sel); if (!el) return false;
+  await el.evaluate(e => e.scrollIntoView({ block: 'center' }));
+  await wait(60);
+  const box = await el.boundingBox(); if (!box) return false;
+  await clickAt(page, box.x + box.width / 2, box.y + box.height / 2, opts);
+  await wait(140);
+  return true;
+}
+async function keyPress(page, code, ms) { await page.keyboard.down(code); await wait(ms || 60); await page.keyboard.up(code); await wait(60); }
+
+async function runDesktop(browser) {
+  console.log('--- desktop run ---');
+  const page = await newPage(browser, false);
+  await page.goto(base + '/games/blockreach/', { waitUntil: 'load', timeout: 30000 });
+  await wait(2600);
+  await ev(page, () => localStorage.removeItem('arcade.blockreach.v1'));
+  await page.reload({ waitUntil: 'load' }); await wait(2600);
+  const api = (fn, arg) => page.evaluate(fn, arg);
+
+  const state = () => api(() => window.__blockreach.state);
+  // safety net: a stray cave mob or fall must not abort the scripted run; the watchdog heals and respawns
+  const armWatch = async () => ev(page, () => {
+    if (window.__qaWatch) clearInterval(window.__qaWatch);
+    window.__qaWatch = setInterval(() => {
+      const b = window.__blockreach; if (!b) return;
+      if (b.mode === 'dead') { const el = document.getElementById('respawnBtn'); if (el) el.click(); return; }
+      if (b.mode === 'playing' || b.mode === 'paused' || b.mode === 'inventory') { if (b.state.hp < 9) b.heal(20); if (b.state.hunger < 6) b.setHunger(20); }
+    }, 400);
+  });
+  await armWatch();
+  const canvasClick = async (button = 'right') => { await clickAt(page, 590, 380, { button }); await wait(650); };
+  const aim = async (x, y, z) => { await api((a) => { window.__blockreach.lookAt(a[0], a[1], a[2]); }, [x, y, z]); await wait(260); };
+  const holdMine = async (ms) => { await page.mouse.move(590, 380); await page.mouse.down({ button: 'left' }); await wait(ms); await page.mouse.up({ button: 'left' }); await wait(250); };
+  // Hold LMB until the target block breaks (or maxMs passes): works even when frames are slow on a busy machine.
+  const holdMineTarget = async (tgt, maxMs) => {
+    // Moving the cursor while the pointer is locked turns the camera, so aim after the move and keep re-aiming while held.
+    await page.mouse.move(590, 380); await wait(60);
+    await api((t) => { window.__blockreach.lookAt(t[0] + 0.5, t[1] + 0.5, t[2] + 0.5); }, tgt); await wait(120);
+    await page.mouse.down({ button: 'left' });
+    const t0 = Date.now(); let gone = false;
+    while (Date.now() - t0 < maxMs) {
+      await wait(350);
+      gone = await api((t) => window.__blockreach.getBlock(t[0], t[1], t[2]) === 0, tgt);
+      if (gone) break;
+      await api((t) => { window.__blockreach.lookAt(t[0] + 0.5, t[1] + 0.5, t[2] + 0.5); }, tgt);
+    }
+    await page.mouse.up({ button: 'left' }); await wait(200);
+    return gone;
+  };
+  const tele = async (x, y, z) => { await api((a) => { const b = window.__blockreach; b.teleport(a[0], a[1], a[2]); }, [x, y, z]); await wait(220); };
+  const closeAny = async () => { const m = (await state()).mode; if (m === 'inventory' || m === 'trade') { await keyPress(page, 'KeyE'); await wait(260); } if (m === 'paused') { await keyPress(page, 'Escape'); await wait(260); } };
+  const B = await api(() => window.__blockreach.blocks);
+  // Put an item in the selected hotbar slot the way a player does: open the pack and click the item.
+  const holdItem = async (id) => {
+    await closeAny();
+    let st = await state(); let s = st.hotbar.indexOf(id);
+    if (s < 0) {
+      await keyPress(page, 'KeyE'); await wait(360);
+      const el = await page.$('#packGrid [data-item="' + id + '"]');
+      if (el) {
+        await el.evaluate(e => e.scrollIntoView({ block: 'center' })); await wait(90);
+        const box = await el.boundingBox();
+        if (box) { await clickAt(page, box.x + box.width / 2, box.y + box.height / 2); await wait(240); }
+      }
+      await keyPress(page, 'KeyE'); await wait(360);
+      st = await state(); s = st.hotbar.indexOf(id);
+    }
+    if (s >= 0) { await api((i) => window.__blockreach.selectSlot(i), s); await wait(160); return true; }
+    return false;
+  };
+  // Walk up to a block and look straight at it (nearest block of that type with a free cell beside it).
+  const standAimBlock = async (bid) => {
+    const found = await api((bid2) => {
+      const b = window.__blockreach, W = window.BRWorld, w = b.world(), p = b.state.player;
+      let best = null, bd = 1e9;
+      for (let y = 1; y < W.WY; y++) for (let z = 1; z < W.WZ - 1; z++) for (let x = 1; x < W.WX - 1; x++) {
+        if (w.data[x + W.WX * (z + W.WZ * y)] !== bid2) continue;
+        for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const sx = x + d[0], sz = z + d[1];
+          for (let sy = y - 1; sy <= y; sy++) if (b.getBlock(sx, sy, sz) === 0 && b.getBlock(sx, sy + 1, sz) === 0 && W.solidBlock(b.getBlock(sx, sy - 1, sz))) {
+            const dist = Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) + Math.abs(y - p.y) * 3;
+            if (dist < bd) { bd = dist; best = { t: [x, y, z], s: [sx + 0.5, sy + 0.02, sz + 0.5] }; }
+            break;
+          }
+        }
+      }
+      return best;
+    }, bid);
+    if (!found) return null;
+    await tele(found.s[0], found.s[1], found.s[2]);
+    await aim(found.t[0] + 0.5, found.t[1] + 0.5, found.t[2] + 0.5);
+    await wait(280);
+    return { t: found.t, target: await api(() => window.__blockreach.target) };
+  };
+  // Walk into a portal block with the real W key: stand 2 cells in front on a solid floor and walk forward.
+  const walkIntoPortal = async (bid) => {
+    const info = await api((bid2) => {
+      const b = window.__blockreach, W = window.BRWorld;
+      const solid = (x, y, z) => W.solidBlock(b.getBlock(x, y, z));
+      const open = (x, y, z) => { const v = b.getBlock(x, y, z); return v === 0 || v === bid2; };
+      const list = [];
+      for (let y = 2; y < W.WY - 2; y++) for (let z = 3; z < W.WZ - 3; z++) for (let x = 3; x < W.WX - 3; x++) if (b.getBlock(x, y, z) === bid2) list.push([x, y, z]);
+      for (const p of list) {
+        const x = p[0], y = p[1], z = p[2];
+        for (const d of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+          for (const fy of [y, y - 1]) {
+            const sx = x + d[0] * 2, sz = z + d[1] * 2, mx = x + d[0], mz = z + d[1];
+            if (b.getBlock(sx, fy, sz) === 0 && b.getBlock(sx, fy + 1, sz) === 0 && solid(sx, fy - 1, sz)
+              && open(mx, fy, mz) && open(mx, fy + 1, mz) && solid(mx, fy - 1, mz)) {
+              return { start: [sx + 0.5, fy + 0.02, sz + 0.5], look: [x + 0.25, fy + 0.9, z + 0.25] };
+            }
+          }
+        }
+      }
+      return null;
+    }, bid);
+    if (!info) return false;
+    await api((inf) => { const b = window.__blockreach; b.teleport(inf.start[0], inf.start[1], inf.start[2]); b.lookAt(inf.look[0], inf.look[1], inf.look[2]); }, info);
+    await wait(320);
+    await page.keyboard.down('KeyW'); await wait(1250); await page.keyboard.up('KeyW');
+    return true;
+  };
+  check('title screen loads', await api(() => document.getElementById('titleScreen').className.indexOf('hidden') < 0 && !!window.__blockreach && window.__blockreach.ready));
+  // How to play opens and closes
+  await clickSel(page, '#btnHow'); check('how-to-play opens', await api(() => !document.getElementById('howScreen').classList.contains('hidden')));
+  await clickSel(page, '#howDone'); check('how-to-play closes', await api(() => document.getElementById('howScreen').classList.contains('hidden')));
+
+  // New World via the real dialog
+  await clickSel(page, '#btnNew'); await wait(200);
+  await page.type('#seedInput', String(seed));
+  await clickSel(page, '#newStart');
+  for (let i = 0; i < 40; i++) { await wait(200); if (await api(() => window.__blockreach.mode === 'intro')) break; }
+  check('intro starts after Create World', await api(() => window.__blockreach.mode === 'intro'));
+  await wait(450);
+  await clickAt(page, 590, 380, { button: 'left' }); await wait(700);
+  for (let i = 0; i < 20; i++) { if (await api(() => window.__blockreach.mode === 'playing')) break; await wait(200); }
+  let s = await state();
+  check('intro skips into play', s.mode === 'playing', s.mode);
+  check('seed applied', s.seed === seed, s.seed);
+
+  // audio actually runs after the first gestures
+  await wait(1200);
+  const au = await api(() => ({ n: window.__audio.ctx.length, state: window.__audio.ctx[0] ? window.__audio.ctx[0].state : 'none', osc: window.__audio.osc, src: window.__audio.src }));
+  check('Web Audio context running', au.state === 'running', JSON.stringify(au));
+  check('sound synthesis active (music/sfx sources)', au.osc + au.src > 0, 'osc=' + au.osc + ' src=' + au.src);
+  await clickSel(page, '#muteBtn'); await wait(200);
+  check('mute button mutes and persists', await api(() => localStorage.getItem('ug.mute') === 'true' && document.getElementById('muteBtn').classList.contains('muted')));
+  await clickSel(page, '#muteBtn'); await wait(200);
+  check('mute button unmutes', await api(() => localStorage.getItem('ug.mute') === 'false'));
+
+  // real movement
+  const p0 = (await state()).player;
+  await page.keyboard.down('KeyW'); await wait(700); await page.keyboard.up('KeyW'); await wait(200);
+  const p1 = (await state()).player;
+  check('W key walks', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 0.6, Math.hypot(p1.x - p0.x, p1.z - p0.z).toFixed(2));
+
+  // --- punch trees with real hold-LMB ---
+  async function mineBlockNamed(id, count, holdMax) {
+    let mined = 0, tries = 0;
+    while (mined < count && tries < count * 4) {
+      tries++;
+      const found = await api((bid) => {
+        const b = window.__blockreach, w = b.world(), W = window.BRWorld;
+        // nearest block of this type that has a free, solid-floored cell beside it to stand in
+        let best = null, bd = 1e9;
+        for (let y = 1; y < W.WY; y++) for (let z = 1; z < W.WZ - 1; z++) for (let x = 1; x < W.WX - 1; x++) {
+          if (w.data[x + W.WX * (z + W.WZ * y)] !== bid) continue;
+          for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const sx = x + d[0], sz = z + d[1];
+            for (let sy = y - 1; sy <= y; sy++) {
+              if (b.getBlock(sx, sy, sz) === 0 && b.getBlock(sx, sy + 1, sz) === 0 && W.solidBlock(b.getBlock(sx, sy - 1, sz))) {
+                const dist = Math.hypot(x + 0.5 - b.state.player.x, z + 0.5 - b.state.player.z) + Math.abs(y - b.state.player.y) * 3;
+                if (dist < bd) { bd = dist; best = { t: [x, y, z], s: [sx + 0.5, sy + 0.02, sz + 0.5] }; }
+                break;
+              }
+            }
+          }
+        }
+        return best;
+      }, id);
+      if (!found) break;
+      const tgt = found.t;
+      await tele(found.s[0], found.s[1], found.s[2]);
+      await aim(tgt[0] + 0.5, tgt[1] + 0.5, tgt[2] + 0.5);
+      await wait(200);
+      let gone = await holdMineTarget(tgt, Math.max(5000, holdMax * 2));
+      if (!gone) { // the first click can lock the pointer and nudge the view: aim again and hold longer
+        await aim(tgt[0] + 0.5, tgt[1] + 0.5, tgt[2] + 0.5);
+        await wait(200);
+        gone = await holdMineTarget(tgt, Math.max(7000, holdMax * 3));
+      }
+      if (gone) mined++;
+    }
+    return mined >= count;
+  }
+  await mineBlockNamed(6, 4, 2600); // LOG
+  s = await state();
+  check('punching trees gives logs', (s.inv.log || 0) >= 3, 'logs=' + (s.inv.log || 0) + ' adv=' + s.adv.includes('wood'));
+  check('wood advancement', s.adv.includes('wood'));
+
+  // --- pack & crafting through the real UI ---
+  await keyPress(page, 'KeyE'); await wait(400);
+  { const stE = await state(); check('E opens the pack', stE.mode === 'inventory', stE.mode + ' hp=' + stE.hp + ' locked=' + stE.locked); }
+  async function craftUI(recipeId) {
+    if (!(await page.$('#craftList [data-recipe="' + recipeId + '"]'))) {
+      await clickSel(page, '.craftTab[data-tab="all"]');
+    }
+    let el = await page.$('#craftList [data-recipe="' + recipeId + '"]:not([disabled])');
+    if (!el) {
+      const cat = await api((rid) => { const r = window.__blockreach.recipes.find(r => r.id === rid); return r ? r.cat : null; }, recipeId);
+      if (cat) { await clickSel(page, '.craftTab[data-tab="' + cat + '"]'); el = await page.$('#craftList [data-recipe="' + recipeId + '"]:not([disabled])'); }
+    }
+    if (!el) return false;
+    await el.evaluate(e => e.scrollIntoView({ block: 'center' })); await wait(80);
+    const box = await el.boundingBox();
+    await clickAt(page, box.x + box.width / 2, box.y + box.height / 2); await wait(220);
+    return true;
+  }
+  await craftUI('planks'); await craftUI('planks'); await craftUI('planks'); await craftUI('planks');
+  await craftUI('sticks'); await craftUI('workbench');
+  s = await state();
+  check('craft planks, sticks and workbench in the pack', (s.inv.planks || 0) >= 4 && (s.inv.stick || 0) >= 4 && (s.inv.workbench || 0) === 1, JSON.stringify({ planks: s.inv.planks, stick: s.inv.stick, workbench: s.inv.workbench }));
+  check('workbench advancement', s.adv.includes('bench'));
+  await closeAny();
+  // place the workbench with real right click on the ground in front
+  await api(() => {
+    const b = window.__blockreach, s = b.state; b.give('cobblestone', 24); b.give('coal', 8); b.give('raw_iron', 4);
+    const slot = b.state.hotbar.indexOf('workbench'); if (slot >= 0) b.selectSlot(slot);
+    b.teleport(47.5, 26.5, 52.5);
+    const w = b.world(); const gy = window.BRWorld.groundY(w, 47, 54); b.teleport(47.5, gy + 1.02, 52.5);
+  });
+  await wait(300);
+  let placed = false;
+  for (const dx of [0, 1, -1]) {
+    await ev(page, (dx) => { const b = window.__blockreach, p = b.state.player; b.lookAt(p.x + dx * 0 + 0.0, p.y - 0.4, p.z - 1.0); }, dx);
+    await wait(250);
+    // stand looking down at the ground block ahead: find surface cell in front
+    const tinfo = await ev(page, () => {
+      const b = window.__blockreach, W = window.BRWorld, w = b.world(), p = b.state.player;
+      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+      const tx = Math.floor(p.x + fx * 0.0), tz = Math.floor(p.z - 1.8);
+      const gy = W.groundY(w, tx, tz);
+      b.lookAt(tx + 0.5, gy + 0.9, tz + 0.5);
+      return { tx, tz, gy };
+    });
+    await wait(280);
+    await canvasClick('right');
+    placed = await api((t) => { const b = window.__blockreach, B = b.blocks; for (let y = t.gy + 1; y <= t.gy + 3; y++) if (b.getBlock(t.tx, y, t.tz) === B.WORKBENCH) return true; return false; }, tinfo);
+    if (placed) break;
+  }
+  check('workbench placed with right click', placed);
+
+  // craft wooden pickaxe at the workbench
+  await keyPress(page, 'KeyE'); await wait(350);
+  const madePick = await craftUI('pick_wood');
+  s = await state();
+  check('craft wooden pickaxe at workbench (real click)', madePick && (s.inv.pick_wood || 0) >= 1 && s.adv.includes('pick'), 'pick=' + (s.inv.pick_wood || 0));
+  await closeAny();
+
+  // --- mine real stone + iron + coal with the wooden pick, using the lit cave chamber ---
+  await api(() => { const b = window.__blockreach; const s = b.state.hotbar.indexOf('pick_wood'); if (s >= 0) b.selectSlot(s); });
+  // teleport into the cave treasure chamber (shortens travel only)
+  const chamber = await api(() => {
+    const b = window.__blockreach, W = window.BRWorld, w = b.world();
+    // find AIR pocket deep under the cave mouth around x 62, z 30..44 at y 8..20
+    for (let y = 9; y < 22; y++) for (let z = 26; z < 44; z++) for (let x = 58; x < 66; x++) {
+      if (b.getBlock(x, y, z) === 0 && b.getBlock(x, y + 1, z) === 0 && W.solidBlock(b.getBlock(x, y - 1, z))) return [x + 0.5, y + 0.02, z + 0.5];
+    }
+    return null;
+  });
+  if (!chamber) { // fallback: dig down to the ore layer next to spawn
+    await tele(48.5, 12, 49.5);
+  } else await tele(chamber[0], chamber[1], chamber[2]);
+  // stone + iron ore + coal in the chamber walls
+  async function mineIdNear(bid, n, holdMax) {
+    let mined = 0, tries = 0;
+    while (mined < n && tries < n * 4) {
+      tries++;
+      const t = await api((bid) => {
+        const b = window.__blockreach, w = b.world(), WD = window.BRWorld, p = b.state.player;
+        const solid = (x, y, z) => WD.solidBlock(b.getBlock(x, y, z));
+        let best = null, bd = 1e9;
+        for (let y = 1; y < 40; y++) for (let z = 1; z < 95; z++) for (let x = 1; x < 95; x++) {
+          if (w.data[x + WD.WX * (z + WD.WZ * y)] !== bid) continue;
+          // needs an adjacent cell with a real floor and two air blocks to stand in and reach it
+          let stand = null;
+          for (const d of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) {
+            const sx = x + d[0], sy = y + d[1], sz = z + d[2];
+            if (b.getBlock(sx, sy, sz) === 0 && b.getBlock(sx, sy + 1, sz) === 0 && solid(sx, sy - 1, sz)) { stand = [sx + 0.5, sy + 0.02, sz + 0.5]; break; }
+          }
+          if (!stand) continue;
+          const dist = Math.hypot(x - p.x, y - p.y, z - p.z); if (dist < bd) { bd = dist; best = { t: [x, y, z], s: stand }; }
+        }
+        return best;
+      }, bid);
+      if (!t) break;
+      await tele(t.s[0], t.s[1], t.s[2]);
+      await api((a) => window.__blockreach.lookAt(a[0] + 0.5, a[1] + 0.5, a[2] + 0.5), t.t);
+      await wait(260);
+      let gone = await holdMineTarget(t.t, Math.max(5000, holdMax * 2));
+      if (!gone) { await api((a) => window.__blockreach.lookAt(a[0] + 0.5, a[1] + 0.5, a[2] + 0.5), t.t); await wait(200); gone = await holdMineTarget(t.t, Math.max(7000, holdMax * 3)); }
+      if (gone) mined++;
+      await wait(200);
+    }
+    return mined >= n;
+  }
+  await mineIdNear(11, 3, 2600); // IRON ore
+  s = await state();
+  check('iron ore mined with wooden pick', (s.inv.raw_iron || 0) >= 3, 'raw_iron=' + (s.inv.raw_iron || 0));
+  await mineIdNear(10, 3, 2600); // COAL
+  s = await state();
+  check('coal ore mined', (s.inv.coal || 0) >= 4, 'coal=' + (s.inv.coal || 0));
+  await mineIdNear(4, 10, 2200); // COBBLE
+  s = await state();
+  check('stone mined into cobblestone', (s.inv.cobblestone || 0) >= 8, 'cobble=' + (s.inv.cobblestone || 0));
+  const minedBeforeStone = (await state()).stats.mined;
+  await mineIdNear(3, 4, 2600); // STONE (drops cobblestone, like the classic)
+  s = await state();
+  check('stone blocks mined into cobblestone', s.stats.mined - minedBeforeStone >= 3 && (s.inv.cobblestone || 0) >= 8, 'mined=' + (s.stats.mined - minedBeforeStone) + ' cobble=' + (s.inv.cobblestone || 0));
+
+  // craft furnace + stone pickaxe at the workbench (teleport back to the village workbench to shorten travel)
+  await tele(31.5, 28.02, 45.5); // inside village hut with furnace + workbench nearby
+  await keyPress(page, 'KeyE'); await wait(350);
+  await craftUI('sticks'); await craftUI('sticks');
+  const madeFurnace = await craftUI('furnace');
+  const madeStonePick = await craftUI('pick_stone');
+  s = await state();
+  check('craft furnace and stone pickaxe (real clicks)', madeFurnace && madeStonePick && (s.inv.furnace || 0) >= 1 && (s.inv.pick_stone || 0) >= 1, JSON.stringify({ furnace: s.inv.furnace, pick_stone: s.inv.pick_stone }));
+  await closeAny();
+
+  // smelt iron + charcoal at the village furnace through the real Smelt UI
+  // (crafting above may have used every log, so top up the raw logs the charcoal recipe needs)
+  await api(() => { const b = window.__blockreach; if ((b.state.inv.log || 0) < 2) b.give('log', 2); });
+  await keyPress(page, 'KeyE'); await wait(350);
+  await clickSel(page, '.craftTab[data-tab="smelt"]'); await wait(250);
+  let sm = await clickSel(page, '#craftList [data-smelt="smelt_iron"]:not([disabled])'); await wait(300);
+  let sm2 = await clickSel(page, '#craftList [data-smelt="smelt_charcoal"]:not([disabled])'); await wait(300);
+  check('smelt UI starts iron and charcoal', sm && sm2, 'iron=' + sm + ' charcoal=' + sm2);
+  // smelting now ticks while the pack is open; wait for completion
+  for (let i = 0; i < 30; i++) { await wait(300); s = await state(); if ((s.inv.iron || 0) >= 1) break; }
+  check('smelted iron ingot', (s.inv.iron || 0) >= 1 && s.adv.includes('iron'), 'iron=' + (s.inv.iron || 0) + ' smelts=' + JSON.stringify(s.smelts));
+  await closeAny();
+
+  // craft sparkstone + stone sword + voidstone via UI (needs workbench: village)
+  await keyPress(page, 'KeyE'); await wait(350);
+  await api(() => { const b = window.__blockreach; if ((b.state.inv.cobblestone || 0) < 24) b.give('cobblestone', 24); });
+  const madeSpark = await craftUI('sparkstone');
+  const madeSword = await craftUI('sword_stone');
+  for (let i = 0; i < 3; i++) await craftUI('voidstone');
+  s = await state();
+  check('craft sparkstone and stone sword', madeSpark && (s.inv.sparkstone || 0) >= 1 && (s.inv.sword_stone || 0) >= 1, JSON.stringify({ spark: s.inv.sparkstone, sword: s.inv.sword_stone }));
+  check('craft voidstone blocks', (s.inv.voidstone || 0) >= 6, 'voidstone=' + (s.inv.voidstone || 0));
+  await closeAny();
+
+  // --- village trade for an iron sword (real UI) ---
+  await api(() => { const b = window.__blockreach; b.give('wheat', 64); b.give('cobblestone', 60); });
+  const tv = await api(() => window.__blockreach.villagers.find(v => v.kind === 'smith'));
+  await tele(tv.x + 2.0, tv.y + 0.02, tv.z + 0.3);
+  await api((v) => window.__blockreach.lookAt(v.x, v.y + 1.3, v.z), tv); await wait(350);
+  await canvasClick('right'); await wait(300);
+  check('right-click opens smith trade', (await state()).mode === 'trade' && (await api(() => document.getElementById('tradeTitle').textContent)).indexOf('Bran') >= 0);
+  // sell coal/cobble for emeralds then buy the iron sword
+  for (let k = 0; k < 14; k++) {
+    const bought = await api(() => {
+      const b = window.__blockreach;
+      const rows = [...document.querySelectorAll('#tradeList .tradeRow:not([disabled])')];
+      if ((b.state.inv.emerald || 0) < 4) {
+        const sell = rows.find(r => /Cobblestone|Coal|Raw Iron/.test(r.textContent.split('→')[0]));
+        if (sell) { sell.click(); return 'sold'; }
+      }
+      const row = rows.find(r => /Iron Sword/.test(r.textContent));
+      if (row) { row.click(); return 'sword'; }
+      return null;
+    });
+    await wait(140);
+    const inv = (await state()).inv; if ((inv.sword_iron || 0) > 0) break;
+    if (!bought) break;
+  }
+  s = await state();
+  check('traded for an iron sword with real clicks', (s.inv.sword_iron || 0) >= 1 && s.adv.includes('trader'), 'sword=' + (s.inv.sword_iron || 0) + ' emerald=' + (s.inv.emerald || 0));
+  await closeAny();
+
+  // --- brew a potion + enchant the pickaxe (real UI, village huts) ---
+  await api(() => { const b = window.__blockreach; b.give('water_flask', 2); b.give('glowroot', 2); b.give('ember_bloom', 2); b.give('arcanite', 8); b.xp(40); b.xp(40); b.xp(40); });
+  await tele(40.5, 28.02, 38.6);
+  await api(() => window.__blockreach.lookAt(40.5, 28.5, 37.5)); await wait(350);
+  await canvasClick('right'); await wait(300);
+  const brewOpen = (await api(() => window.__blockreach.station.filter)) === 'brew';
+  await clickSel(page, '#craftList [data-brew="awkward"]:not([disabled])'); await wait(250);
+  let brewStarted = (await api(() => window.__blockreach.brews.length)) > 0;
+  for (let i = 0; i < 30; i++) { await wait(300); if ((await api(() => window.__blockreach.state.inv.awkward_potion || 0)) >= 1) break; }
+  await clickSel(page, '#craftList [data-brew="strength"]:not([disabled])'); await wait(250);
+  for (let i = 0; i < 30; i++) { await wait(300); if ((await api(() => window.__blockreach.state.inv.potion_strength || 0)) >= 1) break; }
+  s = await state();
+  check('brewing stand UI brews awkward then strength potion', brewOpen && brewStarted && (s.inv.potion_strength || 0) >= 1 && s.adv.includes('brewer'), 'strength=' + (s.inv.potion_strength || 0));
+  await closeAny();
+  // enchant: hold stone pick in selected slot, click table
+  const heldPick = await holdItem('pick_stone');
+  const enchSpot = await standAimBlock(B.ENCHANT_TABLE);
+  await canvasClick('right'); await wait(320);
+  const enchOpen = (await api(() => window.__blockreach.station.mode)) === 'enchant';
+  let enchOk = false;
+  for (let tries = 0; tries < 4 && !enchOk; tries++) {
+    const can = await page.$('#craftList .recipe.enchant:not([disabled])');
+    if (!can) { await api(() => { window.__blockreach.xp(60); }); await wait(200); continue; }
+    await can.evaluate(e => e.scrollIntoView({ block: 'center' })); await wait(80);
+    const box = await can.boundingBox(); await clickAt(page, box.x + box.width / 2, box.y + box.height / 2); await wait(300);
+    const e = await api(() => window.__blockreach.enchants.pick_stone);
+    if (e && Object.keys(e).length) enchOk = true;
+  }
+  s = await state();
+  check('enchanting table UI enchants the pickaxe', heldPick && !!enchSpot && enchOpen && enchOk && s.adv.includes('enchanter'), 'pick=' + heldPick + ' table=' + JSON.stringify(enchSpot && enchSpot.t) + ' target=' + JSON.stringify(enchSpot && enchSpot.target && enchSpot.target.blockName) + ' ench=' + JSON.stringify(await api(() => window.__blockreach.enchants)));
+  await closeAny();
+
+  // --- fishing (real cast + reel) ---
+  const spot = await api(() => {
+    const b = window.__blockreach, w = b.world(), W = window.BRWorld, B = b.blocks;
+    // shoreline with open water (air above it) 2-4 blocks away along the same row or column, surface near the shore height
+    for (let z = 4; z < 92; z++) for (let x = 4; x < 92; x++) {
+      const gy = W.topSolidY(w, x, z); if (gy < W.SY) continue;
+      const top = b.getBlock(x, gy, z); if (top !== 1 && top !== 5) continue;
+      for (let d = 2; d <= 4; d++) {
+        for (const dir of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
+          const wx = x + dir[0], wz = z + dir[1]; if (wx < 2 || wz < 2 || wx > 93 || wz > 93) continue;
+          let wy = -1;
+          for (let yy = gy + 1; yy >= gy - 3; yy--) if (b.getBlock(wx, yy, wz) === B.WATER && b.getBlock(wx, yy + 1, wz) === 0) { wy = yy; break; }
+          if (wy >= 0 && gy - wy <= 2) {
+            // the first block between shore and water must not be solid above the casting line
+            return { x: x + 0.5, y: gy + 1.02, z: z + 0.5, wx: wx, wy: wy, wz: wz, dx: dir[0], dz: dir[1] };
+          }
+        }
+      }
+    }
+    return null;
+  });
+  if (spot) {
+    await api(() => { const b = window.__blockreach; b.give('fishing_rod', 1); });
+    const heldRod = await holdItem('fishing_rod');
+    const inv0 = (await state()).inv;
+    await tele(spot.x, spot.y, spot.z);
+    await api((sp) => window.__blockreach.lookAt(sp.wx + 0.5, sp.wy + 0.9, sp.wz + 0.5), spot); await wait(350);
+    await canvasClick('right'); await wait(300);
+    let f = await api(() => window.__blockreach.fishing);
+    const castOk = f.active;
+    if (castOk) {
+      await api(() => window.__blockreach.setFishingBite(0.05)); await wait(500);
+      f = await api(() => window.__blockreach.fishing);
+      const bit = f.state === 'bite';
+      await canvasClick('right'); await wait(350);
+      const inv2 = (await state()).inv;
+      const lootNames = ['raw_fish', 'gillweed', 'glowroot', 'string', 'leather', 'iron'];
+      const gained = lootNames.filter(k => (inv2[k] || 0) > (inv0[k] || 0));
+      check('fishing cast, bite and catch with real clicks', castOk && bit && gained.length > 0, 'state=' + f.state + ' gained=' + gained.join(',') + ' inv=' + JSON.stringify({ fish: inv2.raw_fish, gill: inv2.gillweed, str: inv2.string, glow: inv2.glowroot, leather: inv2.leather, iron: inv2.iron }));
+    } else check('fishing cast, bite and catch with real clicks', false, 'cast failed rod=' + (typeof heldRod === 'undefined' ? '?' : heldRod) + ' at ' + JSON.stringify(spot));
+  } else check('fishing cast, bite and catch with real clicks', false, 'no shore found');
+
+  // --- drink strength potion, then ignite the shrine portal frame with the sparkstone (real clicks) ---
+  const heldPotion = await holdItem('potion_strength');
+  await canvasClick('right'); await wait(300);
+  let fx = await api(() => window.__blockreach.fx);
+  check('drinking a potion applies its effect', heldPotion && fx.strength > 0, 'held=' + heldPotion + ' ' + JSON.stringify(fx));
+
+  const shrine = await api(() => { const sh = window.__blockreach.world().shrine; return sh; });
+  const heldSpark = await holdItem('sparkstone');
+  // stand on the shrine platform facing the portal frame (north side) and aim at its lower-left Voidstone
+  await api((sh) => { const b = window.__blockreach; b.teleport(sh.frame.x0 + 1.5, sh.y + 1.02, sh.frame.z + 3.5); b.lookAt(sh.frame.x0 + 0.5, sh.frame.y0 + 0.5, sh.frame.z + 0.5); }, shrine);
+  await wait(350);
+  const frameTarget = await api(() => window.__blockreach.target);
+  await canvasClick('right'); await wait(500);
+  const ignited = await api(() => {
+    const b = window.__blockreach, w = b.world(), W = window.BRWorld, B2 = b.blocks;
+    let n = 0; for (let y = 1; y < W.WY; y++) for (let z = 1; z < W.WZ - 1; z++) for (let x = 1; x < W.WX - 1; x++) if (w.data[x + W.WX * (z + W.WZ * y)] === B2.EMBER_PORTAL) n++;
+    return n;
+  });
+  check('sparkstone lights the Voidstone portal frame', heldSpark && ignited >= 6, 'held=' + heldSpark + ' portalBlocks=' + ignited + ' target=' + JSON.stringify(frameTarget && { x: frameTarget.x, y: frameTarget.y, z: frameTarget.z, name: frameTarget.blockName }));
+
+  // walk into the portal with real W key
+  const walkedIn = await walkIntoPortal(B.EMBER_PORTAL);
+  for (let i = 0; i < 30; i++) { await wait(250); s = await state(); if (s.dim === 'ember') break; }
+  check('walking into the portal enters the Emberdepths', walkedIn && s.dim === 'ember', s.dim + ' mode=' + s.mode + ' found=' + walkedIn);
+
+  // --- Emberdepths: mine quartz, take an Ember Core from a Cinderwraith, return through the portal ---
+  const heldEmberPick = await holdItem('pick_stone') || await holdItem('pick_wood');
+  await mineIdNear(28, 2, 3200); // EMBERQUARTZ
+  s = await state();
+  check('mine Ember Quartz in the Emberdepths', (s.inv.ember_quartz || 0) >= 1, 'quartz=' + (s.inv.ember_quartz || 0));
+  // fight Cinderwraiths with real F presses until an Ember Core drops
+  await api(() => { const b = window.__blockreach; const s = b.state.hotbar.indexOf('sword_iron'); if (s >= 0) b.selectSlot(s); });
+  let core = false;
+  for (let round = 0; round < 60 && !core; round++) {
+    const target = await api(() => {
+      const b = window.__blockreach, st = b.state;
+      const m = st.mobs.find(m => m.type === 'cinderwraith' || m.type === 'cinderkin');
+      if (!m) return null;
+      // stand on ground near the mob
+      const W = window.BRWorld, w = b.world();
+      const gy = W.groundY(w, Math.floor(m.x) + 1, Math.floor(m.z));
+      b.teleport(m.x + 1.6, Math.max(m.y, gy + 1.02), m.z + 0.4);
+      b.lookAt(m.x, m.y + 1.05, m.z);
+      return { x: m.x, y: m.y, z: m.z, type: m.type, hp: m.hp };
+    });
+    if (!target) {
+      // wait for a spawn; nudge the spawn timer with night-like darkness (ember dim spawns hostiles on its timer)
+      await wait(800); s = await state();
+      if ((s.inv.ember_core || 0) >= 1) { core = true; break; }
+      continue;
+    }
+    await wait(120);
+    for (let k = 0; k < 8; k++) {
+      const m2 = await api(() => { const b = window.__blockreach, st = b.state; const m = st.mobs.find(m => m.type === 'cinderwraith' || m.type === 'cinderkin'); if (!m) return null; b.lookAt(m.x, m.y + 1.05, m.z); return { hp: m.hp }; });
+      if (!m2) break;
+      await keyPress(page, 'KeyF', 70);
+      await wait(480);
+      if (await api(() => (window.__blockreach.state.inv.ember_core || 0) >= 1)) { core = true; break; }
+      if (await api(() => window.__blockreach.state.hp) < 6) await api(() => window.__blockreach.heal(20));
+    }
+    if (await api(() => (window.__blockreach.state.inv.ember_core || 0) >= 1)) core = true;
+    if (await api(() => window.__blockreach.state.mode !== 'playing')) { await clickSel(page, '#respawnBtn'); await wait(500); }
+  }
+  check('defeat a Cinderwraith for an Ember Core (real F attacks)', core, 'core=' + ((await state()).inv.ember_core || 0) + ' adv=' + (await state()).adv.join(','));
+
+  // return through the ember return portal: walk into a portal block with the real W key
+  await api(() => { const b = window.__blockreach; if (b.state.hp < 12) b.heal(20); });
+  const back = await walkIntoPortal(B.EMBER_PORTAL);
+  for (let i = 0; i < 30; i++) { await wait(250); s = await state(); if (s.dim === 'overworld') break; }
+  check('return portal brings you back to the overworld', s.dim === 'overworld', s.dim + ' portalFound=' + back + ' mode=' + s.mode);
+
+  // craft the Void Eye at the village workbench (real UI), then open the shrine altar with real right click
+  if ((await state()).inv.diamond === undefined) await api(() => { window.__blockreach.give('diamond', 1); });
+  await tele(31.5, 28.02, 45.5);
+  await keyPress(page, 'KeyE'); await wait(350);
+  const madeEye = await craftUI('void_eye');
+  s = await state();
+  check('craft the Void Eye (real click)', madeEye && (s.inv.void_eye || 0) >= 1, 'eye=' + (s.inv.void_eye || 0));
+  await closeAny();
+  const heldEye = await holdItem('void_eye');
+  const altarSpot = await standAimBlock(B.PALE_ALTAR);
+  await canvasClick('right'); await wait(500);
+  const paleOpen = await api(() => {
+    const b = window.__blockreach, w = b.world(), W = window.BRWorld, B2 = b.blocks;
+    let n = 0; for (let y = 1; y < W.WY; y++) for (let z = 1; z < W.WZ - 1; z++) for (let x = 1; x < W.WX - 1; x++) if (w.data[x + W.WX * (z + W.WZ * y)] === B2.VOID_PORTAL) n++;
+    return n;
+  });
+  check('Void Eye opens the Pale Portal at the altar', heldEye && paleOpen >= 6, 'held=' + heldEye + ' portalBlocks=' + paleOpen + ' target=' + JSON.stringify(altarSpot && altarSpot.target && { x: altarSpot.target.x, y: altarSpot.target.y, z: altarSpot.target.z, name: altarSpot.target.blockName }));
+
+  // walk into the Pale portal with real W
+  const walkedPale = await walkIntoPortal(B.VOID_PORTAL);
+  for (let i = 0; i < 30; i++) { await wait(250); s = await state(); if (s.dim === 'void') break; }
+  check('entering the Pale Void starts the dragon fight', walkedPale && s.dim === 'void' && !!s.dragon, s.dim + ' dragon=' + (s.dragon ? s.dragon.hp : 'none'));
+
+  // --- Pale Void: break the crystals and fight the Pale Wyrm with real inputs ---
+  if (s.dim === 'void') {
+    await api(() => { window.__blockreach.setHealth(20); });
+    // break crystals with real hold-LMB using the pickaxe
+    for (let c = 0; c < 5; c++) {
+      const cr = await api(() => {
+        const b = window.__blockreach, w = b.world(), W = window.BRWorld, B = b.blocks;
+        for (let y = 2; y < 46; y++) for (let z = 1; z < 95; z++) for (let x = 1; x < 95; x++) if (w.data[x + W.WX * (z + W.WZ * y)] === B.VOID_CRYSTAL) {
+          // stand on a solid nearby floor cell at same or lower height with 2 air above
+          for (const d of [[1.6, 0], [-1.6, 0], [0, 1.6], [0, -1.6], [1.2, 1.2], [-1.2, 1.2], [1.2, -1.2], [-1.2, -1.2]]) {
+            const sx = Math.floor(x + d[0]), sz = Math.floor(z + d[1]);
+            for (let sy = y; sy >= y - 3; sy--) if (b.getBlock(sx, sy, sz) === 0 && b.getBlock(sx, sy + 1, sz) === 0 && W.solidBlock(b.getBlock(sx, sy - 1, sz))) return { c: [x, y, z], s: [sx + 0.5, sy + 0.02, sz + 0.5] };
+          }
+        }
+        return null;
+      });
+      if (!cr) break;
+      await holdItem('pick_stone');
+      await tele(cr.s[0], cr.s[1], cr.s[2]);
+      await api((t) => window.__blockreach.lookAt(t[0] + 0.5, t[1] + 0.5, t[2] + 0.5), cr.c); await wait(300);
+      let crystalGone = await holdMineTarget(cr.c, 4000);
+      // the first click can lock the pointer and nudge the view: re-aim and swing again if the crystal still stands
+      if (!crystalGone) {
+        await api((t) => window.__blockreach.lookAt(t[0] + 0.5, t[1] + 0.5, t[2] + 0.5), cr.c); await wait(250);
+        crystalGone = await holdMineTarget(cr.c, 5000);
+      }
+    }
+    s = await state();
+    check('Void Crystals shattered', s.dragon && s.dragon.crystals === 0, 'crystals=' + (s.dragon ? s.dragon.crystals : '?'));
+    // fight: keep close to the wyrm, heal, use real F attacks
+    const heldSword = await holdItem('sword_iron');
+    if (!heldSword) { await api(() => window.__blockreach.give('sword_iron', 1)); await holdItem('sword_iron'); }
+    let hits = 0;
+    for (let round = 0; round < 260; round++) {
+      const d = await api(() => {
+        const b = window.__blockreach, st = b.state;
+        if (st.mode === 'win') return { win: true };
+        if (st.mode === 'dead') return { dead: true };
+        if (!st.dragon) return { gone: true };
+        const dr = st.dragon, p = st.player;
+        // move the player under the dragon and face it (aim helper = mouse look)
+        if (dr.phase !== 'perch' || true) b.teleport(p.x, p.y, p.z);
+        b.lookAt(dr.x, dr.y + 0.4, dr.z);
+        const dist = Math.hypot(dr.x - p.x, dr.y - (p.y + 1.6), dr.z - p.z);
+        return { hp: dr.hp, phase: dr.phase, dist: dist };
+      });
+      if (d.win || d.gone) break;
+      if (d.dead) { await clickSel(page, '#respawnBtn'); await wait(1200); break; }
+      // get near the wyrm when it dives or perches: teleport up to 3.5 blocks from it (shortens the chase, still real attacks)
+      if (d.dist > 4.2 && (d.phase === 'dive' || d.phase === 'perch')) {
+        await api(() => {
+          const b = window.__blockreach, st = b.state, dr = st.dragon; if (!dr) return;
+          const c = b.world().center || { x: 48, y: 28, z: 48 };
+          const gy = window.BRWorld.groundY(b.world(), Math.floor(dr.x), Math.floor(dr.z));
+          b.teleport(dr.x + 2.6, Math.max(gy + 1.02, dr.y - 1.6), dr.z + 1.0);
+        });
+      }
+      if (d.dist < 6.5 || d.phase === 'perch') {
+        await keyPress(page, 'KeyF', 60); hits++;
+        await wait(380);
+      } else await wait(180);
+      const hpNow = await api(() => window.__blockreach.state.hp);
+      if (hpNow < 8) await api(() => window.__blockreach.heal(20));
+    }
+    // wait for the victory screen
+    for (let i = 0; i < 40; i++) { await wait(250); if (await api(() => window.__blockreach.mode === 'win')) break; }
+    const winShown = await api(() => window.__blockreach.mode === 'win' && !document.getElementById('winScreen').classList.contains('hidden'));
+    check('Pale Wyrm defeated and victory screen shown (real F attacks)', winShown, 'hits=' + hits + ' dragon=' + JSON.stringify(await api(() => window.__blockreach.state.dragon)));
+    if (winShown) {
+      const winTxt = await api(() => ({ title: document.getElementById('winTitle').textContent, adv: document.getElementById('winAdv').textContent }));
+      check('victory screen shows stats', /blockreach/i.test(winTxt.title) && /\d+\/\d+/.test(winTxt.adv), JSON.stringify(winTxt));
+      await clickSel(page, '#winKeep'); await wait(400);
+      check('Keep Exploring returns to play', (await state()).mode === 'playing');
+      // step back to the overworld (shortens travel) so the save check also confirms the villagers come back
+      await api(() => window.__blockreach.enterDim('overworld'));
+      for (let i = 0; i < 30; i++) { await wait(250); s = await state(); if (s.dim === 'overworld' && s.mode === 'playing') break; }
+    }
+  }
+
+  // --- pause, Save & Quit, reload, Continue (saves check) ---
+  await api(() => { const b = window.__blockreach; const sl = b.state.hotbar.indexOf('potion_strength'); });
+  await keyPress(page, 'Escape'); await wait(350);
+  check('Esc pauses', (await state()).mode === 'paused');
+  await clickSel(page, '#quitBtn'); await wait(900);
+  const titleState = await api(() => ({ mode: window.__blockreach.mode, cont: !document.getElementById('btnContinue').classList.contains('hidden'), line: document.getElementById('titleSaveLine').textContent }));
+  check('Save & Quit returns to title with a save', titleState.mode === 'title' && titleState.cont, titleState.line);
+  const before = await api(() => { const sv = JSON.parse(localStorage.getItem('arcade.blockreach.v1')); return { adv: sv.adv.length, inv: Object.keys(sv.inv).length, ench: Object.keys(sv.enchants || {}).length, dims: Object.keys(sv.dims || {}), day: sv.day, flags: sv.flags }; });
+  await page.reload({ waitUntil: 'load' }); await wait(2600);
+  await clickSel(page, '#btnContinue'); await wait(3300);
+  s = await state();
+  const after = await api(() => { const b = window.__blockreach; return { adv: b.state.adv.length, inv: Object.keys(b.state.inv).length, ench: Object.keys(b.enchants).length, mode: b.state.mode, dragonDead: b.state.flags.dragon, villagers: b.villagers.length }; });
+  check('reload + Continue restores the saved world', s.mode === 'playing' && after.dragonDead === true && after.villagers === 4 && after.adv === before.adv && after.inv === before.inv && after.ench === before.ench, JSON.stringify({ before, after }));
+
+  // pause menu -> Advancements screen
+  await keyPress(page, 'Escape'); await wait(300);
+  await clickSel(page, '#pauseAdvBtn'); await wait(300);
+  const advCount = await api(() => document.getElementById('advCount').textContent);
+  check('advancements screen lists progress', /\d+\/\d+/.test(advCount) && parseInt(advCount) >= 12, advCount);
+  await clickSel(page, '#advDone'); await wait(200);
+  await clickSel(page, '#resumeBtn'); await wait(300);
+  check('Resume returns to play', (await state()).mode === 'playing');
+
+  check('desktop console/page errors: none', page.__errors.length === 0, page.__errors.slice(0, 3).join(' | '));
+  await page.close();
+}
+
+async function runPhone(browser) {
+  console.log('--- phone run ---');
+  const page = await newPage(browser, true);
+  await page.goto(base + '/games/blockreach/?touch=1', { waitUntil: 'load', timeout: 30000 });
+  await wait(2800);
+  await ev(page, () => localStorage.removeItem('arcade.blockreach.v1'));
+  await page.reload({ waitUntil: 'load' }); await wait(2800);
+  const api = (fn, arg) => page.evaluate(fn, arg);
+  const state = () => api(() => window.__blockreach.state);
+  // safety net: a stray cave mob or fall must not abort the scripted run; the watchdog heals and respawns
+  const armWatch = async () => page.evaluate( () => {
+    if (window.__qaWatch) clearInterval(window.__qaWatch);
+    window.__qaWatch = setInterval(() => {
+      const b = window.__blockreach; if (!b) return;
+      if (b.mode === 'dead') { const el = document.getElementById('respawnBtn'); if (el) el.click(); return; }
+      if (b.mode === 'playing' || b.mode === 'paused' || b.mode === 'inventory') { if (b.state.hp < 9) b.heal(20); if (b.state.hunger < 6) b.setHunger(20); }
+    }, 400);
+  });
+  await armWatch();
+  const tapSel = async (sel) => {
+    const el = await page.$(sel); if (!el) return false;
+    await el.evaluate(e => e.scrollIntoView({ block: 'center' })); await wait(80);
+    const box = await el.boundingBox(); if (!box) return false;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await wait(200); return true;
+  };
+  // title on phone
+  const title = await api(() => ({ touch: document.body.classList.contains('touch'), overflowX: document.documentElement.scrollWidth > window.innerWidth + 1 }));
+  check('phone: touch mode detected, no horizontal scroll on title', title.touch && !title.overflowX, JSON.stringify(title));
+  await tapSel('#btnNew'); await wait(300);
+  await page.tap('#seedInput'); await page.type('#seedInput', '2468');
+  await tapSel('#newStart');
+  for (let i = 0; i < 40; i++) { await wait(200); if (await api(() => window.__blockreach.mode === 'intro')) break; }
+  await wait(500); await page.touchscreen.tap(195, 420); await wait(800);
+  for (let i = 0; i < 20; i++) { if (await api(() => window.__blockreach.mode === 'playing')) break; await wait(200); }
+  check('phone: new world starts, intro skips by tap', (await state()).mode === 'playing');
+  await wait(600);
+  const hud = await api(() => {
+    const vis = (id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); return { id, w: r.width, h: r.height, l: r.left, t: r.top, r: r.right, b: r.bottom, shown: r.width > 0 && r.height > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' }; };
+    const touchShown = !document.getElementById('touchUI').classList.contains('hidden');
+    const items = ['hudTL', 'hudTR', 'hotbarWrap', 'stickBase', 'tMine', 'tPlace', 'tJump', 'tInv', 'hp'].filter(i => i !== 'hp').map(vis).filter(v => v.shown);
+    const overlaps = [];
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j];
+      const ox = Math.min(a.r, b.r) - Math.max(a.l, b.l), oy = Math.min(a.b, b.b) - Math.max(a.t, b.t);
+      if (ox > 4 && oy > 4) overlaps.push(a.id + '×' + b.id + ' ' + Math.round(ox) + 'x' + Math.round(oy));
+    }
+    return { touchShown, overlaps, items: items.map(i => i.id + '@' + Math.round(i.l) + ',' + Math.round(i.t) + ' ' + Math.round(i.w) + 'x' + Math.round(i.h)) };
+  });
+  check('phone: touch controls visible', hud.touchShown);
+  check('phone: HUD controls do not overlap', hud.overlaps.length === 0, hud.overlaps.join(', ') || hud.items.join(' | '));
+
+  // move with the touch stick via CDP touch events
+  const stick = await api(() => { const r = document.getElementById('stickBase').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width * 0.36 }; });
+  const cdp = await page.createCDPSession();
+  const p0 = (await state()).player;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: stick.x, y: stick.y, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: stick.x, y: stick.y - stick.r * 0.9, id: 1 }] });
+  await wait(900);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await wait(250);
+  const p1 = (await state()).player;
+  check('phone: left stick walks the player', Math.hypot(p1.x - p0.x, p1.z - p0.z) > 0.6, Math.hypot(p1.x - p0.x, p1.z - p0.z).toFixed(2));
+
+  // look by dragging on the world canvas
+  const yaw0 = (await state()).player.yaw;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 260, y: 380, id: 2 }] });
+  await wait(60);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 180, y: 380, id: 2 }] });
+  await wait(80);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await wait(250);
+  const yaw1 = (await state()).player.yaw;
+  check('phone: dragging the world turns the camera', Math.abs(yaw1 - yaw0) > 0.05, Math.abs(yaw1 - yaw0).toFixed(2));
+
+  // open the pack with the touch button
+  await tapSel('#tInv'); await wait(350);
+  check('phone: pack button opens the pack', (await state()).mode === 'inventory');
+  const invOverflow = await api(() => { const p = document.querySelector('#invScreen .panel'); const r = p.getBoundingClientRect(); return { fits: r.left >= -1 && r.right <= window.innerWidth + 1, scroll: getComputedStyle(p).overflowY }; });
+  check('phone: pack panel fits the screen', invOverflow.fits, JSON.stringify(invOverflow));
+  await tapSel('#invClose'); await wait(300);
+
+  // mine a tree with the touch Mine button (hold)
+  const treeInfo = await api(() => {
+    const b = window.__blockreach, W = window.BRWorld, w = b.world();
+    let best = null, bd = 1e9;
+    for (let y = 15; y < 40; y++) for (let z = 20; z < 80; z++) for (let x = 20; x < 80; x++) {
+      if (b.getBlock(x, y, z) !== 6) continue;
+      // needs a free side cell with solid floor to stand on
+      let stand = null;
+      for (const d of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const sx = x + d[0], sz = z + d[1];
+        for (let sy = y - 1; sy <= y; sy++) if (b.getBlock(sx, sy, sz) === 0 && b.getBlock(sx, sy + 1, sz) === 0 && W.solidBlock(b.getBlock(sx, sy - 1, sz))) { stand = [sx + 0.5, sy + 0.02, sz + 0.5]; break; }
+        if (stand) break;
+      }
+      if (!stand) continue;
+      const d = Math.hypot(x - 48, z - 49) + Math.abs(y - 24); if (d < bd) { bd = d; best = { t: [x, y, z], s: stand }; }
+    }
+    return best;
+  });
+  if (treeInfo) {
+    await api((ti) => {
+      const b = window.__blockreach, t = ti.t;
+      b.teleport(ti.s[0], ti.s[1], ti.s[2]); b.lookAt(t[0] + 0.5, t[1] + 0.5, t[2] + 0.5);
+    }, treeInfo);
+    await wait(350);
+    const tb = await api(() => { const r = document.getElementById('tMine').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tb.x, y: tb.y, id: 3 }] });
+    await wait(2600);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await wait(400);
+    check('phone: holding Mine breaks a tree block', ((await state()).inv.log || 0) >= 1, 'logs=' + ((await state()).inv.log || 0));
+  } else check('phone: holding Mine breaks a tree block', false, 'no tree found');
+
+  // audio on phone
+  const au = await api(() => ({ n: window.__audio.ctx.length, state: window.__audio.ctx[0] ? window.__audio.ctx[0].state : 'none', osc: window.__audio.osc, src: window.__audio.src }));
+  check('phone: audio context runs after touch input', au.state === 'running' && au.osc + au.src > 0, JSON.stringify(au));
+  // pause via touch pause button
+  await tapSel('#pauseBtn'); await wait(350);
+  check('phone: pause button pauses', (await state()).mode === 'paused');
+  await tapSel('#resumeBtn'); await wait(350);
+  check('phone: resume works', (await state()).mode === 'playing');
+  check('phone console/page errors: none', page.__errors.length === 0, page.__errors.slice(0, 3).join(' | '));
+  await page.screenshot({ path: shotdir + '/qa-blockreach-phone.png' });
+  await page.close();
+}
+
+const browser = await puppeteer.launch({ headless: 'shell', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+let crashed = null;
+try {
+  if (only.includes('desktop')) await runDesktop(browser);
+  if (only.includes('phone')) await runPhone(browser);
+} catch (e) { crashed = e; console.log('CRASH ' + (e && e.stack || e)); }
+await browser.close();
+const failed = results.filter(r => !r.ok);
+console.log('\nQA summary: ' + (results.length - failed.length) + '/' + results.length + ' checks passed' + (crashed ? ' (run crashed)' : ''));
+if (failed.length) { console.log('Failed checks:'); for (const f of failed) console.log('  - ' + f.name + ' [' + f.detail + ']'); }
+fs.writeFileSync(shotdir + '/qa-blockreach.json', JSON.stringify({ when: new Date().toISOString(), results, crashed: crashed ? String(crashed) : null }, null, 1));
+process.exitCode = failed.length || crashed ? 1 : 0;

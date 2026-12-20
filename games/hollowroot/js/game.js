@@ -37,9 +37,9 @@
     manaFill: $("manaFill"), manaTxt: $("manaTxt"), buffRow: $("buffRow"), mapBtn: $("mapBtn"),
     bossName: $("bossName"), bossCardKicker: $("bossCardKicker"), bossCardTitle: $("bossCardTitle"), bossCardSub: $("bossCardSub"),
     npcPanel: $("npcPanel"), npcClose: $("npcClose"), npcPortrait: $("npcPortrait"), npcRole: $("npcRole"), npcName: $("npcName"), npcLine: $("npcLine"), npcCoins: $("npcCoins"), npcActions: $("npcActions"), npcShop: $("npcShop"),
-    mapPanel: $("mapPanel"), mapClose: $("mapClose"), mapCanvas: $("mapCanvas"), invEquip: $("invEquip"), equipSum: $("equipSum"), equipNote: $("equipNote")
+    mapPanel: $("mapPanel"), mapClose: $("mapClose"), mapCanvas: $("mapCanvas"), invEquip: $("invEquip"), equipSum: $("equipSum"), equipNote: $("equipNote"), bloodMoon: $("bloodMoon")
   };
-  const DEFAULT_FLAGS = { woodGathered: false, craftedBench: false, craftedCopperPick: false, npcMoved: false, eyeDead: false, wormDead: false, guardianDead: false, reachedUnderworld: false, hardmode: false, hardmodeGear: false, mechEye: false, mechSkull: false, mechWorm: false, golemDead: false, heartTaken: false, bossDead: false };
+  const DEFAULT_FLAGS = { woodGathered: false, craftedBench: false, craftedCopperPick: false, npcMoved: false, eyeDead: false, wormDead: false, guardianDead: false, reachedUnderworld: false, hardmode: false, hardmodeGear: false, mechEye: false, mechSkull: false, mechWorm: false, golemDead: false, heartTaken: false, bossDead: false, invasionDone: false, bloodMoonDone: false, meteorLanded: false };
 
   /* ---------------------------------------------------------------- state */
   const S = {
@@ -47,7 +47,9 @@
     inv: {}, hotbar: new Array(10).fill(null), sel: 0, edits: new Map(),
     equip: { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null },
     flags: Object.assign({}, DEFAULT_FLAGS),
-    stats: { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0 },
+    stats: { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0, fish: 0, meteors: 0 },
+    minions: [], sentries: [], fish: null, levers: {}, devices: {}, anglerN: 0, invasion: null, invasionDay: 0, invasionAnnounced: false,
+    bloodMoonDay: 0, nightSeenDay: 0, meteorT: 0, meteorSpots: [],
     npc: null, houseT: 2.0, npcTalkT: 0, victoryPending: false, lastUnderworldToastDay: 0,
     boss: null, hitstop: 0, victoryShown: false, victorySaved: false, howReturn: null,
     lastScene: "", lightDirty: true, autoSaveT: 0, spawnT: 2.2, toastFlushT: 0, lightT: 0, titleT: 0, hintT: 14,
@@ -132,11 +134,12 @@
   function setCount(setKey) { let n = 0; for (const s of ["helm", "mail", "greaves"]) { const it = ITEMS[S.equip[s]]; if (it && it.set === setKey) n++; } return n; }
   function activeSetBonus() { for (const k in SETS) if (setCount(k) === 3) return Object.assign({ key: k }, SETS[k]); return null; }
   function maxHpOf() { const sb = activeSetBonus(); return (P ? P.maxHp : 100) + (sb && sb.hp ? sb.hp : 0); }
-  function maxManaOf() { const sb = activeSetBonus(); return (P ? P.maxMana : 20) + (sb && sb.mana ? sb.mana : 0); }
+  function npcHoused(id) { if (!npcs) return false; for (const n of npcs) if (n.id === id) return true; return false; }
+  function maxManaOf() { const sb = activeSetBonus(); return (P ? P.maxMana : 20) + (sb && sb.mana ? sb.mana : 0) + (npcHoused("wizard") ? 10 : 0); }
   function defenseOf() { let d = 0; for (const s of equipList()) { const it = ITEMS[S.equip[s]]; if (it && it.def) d += it.def; } const sb = activeSetBonus(); if (sb && sb.def) d += sb.def; if (P && P.buffs && P.buffs.iron > 0) d += 8; return d; }
   function speedMul() { let m = 1; if (hasAcc("boots")) m += 0.14; const sb = activeSetBonus(); if (sb && sb.speed) m += sb.speed; if (P && P.buffs && P.buffs.swift > 0) m += 0.25; return m; }
-  function critChance() { let c = 0.13; if (hasAcc("charm")) c += 0.08; const sb = activeSetBonus(); if (sb && sb.crit) c += sb.crit; return c; }
-  function damageMul() { const sb = activeSetBonus(); return 1 + (sb && sb.dmg ? sb.dmg : 0); }
+  function critChance() { let c = 0.13; if (hasAcc("charm")) c += 0.08; const sb = activeSetBonus(); if (sb && sb.crit) c += sb.crit; if (npcHoused("tinkerer")) c += 0.06; return c; }
+  function damageMul() { const sb = activeSetBonus(); return 1 + (sb && sb.dmg ? sb.dmg : 0) + (P && P.buffs && P.buffs.might > 0 ? 0.18 : 0); }
   function hasOwl() { return hasAcc("owl") || !!(P && P.buffs && P.buffs.owl > 0); }
   function equipItem(id) {
     const it = ITEMS[id]; if (!it || itemCount(id) <= 0) return false;
@@ -159,17 +162,19 @@
     if (S.mode === "inventory") renderInventory();
     return true;
   }
-  function stationName(k) { return k === "furnace" ? "Furnace" : k === "anvil" ? "Anvil" : k === "alchemy" ? "Alchemy Table" : k === "tinker" ? "Tinkerer's Bench" : k === "altar" ? "Blight Altar" : k; }
+  function stationName(k) { return k === "furnace" ? "Furnace" : k === "anvil" ? "Anvil" : k === "alchemy" ? "Alchemy Table" : k === "brew" ? "Brewing Stand" : k === "tinker" ? "Tinkerer's Bench" : k === "altar" ? "Blight Altar" : k; }
   function hasNearbyStation(kind) {
     if (!world || !P) return false;
     const px = Math.floor(P.x / TILE), py = Math.floor((P.y - 8) / TILE);
     for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
       const id = HW.getTile(world, px + dx, py + dy), def = TILES[id]; if (!def) continue;
-      if (kind === "workbench" ? id === T.WORKBENCH : def.station === kind) return true;
+      if (kind === "workbench") { if (id === T.WORKBENCH) return true; }
+      else if (kind === "alchemy" || kind === "brew") { if (def.station === "alchemy" || def.station === "brew") return true; }
+      else if (def.station === kind) return true;
     }
     return false;
   }
-  function stationsNearby() { const out = []; if (hasNearbyStation("workbench")) out.push("workbench"); for (const k of ["furnace", "anvil", "alchemy", "tinker", "altar"]) if (hasNearbyStation(k)) out.push(k); if (hasNearbyFire()) out.push("fire"); return out; }
+  function stationsNearby() { const out = []; if (hasNearbyStation("workbench")) out.push("workbench"); for (const k of ["furnace", "anvil", "alchemy", "tinker", "altar"]) if (hasNearbyStation(k)) out.push(k); if (hasNearbyStation("brew") && out.indexOf("alchemy") < 0) out.push("brew"); if (hasNearbyFire()) out.push("fire"); return out; }
   function addToHotbar(id) {
     if (!id || ITEMS[id].currency) return;
     if (S.hotbar.indexOf(id) >= 0) return;
@@ -273,6 +278,7 @@
   }
   function itemTag(it) {
     if (it.tool) return "Tool"; if (it.kind === "bow") return "Bow"; if (it.kind === "staff") return "Magic";
+    if (it.kind === "whip") return "Whip"; if (it.rod) return "Fishing"; if (it.summonStaff || it.sentryRod) return "Summon";
     if (it.weapon) return "Weapon"; if (it.armor) return "Armour"; if (it.acc) return "Trinket";
     if (it.summon) return "Summon"; if (it.place != null) return "Block"; if (it.heal || it.manaRestore || it.buff || it.manaUp || it.lifeUp) return "Use"; return "Craft";
   }
@@ -401,11 +407,13 @@
     const edits = [];
     S.edits.forEach((v, k) => { const p = k.split(","); edits.push([+p[0], +p[1], v]); });
     const boss = S.boss && !S.boss.dead && S.boss.variant === "warden" ? { kind: "warden", hp: Math.max(1, Math.round(S.boss.hp)) } : null;
+    const pbuffs = {}; for (const bk in P.buffs) if (P.buffs[bk] > 0) pbuffs[bk] = Math.round(P.buffs[bk]);
     return {
       v: 2, seed: S.seed, tod: S.tod, day: S.day, playTime: S.playTime, savedAt: Date.now(),
-      player: { x: Math.round(P.x * 10) / 10, y: Math.round(P.y * 10) / 10, hp: Math.max(1, Math.round(P.hp)), maxHp: P.maxHp || 100, mana: Math.round(P.mana || 0), maxMana: P.maxMana || 20 },
+      player: { x: Math.round(P.x * 10) / 10, y: Math.round(P.y * 10) / 10, hp: Math.max(1, Math.round(P.hp)), maxHp: P.maxHp || 100, mana: Math.round(P.mana || 0), maxMana: P.maxMana || 20, buffs: pbuffs },
       inv: Object.assign({}, S.inv), hotbar: S.hotbar.slice(), sel: S.sel, edits, coins: S.coins,
       equip: Object.assign({}, S.equip), flags: Object.assign({}, S.flags), stats: Object.assign({}, S.stats), boss,
+      minions: S.minions.map(function (m) { return m.kind; }), levers: Object.assign({}, S.levers), devices: Object.assign({}, S.devices), anglerN: S.anglerN || 0, meteorSpots: (S.meteorSpots || []).slice(-6),
       npcs: npcs.map(function (n) { return { id: n.id, x: Math.round(n.x), y: Math.round(n.y), homeX: n.homeX, homeY: n.homeY }; })
     };
   }
@@ -498,6 +506,7 @@
     else if (type === "burner") { e.w = 18; e.h = 20; e.hp = 72; e.maxHp = 72; e.onGround = false; }
     else if (type === "wraith") { e.w = 18; e.h = 20; e.hp = 86; e.maxHp = 86; e.onGround = false; e.hard = true; }
     else if (type === "mossback") { e.w = 16; e.h = 12; e.hp = 9999; e.maxHp = 9999; e.invuln = true; }
+    else if (type === "raider") { e.w = 18; e.h = 26; e.hp = 64; e.maxHp = 64; e.raider = true; }
     if (opt.hp) { e.hp = opt.hp; e.maxHp = opt.hp; }
     if (opt.dir) e.dir = opt.dir;
     if (opt.hard) { e.hard = true; e.hp = Math.round(e.hp * 1.6 + 10); e.maxHp = e.hp; }
@@ -528,7 +537,7 @@
   }
   /* ---------------------------------------------------------------- NPCs, houses, chests, interaction */
   function npcDef(id) { return NPCS[id] || { id: id, name: id, role: "guide", color: "#8fd077" }; }
-  function worldNpcSpot(id) {
+  function worldNpcSpot(id, allowWild) {
     if (!world) return { x: 0, y: 0 };
     const nearTx = clamp(Math.floor(world.spawn.x / TILE), 8, W - 9);
     if (id === "wayfarer") {
@@ -541,7 +550,17 @@
     const taken = [];
     for (const n of npcs) taken.push({ x: Math.floor((n.homeX == null ? n.x : n.homeX) / TILE), y: Math.floor((n.homeY == null ? n.y : n.homeY) / TILE) });
     const house = HC.findHouseSpot(world, Math.floor((P ? P.x : world.spawn.x) / TILE), taken, 56);
-    return house || null;
+    if (house) return house;
+    if (!allowWild) return null;
+    /* explicit arrivals (debug/QA helper) without a built house still need their own free spot */
+    const baseTx = clamp(Math.floor((P ? P.x : world.spawn.x) / TILE), 8, W - 9);
+    for (let r = 4; r <= 40; r++) for (const s of [1, -1]) {
+      const tx = baseTx + s * r; if (tx < 7 || tx > W - 8) continue;
+      const sp = findGroundSpot(tx, true); if (!sp) continue;
+      if (npcs.some(function (n) { return Math.abs(n.x - sp.x) < 3 * TILE && Math.abs(n.y - sp.y) < 3 * TILE; })) continue;
+      return sp;
+    }
+    return null;
   }
   function makeNpc(id, x, y, homeX, homeY) {
     const def = npcDef(id);
@@ -557,7 +576,20 @@
     if (id === "healer") return "Sit a moment. I'll mend what the grove has bruised.";
     if (id === "tinkerer") return "Bars, bones and fiddly bits. Show me what you need.";
     if (id === "wizard") return "Hardmode has loosened old seals. I sell what wakes them.";
+    if (id === "angler") return "The lake is generous today. Bring me three fish and I'll make it worth your while.";
     return "The grove is kind to those who dig in.";
+  }
+  function healCostNow() { const base = (NPCS.healer && NPCS.healer.healCost) || 15; return Math.max(5, base - (npcHoused("healer") ? 5 : 0)); }
+  function shopPrice(s) { let p = s.price; if (S.npc && S.npc.id === "merchant" && npcHoused("merchant")) p = Math.max(1, Math.round(p * 0.9)); return p; }
+  function anglerTurnIn() {
+    if (!S.npc || S.npc.id !== "angler") return false;
+    const have = S.anglerN || 0; if (have < 3) { AU.sfx("deny"); showToast("Pike wants 3 fish — you have " + have + ".", "bad"); return false; }
+    S.anglerN = have - 3;
+    const reward = 40 + (npcHoused("angler") ? 10 : 0);
+    S.coins += reward; addItem("crate_fish", 1, true); AU.sfx("buy");
+    showToast("Pike pays " + reward + " coin and a Sunken Crate!", "gold");
+    burst(P.x, P.y - 22, 12, ["#ffe27a", "#9ad8ff", "#fff3c4"], { speed: 80, up: 40, life: 0.6, size: 2.4, grav: -40, glow: true });
+    renderNpcPanel(); renderHotbar(); savePending = true; return true;
   }
   function npcNear(rad) {
     if (!P) return null;
@@ -627,17 +659,22 @@
   function renderNpcPanel() {
     const n = S.npc; if (!n) return;
     const def = npcDef(n.id);
-    const role = def.role === "healer" ? "HEALER" : def.role === "guide" ? "WAYFARER" : "TRADER";
-    elText(D.npcRole, role); elText(D.npcName, def.name || n.id); elText(D.npcLine, npcLineFor(n.id));
+    const role = def.role === "healer" ? "HEALER" : def.role === "guide" ? "WAYFARER" : def.role === "angler" ? "ANGLER" : "TRADER";
+    elText(D.npcRole, role); elText(D.npcName, def.name || n.id);
+    elText(D.npcLine, npcLineFor(n.id) + (def.bonus ? " " + def.bonus : "") + (def.biome ? " Prefers the " + HC.regionLabel(def.biome) + "." : ""));
     elText(D.npcCoins, "◎ " + S.coins);
     if (D.npcPortrait) {
-      D.npcPortrait.textContent = n.id === "wayfarer" ? "❧" : n.id === "merchant" ? "⚖" : n.id === "healer" ? "✚" : n.id === "tinkerer" ? "⚙" : "✦";
+      D.npcPortrait.textContent = n.id === "wayfarer" ? "❧" : n.id === "merchant" ? "⚖" : n.id === "healer" ? "✚" : n.id === "tinkerer" ? "⚙" : n.id === "angler" ? "≈" : "✦";
       D.npcPortrait.style.color = def.color || "#ffe27a";
     }
     let act = "";
     if (n.id === "healer") {
-      const cost = def.healCost || 15, full = P.hp >= maxHpOf();
-      act = '<button class="btn" type="button" data-act="heal"' + (full || S.coins < cost ? " disabled" : "") + '>Heal to full · ◎ ' + cost + '</button>';
+      const cost = healCostNow(), full = P.hp >= maxHpOf(), manaLow = P.mana < maxManaOf() - 1;
+      act = '<button class="btn" type="button" data-act="heal"' + (full && !manaLow || S.coins < cost ? " disabled" : "") + '>Heal to full' + (npcHoused("healer") ? " & mana" : "") + ' · ◎ ' + cost + '</button>';
+    }
+    if (n.id === "angler") {
+      const have = S.anglerN || 0, reward = 40 + (npcHoused("angler") ? 10 : 0);
+      act = '<button class="btn" type="button" data-act="angler"' + (have < 3 ? " disabled" : "") + '>Trade ' + Math.min(have, 3) + '/3 fish · ◎ ' + reward + ' + crate</button>';
     }
     if (n.id === "wayfarer") {
       const st = stationsNearby();
@@ -647,11 +684,11 @@
     const shop = (def.shop || []).filter(function (s) { return !s.when || s.when(S.flags); });
     D.npcShop.innerHTML = shop.map(function (s) {
       const it = ITEMS[s.id]; if (!it) return "";
-      const can = S.coins >= s.price;
+      const price = shopPrice(s), can = S.coins >= price;
       return '<div class="shopItem' + (can ? "" : " poor") + '">' +
         '<img src="' + HW.iconURL(s.id) + '" alt="">' +
         '<span class="sTxt"><b>' + it.name + (s.n > 1 ? " ×" + s.n : "") + '</b><span>' + (it.short || "") + '</span></span>' +
-        '<button class="buyBtn" type="button" data-buy="' + s.id + '" data-n="' + s.n + '" data-price="' + s.price + '"' + (can ? "" : " disabled") + '>◎ ' + s.price + '</button></div>';
+        '<button class="buyBtn" type="button" data-buy="' + s.id + '" data-n="' + s.n + '" data-price="' + price + '"' + (can ? "" : " disabled") + '>◎ ' + price + '</button></div>';
     }).join("") || (n.id === "wayfarer" ? "" : '<p class="tag">Nothing for sale right now.</p>');
   }
   function openNpc(npc) {
@@ -676,10 +713,10 @@
   }
   function npcHeal() {
     const n = S.npc; if (!n) return false;
-    const cost = (NPCS[n.id] && NPCS[n.id].healCost) || 15;
-    if (P.hp >= maxHpOf()) { AU.sfx("deny"); showToast("You are already in good health"); return false; }
+    const cost = healCostNow(), manaFull = P.mana >= maxManaOf() - 1;
+    if (P.hp >= maxHpOf() && (manaFull || !npcHoused("healer"))) { AU.sfx("deny"); showToast("You are already in good health"); return false; }
     if (S.coins < cost) { AU.sfx("deny"); showToast("Not enough coin", "bad"); return false; }
-    S.coins -= cost; P.hp = maxHpOf(); AU.sfx("heal");
+    S.coins -= cost; P.hp = maxHpOf(); if (npcHoused("healer")) P.mana = maxManaOf(); AU.sfx("heal");
     burst(P.x, P.y - 20, 16, ["#9fe38d", "#d6ffc2", "#ffe39a"], { speed: 80, up: 50, life: 0.7, size: 2.4, grav: -50, glow: true });
     addNumber(P.x, P.y - 32, "Healed", "#9fe38d");
     renderNpcPanel(); savePending = true;
@@ -722,10 +759,11 @@
     if (!isPlaying() || !P || P.dead) return null;
     const n = npcNear(48); if (n) return { kind: "npc", npc: n };
     const ch = chestAtCursor(); if (ch) return { kind: "chest", tx: ch.tx, ty: ch.ty };
+    const lv = leverAtCursor(); if (lv) return { kind: "lever", tx: lv.tx, ty: lv.ty };
     if (nearHeart()) return { kind: (S.flags.hardmode || S.forceFinalBoss) ? "heart" : "heartDormant" };
     if (nearCampfire() && !(S.boss && !S.boss.dead)) return { kind: "rest" };
     const it = selItem(), id = selId();
-    if (it && itemCount(id) > 0 && (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp)) return { kind: "use" };
+    if (it && itemCount(id) > 0 && (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp || it.rod || it.summonStaff || it.sentryRod || it.crate || it.fillBottle || it.eventItem === "invasion")) return { kind: "use" };
     return null;
   }
 
@@ -775,6 +813,7 @@
           else if (id === T.AZURE_ORE) col = "#4ab0e0";
           else if (id === T.AMBER_ORE) col = "#ffb84a";
           else if (id === T.LUMEN_ORE) col = "#fff08a";
+          else if (id === T.METEOR) col = "#c9a6ff";
           else col = "#3c3c44";
         }
         else if (id === T.CHEST) col = "#ffd05a";
@@ -959,7 +998,8 @@
     S.guide = null; S.guideT = 0; S.tutorial = {}; S.nightWarnedDay = 0;
     S.edits.clear(); S.seed = TITLE_SEED; S.day = 1; S.tod = 0.335; S.playTime = 0; S.coins = 0; S.sel = 0;
     S.flags = Object.assign({}, DEFAULT_FLAGS);
-    S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0 };
+    S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0, fish: 0, meteors: 0 };
+    resetSystems();
     S.equip = { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null };
     S.inv = {}; S.hotbar = ["pick_worn", "torch", "apple", "salve", null, null, null, null, null, null];
     document.body.classList.remove("hardmode");
@@ -992,7 +1032,8 @@
     S.seed = (seed >>> 0) || (Math.floor(Math.random() * 0x7fffffff) + 1);
     S.day = 1; S.tod = 0.33; S.playTime = 0; S.coins = 6; S.sel = 0;
     S.flags = Object.assign({}, DEFAULT_FLAGS);
-    S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0 };
+    S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0, fish: 0, meteors: 0 };
+    resetSystems();
     S.equip = { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null };
     S.inv = { pick_worn: 1, torch: 3, apple: 2, salve: 1, planks: 6 };
     S.hotbar = ["pick_worn", "torch", "apple", "salve", null, null, null, null, null, null];
@@ -1030,7 +1071,8 @@
     S.boss = null; S.hitstop = 0; S.victoryShown = false; S.victorySaved = false;
     S.seed = sv.seed >>> 0; S.day = sv.day || 1; S.tod = sv.tod == null ? 0.33 : sv.tod; S.playTime = sv.playTime || 0; S.coins = sv.coins || 0;
     S.flags = Object.assign({}, DEFAULT_FLAGS, sv.flags || {});
-    S.stats = Object.assign({ kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0 }, sv.stats || {});
+    S.stats = Object.assign({ kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0, fish: 0, meteors: 0 }, sv.stats || {});
+    resetSystems();
     S.equip = { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null };
     if (sv.equip) for (const k of equipList()) { const id = sv.equip[k], it = id && ITEMS[id]; if (it && ((it.armor && it.slot === k) || (it.acc && k.indexOf("acc") === 0))) S.equip[k] = id; }
     if (!S.flags.bossDead) S.flags.heartTaken = false;
@@ -1058,10 +1100,16 @@
     const wfSp = worldNpcSpot("wayfarer");
     npcs.push(makeNpc("wayfarer", wfSp.x, wfSp.y, wfSp.x, wfSp.y));
     if (Array.isArray(sv.npcs)) for (const sn of sv.npcs) { if (!NPCS[sn.id] || sn.id === "wayfarer") continue; const np = makeNpc(sn.id, sn.x, sn.y, sn.homeX, sn.homeY); npcs.push(np); }
+    if (sv.levers && typeof sv.levers === "object") for (const lk in sv.levers) { const p = lk.split(","); if (HW.getTile(world, +p[0], +p[1]) === T.LEVER) S.levers[lk] = !!sv.levers[lk]; }
+    if (sv.devices && typeof sv.devices === "object") for (const dk in sv.devices) { const p = dk.split(","), id = HW.getTile(world, +p[0], +p[1]); if (id === T.LAMP_OFF || id === T.LAMP_ON || id === T.SPIKE_OFF || id === T.SPIKE_ON) S.devices[dk] = true; }
+    S.anglerN = Math.max(0, sv.anglerN | 0);
+    if (Array.isArray(sv.meteorSpots)) S.meteorSpots = sv.meteorSpots.filter(function (m) { return m && isFinite(m.tx) && isFinite(m.ty); }).slice(-6);
+    if (sv.player && sv.player.buffs && typeof sv.player.buffs === "object") for (const bk in sv.player.buffs) if (sv.player.buffs[bk] > 0) P.buffs[bk] = Math.min(600, sv.player.buffs[bk]);
+    if (Array.isArray(sv.minions)) for (const mk of sv.minions) if (MINION_DEFS[mk] && S.minions.length < 4) S.minions.push({ kind: mk, dmg: MINION_DEFS[mk].dmg, x: P.x - P.facing * 22, y: P.y - 26, facing: P.facing, phase: rand(0, TAU), atkCd: 0.4, lunge: 0 });
     resetMining(); makeFireflies(); spawnInitialEntities();
     cam.x = P.x; cam.y = P.y - 46; cam.shake = 0; cam.jx = 0; cam.jy = 0;
     S.autoSaveT = 0; S.spawnT = 2.2; S.lightT = 0;
-    computeLightNow(); resetCombo(); hideBossCard();
+    computeLightNow(); recomputeWiring(false); computeLightNow(); resetCombo(); hideBossCard();
     S.guide = null; S.guideT = 0; S.tutorial = {}; S.nightWarnedDay = 0;
     if (S.boss) showBossBar(); else showScreen(D.bossBar, false);
     if (skipIntro) {
@@ -1155,7 +1203,7 @@
     if (P.attackCd > 0) P.attackCd -= dt; if (P.attackT > 0) P.attackT -= dt;
     // buffs, mana regeneration and passive healing
     for (const bk in P.buffs) { if (P.buffs[bk] > 0) { P.buffs[bk] -= dt; if (P.buffs[bk] <= 0) delete P.buffs[bk]; } }
-    const mmNow = maxManaOf(); if (P.mana < mmNow) P.mana = Math.min(mmNow, P.mana + dt * 2.6);
+    const mmNow = maxManaOf(); if (P.mana < mmNow) P.mana = Math.min(mmNow, P.mana + dt * 2.6 * (P.buffs.mregen > 0 ? 3 : 1));
     P.regenT = (P.regenT || 0) + dt;
     if (P.regenT >= 1) {
       P.regenT -= 1;
@@ -1206,6 +1254,7 @@
     } else {
       if (!jumpHeld && P.vy < -130 && !P.cutJump) { P.vy *= 0.56; P.cutJump = true; }
       P.vy += GRAV * dt; if (P.vy > MAXFALL) P.vy = MAXFALL;
+      if (P.buffs.feather > 0 && P.vy > 150) P.vy = 150;
     }
     if (P.hookT > 0) {
       P.hookT -= dt;
@@ -1290,6 +1339,17 @@
       return;
     }
     setWorldTile(tx, ty, T.AIR, true);
+    if (id === T.WIRE || id === T.LEVER || id === T.LAMP_OFF || id === T.LAMP_ON || id === T.SPIKE_OFF || id === T.SPIKE_ON) { unregisterDevice(tx, ty, id); recomputeWiring(false); }
+    if (id === T.BLIGHT_ORB) {
+      S.stats.orbs = (S.stats.orbs || 0) + 1;
+      AU.sfx("orb"); cam.shake = Math.max(cam.shake, 6);
+      burst(wx, wy, 22, ["#c08cff", "#8c56d6", "#f0dcff"], { speed: 140, life: 0.7, size: 2.8, grav: -20, glow: true });
+      computeLightNow();
+      if (!S.flags.wormDead && !S.boss && S.stats.orbs >= 3) { showToast("The third Blight Orb shatters — Blightcoil rises!", "bad"); spawnBoss("blightcoil", {}); }
+      else if (!S.flags.wormDead) showToast("Blight Orb broken (" + Math.min(3, S.stats.orbs) + "/3). Something stirs below.", "gold");
+      savePending = true;
+      return;
+    }
     dropLootForTile(id, wx, wy, def);
     if (byPlayer && (id === T.COPPER || id === T.IRON || id === T.GOLD || id === T.CRYSTAL)) S.stats.oreMined++;
     S.stats.blocksMined = (S.stats.blocksMined || 0) + 1;
@@ -1398,6 +1458,8 @@
       if (up === T.AIR && dn === T.AIR && lf === T.AIR && rt === T.AIR) { flashTileDeny(tx, ty, "Needs a neighbour"); return false; }
     }
     setWorldTile(tx, ty, id, true);
+    registerDevice(tx, ty, id);
+    if (id === T.WIRE || id === T.LEVER) recomputeWiring(false);
     consume(selId(), 1);
     S.stats.blocksPlaced = (S.stats.blocksPlaced || 0) + 1;
     burst(tx * TILE + 8, ty * TILE + 6, 6, tileBurstColors(id), { speed: 60, life: 0.32, size: 2.0, grav: 220, angle: -Math.PI / 2, spread: 1.4 });
@@ -1415,6 +1477,12 @@
   function useSelected() {
     const id = selId(), it = selItem();
     if (!it || itemCount(id) <= 0) return false;
+    if (it.rod) return fishUse(it);
+    if (it.summonStaff) return castSummon(it);
+    if (it.sentryRod) return castSentry(it);
+    if (it.crate) return openCrate();
+    if (it.fillBottle) return fillBottle();
+    if (it.eventItem === "invasion") return useRaiderHorn();
     if (it.kind === "bow") return shootBow();
     if (it.kind === "staff") return castStaff();
     if (it.summon) return trySummon(it.summon);
@@ -1450,7 +1518,7 @@
     if (it.heal) {
       const mhp = maxHpOf();
       if (P.hp >= mhp) return denyMsg("Already at full health");
-      const before = P.hp; P.hp = Math.min(mhp, P.hp + it.heal); consume(id, 1);
+      const before = P.hp; P.hp = Math.min(mhp, P.hp + it.heal); if (it.manaRestore) P.mana = Math.min(maxManaOf(), P.mana + it.manaRestore); consume(id, 1);
       AU.sfx("heal"); burst(P.x, P.y - 14, 14, ["#9fe38d", "#d6ffc2", "#ffe39a"], { speed: 70, up: 55, life: 0.7, size: 2.4, grav: -70, glow: true });
       addNumber(P.x, P.y - 32, "+" + Math.round(P.hp - before), "#9fe38d");
       if (isPlaying()) { renderHotbar(); showItemName(); }
@@ -1477,7 +1545,7 @@
     if (itemCount("arrow") <= 0) return denyMsg("Out of arrows — craft some at a Workbench");
     consume("arrow", 1);
     const aim = aimAngle(), cx = Math.cos(aim), cyy = Math.sin(aim);
-    P.facing = cx >= 0 ? 1 : -1; P.attackT = 0.24; P.attackCd = 0.44; P.swingAim = aim; P.swingDir = P.facing;
+    P.facing = cx >= 0 ? 1 : -1; P.attackT = 0.24; P.attackCd = 0.44 * (P.buffs.haste > 0 ? 0.8 : 1); P.swingAim = aim; P.swingDir = P.facing;
     const dmg = Math.max(1, Math.round(it.weapon * damageMul()));
     projectiles.push({ type: "arrow", friendly: true, x: P.x + cx * 12, y: P.y - 13 + cyy * 8, vx: cx * 520, vy: cyy * 520 - 26, dmg: dmg, life: 1.7, grav: 380, tip: it.c2, trail: it.c1 });
     AU.sfx("bow"); S.hitstop = Math.max(S.hitstop, 0.012);
@@ -1491,7 +1559,7 @@
     if (P.mana < cost) return denyMsg("Not enough mana — drink a Mana Tonic or wait");
     P.mana -= cost;
     const aim = aimAngle(), cx = Math.cos(aim), cyy = Math.sin(aim);
-    P.facing = cx >= 0 ? 1 : -1; P.attackT = 0.24; P.attackCd = 0.46; P.swingAim = aim; P.swingDir = P.facing;
+    P.facing = cx >= 0 ? 1 : -1; P.attackT = 0.24; P.attackCd = 0.46 * (P.buffs.haste > 0 ? 0.8 : 1); P.swingAim = aim; P.swingDir = P.facing;
     const elem = it.elem || "ember";
     const col = elem === "ember" ? "#ffb544" : elem === "frost" ? "#9ad8ff" : elem === "amber" ? "#ffd05a" : "#fff6c0";
     const sp = elem === "amber" ? 380 : 520;
@@ -1559,10 +1627,10 @@
     const it = selItem();
     if (it) {
       if (it.place != null) { const c = cursorTile(); attemptPlace(c.tx, c.ty); return; }
-      if (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp) { useSelected(); return; }
+      if (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp || it.rod || it.summonStaff || it.sentryRod || it.crate || it.fillBottle || it.eventItem === "invasion") { useSelected(); return; }
     }
     const inter = currentInteraction();
-    if (inter) { if (inter.kind === "npc") openNpc(inter.npc); else if (inter.kind === "chest") openChest(inter.tx, inter.ty); else if (inter.kind === "heart") takeHeart(); }
+    if (inter) { if (inter.kind === "npc") openNpc(inter.npc); else if (inter.kind === "chest") openChest(inter.tx, inter.ty); else if (inter.kind === "heart") takeHeart(); else if (inter.kind === "lever") toggleLever(inter.tx, inter.ty); }
   }
   function nearHeart() { return !S.flags.heartTaken && Math.hypot(P.x - world.heart.x, P.y - 12 - world.heart.y) < 46; }
   function takeHeart() {
@@ -1587,6 +1655,7 @@
       if (inter.kind === "heart") { takeHeart(); return; }
       if (inter.kind === "heartDormant") { denyMsg("The Rootheart sleeps. The grove must fall into hardmode first."); return; }
       if (inter.kind === "rest") { restAtCamp(); return; }
+      if (inter.kind === "lever") { toggleLever(inter.tx, inter.ty); return; }
       if (inter.kind === "use") { useSelected(); return; }
     }
     openInventory();
@@ -1614,6 +1683,466 @@
     return true;
   }
 
+  /* ---------------------------------------------------------------- minions, sentries and whips */
+  const MINION_DEFS = {
+    thornling: { name: "Thornling", dmg: 11, range: 190, atkCd: 0.62, col: "#8cdc78" },
+    wisp: { name: "Ember Wisp", dmg: 16, range: 250, atkCd: 1.05, col: "#ffb544", ranged: true },
+    sentinel: { name: "Grove Sentinel", dmg: 30, range: 210, atkCd: 0.5, col: "#fff3b0" }
+  };
+  const SENTRY_DEFS = {
+    spore: { name: "Spore Turret", dmg: 14, range: 250, cd: 0.85, life: 26, col: "#9fe08a", pierce: 0 },
+    lumen: { name: "Lumen Turret", dmg: 26, range: 290, cd: 0.7, life: 30, col: "#fff0a8", pierce: 1 }
+  };
+  function minionCap() { return 1 + (hasAcc("summoner") ? 1 : 0) + (S.flags.hardmode ? 1 : 0); }
+  function foeInRange(x, y, range) {
+    let best = null, bd = range * range;
+    for (const e of enemies) {
+      if (e.dead || e.invuln || e.type === "mossback") continue;
+      const ex = e.x, ey = e.y - e.h * 0.5, d = (ex - x) * (ex - x) + (ey - y) * (ey - y);
+      if (d < bd) { bd = d; best = { e: e, x: ex, y: ey, lash: e.lash > 0 }; }
+    }
+    if (S.boss && !S.boss.dead) {
+      const B = S.boss;
+      const pts = B.kind === "worm" && B.segs ? B.segs : [{ x: B.x, y: B.y - (B.kind === "golem" || B.kind === "warden" ? 48 : 0) }];
+      for (const pt of pts) { const d = (pt.x - x) * (pt.x - x) + (pt.y - y) * (pt.y - y); if (d < bd) { bd = d; best = { boss: true, pt: pt, x: pt.x, y: pt.y, lash: B.lash > 0 }; } }
+    }
+    return best;
+  }
+  function damageFoe(foe, dmg, aim) {
+    if (!foe) return;
+    if (foe.boss) hitBoss(dmg, false, aim || 0, foe.pt);
+    else { const idx = enemies.indexOf(foe.e); if (idx >= 0) hitEnemy(idx, foe.e, dmg, false, aim || 0); }
+  }
+  function summonMinion(kind, dmg) {
+    const def = MINION_DEFS[kind]; if (!def) return false;
+    while (S.minions.length >= minionCap()) {
+      const old = S.minions.shift();
+      burst(old.x, old.y - 10, 10, ["#c8f6c0", "#ffffff"], { speed: 70, life: 0.4, size: 2.2, grav: -30, glow: true });
+    }
+    const m = { kind: kind, dmg: dmg || def.dmg, x: P.x - P.facing * 22, y: P.y - 26, facing: P.facing, phase: rand(0, TAU), atkCd: 0.25, lunge: 0 };
+    S.minions.push(m);
+    burst(m.x, m.y - 8, 14, [def.col, "#ffffff", "#fff3c4"], { speed: 90, up: 40, life: 0.55, size: 2.4, grav: -40, glow: true });
+    addNumber(m.x, m.y - 26, def.name, def.col);
+    savePending = true;
+    return true;
+  }
+  function castSummon(it) {
+    if (!isPlaying() || P.dead || P.attackCd > 0) return false;
+    const cost = it.mana || 10;
+    if (P.mana < cost) return denyMsg("Not enough mana — drink a Mana Tonic or wait");
+    P.mana -= cost; P.attackCd = 0.5 * (P.buffs.haste > 0 ? 0.8 : 1); P.attackT = 0.24; P.swingAim = aimAngle(); P.swingDir = P.facing;
+    AU.sfx("summon");
+    summonMinion(it.summonStaff, it.dmg || 10);
+    if (isPlaying()) showItemName();
+    return true;
+  }
+  function castSentry(it) {
+    if (!isPlaying() || P.dead || P.attackCd > 0) return false;
+    const def = SENTRY_DEFS[it.sentryRod]; if (!def) return false;
+    const cost = it.mana || 12;
+    if (P.mana < cost) return denyMsg("Not enough mana — drink a Mana Tonic or wait");
+    let c = cursorTile();
+    if (!inReach(c.tx, c.ty) || HW.getTile(world, c.tx, c.ty) !== T.AIR) {
+      c = { tx: Math.floor(P.x / TILE) + P.facing * 2, ty: Math.floor((P.y - 6) / TILE) };
+      if (HW.getTile(world, c.tx, c.ty) !== T.AIR) c = { tx: Math.floor(P.x / TILE), ty: Math.floor((P.y - 26) / TILE) };
+      if (HW.getTile(world, c.tx, c.ty) !== T.AIR) return denyMsg("Stand where there is open space for a turret");
+    }
+    while (S.sentries.length >= 2) { const old = S.sentries.shift(); burst(old.x, old.y - 10, 10, [def.col, "#ffffff"], { speed: 70, life: 0.4, size: 2.2, grav: -30, glow: true }); }
+    P.mana -= cost; P.attackCd = 0.55 * (P.buffs.haste > 0 ? 0.8 : 1); P.attackT = 0.24; P.swingAim = aimAngle(); P.swingDir = P.facing;
+    const s = { kind: it.sentryRod, dmg: it.dmg || def.dmg, x: c.tx * TILE + 8, y: (c.ty + 1) * TILE, face: c.tx * TILE + 8 >= P.x ? 1 : -1, phase: rand(0, TAU), cd: 0.3, life: def.life, t: 0 };
+    S.sentries.push(s);
+    burst(s.x, s.y - 12, 14, [def.col, "#ffffff"], { speed: 90, up: 40, life: 0.55, size: 2.4, grav: -40, glow: true });
+    addNumber(s.x, s.y - 34, def.name, def.col);
+    AU.sfx("summon"); if (isPlaying()) showItemName(); savePending = true; return true;
+  }
+  function updateMinions(dt) {
+    for (let i = S.minions.length - 1; i >= 0; i--) {
+      const m = S.minions[i], def = MINION_DEFS[m.kind] || MINION_DEFS.thornling;
+      if (m.atkCd > 0) m.atkCd -= dt; if (m.lunge > 0) m.lunge -= dt;
+      if (!P) { S.minions.splice(i, 1); continue; }
+      const near = foeInRange(P.x, P.y - 14, def.range);
+      let tx, ty;
+      if (near) {
+        m.facing = near.x >= m.x ? 1 : -1;
+        const side = near.x >= P.x ? 1 : -1;
+        tx = near.x - side * (def.ranged ? 92 : 26);
+        ty = near.y - (def.ranged ? 14 : 4) + Math.sin(S.animT * 3 + m.phase) * 6;
+        const dx = near.x - m.x, dy = near.y - m.y, dist = Math.hypot(dx, dy);
+        if (m.atkCd <= 0 && dist < def.range * 0.92) {
+          if (def.ranged) {
+            const a = Math.atan2(dy, dx);
+            projectiles.push({ type: "bolt", friendly: true, x: m.x + Math.cos(a) * 10, y: m.y - 12 + Math.sin(a) * 8, vx: Math.cos(a) * 430, vy: Math.sin(a) * 430, dmg: Math.max(1, Math.round(m.dmg * damageMul() * (near.lash ? 1.25 : 1))), life: 1.6, grav: 0, col: def.col, r: 5, aoe: 0, pierce: 0, hitList: [] });
+            m.atkCd = def.atkCd; m.lunge = 0.25; AU.sfx("magic");
+          } else {
+            m.lunge = 0.22; m.atkCd = def.atkCd;
+            damageFoe(near, Math.max(1, Math.round(m.dmg * damageMul() * (near.lash ? 1.25 : 1))), Math.atan2(dy, dx));
+            if (S.minions.indexOf(m) < 0) continue;
+          }
+        }
+      } else {
+        m.facing = P.facing;
+        tx = P.x - P.facing * 34 + Math.sin(S.animT * 1.6 + m.phase) * 10;
+        ty = P.y - 28 + Math.sin(S.animT * 3.1 + m.phase) * 5;
+      }
+      const k = Math.min(1, dt * 6.5);
+      m.x += (tx - m.x) * k; m.y += (ty - m.y) * k;
+      if (Math.hypot(m.x - P.x, m.y - P.y) > 620) { m.x = tx; m.y = ty; }
+    }
+  }
+  function updateSentries(dt) {
+    for (let i = S.sentries.length - 1; i >= 0; i--) {
+      const s = S.sentries[i], def = SENTRY_DEFS[s.kind] || SENTRY_DEFS.spore;
+      s.t += dt; s.life -= dt; if (s.cd > 0) s.cd -= dt;
+      if (s.life <= 0) { burst(s.x, s.y - 14, 10, [def.col, "#ffffff"], { speed: 70, life: 0.4, size: 2.2, grav: -30, glow: true }); S.sentries.splice(i, 1); continue; }
+      if (!P) continue;
+      const near = foeInRange(s.x, s.y - 16, def.range);
+      if (near) {
+        s.face = near.x >= s.x ? 1 : -1;
+        if (s.cd <= 0) {
+          const a = Math.atan2(near.y - (s.y - 16), near.x - s.x);
+          projectiles.push({ type: "bolt", friendly: true, x: s.x + Math.cos(a) * 12, y: s.y - 16 + Math.sin(a) * 8, vx: Math.cos(a) * 440, vy: Math.sin(a) * 440, dmg: Math.max(1, Math.round(def.dmg * damageMul() * (near.lash ? 1.25 : 1))), life: 1.4, grav: 0, col: def.col, r: 5.6, aoe: 0, pierce: def.pierce || 0, hitList: [] });
+          s.cd = def.cd; AU.sfx("magic");
+        }
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- fishing */
+  function nearWaterTile() {
+    if (!P || !world) return false;
+    const ptx = Math.floor(P.x / TILE), pty = Math.floor((P.y - 12) / TILE);
+    for (let dy = -5; dy <= 5; dy++) for (let dx = -6; dx <= 6; dx++) if (HW.getTile(world, ptx + dx, pty + dy) === T.WATER) return true;
+    return false;
+  }
+  function findFishSpot() {
+    if (!P || !world) return null;
+    const ptx = Math.floor(P.x / TILE), pty = Math.floor((P.y - 12) / TILE);
+    const cx = mouse.wx / TILE, cy = mouse.wy / TILE;
+    let best = null, bd = 1e9;
+    for (let dy = -8; dy <= 8; dy++) for (let dx = -13; dx <= 13; dx++) {
+      const tx = ptx + dx, ty = pty + dy;
+      if (!HW.inb(tx, ty) || HW.getTile(world, tx, ty) !== T.WATER) continue;
+      const above = HW.getTile(world, tx, ty - 1);
+      if (above !== T.AIR && above !== T.TORCH && above !== T.WIRE) continue;
+      const wx = tx * TILE + 8, wy = ty * TILE;
+      if (Math.hypot(wx - P.x, wy - (P.y - 8)) > 12.5 * TILE) continue;
+      const dd = Math.hypot(tx - cx, ty - cy);
+      if (dd < bd) { bd = dd; best = { x: wx, y: wy + 2, tx: tx, ty: ty }; }
+    }
+    return best;
+  }
+  function fishUse(it) {
+    if (!isPlaying() || P.dead) return false;
+    if (S.fish) {
+      if (S.fish.state === "bite") return catchFish();
+      S.fish = null; AU.sfx("click"); showToast("Reeled in."); P.attackT = 0.2; return true;
+    }
+    if (P.attackCd > 0) return false;
+    const spot = findFishSpot();
+    if (!spot) return denyMsg("Cast toward water — stand beside a lake or pool");
+    const angler = npcHoused("angler");
+    const wait = rand(1.7, 4.0) * (it.luck ? 0.66 : 1) * (angler ? 0.82 : 1);
+    S.fish = { state: "wait", t: 0, wait: wait, biteT: 1.05, x: spot.x, y: spot.y, rod: it.luck ? "lumen" : "reed" };
+    P.facing = spot.x >= P.x ? 1 : -1; P.attackT = 0.25; P.attackCd = 0.4; P.swingAim = Math.atan2(spot.y - (P.y - 12), spot.x - P.x); P.swingDir = P.facing;
+    AU.sfx("cast");
+    burst(spot.x, spot.y + 2, 6, ["#bfefff", "#7ed6f2", "#ffffff"], { speed: 60, life: 0.4, size: 2.0, grav: 80 });
+    if (isPlaying()) showItemName();
+    return true;
+  }
+  function updateFishing(dt) {
+    const f = S.fish; if (!f) return;
+    if (!isPlaying() || !P || P.dead) return;
+    if (Math.hypot(f.x - P.x, f.y - (P.y - 8)) > 13.5 * TILE) { S.fish = null; showToast("The line slipped free."); return; }
+    f.t += dt;
+    const tile = HW.getTile(world, Math.floor(f.x / TILE), Math.floor(f.y / TILE));
+    if (tile !== T.WATER) { S.fish = null; showToast("The water is gone — line reeled in."); return; }
+    if (f.state === "wait") {
+      if (Math.random() < dt * 2.2) burst(f.x + rand(-4, 4), f.y + 1, 1, ["#cfefff", "#8fd8f5"], { speed: 16, life: 0.5, size: 1.6, grav: 40 });
+      if (f.t >= f.wait) {
+        f.state = "bite"; f.t = 0; AU.sfx("bite");
+        burst(f.x, f.y + 2, 10, ["#bfefff", "#7ed6f2", "#ffffff"], { speed: 85, angle: -Math.PI / 2, spread: 1.2, life: 0.5, size: 2.2, grav: 200 });
+        addNumber(f.x, f.y - 18, "!", "#ffe27a"); showToast("A bite! Use again to reel it in!");
+      }
+    } else if (f.state === "bite") {
+      if (Math.random() < dt * 8) burst(f.x + rand(-5, 5), f.y + 1, 1, ["#bfefff", "#ffffff"], { speed: 30, life: 0.35, size: 1.8, grav: 80 });
+      if (f.t >= f.biteT) { S.fish = null; showToast("It got away…"); }
+    }
+  }
+  function rollCatch(luck, angler) {
+    const table = [["junk_boot", 8], ["junk_weed", 10], ["fish_riverfin", 34], ["fish_duskpike", 19], ["fish_mudjaw", 10], ["fish_glowfin", 9], ["crate_fish", 7 + luck * 4], ["fish_star", 2 + luck * 2], ["scale_ancient", 1 + luck * 1.5]];
+    let total = 0; for (const t of table) total += t[1] * (angler && t[0] !== "junk_boot" ? 1.1 : 1);
+    let r = Math.random() * total;
+    for (const t of table) { r -= t[1] * (angler && t[0] !== "junk_boot" ? 1.1 : 1); if (r <= 0) return t[0]; }
+    return "fish_riverfin";
+  }
+  function catchFish() {
+    const f = S.fish; if (!f || f.state !== "bite") return false;
+    const id = rollCatch(f.rod === "lumen" ? 1 : 0, npcHoused("angler"));
+    S.fish = null; P.attackT = 0.26; P.attackCd = 0.3;
+    addItem(id, 1, false);
+    S.stats.fish = (S.stats.fish || 0) + 1; S.anglerN = (S.anglerN || 0) + 1;
+    if (id === "junk_boot" || id === "junk_weed") showToast("Fished up " + ITEMS[id].name + ".", "");
+    else showToast("Caught " + ITEMS[id].name + "!", "gold");
+    addNumber(P.x, P.y - 34, ITEMS[id].name, "#9fe0ff");
+    burst(P.x + P.facing * 16, P.y - 20, 10, ["#bfefff", "#7ed6f2", "#ffffff"], { speed: 80, up: 50, life: 0.55, size: 2.2, grav: -30, glow: true });
+    AU.sfx("catch"); savePending = true;
+    if (isPlaying()) { renderHotbar(); showItemName(); }
+    return true;
+  }
+  function openCrate() {
+    if (!isPlaying() || P.dead || itemCount("crate_fish") <= 0) return false;
+    consume("crate_fish", 1);
+    const coins = 6 + Math.floor(Math.random() * 10), r = Math.random();
+    S.coins += coins;
+    let extra = "";
+    if (r < 0.3) { addItem("herb", 2, true); extra = ", Glowherb ×2"; }
+    else if (r < 0.5) { addItem("arrow", 10, true); extra = ", Barbed Arrow ×10"; }
+    else if (r < 0.68) { addItem("crystal", 1, true); extra = ", Glow Crystal ×1"; }
+    else if (r < 0.84) { addItem("bottle", 2, true); extra = ", Glass Bottle ×2"; }
+    else { addItem("potion_heal2", 1, true); extra = ", Greater Salve ×1"; }
+    AU.sfx("chest"); showToast("Sunken Crate: " + coins + " coin" + extra, "gold");
+    burst(P.x, P.y - 20, 14, ["#ffe27a", "#d0a860", "#fff3c4"], { speed: 90, up: 50, life: 0.6, size: 2.4, grav: -20, glow: true });
+    savePending = true; if (isPlaying()) { renderHotbar(); showItemName(); }
+    return true;
+  }
+  function fillBottle() {
+    if (!nearWaterTile()) return denyMsg("Stand beside water to fill a bottle");
+    if (itemCount("bottle") <= 0) return false;
+    consume("bottle", 1); addItem("water_bottle", 1, false);
+    AU.sfx("splash"); showToast("Filled a bottle with Spring Water.", "gold");
+    burst(P.x, P.y - 16, 8, ["#bfefff", "#7ed6f2"], { speed: 60, up: 40, life: 0.45, size: 2.0, grav: 60 });
+    savePending = true; if (isPlaying()) { renderHotbar(); showItemName(); }
+    return true;
+  }
+
+  /* ---------------------------------------------------------------- mechanisms: wire, levers, lamps, spikes */
+  function tileKey(tx, ty) { return tx + "," + ty; }
+  function parseKey(k) { const p = k.split(","); return { tx: +p[0], ty: +p[1] }; }
+  function leverAtCursor() {
+    if (!P || !world) return null;
+    const c = cursorTile();
+    if (HW.getTile(world, c.tx, c.ty) === T.LEVER && inReach(c.tx, c.ty)) return c;
+    const ptx = Math.floor(P.x / TILE), pty = Math.floor((P.y - 12) / TILE);
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const tx = ptx + dx, ty = pty + dy;
+      if (HW.getTile(world, tx, ty) === T.LEVER && Math.hypot(tx * TILE + 8 - P.x, ty * TILE + 8 - (P.y - 12)) < 40) return { tx: tx, ty: ty };
+    }
+    return null;
+  }
+  function toggleLever(tx, ty) {
+    if (!world || HW.getTile(world, tx, ty) !== T.LEVER) return false;
+    const k = tileKey(tx, ty); S.levers[k] = !S.levers[k];
+    AU.sfx("click"); burst(tx * TILE + 8, ty * TILE + 8, 4, ["#ffe27a", "#ffffff"], { speed: 50, life: 0.3, size: 1.8, grav: 40, glow: true });
+    recomputeWiring(true); savePending = true;
+    return true;
+  }
+  function recomputeWiring(announce) {
+    if (!world) return;
+    const powered = new Set(), q = [];
+    const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    for (const k in S.levers) {
+      if (!S.levers[k]) continue;
+      const p = parseKey(k); if (HW.getTile(world, p.tx, p.ty) !== T.LEVER) continue;
+      for (const d of D8) {
+        const nx = p.tx + d[0], ny = p.ty + d[1];
+        if (HW.getTile(world, nx, ny) === T.WIRE) { const nk = tileKey(nx, ny); if (!powered.has(nk)) { powered.add(nk); q.push([nx, ny, 0]); } }
+      }
+    }
+    let guard = 0;
+    while (q.length && guard++ < 1200) {
+      const cur = q.shift(); if (cur[2] >= 60) continue;
+      for (const d of D8) {
+        const nx = cur[0] + d[0], ny = cur[1] + d[1];
+        if (HW.getTile(world, nx, ny) !== T.WIRE) continue;
+        const nk = tileKey(nx, ny); if (powered.has(nk)) continue;
+        powered.add(nk); q.push([nx, ny, cur[2] + 1]);
+      }
+    }
+    let lamps = 0, spikes = 0;
+    for (const k in S.devices) {
+      const p = parseKey(k), id = HW.getTile(world, p.tx, p.ty);
+      if (id !== T.LAMP_OFF && id !== T.LAMP_ON && id !== T.SPIKE_OFF && id !== T.SPIKE_ON) { delete S.devices[k]; continue; }
+      let on = powered.has(k);
+      if (!on) for (const d of D8) { if (powered.has(tileKey(p.tx + d[0], p.ty + d[1]))) { on = true; break; } }
+      if (id === T.LAMP_OFF && on) { setWorldTile(p.tx, p.ty, T.LAMP_ON, true); lamps++; }
+      else if (id === T.LAMP_ON && !on) { setWorldTile(p.tx, p.ty, T.LAMP_OFF, true); lamps++; }
+      else if (id === T.SPIKE_OFF && on) { setWorldTile(p.tx, p.ty, T.SPIKE_ON, true); spikes++; }
+      else if (id === T.SPIKE_ON && !on) { setWorldTile(p.tx, p.ty, T.SPIKE_OFF, true); spikes++; }
+    }
+    if (lamps) { computeLightNow(); if (isPlaying()) AU.sfx("equip"); if (announce && isPlaying()) showToast(lamps > 0 && !spikes ? "Wires hum — lamps flicker on." : "The mechanism clicks and shifts.", "gold"); }
+    if (spikes && announce && isPlaying()) showToast("Spike traps arm with a sharp click.", "bad");
+    if (spikes && !lamps && isPlaying()) AU.sfx("place");
+  }
+  function registerDevice(tx, ty, id) {
+    if (id === T.LAMP_OFF || id === T.LAMP_ON || id === T.SPIKE_OFF || id === T.SPIKE_ON) S.devices[tileKey(tx, ty)] = true;
+    if (id === T.LEVER) { const k = tileKey(tx, ty); if (!(k in S.levers)) S.levers[k] = false; }
+  }
+  function unregisterDevice(tx, ty, oldId) {
+    const k = tileKey(tx, ty);
+    if (oldId === T.LEVER) delete S.levers[k];
+    if (oldId === T.LAMP_OFF || oldId === T.LAMP_ON || oldId === T.SPIKE_OFF || oldId === T.SPIKE_ON) delete S.devices[k];
+  }
+  function updateSpikes(dt) {
+    if (!P || P.dead || !world) return;
+    if (P.iframes <= 0) {
+      const id = HW.getTile(world, Math.floor(P.x / TILE), Math.floor((P.y - 2) / TILE));
+      if (id === T.SPIKE_ON) hurtPlayer(11, P.x + (P.facing > 0 ? -14 : 14), 120);
+    }
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i]; if (e.dead || e.type === "mossback") continue;
+      if (e.spikeCd > 0) { e.spikeCd -= dt; continue; }
+      const id = HW.getTile(world, Math.floor(e.x / TILE), Math.floor((e.y - 3) / TILE));
+      if (id !== T.SPIKE_ON) continue;
+      e.spikeCd = 0.42; e.flash = 0.12; e.hp -= 16;
+      addNumber(e.x, e.y - e.h - 6, 16, "#ffd0c8"); burst(e.x, e.y - 6, 6, ["#ffb0a0", "#e8eef2"], { speed: 90, life: 0.3, size: 2.2, grav: 200 }); AU.sfx("hit");
+      if (e.hp <= 0) killEnemy(i, e, 0);
+    }
+  }
+
+  /* ---------------------------------------------------------------- events: blood moon, Thornraid, starfall */
+  const RAIDER_WAVES = [5, 6, 7];
+  function bloodMoonScheduled(day) { return day >= 3 && (day % 6 === 0 || tileHash(day, 7, 313) < 0.24); }
+  function isBloodMoon() { const p = S.bloodMoonDay; return !!p && (p === S.day || (p + 1 === S.day && S.tod < 0.32)); }
+  function setBloodMoonUI(on) { document.body.classList.toggle("bloodmoon", !!on); if (D.bloodMoon) D.bloodMoon.classList.toggle("on", !!on); }
+  function startInvasion(manual) {
+    if (S.invasion || !isPlaying() || P.dead) return false;
+    if (S.boss && !S.boss.dead) return false;
+    const region = HC.regionAt(world, P.x, P.y - 8);
+    if (region === "underworld" || region === "dungeon" || region === "temple" || region === "jungle") {
+      if (manual) { denyMsg("The Thornraiders only answer the horn on the surface"); }
+      return false;
+    }
+    S.invasion = { wave: 1, left: RAIDER_WAVES[0], total: RAIDER_WAVES[0] + RAIDER_WAVES[1] + RAIDER_WAVES[2], killed: 0, spawnT: 0.8, waveT: 0 };
+    AU.sfx("bossCard"); cam.shake = Math.max(cam.shake, 8);
+    showToast("Thornraiders are raiding the grove! Wave 1 of 3.", "bad");
+    return true;
+  }
+  function useRaiderHorn() {
+    if (!isPlaying() || P.dead) return false;
+    if (S.invasion) return denyMsg("The raid is already under way");
+    if (itemCount("raider_horn") <= 0) return false;
+    if (!startInvasion(true)) return false;
+    consume("raider_horn", 1); AU.sfx("bossSpit"); if (isPlaying()) { renderHotbar(); showItemName(); }
+    return true;
+  }
+  function spawnRaider() {
+    if (!P) return false;
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const base = Math.floor(P.x / TILE);
+    for (let tries = 0; tries < 18; tries++) {
+      const tx = clamp(base + side * Math.floor(rand(13, 22)), 8, W - 9);
+      const spot = findGroundSpot(tx, true);
+      if (!spot) continue;
+      const reg = HC.regionAt(world, spot.x, spot.y - 8);
+      if (reg === "underworld" || reg === "dungeon" || reg === "temple" || reg === "jungle") continue;
+      const e = makeEnemy("raider", spot.x, spot.y, { dir: side > 0 ? -1 : 1 });
+      const wv = S.invasion ? S.invasion.wave : 1;
+      const boost = 1 + (wv - 1) * 0.22 + (S.flags.hardmode ? 0.45 : 0);
+      e.hp = Math.round(64 * boost); e.maxHp = e.hp; e.raider = true; e.t = rand(0.3, 0.9);
+      enemies.push(e);
+      return true;
+    }
+    return false;
+  }
+  function updateInvasion(dt) {
+    const inv = S.invasion; if (!inv) return;
+    if (S.boss && !S.boss.dead) return;
+    inv.spawnT -= dt;
+    if (inv.left > 0 && inv.spawnT <= 0) {
+      inv.spawnT = 0.85;
+      if (spawnRaider()) inv.left--; else inv.spawnT = 0.3;
+    }
+    if (inv.left <= 0) {
+      inv.waveT += dt;
+      if (inv.waveT > 1.4) {
+        inv.waveT = 0;
+        if (inv.wave < 3) {
+          inv.wave++; inv.left = RAIDER_WAVES[inv.wave - 1] + (S.flags.hardmode ? 1 : 0);
+          showToast("Thornraiders keep coming — Wave " + inv.wave + " of 3!", "bad"); AU.sfx("bossCard");
+        } else {
+          S.invasion = null;
+          setFlag("invasionDone");
+          const reward = 55 + (S.flags.hardmode ? 25 : 0);
+          S.coins += reward;
+          spawnDrop("raider_banner", 1, P.x + 18, P.y - 20); spawnDrop("meteor_bar", 2, P.x - 12, P.y - 20); spawnDrop("coin", 6, P.x, P.y - 26);
+          showToast("The Thornraid is broken! Reward: " + reward + " coin.", "gold"); AU.sfx("victory");
+          burst(P.x, P.y - 20, 26, ["#ffe27a", "#ff9a4a", "#ffffff"], { speed: 150, up: 60, life: 0.8, size: 2.8, grav: -20, glow: true });
+          savePending = true;
+        }
+      }
+    }
+  }
+  function spawnMeteor(quiet) {
+    if (!world || !P) return false;
+    let best = null;
+    for (let t = 0; t < 80; t++) {
+      const tx = 36 + Math.floor(Math.random() * 230);
+      const sy = world.surface[tx]; if (sy == null || sy < 12 || sy > H - 30) continue;
+      if (HW.getTile(world, tx, sy) === T.WATER || Math.abs(tx - Math.floor(world.spawn.x / TILE)) < 12) continue;
+      if (world.regions && world.regions.blight && tx >= world.regions.blight.x1 - 2 && tx <= world.regions.blight.x2 + 2) continue;
+      if (world.regions && world.regions.lake && Math.abs(tx - world.regions.lake.x) < world.regions.lake.r + 3) continue;
+      best = { tx: tx, sy: sy }; break;
+    }
+    if (!best) return false;
+    const tx = best.tx, sy = best.sy;
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -4; dy <= 0; dy++) { const x = tx + dx, y = sy + dy; if (HW.inb(x, y) && HW.getTile(world, x, y) !== T.WATER) setWorldTile(x, y, T.AIR, true); }
+    for (let dx = -2; dx <= 2; dx++) for (let dy = 0; dy <= 2; dy++) {
+      if (dx * dx + dy * dy * 1.6 > 7.2) continue;
+      const x = tx + dx, y = sy + 1 + dy; if (!HW.inb(x, y) || y >= H - 4) continue;
+      setWorldTile(x, y, T.METEOR, true);
+    }
+    S.stats.meteors = (S.stats.meteors || 0) + 1; S.meteorSpots = S.meteorSpots || []; S.meteorSpots.push({ tx: tx, ty: sy + 1 }); S.meteorSpots = S.meteorSpots.slice(-6);
+    if (!quiet) { const reg = HC.regionAt(world, tx * TILE + 8, sy * TILE); showToast("A fallen star struck the " + HC.regionLabel(reg) + " to the " + (tx * TILE + 8 > P.x ? "east" : "west") + "! Starfall Ore glows there.", "gold"); AU.sfx("rock"); }
+    setFlag("meteorLanded"); S.lightDirty = true; savePending = true;
+    return true;
+  }
+  function updateEvents(dt) {
+    if (!P || !world || !isPlaying()) return;
+    const pal = HArt.palette(S.tod);
+    if (S.tod >= 0.78 && S.tod < 0.99 && pal.night > 0.42 && S.nightSeenDay !== S.day) {
+      S.nightSeenDay = S.day;
+      if (bloodMoonScheduled(S.day)) {
+        S.bloodMoonDay = S.day; setBloodMoonUI(true);
+        AU.sfx("night"); AU.sfx("bossRoar"); cam.shake = Math.max(cam.shake, 8);
+        showToast("A BLOOD MOON rises! Creatures of the dark grow fierce — stay alive until dawn.", "bad");
+      }
+    }
+    if (S.bloodMoonDay && pal.night < 0.2) {
+      if (S.day > S.bloodMoonDay) { setFlag("bloodMoonDone"); showToast("Dawn breaks. The blood moon fades and the grove settles.", "gold"); }
+      S.bloodMoonDay = 0; setBloodMoonUI(false);
+    }
+    if (!S.invasion && !S.boss && S.flags.eyeDead && !S.flags.invasionDone && S.tod > 0.28 && S.tod < 0.46 && !S.invasionAnnounced) {
+      if (!S.invasionDay) S.invasionDay = S.day + 1;
+      if (S.day >= S.invasionDay) { S.invasionAnnounced = true; startInvasion(false); }
+    }
+    updateInvasion(dt);
+    S.meteorT = (S.meteorT || 0) + dt;
+    if (S.meteorT > 80 && !(S.boss && !S.boss.dead)) {
+      const canMeteor = (S.flags.eyeDead || S.flags.bloodMoonDone) && (S.stats.meteors || 0) < 4;
+      if (canMeteor && ((S.stats.meteors || 0) === 0 || Math.random() < 0.55)) { S.meteorT = 0; spawnMeteor(false); }
+      else S.meteorT = 40;
+    }
+  }
+  function updateWorldTriggers() {
+    if (!P || !world || !isPlaying() || P.dead) return;
+    const reg = HC.regionAt(world, P.x, P.y - 8);
+    if (reg === "underworld" && !S.flags.reachedUnderworld) setFlag("reachedUnderworld");
+    if (!S.boss && !S.flags.guardianDead && reg === "dungeon") {
+      const dng = world.regions && world.regions.dungeon, v = dng && dng.vault;
+      const tx = Math.floor(P.x / TILE), ty = Math.floor((P.y - 12) / TILE);
+      if (v && tx >= v.x1 && tx <= v.x2 && ty >= v.y1 && ty <= v.y2) {
+        showToast("The vault doors groan shut. The Hollow Guardian wakes!", "bad");
+        savePending = true;
+        spawnBoss("guardian", {});
+      }
+    }
+  }
+  function resetSystems() {
+    S.minions = []; S.sentries = []; S.fish = null; S.levers = {}; S.devices = {}; S.anglerN = 0;
+    S.invasion = null; S.invasionDay = 0; S.invasionAnnounced = false; S.bloodMoonDay = 0; S.nightSeenDay = 0; S.meteorT = 0; S.meteorSpots = [];
+    setBloodMoonUI(false);
+  }
+
   /* ---------------------------------------------------------------- combat */
   function doSwing() {
     if (!isPlaying() || P.dead || P.attackCd > 0) return;
@@ -1621,14 +2150,15 @@
     let dmg = 5, reach = 37, arc = 1.32, heavy = false;
     if (it && it.kind === "bow") { dmg = it.weapon * 0.7; reach = 36; arc = 1.2; }
     else if (it && it.kind === "staff") { dmg = it.weapon * 0.4; reach = 36; arc = 1.2; }
+    else if (it && it.kind === "whip") { dmg = it.weapon; reach = it.reach || 58; arc = 1.75; }
     else if (it && it.weapon) { dmg = it.weapon; reach = 40; arc = 1.34; }
     else if (it && it.tool) { dmg = Math.round(it.dmg * 0.9); reach = 35; arc = 1.2; }
     dmg *= damageMul();
-    heavy = dmg >= 15;
+    heavy = dmg >= 15 && !(it && it.kind === "whip");
     const cy = P.y - 12;
     let aim = Math.atan2(mouse.wy - cy, mouse.wx - P.x);
     if (!isFinite(aim) || Math.hypot(mouse.wx - P.x, mouse.wy - cy) < 12) aim = P.facing > 0 ? 0 : Math.PI;
-    P.attackSeq++; P.attackT = 0.26; P.attackCd = heavy ? 0.37 : 0.35; P.swingAim = aim;
+    P.attackSeq++; P.attackT = 0.26; P.attackCd = (heavy ? 0.37 : 0.35) * (it && it.kind === "whip" ? 0.82 : 1) * (P.buffs.haste > 0 ? 0.8 : 1); P.swingAim = aim;
     P.swingDir = Math.cos(aim) >= 0 ? 1 : -1; P.facing = P.swingDir;
     AU.sfx(heavy ? "swingHeavy" : "swing");
     let hitAny = false;
@@ -1642,6 +2172,7 @@
         const crit = Math.random() < critChance();
         const d = Math.max(1, Math.round(dmg * comboMul * (crit ? 1.5 : 1)));
         hitEnemy(i, e, d, crit, aim);
+        if (it && it.kind === "whip") e.lash = 3.0;
         hitAny = true;
       }
     }
@@ -1658,6 +2189,7 @@
       if (best) {
         const crit = Math.random() < critChance();
         hitBoss(Math.max(1, Math.round(dmg * comboMul * (crit ? 1.5 : 1))), crit, aim, best);
+        if (it && it.kind === "whip") S.boss.lash = 3.0;
         hitAny = true;
       }
     }
@@ -1689,6 +2221,19 @@
     if (e.dead) return;
     e.dead = true; e.deadT = 0.42; S.stats.kills++;
     const x = e.x, y = e.y - e.h * 0.5;
+    if (e.raider) {
+      if (S.invasion) S.invasion.killed = (S.invasion.killed || 0) + 1;
+      spawnDrop("coin", 2 + Math.floor(Math.random() * 3) + (S.invasion ? S.invasion.wave : 1), x, y);
+      if (Math.random() < 0.45) spawnDrop("bone", 1, x, y);
+      if (Math.random() < 0.32) spawnDrop("blood_tear", 1, x, y);
+      if (Math.random() < 0.3) spawnDrop("herb", 1, x, y);
+      burst(x, y, 18, ["#8a3c34", "#c8a23c", "#4f7a42", "#e4dcc4"], { speed: 150, life: 0.6, size: 2.8, grav: 320 });
+      AU.sfx("enemyDie"); return;
+    }
+    if (e.blood) {
+      if (Math.random() < 0.42) spawnDrop("blood_tear", 1, x, y);
+      if (Math.random() < 0.24) spawnDrop("herb_night", 1, x, y);
+    }
     if (e.type === "bramble") {
       burst(x, y, 18, ["#4b8f54", "#8cdc78", "#2f6b46", "#fff3c4"], { speed: 150, life: 0.6, size: 2.8, grav: 340 });
       if (Math.random() < 0.86) spawnDrop("gel", rand(1, 2) | 0 || 1, x, y);
@@ -1699,6 +2244,7 @@
       if (Math.random() < 0.4) spawnDrop("gel", 1, x, y);
       if (Math.random() < 0.7) spawnDrop("coin", 1 + (Math.random() < 0.4 ? 1 : 0), x, y);
       if (Math.random() < 0.14) spawnDrop("herb", 1, x, y);
+      if (Math.random() < 0.12) spawnDrop("herb_night", 1, x, y);
     } else if (e.type === "husk") {
       burst(x, y, 26, ["#4a5153", "#737d7f", "#ff9a3c", "#d9e1e2"], { speed: 170, life: 0.7, size: 3.0, grav: 420 });
       if (Math.random() < 0.8) spawnDrop("iron", 1, x, y);
@@ -1707,7 +2253,7 @@
       cam.shake = Math.max(cam.shake, 5); S.hitstop = Math.max(S.hitstop, 0.07);
     } else {
       burst(x, y, 16, ["#ffd76a", "#ff9c5c", "#f0e0c0", "#9a948a"], { speed: 140, life: 0.55, size: 2.6, grav: 300 });
-      const pools = { walker: ["gel", "herb", "apple"], skeleton: ["bone", "arrow", "coin"], hornet: ["honey", "herb", "coin"], eater: ["dusk_ore", "gel", "coin"], antlion: ["sand", "arrow", "coin"], imp: ["ash", "hellstone", "coin"], burner: ["ash", "hellstone", "iron"], wraith: ["crystal", "herb", "coin"] };
+      const pools = { walker: ["gel", "herb_frost", "apple"], skeleton: ["bone", "arrow", "coin"], hornet: ["honey", "herb", "coin"], eater: ["dusk_ore", "gel", "herb_night"], antlion: ["sand", "arrow", "coin"], imp: ["ash", "herb_ember", "hellstone"], burner: ["ash", "herb_ember", "iron"], wraith: ["crystal", "herb_night", "coin"] };
       const pool = pools[e.type] || ["apple", "herb", "gel"];
       if (e.type !== "mossback") {
         spawnDrop("coin", 1 + Math.floor(Math.random() * (e.hard ? 3 : 2)), x, y);
@@ -1774,7 +2320,7 @@
     } else {
       const nm = (def.name || "The boss").replace(/^THE\s+/i, "");
       showToast(nm.charAt(0) + nm.slice(1).toLowerCase() + " falls!", "gold");
-      if (B.variant === "matriarch") spawnDrop("dusk_ore", 3, ex, ey);
+      if (B.variant === "matriarch") { spawnDrop("dusk_ore", 3, ex, ey); S.invasionDay = S.day + 1; S.invasionAnnounced = false; S.meteorT = 60; }
       else if (B.variant === "blightcoil") spawnDrop("dusk_bar", 3, ex, ey);
       else if (B.variant === "guardian") { spawnDrop("bone", 4, ex, ey); spawnDrop("acc_hook", 1, ex, ey); }
       else if (B.variant === "twin") spawnDrop("azure_bar", 3, ex, ey);
@@ -1817,6 +2363,9 @@
     projectiles = []; enemies = []; drops = [];
     spawnInitialEntities();
     S.boss = null; S.victoryPending = false; if (!S.flags.bossDead) S.flags.heartTaken = false;
+    S.sentries = []; S.fish = null;
+    if (S.invasion) { S.invasion = null; if (S.flags.eyeDead && !S.flags.invasionDone) { S.invasionAnnounced = false; S.invasionDay = S.day + 1; } }
+    for (const mn of S.minions) { mn.x = P.x - P.facing * 22; mn.y = P.y - 26; mn.atkCd = 0.4; }
     showScreen(D.bossBar, false);
     cam.x = P.x + 24; cam.y = P.y - 46; cam.shake = 0;
     S.mode = "playing"; S.hitstop = 0; S.autoSaveT = 0; hurtFlashV = 0; if (D.hurtFlash) D.hurtFlash.style.opacity = "0";
@@ -1870,7 +2419,7 @@
     if (e.dead) return false;
     return P.x + P.w / 2 > e.x - e.w * 0.42 && P.x - P.w / 2 < e.x + e.w * 0.42 && P.y > e.y - e.h - 2 && P.y - P.h < e.y - 2;
   }
-  const EXTRA_ENEMY_TYPES = ["walker", "skeleton", "hornet", "eater", "antlion", "imp", "burner", "wraith"];
+  const EXTRA_ENEMY_TYPES = ["walker", "skeleton", "hornet", "eater", "antlion", "imp", "burner", "wraith", "raider"];
   function enemyShoot(e, angle, speed, opt) {
     opt = opt || {};
     projectiles.push({
@@ -1955,7 +2504,7 @@
     e.facing = e.dir;
     collideMove(e, dt, true);
     if (aggro && overlapsPlayer(e) && e.type !== "antlion") {
-      if (hurtPlayer(e.type === "walker" ? 11 : 8, e.x, 150)) burst(e.x, e.y - 16, 6, ["#a94a3a", "#e4dcc4"], { speed: 90, life: 0.35, size: 2.2, grav: 180 });
+      if (hurtPlayer(e.type === "walker" ? 11 : e.type === "raider" ? 12 : 8, e.x, 150)) burst(e.x, e.y - 16, 6, ["#a94a3a", "#e4dcc4"], { speed: 90, life: 0.35, size: 2.2, grav: 180 });
     }
     if (isPlaying() && dist > 900) enemies.splice(i, 1);
   }
@@ -1965,6 +2514,8 @@
       if (e.dead) { e.deadT = (e.deadT == null ? 0.42 : e.deadT) - dt; if (e.deadT <= 0) enemies.splice(i, 1); continue; }
       if (e.flash > 0) e.flash -= dt;
       if (e.hitStun > 0) e.hitStun -= dt;
+      if (e.lash > 0) e.lash -= dt;
+      if (e.blood && Math.random() < dt * 5) burst(e.x + rand(-6, 6), e.y - rand(4, e.h + 4), 1, ["#ff6a5a", "#ffd0c0"], { speed: 30, up: 40, life: 0.5, size: 2.0, grav: -20, glow: true });
       const dx = P.x - e.x, dy = (P.y - 11) - (e.y - e.h * 0.5), dist = Math.hypot(dx, dy);
       if (e.type === "mossback") {
         e.t -= dt; e.walkT = (e.walkT || 0) + dt * 4;
@@ -2381,7 +2932,13 @@
   function updateBoss(dt) {
     const B = S.boss; if (!B) return;
     if (B.flash > 0) B.flash -= dt;
-    if (B.dead) { B.vx = 0; return; }
+    if (B.lash > 0) B.lash -= dt;
+    if (B.dead) {
+      B.vx = 0;
+      /* non-victory bosses leave the arena once their fall has played, so vaults, hearts and summons unlock again */
+      if (!B.victory) { B.clearT = (B.clearT || 0) + dt; if (B.clearT > 1.25 && S.boss === B) { S.boss = null; showScreen(D.bossBar, false); } }
+      return;
+    }
     B.t += dt;
     const alive = isPlaying() && !P.dead;
     if (B.state === "intro") {
@@ -2482,6 +3039,7 @@
   function spawnFoe(type, x, y, hard, t) {
     const e = makeEnemy(type, x, y);
     if (hard && type !== "duskwing" && type !== "wraith") { e.hard = true; e.hp = Math.round(e.hp * 1.55 + 8); e.maxHp = e.hp; }
+    if (isBloodMoon() && type !== "wraith" && Math.random() < 0.78) { e.blood = true; e.hp = Math.round(e.hp * 1.45 + 8); e.maxHp = e.hp; }
     e.t = t == null ? rand(0.5, 1.8) : t;
     enemies.push(e);
     return e;
@@ -2496,7 +3054,8 @@
     const depth = pty - surfAt;
     const cave = depth > 8;
     const pRegion = HC.regionAt(world, P.x, P.y - 8);
-    const cap = cave ? (hard ? 8 : 7) : (night > 0.45 ? (hard ? 9 : 8) : (hard ? 6 : 5));
+    let cap = cave ? (hard ? 8 : 7) : (night > 0.45 ? (hard ? 9 : 8) : (hard ? 6 : 5));
+    if (isBloodMoon()) cap += 3;
     if (hostile >= cap) return;
     const pickHard = function (base) {
       if (hard && Math.random() < 0.34) { const pool = ["wraith", "skeleton", "walker", "hornet", "eater"]; return pool[(Math.random() * pool.length) | 0]; }
@@ -2615,7 +3174,8 @@
     if (S.mode !== "playing") return;
     updateMining(dt);
     updateNpcs(dt); checkNpcHousing(dt);
-    updateDrops(dt); updateEnemies(dt); updateBoss(dt); updateProjectiles(dt); updateParticles(dt); updateSpawning(dt);
+    updateEvents(dt); updateWorldTriggers(); updateFishing(dt); updateMinions(dt); updateSentries(dt);
+    updateDrops(dt); updateEnemies(dt); updateBoss(dt); updateProjectiles(dt); updateSpikes(dt); updateParticles(dt); updateSpawning(dt);
     updateCamera(dt, false);
     // first-time hints and night warning
     const pal = HArt.palette(S.tod);
@@ -2719,8 +3279,13 @@
       case "imp": HArt.drawImp(g, e, t); break;
       case "burner": HArt.drawBurner(g, e, t); break;
       case "wraith": HArt.drawWraith(g, e, t); break;
+      case "raider": HArt.drawRaider(g, e, t); break;
       default: HArt.drawBramble(g, e, t); break;
     }
+  }
+  function drawFoeSpriteSafe(g, e, t) {
+    if (e.blood) { g.fillStyle = "rgba(255,50,60,.24)"; g.beginPath(); g.ellipse(0, -e.h * 0.55, e.w * 0.95, e.h * 0.78, 0, 0, TAU); g.fill(); }
+    drawFoeSprite(g, e, t);
   }
   function drawBossSprite(g, B, t) {
     if (B.kind === "eye") HArt.drawEyeBoss(g, B, t);
@@ -2871,16 +3436,21 @@
         if (k <= 0) continue;
         withWorld(c, e.x, e.y, (e.facing || 1) < 0, (g) => {
           g.globalAlpha = k; g.translate(0, -7 * (1 - k)); g.scale(1 + (1 - k) * 0.3, 1 - (1 - k) * 0.3);
-          drawFoeSprite(g, e, t);
+          drawFoeSpriteSafe(g, e, t);
         });
         continue;
       }
       if (e.type === "duskwing" || e.type === "hornet" || e.type === "eater" || e.type === "imp" || e.type === "burner" || e.type === "wraith") {
-        withWorld(c, e.x, e.y + Math.sin(t * 4.2 + e.phase) * 2.0, e.facing < 0, (g) => drawFoeSprite(g, e, t));
+        withWorld(c, e.x, e.y + Math.sin(t * 4.2 + e.phase) * 2.0, e.facing < 0, (g) => drawFoeSpriteSafe(g, e, t));
       } else {
         const flip = (e.facing || 1) < 0;
-        withWorld(c, e.x, e.y, flip, (g) => drawFoeSprite(g, e, t));
+        withWorld(c, e.x, e.y, flip, (g) => drawFoeSpriteSafe(g, e, t));
       }
+    }
+    // summoned sentries (above ground enemies, below boss)
+    for (const s of S.sentries) {
+      if (Math.abs(s.x - (cam.x + cam.jx)) > VW / ZOOM + 80) continue;
+      withWorld(c, s.x, s.y, s.face < 0, (g) => HArt.drawSentry(g, s, t));
     }
     // boss
     if (S.boss && (!S.boss.dead || S.boss.variant === "warden")) {
@@ -2892,6 +3462,28 @@
       if (p.type === "shock") withWorld(c, p.x, p.y + 8, 0, (g) => HArt.drawShock(g, p, t));
       else if (p.type === "seed") withWorld(c, p.x, p.y, 0, (g) => HArt.drawSeed(g, p, t));
       else withWorld(c, 0, 0, 0, (g) => HArt.drawProjectile(g, p, t));
+    }
+    // minions
+    for (const m of S.minions) {
+      if (Math.abs(m.x - (cam.x + cam.jx)) > VW / ZOOM + 80) continue;
+      withWorld(c, m.x, m.y + Math.sin(t * 3 + m.phase) * 2, m.facing < 0, (g) => HArt.drawMinion(g, m, t));
+    }
+    // fishing line and bobber
+    if (S.fish && P && !P.dead && S.mode !== "title") {
+      const f = S.fish, dip = f.state === "bite" ? Math.sin(t * 26) * 2.4 + 2.2 : Math.sin(t * 3.2) * 1.1;
+      const hx = P.x + P.facing * 7, hy = P.y - 17;
+      const px0 = (hx - ecx) * ZOOM + VW / 2, py0 = (hy - ecy) * ZOOM + VH / 2;
+      const bx = (f.x - ecx) * ZOOM + VW / 2, by = (f.y + dip - ecy) * ZOOM + VH / 2;
+      c.save();
+      c.strokeStyle = "rgba(240,244,230,.82)"; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(px0, py0); c.quadraticCurveTo((px0 + bx) / 2, Math.min(py0, by) - 24, bx, by); c.stroke();
+      if (f.state === "bite") {
+        c.strokeStyle = "rgba(190,236,255,.6)"; c.lineWidth = 1.6;
+        for (let rr2 = 0; rr2 < 2; rr2++) { const rad = 9 + rr2 * 7 + ((f.t * 28) % 8); c.beginPath(); c.ellipse(bx, by + 5, rad, rad * 0.36, 0, 0, TAU); c.stroke(); }
+      }
+      c.fillStyle = "#e8eef2"; c.beginPath(); c.arc(bx, by, 3.4, 0, TAU); c.fill();
+      c.fillStyle = "#d84a3a"; c.beginPath(); c.arc(bx, by - 1.4, 3.2, Math.PI, 0); c.fill();
+      c.restore();
     }
     // player
     if (P && !P.dead && S.mode !== "dead") {
@@ -2965,6 +3557,8 @@
         else if (id === T.LANTERN) { radius = 92 * ZOOM; baseA = 0.24; }
         else if (id === T.CRYSTAL) { radius = 74 * ZOOM; rgb = "96,208,255"; baseA = 0.2; }
         else if (id === T.SHROOM) { radius = 42 * ZOOM; rgb = "104,226,220"; baseA = 0.16; }
+        else if (id === T.LAMP_ON) { radius = 86 * ZOOM; baseA = 0.24; }
+        else if (id === T.METEOR) { radius = 54 * ZOOM; rgb = "214,160,255"; baseA = 0.2; }
         else continue;
         const fl = 0.84 + 0.16 * Math.sin(t * 9 + tx * 2.3 + ty * 1.7);
         const gx = ox + tx * TS + TS / 2, gy = oy + ty * TS + TS / 2;
@@ -2988,6 +3582,7 @@
       const byy = B.kind === "golem" || B.kind === "warden" ? B.y - 47 : B.y;
       addGlow(c, sx(B.x), sy(byy), (B.kind === "maw" ? 96 : 78) * ZOOM, B.enraged ? "255,112,72" : "255,172,80", pulse);
     }
+    if (S.fish && S.fish.state === "bite") addGlow(c, sx(S.fish.x), sy(S.fish.y), 26 * ZOOM, "160,220,255", 0.3);
     // glowing projectiles
     for (const p of projectiles) {
       if (p.type === "seed") addGlow(c, sx(p.x), sy(p.y), 20 * ZOOM, "255,186,86", 0.28);
@@ -3224,8 +3819,13 @@
     }
     // clock
     const pal = HArt.palette(S.tod), hour = S.tod * 24, hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
-    const clock = "Day " + S.day + " · " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
-    if (clock !== lastClockTxt) { lastClockTxt = clock; elText(D.clockTxt, clock); elText(D.clockIcon, pal.night > 0.5 ? "☾" : pal.night > 0.2 ? "◐" : "☀"); }
+    const bmNow = isBloodMoon();
+    const clock = "Day " + S.day + " · " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm + (bmNow ? " · BLOOD MOON" : "");
+    if (clock !== lastClockTxt) {
+      lastClockTxt = clock; elText(D.clockTxt, clock);
+      elText(D.clockIcon, bmNow || pal.night > 0.5 ? "☾" : pal.night > 0.2 ? "◐" : "☀");
+      const cc = document.getElementById("clockChip"); if (cc) cc.classList.toggle("blood", bmNow);
+    }
     // region / depth
     const reg = depthRegion();
     if (reg.label !== lastDepthTxt) {
@@ -3251,7 +3851,7 @@
     if (D.manaTxt) elText(D.manaTxt, Math.floor(P.mana) + "/" + Math.floor(maxManaOf()));
     if (D.buffRow) {
       let bh = "";
-      const bn = { iron: ["Ironskin", "def"], swift: ["Swiftness", "spd"], regen: ["Regen", "reg"], owl: ["Night Owl", "owl"] };
+      const bn = { iron: ["Ironskin", "def"], swift: ["Swiftness", "spd"], regen: ["Regen", "reg"], owl: ["Night Owl", "owl"], might: ["Strength", "str"], haste: ["Haste", "spd"], mregen: ["Mana Dew", "mregen"], feather: ["Feather", "reg"] };
       for (const bk in P.buffs) if (P.buffs[bk] > 0 && bn[bk]) bh += '<span class="buffChip ' + bn[bk][1] + '">' + bn[bk][0] + ' ' + Math.ceil(P.buffs[bk]) + 's</span>';
       if (D.buffRow.__h !== bh) { D.buffRow.__h = bh; D.buffRow.innerHTML = bh; }
     }
@@ -3458,7 +4058,7 @@
     if (D.mapBtn) D.mapBtn.addEventListener("click", () => { if (S.mode === "playing") openMap(); });
     if (D.npcClose) D.npcClose.addEventListener("click", () => { AU.sfx("click"); closeNpc(); });
     if (D.mapClose) D.mapClose.addEventListener("click", () => { AU.sfx("click"); closeMap(); });
-    if (D.npcActions) D.npcActions.addEventListener("click", (e) => { const b = e.target.closest ? e.target.closest("[data-act]") : null; if (b && !b.disabled && b.getAttribute("data-act") === "heal") npcHeal(); });
+    if (D.npcActions) D.npcActions.addEventListener("click", (e) => { const b = e.target.closest ? e.target.closest("[data-act]") : null; if (!b || b.disabled) return; const act = b.getAttribute("data-act"); if (act === "heal") npcHeal(); else if (act === "angler") anglerTurnIn(); });
     if (D.npcShop) D.npcShop.addEventListener("click", (e) => { const b = e.target.closest ? e.target.closest("[data-buy]") : null; if (!b || b.disabled) return; buyFromNpc(b.getAttribute("data-buy"), Number(b.getAttribute("data-n")) || 1, Number(b.getAttribute("data-price")) || 0); });
     window.addEventListener("resize", resize);
     document.addEventListener("pointerdown", unlockAudio, { capture: true });
@@ -3508,7 +4108,7 @@
           sel: S.sel, selItem: selId(), inv: Object.assign({}, S.inv), hotbar: S.hotbar.slice(), coins: S.coins,
           flags: Object.assign({}, S.flags), stats: Object.assign({}, S.stats), questsDone: questsDone(), edits: S.edits.size,
           boss: S.boss ? { hp: S.boss.hp, maxHp: S.boss.maxHp, state: S.boss.state, enraged: S.boss.enraged, dead: S.boss.dead, x: Math.round(S.boss.x), y: Math.round(S.boss.y) } : null,
-          enemies: enemies.map((e) => ({ type: e.type, hp: e.hp, x: Math.round(e.x), y: Math.round(e.y), dead: !!e.dead, state: e.state })),
+          enemies: enemies.map((e) => ({ type: e.type, hp: e.hp, x: Math.round(e.x), y: Math.round(e.y), dead: !!e.dead, state: e.state, blood: !!e.blood })),
           drops: drops.length, projectiles: projectiles.map((p) => ({ type: p.type, x: Math.round(p.x), y: Math.round(p.y) })),
           mining: { active: mining.active, progress: mining.progress, tx: mining.tx, ty: mining.ty },
           nearHeart: P ? nearHeart() : false, nearFire: P ? nearCampfire() : false, hasWorkbench: hasNearbyWorkbench(), combo: S.combo,
@@ -3517,7 +4117,10 @@
           hardmode: !!S.flags.hardmode, mana: P ? Math.round(P.mana) : 0, maxMana: P ? maxManaOf() : 0, defense: P ? defenseOf() : 0,
           equip: Object.assign({}, S.equip), buffs: P ? Object.assign({}, P.buffs) : {}, chestsOpen: S.stats.chests || 0, npcOpen: S.npc ? S.npc.id : null,
           projectilesHostile: projectiles.filter(function (p) { return !p.friendly; }).length, projectilesFriendly: projectiles.filter(function (p) { return !!p.friendly; }).length,
-          camera: { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10 }, screen: { w: VW, h: VH, dpr: DPR }
+          camera: { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10 }, screen: { w: VW, h: VH, dpr: DPR },
+          minions: S.minions.map(function (m) { return m.kind; }), sentries: S.sentries.map(function (s) { return s.kind; }), fish: S.fish ? S.fish.state : null,
+          bloodMoon: isBloodMoon(), invasion: S.invasion ? { wave: S.invasion.wave, left: S.invasion.left, killed: S.invasion.killed || 0 } : null, anglerN: S.anglerN || 0,
+          levers: Object.assign({}, S.levers), devices: Object.keys(S.devices).length, minionCap: minionCap(), meteors: S.stats.meteors || 0, fishCaught: S.stats.fish || 0
         };
       },
       worldInfo() { return world ? { seed: world.seed, startX: world.startX, campY: world.campY, spawn: Object.assign({}, world.spawn), caveX: world.caveX, caveMouthY: world.caveMouthY, sx: world.sx, yShrine: world.yShrine, floorY: world.floorY, heart: Object.assign({}, world.heart), pedestal: Object.assign({}, world.pedestal), waterLevel: world.waterLevel, lakeX: world.lakeX, lakeR: world.lakeR, regions: world.regions, hardmode: !!world.hardmode, chestCount: world.chests ? Object.keys(world.chests).length : 0 } : null; },
@@ -3553,7 +4156,7 @@
         if (!S.flags.heartTaken) { setFlag("heartTaken"); S.flags.heartTaken = true; }
         P.x = world.heart.x - 3 * TILE; P.y = world.floorY * TILE - 0.5; P.vx = 0; P.vy = 0; P.onGround = true; P.inWater = false;
         cam.x = P.x + 46; cam.y = P.y - 46; computeLightNow(); updateMouseWorld();
-        spawnBoss(480, false); return true;
+        spawnBoss("warden", { quiet: true }); return true;
       },
       damageBoss(n) {
         if (!S.boss || S.boss.dead) return false;
@@ -3570,6 +4173,7 @@
         enemies.push(e); return true;
       },
       killEnemies() { let n = 0; for (const e of enemies) if (e.type !== "mossback" && !e.dead) { e.hp = 0; e.dead = true; e.deadT = 0.05; n++; } return n; },
+      slayAll() { let n = 0; for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e || e.dead || e.type === "mossback") continue; e.hp = 1; killEnemy(i, e, 0); n++; } return n; },
       hurt(n) { if (!P) return false; P.iframes = 0; return hurtPlayer(n || 10, P.x - P.facing * 20, 80); },
       interact() { interactOrUse(); return true; },
       takeHeart() { return takeHeart(); },
@@ -3588,7 +4192,7 @@
       npcClose() { closeNpc(); return S.mode; },
       npcHeal() { return npcHeal(); },
       buy(id, n, price) { return buyFromNpc(id, n || 1, price || 0); },
-      addNpc(id) { const sp = worldNpcSpot(id) || findGroundSpot(Math.floor(P.x / TILE) + 3, true); if (!sp) return false; const np = makeNpc(id, sp.x, sp.y, sp.x, sp.y); npcs.push(np); return true; },
+      addNpc(id) { const sp = worldNpcSpot(id, true); if (!sp) return false; const np = makeNpc(id, sp.x, sp.y, sp.x, sp.y); npcs.push(np); return true; },
       lootChest(tx, ty) { return openChest(tx, ty); },
       chestList() { return world && world.chests ? Object.keys(world.chests).map(function (k) { const p = k.split(","); return { tx: +p[0], ty: +p[1], loot: world.chests[k] }; }) : []; },
       showMap() { return openMap(); },
@@ -3600,7 +4204,25 @@
       save() { return saveRun(false); },
       readSave() { return loadSave(); },
       setTouchMode(m) { touchMode = m === "place" ? "place" : "mine"; updateTouchPlaceLabel(); return touchMode; },
-      audio() { return { muted: AU.muted, ready: AU.ready, scene: AU.scene, state: AU.ctx ? AU.ctx.state : "none", suspended: AU.suspended }; }
+      audio() { return { muted: AU.muted, ready: AU.ready, scene: AU.scene, state: AU.ctx ? AU.ctx.state : "none", suspended: AU.suspended }; },
+      fishState() { return S.fish ? Object.assign({}, S.fish) : null; },
+      callInvasion() { return startInvasion(true); },
+      dropMeteor() { return spawnMeteor(false); },
+      toggleLever(tx, ty) { return toggleLever(tx, ty); },
+      leversList() { return Object.assign({}, S.levers); },
+      npcHoused(id) { return npcHoused(id); },
+      anglerTurnIn() { return anglerTurnIn(); },
+      setDay(d) { S.day = Math.max(1, Math.floor(d) || 1); S.nightSeenDay = 0; return S.day; },
+      spawnRaider() { return spawnRaider(); },
+      spawnAt(type, tx, ty) { if (!world || !type) return false; const e = makeEnemy(type, tx * TILE + 8, (ty + 1) * TILE - 0.5, { dir: -1 }); e.onGround = true; if (type === "raider") e.raider = true; enemies.push(e); return true; },
+      equip(id) { return equipItem(id); },
+      unequip(slot) { return unequipSlot(slot); },
+      selectSlot(i) { selectSlot(i); return S.sel; },
+      selectItem(id) { const i = S.hotbar.indexOf(id); if (i >= 0) selectSlot(i); return S.sel; },
+      setBuffs(o) { if (P && o) for (const k in o) P.buffs[k] = o[k]; return P ? Object.assign({}, P.buffs) : {}; },
+      startFish() { if (P) P.attackCd = 0; return fishUse(ITEMS.fishing_rod); },
+      reelFish() { return S.fish && S.fish.state === "bite" ? catchFish() : false; },
+      spawnMinion(kind) { return summonMinion(kind || "thornling"); }
     };
     window.__hollowroot = dbg;
   }

@@ -400,6 +400,70 @@
     }
     setPortal(false);
 
+    /* ---------- teleporter pads ---------- */
+    var teleList = [], telePads = [];
+    (def.teleporters || []).forEach(function (tp, ti) {
+      function makePad(cell, ph) {
+        var ctr = cellCenter(cell.c, cell.r);
+        var g = new THREE.Group(); g.position.set(ctr.x, 0, ctr.z);
+        var pm2 = T.std({ color: 0x63e6ff, emissive: 0x63e6ff, emissiveIntensity: 1.8, roughness: 0.4, metalness: 0.3 }); pm2.userData = { owned: true }; ownedMats.push(pm2);
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.09, 6, 20), pm2); ring.rotation.x = Math.PI / 2; ring.position.y = 0.07; g.add(ring);
+        var disc = new THREE.Mesh(new THREE.CircleGeometry(0.86, 20), pm2); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.045; g.add(disc);
+        var sp = T.sprite(0x63e6ff, 3.0, 0.35); sp.position.y = 0.9; sp.material.userData = { owned: true }; ownedMats.push(sp.material); g.add(sp);
+        group.add(g);
+        var pad = { x: ctr.x, z: ctr.z, mat: pm2, sprite: sp, phase: ph };
+        telePads.push(pad); return pad;
+      }
+      var pa = makePad(tp.a, ti * 1.3), pb = makePad(tp.b, ti * 1.3 + 0.8);
+      teleList.push({ a: pa, b: pb });
+    });
+    function teleporterAt(x, z) {
+      for (var i = 0; i < teleList.length; i++) {
+        var t = teleList[i];
+        if (Math.hypot(x - t.a.x, z - t.a.z) < 0.95) return { from: t.a, to: t.b, index: i };
+        if (Math.hypot(x - t.b.x, z - t.b.z) < 0.95) return { from: t.b, to: t.a, index: i };
+      }
+      return null;
+    }
+    function onTelePad(x, z) {
+      for (var i = 0; i < teleList.length; i++) {
+        var t = teleList[i];
+        if (Math.hypot(x - t.a.x, z - t.a.z) < 1.2 || Math.hypot(x - t.b.x, z - t.b.z) < 1.2) return true;
+      }
+      return false;
+    }
+
+    /* ---------- secret exit pad ---------- */
+    var secretExit = null;
+    if (def.secretExit) {
+      var sx = cellCenter(def.secretExit.c, def.secretExit.r);
+      var sg = new THREE.Group(); sg.position.set(sx.x, 0, sx.z);
+      var sm = T.std({ color: 0xffd166, emissive: 0xffb43a, emissiveIntensity: 2.0, roughness: 0.3, metalness: 0.4 }); sm.userData = { owned: true }; ownedMats.push(sm);
+      var sring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.1, 6, 20), sm); sring.rotation.x = Math.PI / 2; sring.position.y = 0.08; sg.add(sring);
+      var sdisc = new THREE.Mesh(new THREE.CircleGeometry(0.8, 20), sm); sdisc.rotation.x = -Math.PI / 2; sdisc.position.y = 0.05; sg.add(sdisc);
+      var ssp = T.sprite(0xffd166, 3.2, 0.4); ssp.position.y = 1.0; ssp.material.userData = { owned: true }; ownedMats.push(ssp.material); sg.add(ssp);
+      group.add(sg);
+      secretExit = { x: sx.x, z: sx.z, mat: sm, sprite: ssp };
+    }
+
+    /* ---------- piston crushers ---------- */
+    var crushers = [];
+    (def.crushers || []).forEach(function (cr, ci) {
+      var minC = 1e9, maxC = -1e9, minR = 1e9, maxR = -1e9;
+      cr.cells.forEach(function (cell) { if (cell[0] < minC) minC = cell[0]; if (cell[0] > maxC) maxC = cell[0]; if (cell[1] < minR) minR = cell[1]; if (cell[1] > maxR) maxR = cell[1]; });
+      var wx0 = (minC - cols / 2) * CELL, wz0 = (minR - rows / 2) * CELL;
+      var cw = (maxC - minC + 1) * CELL, cd = (maxR - minR + 1) * CELL;
+      var cg2 = new THREE.Group(); cg2.position.set(wx0 + cw / 2, 4.25, wz0 + cd / 2);
+      var slab = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.04, 0.86, cd - 0.04), mats.darkIron); slab.position.y = 0.72; cg2.add(slab);
+      var teeth = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.55, 0.3, cd - 0.55), T.mat("hazard")); teeth.position.y = 0.15; cg2.add(teeth);
+      group.add(cg2);
+      crushers.push({ minX: wx0 + 0.1, maxX: wx0 + cw - 0.1, minZ: wz0 + 0.1, maxZ: wz0 + cd - 0.1, group: cg2, bottom: 4.25, low: 1.16, high: 4.25, phase: (cr.phase || 0) + ci * 0.9, movingDown: false });
+    });
+    function crusherAt(x, z) {
+      for (var i = 0; i < crushers.length; i++) { var c = crushers[i]; if (x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ) return c; }
+      return null;
+    }
+
     /* ---------- return API ---------- */
     var secretAreas = def.secretAreas || [];
     var level = {
@@ -408,6 +472,7 @@
       exitOpen: false, time: 0,
       isFloorCell: isFloorCell, isRawFloorCell: rawFloor, cellCenter: cellCenter, edgeToWorld: edgeToWorld,
       doors: doorList, secretsTotal: def.secretsTotal || 0, keyList: (def.keyList || []).slice(), secretAreas: secretAreas,
+      teleporters: teleList, telePads: telePads, teleporterAt: teleporterAt, onTelePad: onTelePad, secretExitPad: secretExit, crushers: crushers, crusherAt: crusherAt,
       doorAtCell: function (c, r) { return doorAt[c + "," + r] || null; },
       tryOpenAt: tryOpenAt,
       openAllDoors: function () { for (var di = 0; di < doorList.length; di++) openDoor(doorList[di]); },
@@ -459,6 +524,28 @@
     for (var pi = 0; pi < level.pools.length; pi++) {
       var pl = level.pools[pi];
       pl.mat.opacity = pl.base * (0.88 + 0.12 * Math.sin(t * 4.7 + pl.phase));
+    }
+    /* piston ceilings: hold high, slam down, grind, rise slowly */
+    for (var ci2 = 0; ci2 < (level.crushers || []).length; ci2++) {
+      var cr2 = level.crushers[ci2];
+      var cyc = (t + cr2.phase) % 3.4, u = 0, down = false;
+      if (cyc < 1.55) { u = 0; }
+      else if (cyc < 2.05) { var kc = (cyc - 1.55) / 0.5; u = kc * kc; down = true; }
+      else if (cyc < 2.45) { u = 1; }
+      else { var kr = (cyc - 2.45) / 0.95; u = 1 - (kr * kr * (3 - 2 * kr)); }
+      cr2.bottom = cr2.high + (cr2.low - cr2.high) * u;
+      cr2.group.position.y = cr2.bottom;
+      cr2.movingDown = down;
+    }
+    for (var ti2 = 0; ti2 < (level.telePads || []).length; ti2++) {
+      var pd = level.telePads[ti2], pp = 0.5 + 0.5 * Math.sin(t * 5 + pd.phase);
+      pd.mat.emissiveIntensity = 1.2 + 0.9 * pp;
+      if (pd.sprite && pd.sprite.material) pd.sprite.material.opacity = 0.22 + 0.22 * pp;
+    }
+    if (level.secretExitPad) {
+      var se = level.secretExitPad, sp2 = 0.5 + 0.5 * Math.sin(t * 4.2);
+      se.mat.emissiveIntensity = 1.5 + 0.8 * sp2;
+      if (se.sprite && se.sprite.material) se.sprite.material.opacity = 0.28 + 0.2 * sp2;
     }
   };
 })();

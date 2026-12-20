@@ -83,24 +83,30 @@
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.frustumCulled = false;
       scene.add(mesh);
-      schools.push({ def: def, mesh: mesh, fish: fish, pos: new T.Vector3(), phase: def.phase, species: "sunfin" });
+      schools.push({ def: def, mesh: mesh, fish: fish, pos: new T.Vector3(), phase: def.phase, species: "sunfin", scareT: 0, scareX: 0, scareZ: 0 });
     });
-    function fishPos(school, f, t, out) {
-      schoolCenter(school.def, t, c1);
+    function fishPos(school, f, t, out, ctr) {
+      var cc = ctr || schoolCenter(school.def, t, c1);
       var a = t * f.os * school.def.speed * 3.2 + f.oa;
       var dx = Math.cos(a) * f.or, dz = Math.sin(a) * f.or * 0.82;
       /* fish orbit in a loose cloud around the moving school centre */
-      out.set(c1.x + dx, c1.y + f.oy + Math.sin(t * 1.6 + f.phase) * f.wob, c1.z + dz);
+      out.set(cc.x + dx, cc.y + f.oy + Math.sin(t * 1.6 + f.phase) * f.wob, cc.z + dz);
       return out;
     }
-    function update(time) {
+    function update(time, dt) {
       var dummy = new T.Object3D();
+      var step = dt == null ? 0.016 : dt;
       for (var s = 0; s < schools.length; s++) {
         var sc = schools[s];
         schoolCenter(sc.def, time, sc.pos);
+        if (sc.scareT > 0) {
+          sc.scareT = Math.max(0, sc.scareT - step);
+          var k = Math.min(1, sc.scareT / 0.7) * 6.0;
+          c1.set(sc.pos.x + sc.scareX * k, sc.pos.y + k * 0.5, sc.pos.z + sc.scareZ * k);
+        } else c1.copy(sc.pos);
         for (var i = 0; i < sc.fish.length; i++) {
           var f = sc.fish[i];
-          fishPos(sc, f, time, p1); fishPos(sc, f, time + 0.07, p2);
+          fishPos(sc, f, time, p1, c1); fishPos(sc, f, time + 0.07, p2, c1);
           var vx = p2.x - p1.x, vy = p2.y - p1.y, vz = p2.z - p1.z;
           var hl = Math.hypot(vx, vz) || 1;
           dummy.position.copy(p1);
@@ -112,7 +118,28 @@
         sc.mesh.instanceMatrix.needsUpdate = true;
       }
     }
-    return { list: schools, update: update };
+    function scatter(school, fromX, fromZ, time) {
+      var dx = school.pos.x - fromX, dz = school.pos.z - fromZ, dl = Math.hypot(dx, dz) || 1;
+      school.scareX = dx / dl; school.scareZ = dz / dl; school.scareT = 2.4;
+    }
+    /* Slash near a school to catch one Sunfin; returns the school index or -1. */
+    function catchAt(px, pz, fx, fz, range) {
+      var best = -1, bestScore = 1e9, want = range || 10.5;
+      for (var s = 0; s < schools.length; s++) {
+        var sc = schools[s], dx = sc.pos.x - px, dz = sc.pos.z - pz, d = Math.hypot(dx, dz);
+        if (d > want || d < 0.01) continue;
+        var dot = (dx * fx + dz * fz) / d;
+        if (dot < 0.55) continue;
+        var score = d - dot * 3;
+        if (score < bestScore) { bestScore = score; best = s; }
+      }
+      if (best >= 0) { scatter(schools[best], px, pz); return best; }
+      return -1;
+    }
+    function scareAll(fromX, fromZ) {
+      for (var s = 0; s < schools.length; s++) if (Math.hypot(schools[s].pos.x - fromX, schools[s].pos.z - fromZ) < 22) scatter(schools[s], fromX, fromZ);
+    }
+    return { list: schools, update: update, catchAt: catchAt, scareAll: scareAll };
   }
 
   /* ================================================================ Mantle Ray */
@@ -559,7 +586,7 @@
     var predators = buildPredators(scene);
 
     function update(dt, time) {
-      sunfins.update(time);
+      sunfins.update(time, dt);
       rays.update(time);
       jellies.update(time);
       skitters.update(time);

@@ -42,7 +42,8 @@
    "resCopper", "resLumen", "resSalt", "resCrystal", "huFill", "huTxt", "thFill", "thTxt", "chipFood", "chipFoodN",
    "chipWater", "chipWaterN", "chipMed", "chipMedN", "infectFx", "radioBox", "radioSpeaker", "radioTitle", "radioText",
    "radioNext", "objTitle", "buildPanel", "buildList", "buildHint", "vehCard", "vehName", "vehHull", "vehHullFill", "vehPower",
-   "logTabs", "logStory", "logBp", "tBuild"].forEach(function (id) { D[id] = $(id); });
+   "logTabs", "logStory", "logBp", "tBuild", "chipBeacon", "chipBeaconN", "habBadge", "tStasis", "vehFab",
+   "habLocker", "habLockerGrid", "habLockerClose", "habLockerX", "habLockerName", "fabCloseBtn"].forEach(function (id) { D[id] = $(id); });
   D.lampTxt = D.lampState ? D.lampState.querySelector("span") : null;
 
   /* ------------------------------------------------------------ icons & static data */
@@ -80,7 +81,11 @@
     rocketFuel: '<svg viewBox="0 0 24 24"><rect x="7" y="3" width="4.6" height="16" rx="2.3"/><rect x="12.6" y="5" width="4.6" height="14" rx="2.3"/><path d="M9.3 7h.2M14.9 9h.2M8 21l1.4-2M16 21l-1.4-2"/></svg>',
     rocketCore: '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.2 5.6 5.6 2.2-5.6 2.2L12 18l-2.2-5.5L4.2 10.3l5.6-2.2L12 2.5z"/><path d="M12 18v3.5M9 19.5h6"/></svg>',
     stalker: '<svg viewBox="0 0 24 24"><path d="M3 13c4-4 9-5 14-2l4-2-1.5 4L21 17l-4-2c-5 3-10 2-14-2z"/><path d="M9 11l-3-3M14 10l3-3.5"/></svg>',
-    leviathan: '<svg viewBox="0 0 24 24"><path d="M2 12c5-5 12-6 19-2l-2 2c-2 4-8 6-14 4 3-1 5-2 6-4-3 2-6 2-9 0z"/><path d="M15 8l2-4M17 16l3 3M12 7l-1-4"/></svg>'
+    leviathan: '<svg viewBox="0 0 24 24"><path d="M2 12c5-5 12-6 19-2l-2 2c-2 4-8 6-14 4 3-1 5-2 6-4-3 2-6 2-9 0z"/><path d="M15 8l2-4M17 16l3 3M12 7l-1-4"/></svg>',
+    beacon: '<svg viewBox="0 0 24 24"><path d="M12 21V11M9 21h6"/><circle cx="12" cy="7.5" r="3.4"/><path d="M5.5 7.5a6.5 6.5 0 0113 0M3 7.5a9 9 0 0118 0"/></svg>',
+    stasis: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>',
+    thermals: '<svg viewBox="0 0 24 24"><path d="M13 2.5L6 13h5l-1 8.5L18 10h-5l0-7.5z"/><path d="M4.5 18c1.5 1.6 1.5 3 0 4.5M20.5 15c1 1.2 1 2.2 0 3.4"/></svg>',
+    goliath: '<svg viewBox="0 0 24 24"><path d="M2.5 12.5c1.6-3.6 5-5.2 9.4-5.2 4 0 7.2 1.4 9.6 4.2l-1.2 3.4H5.5L2.5 12.5z"/><path d="M8 7.3V5.8h4.6v1.5M6 15.8l-1 2.6M18 15.8l1 2.6"/><circle cx="10.5" cy="11.2" r="1.6"/></svg>'
   };
   ICONS.med = ICONS.medkit;
   var RES_KEYS = X.RES_KEYS;
@@ -102,8 +107,11 @@
 
   /* ------------------------------------------------------------ runtime state */
   var renderer, scene, camera, env, world, worldNodes, creatures, spot, viewRoot, viewKnife, viewLance, worldExp = null;
-  var baseGroups = {}, vehGroups = { skiff: null, rig: null }, buildGhost = null, buildGhostType = "";
-  var GEAR_KEYS = ["tank", "fins", "seaglide", "lance", "rebreather", "suit", "builder"];
+  var baseGroups = {}, vehGroups = { skiff: null, rig: null, goliath: null }, buildGhost = null, buildGhostType = "";
+  var roomCam = null, habScene = null, nests = [], beaconMeshes = {}, beaconPins = {}, beaconMarkers = {}, scanPin = null, scanMarker = null;
+  var VEH_KEYS = ["skiff", "rig", "goliath"];
+  function vehicleMaxHull(kind) { return kind === "goliath" ? 520 : kind === "rig" ? 240 : 120; }
+  var GEAR_KEYS = ["tank", "fins", "seaglide", "lance", "rebreather", "suit", "builder", "stasis", "thermals"];
   var ROCKET_KEYS = ["rocketHull", "rocketDrive", "rocketFuel", "rocketCore"];
   function emptyRes() {
     var r = {}; RES_KEYS.forEach(function (k) { r[k] = 0; }); return r;
@@ -112,12 +120,19 @@
     var g = {}; GEAR_KEYS.forEach(function (k) { g[k] = false; }); return g;
   }
   function newVehicles() {
-    return { skiff: { built: false, x: 0, y: 0, z: 0, yaw: 0, hull: 120, power: 100 }, rig: { built: false, x: 0, y: 0, z: 0, yaw: 0, hull: 240, power: 100 } };
+    return {
+      skiff: { built: false, x: 0, y: 0, z: 0, yaw: 0, hull: 120, power: 100 },
+      rig: { built: false, x: 0, y: 0, z: 0, yaw: 0, hull: 240, power: 100 },
+      goliath: { built: false, x: 0, y: 0, z: 0, yaw: 0, hull: 520, power: 100 }
+    };
   }
+  function newItems() { return { food: 1, water: 1, med: 0, beacon: 0 }; }
+  function newFlags() { return {}; }
   var S = {
     ready: false, mode: "loading", started: false, vt: 0, playTime: 0,
     resources: emptyRes(), gear: emptyGear(),
-    story: 0, flags: {}, bp: {}, items: { food: 1, water: 1, med: 0 }, hunger: 100, thirst: 100, infection: 0, infected: false,
+    story: 0, flags: {}, bp: {}, items: newItems(), hunger: 100, thirst: 100, infection: 0, infected: false,
+    frags: {}, beacons: [], loose: {}, stasisCd: 0, hab: null, roarFlash: 0, seenNest: false, seenStalkerGrab: false, beaconSeq: 1,
     bases: [], vehicles: newVehicles(), riding: null, buildMode: false, buildSel: 0, gardenT: 0, rocketStage: 0,
     radioQueue: [], radioShow: null, radioT: 0, radioLog: [], seenRadio: {}, launching: false, launchT: 0, suitWarnT: 0, infectWarnT: 0, medCd: 0,
     cells: 0, cellTaken: { cargo: false, trench: false }, batteryCrafted: false, installed: false, rescuing: false, rescueT: 0,
@@ -249,6 +264,7 @@
     if (!renderer) return;
     camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
     camera.updateProjectionMatrix();
+    if (roomCam) { roomCam.aspect = window.innerWidth / Math.max(1, window.innerHeight); roomCam.updateProjectionMatrix(); }
     renderer.setSize(window.innerWidth, window.innerHeight, false);
   }
   function scanCount() { var n = 0; for (var i = 0; i < SPECIES.length; i++) if (S.scans[SPECIES[i].id]) n++; return n; }
@@ -294,7 +310,9 @@
       resources: JSON.parse(JSON.stringify(S.resources)), gear: JSON.parse(JSON.stringify(S.gear)),
       scans: JSON.parse(JSON.stringify(S.scans)), cells: S.cells, cellTaken: { cargo: !!S.cellTaken.cargo, trench: !!S.cellTaken.trench },
       nodes: taken, batteryCrafted: !!S.batteryCrafted, installed: !!S.installed, visited: JSON.parse(JSON.stringify(S.visited)),
-      bases: JSON.parse(JSON.stringify(S.bases)), vehicles: JSON.parse(JSON.stringify(S.vehicles)), riding: null
+      bases: JSON.parse(JSON.stringify(S.bases)), vehicles: JSON.parse(JSON.stringify(S.vehicles)), riding: null,
+      frags: JSON.parse(JSON.stringify(S.frags)), beacons: JSON.parse(JSON.stringify(S.beacons)),
+      loose: Object.keys(S.loose).filter(function (k) { return S.loose[k] === "taken"; })
     };
   }
   function saveGame(silent) {
@@ -321,12 +339,12 @@
       scans: {}, cellTaken: { cargo: !!(sv.cellTaken && sv.cellTaken.cargo), trench: !!(sv.cellTaken && sv.cellTaken.trench) },
       nodes: Array.isArray(sv.nodes) ? sv.nodes.filter(function (x) { return typeof x === "string"; }) : [],
       batteryCrafted: !!sv.batteryCrafted, installed: !!sv.installed, visited: (sv.visited && typeof sv.visited === "object") ? sv.visited : {},
-      bases: [], vehicles: newVehicles(), riding: null
+      frags: {}, beacons: [], loose: {}, bases: [], vehicles: newVehicles(), riding: null
     };
     if (sv.v === 2) {
-      if (sv.flags && typeof sv.flags === "object") ROCKET_KEYS.concat(["bloom", "camp_seabase1", "camp_seabase2", "camp_seabase3", "vault", "cured", "radioBuilt"]).forEach(function (k) { clean.flags[k] = !!sv.flags[k]; });
-      if (sv.bp && typeof sv.bp === "object") ["builder", "skiff", "rig", "rocket"].forEach(function (k) { clean.bp[k] = !!sv.bp[k]; });
-      ["food", "water", "med"].forEach(function (k) { clean.items[k] = clamp(Number(sv.items && sv.items[k]) || 0, 0, 99); });
+      if (sv.flags && typeof sv.flags === "object") ROCKET_KEYS.concat(["bloom", "camp_seabase1", "camp_seabase2", "camp_seabase3", "vault", "cured", "radioBuilt", "read_cache_dunes", "read_cache_jelly", "launchOk"]).forEach(function (k) { clean.flags[k] = !!sv.flags[k]; });
+      if (sv.bp && typeof sv.bp === "object") ["builder", "skiff", "rig", "rocket", "beacon", "scanner", "goliath", "stasis", "thermals"].forEach(function (k) { clean.bp[k] = !!sv.bp[k]; });
+      ["food", "water", "med", "beacon"].forEach(function (k) { clean.items[k] = clamp(Number(sv.items && sv.items[k]) || 0, 0, 99); });
       clean.hunger = clamp(Number(sv.hunger) || 0, 0, 100); clean.thirst = clamp(Number(sv.thirst) || 0, 0, 100);
       clean.hunger = sv.hunger == null ? 100 : clean.hunger; clean.thirst = sv.thirst == null ? 100 : clean.thirst;
       clean.infection = clamp(Number(sv.infection) || 0, 0, 100); clean.infected = !!sv.infected;
@@ -337,19 +355,28 @@
           if (!b || typeof b.t !== "string" || !isFinite(b.x) || !isFinite(b.z)) return;
           var ok = false; for (var i = 0; i < X.BASE_TYPES.length; i++) if (X.BASE_TYPES[i].id === b.t) ok = true;
           if (!ok || clean.bases.length >= 60) return;
-          clean.bases.push({ t: b.t, x: clamp(Number(b.x), -lim, lim), y: clamp(Number(b.y) || 0, -90, 0), z: clamp(Number(b.z), -lim, lim), rot: Number(b.rot) || 0 });
+          var st = {};
+          if (b.store && typeof b.store === "object") RES_KEYS.forEach(function (rk) { var qv = clamp(Math.floor(Number(b.store[rk]) || 0), 0, 999); if (qv > 0) st[rk] = qv; });
+          clean.bases.push({ t: b.t, x: clamp(Number(b.x), -lim, lim), y: clamp(Number(b.y) || 0, -90, 0), z: clamp(Number(b.z), -lim, lim), rot: Number(b.rot) || 0, store: st, growT: clamp(Number(b.growT) || 0, 0, 25) });
         });
       }
       if (sv.vehicles && typeof sv.vehicles === "object") {
-        ["skiff", "rig"].forEach(function (k) {
+        VEH_KEYS.forEach(function (k) {
           var v = sv.vehicles[k]; if (!v || typeof v !== "object") return;
+          var mh = vehicleMaxHull(k);
           clean.vehicles[k].built = !!v.built;
-          clean.vehicles[k].hull = clamp(Number(v.hull) || (k === "skiff" ? 120 : 240), 0, k === "skiff" ? 120 : 240);
+          clean.vehicles[k].hull = clamp(Number(v.hull) || mh, 0, mh);
           clean.vehicles[k].power = clamp(Number(v.power) || 100, 0, 100);
           clean.vehicles[k].x = clamp(Number(v.x) || 0, -lim, lim); clean.vehicles[k].z = clamp(Number(v.z) || 0, -lim, lim);
           clean.vehicles[k].y = clamp(Number(v.y) || -6, -86, -0.6); clean.vehicles[k].yaw = Number(v.yaw) || 0;
         });
       }
+      if (sv.frags && typeof sv.frags === "object") X.FRAGMENTS.forEach(function (fr) { clean.frags[fr.id] = !!sv.frags[fr.id]; });
+      if (Array.isArray(sv.beacons)) sv.beacons.slice(0, 8).forEach(function (b) {
+        if (!b || !isFinite(b.x) || !isFinite(b.z)) return;
+        clean.beacons.push({ id: "b" + (clean.beacons.length + 1), x: clamp(Number(b.x), -lim, lim), z: clamp(Number(b.z), -lim, lim) });
+      });
+      if (Array.isArray(sv.loose)) { var lset = {}; sv.loose.forEach(function (id) { lset[id] = true; }); X.LOOSE.forEach(function (lo) { if (lset[lo.id]) clean.loose[lo.id] = "taken"; }); }
     }
     RES_KEYS.forEach(function (k) { clean.resources[k] = clamp(Number(sv.resources && sv.resources[k]) || 0, 0, 99); });
     GEAR_KEYS.forEach(function (k) { clean.gear[k] = !!(sv.gear && sv.gear[k]); });
@@ -451,9 +478,13 @@
     if (S.gear.tank) html += '<span class="gear-chip">TANK</span>';
     if (S.gear.fins) html += '<span class="gear-chip">FINS</span>';
     if (S.gear.seaglide) html += '<span class="gear-chip">GLIDE</span>';
+    if (S.gear.thermals) html += '<span class="gear-chip thermal">THERMAL BLADE</span>';
+    if (S.gear.stasis) html += '<span class="gear-chip stasis ready" id="gearStasisChip">STASIS READY</span>';
     if (S.gear.lance) html += '<span class="gear-chip lance ready" id="gearLanceChip">STUN READY</span>';
     D.gearRow.innerHTML = html;
     D.gearLanceChip = $("gearLanceChip");
+    D.gearStasisChip = $("gearStasisChip");
+    if (D.tStasis) D.tStasis.style.display = S.gear.stasis ? "" : "none";
   }
 
   /* ------------------------------------------------------------ story, radio & blueprints */
@@ -577,6 +608,11 @@
       D.compassPins.appendChild(p);
       compassPins[id] = p;
     });
+    scanPin = document.createElement("div");
+    scanPin.className = "c-pin scan"; scanPin.style.display = "none";
+    D.compassPins.appendChild(scanPin);
+    for (var bk in beaconPins) delete beaconPins[bk];
+    syncBeaconUI();
   }
   /* the compass pin and world marker for the current story goal */
   function activeWaypoint() {
@@ -629,6 +665,12 @@
     }
     var wp = activeWaypoint();
     if (compassPins.signal) placePin(compassPins.signal, wp ? wp.x : 0, wp ? wp.z : 0, !!wp && Math.hypot(player.x - wp.x, player.z - wp.z) > 7, "signal");
+    for (var bid in beaconPins) {
+      var bb = null; for (var bi2 = 0; bi2 < S.beacons.length; bi2++) if (S.beacons[bi2].id === bid) bb = S.beacons[bi2];
+      placePin(beaconPins[bid], bb ? bb.x : 0, bb ? bb.z : 0, !!bb && !S.hab && Math.hypot(player.x - bb.x, player.z - bb.z) > 3.5, "beacon");
+    }
+    var ping = scannerPing();
+    if (scanPin) placePin(scanPin, ping ? ping.x : 0, ping ? ping.z : 0, !!ping && !S.hab && Math.hypot(player.x - ping.x, player.z - ping.z) > 4, "scan");
   }
 
   function buildMarkers() {
@@ -643,6 +685,13 @@
       D.markers.appendChild(el);
       markers[id] = { el: el, title: el.querySelector("b"), dist: el.querySelector("small"), shown: false };
     });
+    var sEl = document.createElement("div");
+    sEl.className = "wm signal scan-frag";
+    sEl.innerHTML = '<i class="wm-ic"></i><div class="wm-txt"><b></b><small></small></div>';
+    sEl.style.display = "none";
+    D.markers.appendChild(sEl);
+    markers.scan = { el: sEl, title: sEl.querySelector("b"), dist: sEl.querySelector("small"), shown: false };
+    beaconMarkers = {}; syncBeaconUI();
   }
   function projectPoint(x, y, z) {
     _v.set(x, y, z);
@@ -665,9 +714,10 @@
   }
   function updateMarkers() {
     if (!markers.cargo) return;
-    var on = S.mode === "playing" && !S.dead && !S.victoryShown;
+    var on = S.mode === "playing" && !S.dead && !S.victoryShown && !S.hab && S.lockerBase < 0;
     if (!on) {
-      ["cargo", "trench", "pod"].forEach(function (id) { placeMarker(markers[id], { x: 0, y: -999, z: 0 }, "", 0, false); });
+      ["cargo", "trench", "pod", "signal", "scan"].forEach(function (id) { if (markers[id]) placeMarker(markers[id], { x: 0, y: -999, z: 0 }, "", 0, false); });
+      for (var bmk in beaconMarkers) placeMarker(beaconMarkers[bmk], { x: 0, y: -999, z: 0 }, "", 0, false);
       return;
     }
     var cc = DW.CELL_POS.cargo, tc = DW.CELL_POS.trench;
@@ -690,6 +740,15 @@
         var pS = projectPoint(wp.x, wp.y + 1.6, wp.z);
         placeMarker(markers.signal, { x: wp.x, y: wp.y + 1.6, z: wp.z }, wp.label, pS.dist, pS.dist > 7, "signal");
       } else placeMarker(markers.signal, { x: 0, y: -999, z: 0 }, "", 0, false);
+    }
+    for (var bid2 in beaconMarkers) {
+      var bb2 = null; for (var bi3 = 0; bi3 < S.beacons.length; bi3++) if (S.beacons[bi3].id === bid2) bb2 = S.beacons[bi3];
+      if (bb2) { var by = DW.floorY(bb2.x, bb2.z) + 1.3; var pB = projectPoint(bb2.x, by, bb2.z); placeMarker(beaconMarkers[bid2], { x: bb2.x, y: by, z: bb2.z }, "BEACON", pB.dist, pB.dist > 5.5, "beacon"); }
+    }
+    if (markers.scan) {
+      var pingM = scannerPing();
+      if (pingM) { var pF = projectPoint(pingM.x, pingM.y, pingM.z); placeMarker(markers.scan, { x: pingM.x, y: pingM.y, z: pingM.z }, "FRAGMENT", pF.dist, pF.dist > 4.5, "scan"); }
+      else placeMarker(markers.scan, { x: 0, y: -999, z: 0 }, "", 0, false);
     }
   }
 
@@ -810,6 +869,7 @@
 
   /* ------------------------------------------------------------ Duskjaw entities */
   function resetOneDusk(d) {
+    if (d.carry) dropStalkerCarry(d);
     d.hp = d.maxHp || 100; d.stunT = 0; d.respawnT = 0; d.state = "patrol"; d.t = 0; d.angle = d.phase; d.orbitDir = 1;
     d.hitDone = false; d.jaw = 0.12; d.jawCur = 0.12; d.uSwim = 0.9; d.growlSaid = false; d.yaw = 0; d.pitch = 0; d.first = true;
     d.pos.set(d.home.x + Math.cos(d.angle) * d.radius * 0.5, 0, d.home.z + Math.sin(d.angle) * d.radius * 0.5);
@@ -850,6 +910,345 @@
     }
   }
   function predatorLabel(kind) { return kind === "stalker" ? "CINDER STALKER" : kind === "leviathan" ? "MARROW LEVIATHAN" : "DUSKJAW"; }
+
+  /* ------------------------------------------------------------ extras: fragments, loose salvage, burrows, beacons */
+  function extras() { return worldExp && worldExp.extras ? worldExp.extras : null; }
+  function fragById(id) { for (var i = 0; i < X.FRAGMENTS.length; i++) if (X.FRAGMENTS[i].id === id) return X.FRAGMENTS[i]; return null; }
+  function looseById(id) { for (var i = 0; i < X.LOOSE.length; i++) if (X.LOOSE[i].id === id) return X.LOOSE[i]; return null; }
+  function fragsFoundFor(bp) { var n = 0; for (var i = 0; i < X.FRAGMENTS.length; i++) if (X.FRAGMENTS[i].bp === bp && S.frags[X.FRAGMENTS[i].id]) n++; return n; }
+  function syncExtras() {
+    var ex = extras(); if (!ex) return;
+    X.FRAGMENTS.forEach(function (fr) { var g = ex.frags[fr.id]; if (g) g.visible = !S.frags[fr.id]; });
+    X.LOOSE.forEach(function (lo) {
+      var g = ex.loose[lo.id]; if (!g) return;
+      var st = S.loose[lo.id] || "";
+      if (st === "carried") return;
+      g.visible = !st; g.position.set(lo.x, lo.y, lo.z);
+    });
+  }
+  function resetNests() {
+    var ex = extras(); if (!ex) { nests = []; return; }
+    nests = X.NESTS.map(function (ne) {
+      var m = ex.nests[ne.id];
+      if (m && m.fish) { m.fish.visible = false; m.fish.position.set(ne.x, ne.y + 1.4, ne.z); }
+      return { id: ne.id, x: ne.x, y: ne.y, z: ne.z, active: false, t: 0, cooldown: 0, dirX: 0, dirY: 0, dirZ: 0, mesh: m };
+    });
+  }
+  function updateExtras() {
+    var ex = extras(); if (!ex) return;
+    var vt = S.vt;
+    X.FRAGMENTS.forEach(function (fr, i) {
+      if (S.frags[fr.id]) return;
+      var g = ex.frags[fr.id]; if (!g || !g.visible) return;
+      g.rotation.y = vt * 0.9 + i;
+      g.position.y = fr.y + Math.sin(vt * 1.7 + i * 1.3) * 0.12;
+    });
+    X.LOOSE.forEach(function (lo, i) {
+      var g = ex.loose[lo.id]; if (!g) return;
+      var st = S.loose[lo.id] || "";
+      if (st === "taken") { g.visible = false; return; }
+      if (st === "carried") return;
+      g.visible = true; g.rotation.y = vt * 0.5 + i * 0.8; g.position.set(lo.x, lo.y + Math.sin(vt * 1.5 + i) * 0.1, lo.z);
+    });
+  }
+  function updateNests(dt) {
+    if (!nests.length || !activePlay()) return;
+    for (var i = 0; i < nests.length; i++) {
+      var n = nests[i], m = n.mesh; if (!m || !m.fish) continue;
+      if (n.cooldown > 0) n.cooldown -= dt;
+      if (!n.active) {
+        if (m.fish.visible) m.fish.visible = false;
+        if (n.cooldown <= 0 && activePlay() && !S.hab && !S.riding) {
+          var dx = player.x - n.x, dy = player.y - (n.y + 1.4), dz = player.z - n.z;
+          if (dx * dx + dy * dy + dz * dz < 10.5) {
+            n.active = true; n.t = 0;
+            var l = Math.hypot(dx, dy, dz) || 1; n.dirX = dx / l; n.dirY = dy / l; n.dirZ = dz / l;
+            m.fish.visible = true; m.fish.position.set(n.x, n.y + 1.45, n.z); m.fish.scale.setScalar(1);
+            A.sfx("growl"); env.bubbles.burst(n.x, n.y + 1.4, n.z, 8, { spread: 1.2, size: 0.16, life: 0.9, color: [1.0, 0.78, 0.5] });
+            if (!S.seenNest) { S.seenNest = true; toast("Snapfin burrow! It explodes when it reaches you. Swim clear or slash it.", "amber"); }
+          }
+        }
+        continue;
+      }
+      n.t += dt;
+      var fp = m.fish.position;
+      var px = player.x - fp.x, py = (player.y + 0.1) - fp.y, pz = player.z - fp.z;
+      var pd = Math.sqrt(px * px + py * py + pz * pz) || 0.001;
+      n.dirX = damp(n.dirX, px / pd, 3.4, dt); n.dirY = damp(n.dirY, py / pd, 3.4, dt); n.dirZ = damp(n.dirZ, pz / pd, 3.4, dt);
+      var dl = Math.sqrt(n.dirX * n.dirX + n.dirY * n.dirY + n.dirZ * n.dirZ) || 1; n.dirX /= dl; n.dirY /= dl; n.dirZ /= dl;
+      var sp = 4.2 + Math.min(3.2, n.t * 2.2);
+      fp.x += n.dirX * sp * dt; fp.y += n.dirY * sp * dt; fp.z += n.dirZ * sp * dt;
+      m.fish.rotation.set(Math.atan2(n.dirY, Math.hypot(n.dirX, n.dirZ)) * 0.6, Math.atan2(-n.dirX, -n.dirZ), Math.sin(S.vt * 22) * 0.2, "YXZ");
+      m.fish.scale.setScalar(1 + Math.sin(S.vt * 26) * 0.08);
+      var boom = pd < 1.35 || n.t > 3.4 || !!S.hab || S.dead;
+      if (boom) {
+        var hit = pd < 3.1 && !S.hab && !S.dead && !S.rescuing && !S.launching;
+        A.sfx("lunge"); A.sfx("hit");
+        env.bubbles.burst(fp.x, fp.y, fp.z, 18, { spread: 2.6, size: 0.2, life: 1.2, color: [1.0, 0.72, 0.42], up: 0.5 });
+        if (hit) {
+          var hx = player.x - fp.x, hz = player.z - fp.z, hl = Math.hypot(hx, hz) || 1;
+          hurtPlayer(S.scans.snapfin ? 10 : 14, hx / hl, hz / hl, "snapfin");
+        }
+        m.fish.visible = false; n.active = false;
+        n.cooldown = (pd < 1.35 || n.t > 3.4) ? 28 : 10;
+        fp.set(n.x, n.y + 1.4, n.z);
+      }
+    }
+  }
+  function slashNest() {
+    var ex = extras(); if (!ex) return false;
+    var f = camForward();
+    for (var i = 0; i < nests.length; i++) {
+      var n = nests[i]; if (!n.active || !n.mesh || !n.mesh.fish.visible) continue;
+      var p = n.mesh.fish.position, dx = p.x - player.x, dy = p.y - player.y, dz = p.z - player.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.01;
+      if (d > 4.8) continue;
+      var dot = (dx * f.x + dy * f.y + dz * f.z) / d; if (dot < 0.2 && d > 2.4) continue;
+      n.mesh.fish.visible = false; n.active = false; n.cooldown = 22; n.mesh.fish.position.set(n.x, n.y + 1.4, n.z);
+      popup("SNAPFIN CUT DOWN", "amber"); env.bubbles.burst(p.x, p.y, p.z, 12, { spread: 1.8, size: 0.18, life: 1.1, color: [1.0, 0.76, 0.46] });
+      return true;
+    }
+    return false;
+  }
+
+  /* ------------------------------------------------------------ signal beacons */
+  function syncBeacons() {
+    var lim = boundLim();
+    var rootG = worldExp && worldExp.root ? worldExp.root : scene;
+    for (var id in beaconMeshes) if (!S.beacons.some(function (b) { return b.id === id; })) { var gm = beaconMeshes[id]; if (gm && gm.parent) gm.parent.remove(gm); delete beaconMeshes[id]; }
+    S.beacons.forEach(function (b) {
+      b.x = clamp(b.x, -lim, lim); b.z = clamp(b.z, -lim, lim);
+      if (!beaconMeshes[b.id] && rootG) { var g = X.buildBeaconMesh(); rootG.add(g); beaconMeshes[b.id] = g; }
+      var gm = beaconMeshes[b.id];
+      if (gm) gm.position.set(b.x, DW.floorY(b.x, b.z) + 0.7, b.z);
+    });
+    syncBeaconUI();
+  }
+  function syncBeaconUI() {
+    function hasBeacon(id) { for (var i = 0; i < S.beacons.length; i++) if (S.beacons[i].id === id) return true; return false; }
+    if (D.compassPins) {
+      for (var id in beaconPins) if (!hasBeacon(id)) { if (beaconPins[id].parentNode) beaconPins[id].parentNode.removeChild(beaconPins[id]); delete beaconPins[id]; }
+      S.beacons.forEach(function (b) {
+        if (beaconPins[b.id]) return;
+        var p = document.createElement("div"); p.className = "c-pin beacon"; p.style.display = "none";
+        D.compassPins.appendChild(p); beaconPins[b.id] = p;
+      });
+    }
+    if (D.markers) {
+      for (var mid in beaconMarkers) if (!hasBeacon(mid)) { var mm = beaconMarkers[mid]; if (mm && mm.el.parentNode) mm.el.parentNode.removeChild(mm.el); delete markers["beacon:" + mid]; delete beaconMarkers[mid]; }
+      S.beacons.forEach(function (b) {
+        if (beaconMarkers[b.id]) return;
+        var el = document.createElement("div"); el.className = "wm beacon-signal"; el.style.display = "none";
+        el.innerHTML = '<i class="wm-ic"></i><div class="wm-txt"><b></b><small></small></div>';
+        D.markers.appendChild(el);
+        var entry = { el: el, title: el.querySelector("b"), dist: el.querySelector("small"), shown: false };
+        markers["beacon:" + b.id] = entry; beaconMarkers[b.id] = entry;
+      });
+    }
+  }
+  function dropBeacon() {
+    if (!activePlay()) return false;
+    if (S.hab) { A.sfx("deny"); toast("Drop beacons outside the habitat.", "amber"); return false; }
+    if (S.riding) { A.sfx("deny"); toast("Leave the vehicle to drop a beacon.", "amber"); return false; }
+    if ((S.items.beacon || 0) <= 0) { A.sfx("deny"); toast("No Signal Beacons. Scan 2 salvage fragments, then craft one at a fabricator.", "amber"); return false; }
+    if (S.beacons.length >= 8) { A.sfx("deny"); toast("All 8 beacon slots are in use.", "amber"); return false; }
+    S.items.beacon--; S.beaconSeq++;
+    var b = { id: "b" + S.beaconSeq + "_" + Date.now().toString(36), x: clamp(player.x, -boundLim(), boundLim()), z: clamp(player.z, -boundLim(), boundLim()) };
+    S.beacons.push(b);
+    syncBeacons();
+    A.sfx("install"); popup("BEACON " + S.beacons.length + " PLACED", "amber big");
+    toast("Signal Beacon placed. It is pinned on your compass and HUD.", "mint");
+    env.bubbles.burst(player.x, player.y - 0.3, player.z, 10, { spread: 1.2, size: 0.16, life: 1.3, color: [1.0, 0.86, 0.5] });
+    updateHud(0); saveGame();
+    return true;
+  }
+  function scannerPing() {
+    if (S.hab) return null;
+    var active = false;
+    for (var i = 0; i < S.bases.length; i++) { var b = S.bases[i]; if (b.t === "scanner" && Math.hypot(b.x - player.x, b.z - player.z) < 44) { active = true; break; } }
+    if (!active) return null;
+    var best = null, bd = 46;
+    for (var f = 0; f < X.FRAGMENTS.length; f++) {
+      var fr = X.FRAGMENTS[f]; if (S.frags[fr.id]) continue;
+      var d = Math.hypot(fr.x - player.x, fr.z - player.z);
+      if (d < bd) { bd = d; best = fr; }
+    }
+    return best;
+  }
+  function collectLoose(id) {
+    var lo = looseById(id); if (!lo || S.loose[id]) return false;
+    var ex = extras(); if (ex && ex.loose[id] && ex.loose[id].visible === false) return false;
+    S.loose[id] = "taken";
+    if (ex && ex.loose[id]) ex.loose[id].visible = false;
+    S.resources.scrap = clamp((S.resources.scrap || 0) + 2, 0, 99);
+    S.resources.quartz = clamp((S.resources.quartz || 0) + 1, 0, 99);
+    bumpChip("scrap"); bumpChip("quartz");
+    A.sfx("pickup"); popup("+2 SCRAP · +1 QUARTZ", "amber big");
+    env.bubbles.burst(lo.x, lo.y, lo.z, 8, { spread: 1.1, size: 0.15, life: 1.2, color: [1.0, 0.86, 0.5] });
+    S.target = null; updateHud(0); saveGame();
+    return true;
+  }
+
+  /* ------------------------------------------------------------ habitat interiors */
+  function ensureHabScene() {
+    if (!habScene) { habScene = X.buildHabitatInterior(); roomCam = habScene.camera; }
+    return habScene;
+  }
+  function roomBase(i) { var b = S.bases[i]; return b && b.t === "room" ? b : null; }
+  function enterHabitat(i) {
+    var b = roomBase(i); if (!b || !activePlay() || S.hab) return false;
+    ensureHabScene();
+    if (S.buildMode) toggleBuild(false);
+    S.hab = { i: i, x: 0, z: 0.55, yaw: 0, pitch: -0.06, savedYaw: player.yaw, savedPitch: player.pitch };
+    if (!b.store) b.store = {};
+    if (b.growT == null) b.growT = 25;
+    S.scan.id = ""; S.scan.progress = 0; S.scanCand = null;
+    if (D.habBadge) D.habBadge.classList.remove("hidden");
+    document.body.classList.add("in-habitat");
+    player.vx = player.vy = player.vz = 0; clearInputs(); releasePointerLock();
+    if (D.habBadge) setTxt(D.habBadge, IS_TOUCH ? "HABITAT INTERIOR · aim at a station and tap USE" : "HABITAT INTERIOR · dry air · aim at a station and press E · the hatch behind you leads out");
+    A.sfx("ui"); showBanner("HABITAT INTERIOR", "DRY AIR · STATIONS INSIDE", IS_TOUCH ? "Aim at a station and tap USE · the hatch behind you leads out." : "Aim at a station and press E · the hatch behind you leads out.", "mint", 3800);
+    roomCam.aspect = window.innerWidth / Math.max(1, window.innerHeight); roomCam.updateProjectionMatrix();
+    S.objDirty = true; refreshObjective(); updateHud(0); saveGame();
+    return true;
+  }
+  function exitHabitat(silent) {
+    if (!S.hab) return false;
+    var b = roomBase(S.hab.i) || S.bases[S.hab.i];
+    var yaw = S.hab.savedYaw, pitch = S.hab.savedPitch;
+    S.hab = null;
+    if (D.habBadge) D.habBadge.classList.add("hidden");
+    document.body.classList.remove("in-habitat");
+    if (D.habLocker) D.habLocker.classList.add("hidden");
+    S.lockerBase = -1;
+    if (b) {
+      var fx = Math.sin(b.rot || 0), fz = Math.cos(b.rot || 0);
+      var nx = clamp(b.x + fx * 3.5, -boundLim(), boundLim()), nz = clamp(b.z + fz * 3.5, -boundLim(), boundLim());
+      player.x = nx; player.z = nz; player.y = clamp(Math.max(DW.floorY(nx, nz) + 1.1, b.y + 1.1), -84, -0.6);
+    }
+    player.yaw = yaw; player.pitch = pitch; player.vx = player.vy = player.vz = 0; player.invuln = Math.max(player.invuln, 0.8);
+    if (!silent) { A.sfx("uiBack"); S.zoneCheck = 0.05; }
+    clearInputs(); updateHud(0); if (!silent) saveGame();
+    return true;
+  }
+  function habForward() {
+    if (!S.hab) return { x: 0, y: 0, z: -1 };
+    var cp = Math.cos(S.hab.pitch);
+    return { x: -Math.sin(S.hab.yaw) * cp, y: Math.sin(S.hab.pitch), z: -Math.cos(S.hab.yaw) * cp };
+  }
+  function findHabTarget() {
+    if (!S.hab || !habScene) return null;
+    var f = habForward(), best = null, bestScore = 1e9, eyeY = habScene.eye;
+    for (var i = 0; i < habScene.stations.length; i++) {
+      var s = habScene.stations[i], dx = s.x - S.hab.x, dy = s.y - eyeY, dz = s.z - S.hab.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+      if (d > 4.4) continue;
+      var dot = (dx * f.x + dy * f.y + dz * f.z) / d;
+      if (dot < 0.42 && !(d <= 1.25 && dot > 0.1)) continue;
+      /* aim matters most: the station under the crosshair wins over a closer one off to the side */
+      var score = (1 - dot) * 3.0 + d * 0.35;
+      if (score < bestScore) { bestScore = score; best = s; }
+    }
+    return best;
+  }
+  function updateHab(dt) {
+    if (!S.hab || !habScene) return;
+    if (S.lockerBase >= 0) return;
+    var turn = 2.0 * dt, lookV = 1.45 * dt;
+    if (keys.ArrowLeft) S.hab.yaw += turn;
+    if (keys.ArrowRight) S.hab.yaw -= turn;
+    if (keys.ArrowUp) S.hab.pitch += lookV;
+    if (keys.ArrowDown) S.hab.pitch -= lookV;
+    S.hab.pitch = clamp(S.hab.pitch, -1.1, 1.1);
+    S.hab.yaw = ((S.hab.yaw + PI) % TAU + TAU) % TAU - PI;
+    var f = 0, r = 0;
+    if (keys.KeyW) f += 1; if (keys.KeyS) f -= 1; if (keys.KeyD) r += 1; if (keys.KeyA) r -= 1;
+    f += touchMove.y; r += touchMove.x;
+    var mag = Math.hypot(f, r); if (mag > 1) { f /= mag; r /= mag; }
+    var fx = -Math.sin(S.hab.yaw), fz = -Math.cos(S.hab.yaw), rx = Math.cos(S.hab.yaw), rz = -Math.sin(S.hab.yaw);
+    var sp = 1.9;
+    S.hab.x += (fx * f + rx * r) * sp * dt; S.hab.z += (fz * f + rz * r) * sp * dt;
+    var rad = Math.hypot(S.hab.x, S.hab.z), lim = habScene.radius;
+    if (rad > lim) { S.hab.x = S.hab.x / rad * lim; S.hab.z = S.hab.z / rad * lim; }
+    for (var i = 0; i < habScene.stations.length; i++) {
+      var st = habScene.stations[i], dx = S.hab.x - st.x, dz = S.hab.z - st.z, d = Math.hypot(dx, dz), rr = 0.6;
+      if (d < rr) { if (d < 0.001) { dx = 0; dz = 1; d = 1; } S.hab.x = st.x + dx / d * rr; S.hab.z = st.z + dz / d * rr; }
+    }
+    player.moveAmt = damp(player.moveAmt, mag, 6, dt);
+    player.camBob += dt * (1.2 + mag * 4.2);
+    roomCam.position.set(S.hab.x, habScene.eye + Math.sin(player.camBob) * 0.012 * mag, S.hab.z);
+    roomCam.rotation.set(S.hab.pitch, S.hab.yaw, 0, "YXZ");
+    roomCam.updateMatrixWorld(true);
+  }
+  function habInteract() {
+    if (!S.hab) return false;
+    var t = findHabTarget();
+    var s = t, b = roomBase(S.hab.i);
+    if (!b) return exitHabitat(false);
+    if (!s) { A.sfx("deny"); toast(IS_TOUCH ? "Aim at a station, or at the hatch, then tap USE." : "Aim at a station, or at the hatch, then press E.", ""); return false; }
+    if (s.id === "hatch") return exitHabitat(false);
+    if (s.id === "fab") { openFabricator(); return true; }
+    if (s.id === "bed") {
+      player.hp = Math.min(100, player.hp + 50); player.o2 = player.maxO2; S.stamina = 100; S.infection = Math.max(0, S.infection - 4);
+      A.sfx("heal"); popup("RESTED · +50 HEALTH", "mint big"); toast("You rest in the bunk. Game saved and air refilled.", "mint");
+      showBanner("RESTED", "HABITAT SAVED", "Health restored. Your respawn point is this habitat.", "mint", 3200);
+      env.bubbles.burst(S.hab.x, habScene.eye - 0.4, S.hab.z, 6, { spread: 0.8, size: 0.1, life: 1.0, color: [0.7, 1.0, 0.95] });
+      updateHud(0); saveGame(); return true;
+    }
+    if (s.id === "grow") {
+      if ((b.growT || 0) >= 25) {
+        if (S.items.food >= 9) { toast("Your pack is full of Ration Packs.", ""); return false; }
+        b.growT = 0; S.items.food = clamp(S.items.food + 1, 0, 9);
+        A.sfx("pickup"); popup("GROW BED +1 RATION", "mint big"); toast("Harvested a Ration Pack from the grow bed.", "mint");
+        updateHud(0); saveGame(); return true;
+      }
+      A.sfx("deny"); toast("The grow bed is still ripening (" + Math.max(1, Math.ceil(25 - (b.growT || 0))) + "s).", ""); return false;
+    }
+    if (s.id === "medfab") {
+      if ((S.resources.bio || 0) < 1 || (S.resources.kelp || 0) < 1) { A.sfx("deny"); toast("Med Fabricator needs 1 Bio-Gel and 1 Kelp Fiber.", "amber"); return false; }
+      if (S.items.med >= 9) { toast("You already carry 9 Med Kits.", ""); return false; }
+      S.resources.bio--; S.resources.kelp--; S.items.med = clamp(S.items.med + 1, 0, 9);
+      A.sfx("craft"); popup("+1 MED KIT", "mint big"); toast("Med Fabricator printed a Med Kit.", "mint");
+      updateHud(0); saveGame(); return true;
+    }
+    if (s.id === "locker") { openLocker(S.hab.i); return true; }
+    return false;
+  }
+  function openLocker(i) {
+    if (!roomBase(i)) return false;
+    S.lockerBase = i; clearInputs();
+    renderLocker();
+    if (D.habLocker) D.habLocker.classList.remove("hidden");
+    A.sfx("ui");
+    return true;
+  }
+  function closeLocker() {
+    if (S.lockerBase < 0) return false;
+    if (D.habLocker) D.habLocker.classList.add("hidden");
+    S.lockerBase = -1; clearInputs(); saveGame(); A.sfx("uiBack");
+    return true;
+  }
+  function renderLocker() {
+    var b = roomBase(S.lockerBase); if (!b || !D.habLockerGrid) return;
+    if (!b.store) b.store = {};
+    if (D.habLockerName) D.habLockerName.textContent = "Habitat " + (S.lockerBase + 1) + " · Stored supplies";
+    D.habLockerGrid.innerHTML = RES_KEYS.map(function (k) {
+      var st = b.store[k] || 0, inv = S.resources[k] || 0;
+      return '<div class="lk-row"><span class="lk-ic">' + ICONS[k] + '</span><b class="lk-name">' + RES_LABEL[k] + '</b>' +
+        '<span class="lk-num">Pack <b>' + inv + '</b></span><span class="lk-num">Locker <b>' + st + '</b></span>' +
+        '<span class="lk-btns"><button type="button" class="lk-btn" data-lk="store" data-res="' + k + '" ' + (inv <= 0 ? "disabled" : "") + '>Store</button>' +
+        '<button type="button" class="lk-btn" data-lk="take" data-res="' + k + '" ' + (st <= 0 ? "disabled" : "") + '>Take</button>' +
+        '<button type="button" class="lk-btn" data-lk="storeall" data-res="' + k + '" ' + (inv <= 0 ? "disabled" : "") + '>Store all</button></span></div>';
+    }).join("");
+  }
+  function lockerAction(kind, res) {
+    var b = roomBase(S.lockerBase); if (!b || !(res in S.resources)) return false;
+    if (!b.store) b.store = {};
+    if (kind === "store") { if ((S.resources[res] || 0) <= 0) return false; S.resources[res]--; b.store[res] = (b.store[res] || 0) + 1; }
+    else if (kind === "take") { if ((b.store[res] || 0) <= 0) return false; b.store[res]--; S.resources[res] = clamp((S.resources[res] || 0) + 1, 0, 99); }
+    else if (kind === "storeall") { var n = S.resources[res] || 0; if (n <= 0) return false; b.store[res] = (b.store[res] || 0) + n; S.resources[res] = 0; }
+    else return false;
+    A.sfx(kind === "take" ? "pickup" : "ui"); renderLocker(); updateHud(0); if (S.mode === "fabricator") renderFab();
+    return true;
+  }
 
   /* ------------------------------------------------------------ scene setup */
   function initScene() {
@@ -1018,7 +1417,11 @@
   function resetRun(newGame, forTitle) {
     S.resources = emptyRes();
     S.gear = emptyGear();
-    S.story = 0; S.flags = {}; S.bp = {}; S.items = { food: 1, water: 1, med: 0 }; S.hunger = 100; S.thirst = 100; S.infection = 0; S.infected = false;
+    S.story = 0; S.flags = {}; S.bp = {}; S.items = newItems(); S.hunger = 100; S.thirst = 100; S.infection = 0; S.infected = false;
+    S.frags = {}; S.beacons = []; S.loose = {}; S.stasisCd = 0; S.roarFlash = 0; S.seenNest = false; S.seenStalkerGrab = false; S.beaconSeq = 1; S.lockerBase = -1;
+    S.hab = null; document.body.classList.remove("in-habitat");
+    if (D.habBadge) D.habBadge.classList.add("hidden");
+    if (D.habLocker) D.habLocker.classList.add("hidden");
     S.bases = []; S.vehicles = newVehicles(); S.riding = null; S.buildMode = false; S.buildSel = 0; S.gardenT = 0; S.rocketStage = 0;
     S.radioQueue = []; S.radioShow = null; S.radioT = 0; S.radioLog = []; S.seenRadio = {}; S.launching = false; S.launchT = 0; S.suitWarnT = 0; S.infectWarnT = 0; S.medCd = 0; S.logTab = "life";
     S.seenLevi = false; S.seenStalker = false; S.starveSaid = false; S.thirstSaid = false; S.radioNextAt = 0;
@@ -1026,7 +1429,7 @@
     S.batteryCrafted = false; S.installed = false; S.rescuing = false; S.rescueT = 0; S.rescueShown = false; S.victoryShown = false;
     if (worldExp) {
       clearBaseGroups();
-      ["skiff", "rig"].forEach(function (k) { if (vehGroups[k]) vehGroups[k].visible = false; });
+      VEH_KEYS.forEach(function (k) { if (vehGroups[k]) vehGroups[k].visible = false; });
       if (X.setRocketStage) X.setRocketStage(worldExp, 0);
       if (worldExp.rocketFlame) worldExp.rocketFlame.visible = false;
       if (worldExp.rocket) { var pd = X.site("pad"); worldExp.rocket.position.set(pd.x, DW.floorY(pd.x, pd.z) + 0.52, pd.z); }
@@ -1059,6 +1462,8 @@
     if (D.popupFeed) D.popupFeed.innerHTML = "";
     if (newGame) clearSave();
     S.started = false;
+    X.LOOSE.forEach(function (lo) { if (lo.ox != null) { lo.x = lo.ox; lo.z = lo.oz; lo.y = DW.floorY(lo.x, lo.z) + (lo.yOff == null ? 0.6 : lo.yOff); } });
+    syncExtras(); syncBeacons(); resetNests();
     updateMuteUI(); refreshGearRow(); refreshObjective();
     updateHud(0); updateScanUI();
   }
@@ -1077,6 +1482,7 @@
     S.radioLog = sv.radioLog || [];
     (S.radioLog || []).forEach(function (id) { S.seenRadio[id] = true; });
     S.bases = sv.bases; S.vehicles = sv.vehicles; S.riding = null;
+    S.frags = sv.frags || {}; S.beacons = sv.beacons || []; S.loose = sv.loose || {}; S.beaconSeq = S.beacons.length + 1;
     S.cellTaken = sv.cellTaken; S.cells = cellCountFrom(sv.cellTaken);
     S.batteryCrafted = sv.batteryCrafted; S.installed = sv.installed; S.visited = sv.visited || {};
     S.playTime = sv.time; S.takenNodes = {};
@@ -1093,7 +1499,7 @@
     player.maxO2 = maxO2(); player.o2 = clamp(sv.player.o2 > 0 ? sv.player.o2 : player.maxO2, 0, player.maxO2);
     player.hp = clamp(sv.player.hp, 1, 100); S.stamina = player.stamina = clamp(sv.player.stamina, 0, 100);
     player.lampOn = sv.player.lampOn !== false;
-    rebuildBases(); resetVehiclesVisual();
+    rebuildBases(); resetVehiclesVisual(); syncExtras(); syncBeacons(); resetNests();
     if (worldExp && X.setRocketStage) X.setRocketStage(worldExp, rocketCount());
     S.tipsShown = true; S.objDirty = true; S.gearDirty = true; S.zoneId = ""; S.zoneCheck = 0.08; S.dead = false;
     resetDuskjaws(); clearInputs();
@@ -1414,8 +1820,9 @@
     }
     if (D.logBp) {
       D.logBp.innerHTML = Object.keys(X.BLUEPRINTS).map(function (k) {
-        var b = X.BLUEPRINTS[k], got = !!S.bp[k];
-        return '<article class="bp-card ' + (got ? "got" : "locked") + '"><span>' + (got ? "UNLOCKED" : "LOCKED") + '</span><h3>' + b.name + '</h3><p>' + b.desc + '</p><small>' + (got ? "Unlocked at " + b.from : "Find: " + b.from) + '</small></article>';
+        var b = X.BLUEPRINTS[k], got = !!S.bp[k], prog = "";
+        if (b.frags) prog = " · fragments " + fragsFoundFor(k) + "/" + b.frags;
+        return '<article class="bp-card ' + (got ? "got" : "locked") + '"><span>' + (got ? "UNLOCKED" : "LOCKED") + '</span><h3>' + b.name + '</h3><p>' + b.desc + '</p><small>' + (got ? "Unlocked: " + b.from : (b.frags ? "Scan: " + b.from + " · " + fragsFoundFor(k) + "/" + b.frags + " found" : "Find: " + b.from)) + prog + '</small></article>';
       }).join("");
     }
     var gearNames = [];
@@ -1428,6 +1835,8 @@
       "Gear built: " + (gearNames.length ? gearNames.join(", ") : "nothing yet") + ".",
       "Rocket parts: " + rocketCount() + " / 4 · Blueprints: " + Object.keys(X.BLUEPRINTS).filter(function (k) { return S.bp[k]; }).length + " / " + Object.keys(X.BLUEPRINTS).length + ".",
       "Infection: " + (S.infected ? (S.flags.cured ? "cured" : Math.round(S.infection) + "% Bloom") : "none") + ".",
+      "Blueprint fragments scanned: " + Object.keys(S.frags).filter(function (k) { return S.frags[k] && fragById(k); }).length + " / " + X.FRAGMENTS.length + ". Signal beacons placed: " + S.beacons.length + ".",
+      "Precursor caches read: " + ((S.flags.read_cache_dunes ? 1 : 0) + (S.flags.read_cache_jelly ? 1 : 0)) + " / 2 · Habitat rooms: " + S.bases.filter(function (b) { return b.t === "room"; }).length + ".",
       "Dive time so far: " + fmtTime(S.playTime) + "."
     ];
     D.logNotes.innerHTML = notes.map(function (n) { return "<li>" + n + "</li>"; }).join("");
@@ -1456,9 +1865,9 @@
       queueRadio("radio_online", 0.7);
       if (S.story < 3) setStory(3);
     } else if (rec.kind === "vehicle") {
-      var vx = rec.id === "skiff" ? 6.8 : -7.4, vz = 16.2;
-      spawnVehicle(rec.id, vx, vz, rec.id === "skiff" ? 0.4 : -0.4);
-      showBanner("VEHICLE READY", rec.id === "skiff" ? "SKIFF SUBMERSIBLE" : "RIG EXOSUIT", rec.id === "skiff" ? "It floats beside the lifepod. Swim to it and press E to pilot." : "A heavy suit waits beside the lifepod. Press E to climb in.", "amber", 4600);
+      var vx = rec.id === "skiff" ? 6.8 : rec.id === "rig" ? -7.4 : 0.4, vz = rec.id === "goliath" ? 27.5 : 16.2;
+      spawnVehicle(rec.id, vx, vz, rec.id === "skiff" ? 0.4 : rec.id === "rig" ? -0.4 : 0.04);
+      showBanner("VEHICLE READY", rec.id === "skiff" ? "SKIFF SUBMERSIBLE" : rec.id === "rig" ? "RIG EXOSUIT" : "GOLIATH MOBILE BASE", rec.id === "skiff" ? "It floats beside the lifepod. Swim to it and press E to pilot." : rec.id === "rig" ? "A heavy suit waits beside the lifepod. Press E to climb in." : "Wait south of the lifepod. Board it with E — press G inside to open the fabricator.", "amber", 4600);
     } else if (rec.kind === "rocket") {
       S.flags[rec.id] = true; S.rocketStage = rocketCount();
       if (worldExp && X.setRocketStage) X.setRocketStage(worldExp, S.rocketStage);
@@ -1533,10 +1942,11 @@
     if (s.kind === "vault") return { label: S.flags.vault ? "Inspect the vault terminal" : (S.story >= 4 ? "Read the Precursor terminal" : "Sealed Precursor vault"), type: "site", id: s.id };
     if (s.kind === "bloom") return { label: S.flags.bloom ? "Inspect the Bloom" : (S.story >= 5 ? "Collect the Bloom sample" : "The Bloom (dormant)"), type: "site", id: s.id };
     if (s.kind === "pad") return { label: rocketCount() >= 4 ? "LAUNCH THE ESCAPE ROCKET" : "Rocket pad (" + rocketCount() + "/4 parts)", type: "site", id: s.id };
+    if (s.kind === "cache") return { label: S.flags["read_" + s.id] ? "Inspect the cache terminal (read)" : "Read the Precursor cache terminal", type: "site", id: s.id };
     return null;
   }
   function findInteraction() {
-    if (!activePlay() || S.riding || S.buildMode) return null;
+    if (!activePlay() || S.riding || S.buildMode || S.hab) return null;
     var f = camForward(), i, best = null, bestScore = 1e9;
     function consider(t, px, py, pz, range, dotMin, close, weight, bonus) {
       var a = aimScore(px, py, pz, f);
@@ -1557,7 +1967,13 @@
       var n = worldNodes.list[i]; if (n.taken) continue;
       consider({ type: "node", id: n.id, label: "Collect " + n.label }, n.x, n.y, n.z, 4.8, 0.42, 2.15, 1.6, 0);
     }
-    /* story sites: survivor camps, the vault, the Bloom and the rocket pad */
+    /* loose shiny salvage (Cinder Stalkers like to snatch it) */
+    for (i = 0; i < X.LOOSE.length; i++) {
+      var lo = X.LOOSE[i]; if (S.loose[lo.id]) continue;
+      var ex = extras(); if (ex && ex.loose[lo.id] && ex.loose[lo.id].visible === false) continue;
+      consider({ type: "loose", id: lo.id, label: "Collect Shiny Salvage" }, lo.x, lo.y, lo.z, 4.8, 0.4, 2.2, 1.9, 0.2);
+    }
+    /* story sites: survivor camps, the vault, the Bloom, the caches and the rocket pad */
     for (i = 0; i < X.SITES.length; i++) {
       var s = X.SITES[i];
       var pr = sitePrompt(s); if (!pr) continue;
@@ -1569,11 +1985,12 @@
       var b = S.bases[i];
       if (b.t === "fab") consider({ type: "basefab", label: "Use Fabricator" }, b.x, b.y + 1.7, b.z, 4.4, 0.25, 2.8, 2.0, 0.2);
       else if (b.t === "med") consider({ type: "basemed", label: "Use Med Station" }, b.x, b.y + 1.3, b.z, 4.4, 0.25, 2.8, 2.0, 0.2);
+      else if (b.t === "room") consider({ type: "habit", id: String(i), label: "Enter Habitat" }, b.x, b.y + 1.3, b.z, 5.2, 0.08, 3.8, 2.0, 0.0);
     }
     /* vehicles */
-    ["skiff", "rig"].forEach(function (kind) {
+    VEH_KEYS.forEach(function (kind) {
       var v = S.vehicles[kind]; if (!v.built || S.riding) return;
-      consider({ type: "veh", id: kind, label: "Pilot " + (kind === "skiff" ? "Skiff" : "Rig Exosuit") }, v.x, v.y + 0.4, v.z, 5.6, 0.2, 3.6, 2.0, 0.1);
+      consider({ type: "veh", id: kind, label: (kind === "goliath" ? "Board " : "Pilot ") + (kind === "skiff" ? "Skiff" : kind === "rig" ? "Rig Exosuit" : "Goliath") }, v.x, v.y + 0.4, v.z, kind === "goliath" ? 8.2 : 5.6, 0.2, kind === "goliath" ? 5.4 : 3.6, 2.0, 0.1);
     });
     /* consoles on the lifepod */
     var fab = DW.STATIONS.fab, ant = DW.STATIONS.antenna;
@@ -1592,7 +2009,12 @@
       return;
     }
     var t = null;
-    if (S.riding) t = { type: "exitveh", label: "Leave the " + (S.riding === "skiff" ? "Skiff" : "Rig") };
+    if (S.lockerBase >= 0) t = null;
+    else if (S.hab) {
+      var hs = findHabTarget();
+      t = hs ? { type: "hab", id: hs.id, label: hs.label, station: hs } : null;
+    }
+    else if (S.riding) t = { type: "exitveh", label: "Leave the " + (S.riding === "skiff" ? "Skiff" : S.riding === "rig" ? "Rig" : "Goliath") + (S.riding === "goliath" ? " · G fabricator" : "") };
     else if (S.buildMode) t = { type: "build", label: "Place " + X.BASE_TYPES[S.buildSel].name };
     else t = findInteraction();
     S.target = t;
@@ -1642,6 +2064,18 @@
       }
       toast("The Bloom sample is already sealed.", ""); return false;
     }
+    if (s.kind === "cache") {
+      var cf = "read_" + s.id;
+      if (!S.flags[cf]) {
+        S.flags[cf] = true;
+        queueRadio(s.log, 0.25);
+        if (s.bp) unlockBlueprint(s.bp);
+        A.sfx("unlock"); popup("CACHE OPENED", "amber big");
+        S.objDirty = true; refreshObjective(); saveGame(); updateHud(0);
+        return true;
+      }
+      toast(s.name + " cache already read.", ""); return false;
+    }
     if (s.kind === "pad") {
       if (rocketCount() >= 4 && S.flags.cured) { launchRocket(); return true; }
       A.sfx("deny");
@@ -1652,6 +2086,8 @@
   }
   function doInteract() {
     if (!activePlay()) return false;
+    if (S.lockerBase >= 0) return false;
+    if (S.hab) return habInteract();
     if (S.riding) return exitVehicle(false);
     if (S.buildMode) return placeBase();
     updateInteractions();
@@ -1666,6 +2102,8 @@
     if (t.type === "cell") return collectCell(t.id);
     if (t.type === "site") return interactSite(t.id);
     if (t.type === "veh") return enterVehicle(t.id);
+    if (t.type === "habit") return enterHabitat(parseInt(t.id, 10));
+    if (t.type === "loose") return collectLoose(t.id);
     if (t.type === "basefab") { openFabricator(); return true; }
     if (t.type === "basemed") {
       if (player.hp >= 99.5) { toast("Health is already full.", ""); return false; }
@@ -1685,21 +2123,25 @@
 
   /* ------------------------------------------------------------ scanning */
   function findScanCandidate() {
-    if (!activePlay()) return null;
+    if (!activePlay() || S.hab) return null;
     var f = camForward(), best = null, bestScore = 1e9;
-    function test(species, px, py, pz, radius) {
+    function test(species, px, py, pz, radius, maxDist, holdDur, extra) {
       var dx = px - player.x, dy = py - player.y, dz = pz - player.z;
       var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       /* while a scan is already running, keep a wider tracking cone on that species */
       var tracking = S.scan.id === species && S.scan.progress > 0.01 && (keys.KeyK || mouseScanHeld || touchAct.scan);
-      if (dist > (tracking ? 18 : 15.5) || dist < 0.02) return;
+      var limD = maxDist || 15.5;
+      if (dist > (tracking ? limD + 2.5 : limD) || dist < 0.02) return;
       var dot = (dx * f.x + dy * f.y + dz * f.z) / dist;
       if (dot <= 0.05) return;
       var ang = Math.acos(clamp(dot, -1, 1));
       var tol = Math.atan2(radius * (tracking ? 1.75 : 1.08), dist) + (tracking ? 0.11 : 0.06);
       if (ang < tol || dist < radius * 1.25) {
         var score = ang / tol + dist * 0.012;
-        if (score < bestScore) { bestScore = score; best = { species: species, x: px, y: py, z: pz, dist: dist }; }
+        if (score < bestScore) {
+          bestScore = score; best = { species: species, x: px, y: py, z: pz, dist: dist, dur: holdDur || 0 };
+          if (extra) for (var k in extra) best[k] = extra[k];
+        }
       }
     }
     var i;
@@ -1708,7 +2150,31 @@
     for (i = 0; i < creatures.jellies.list.length; i++) { var j = creatures.jellies.list[i]; if (j.group.visible) test("jelly", j.pos.x, j.pos.y, j.pos.z, 1.7); }
     for (i = 0; i < creatures.skitters.list.length; i++) { var k = creatures.skitters.list[i]; if (k.group.visible) test("skitter", k.pos.x, k.pos.y, k.pos.z, 1.3); }
     for (i = 0; i < dusk.length; i++) { var d = dusk[i]; if (d.model.group.visible && d.respawnT <= 0) test(d.kind, d.pos.x, d.pos.y, d.pos.z, d.kind === "leviathan" ? 6.6 : (d.kind === "stalker" ? 2.6 : 2.6)); }
+    var ex = extras();
+    if (ex) {
+      for (i = 0; i < X.FRAGMENTS.length; i++) {
+        var fr = X.FRAGMENTS[i]; if (S.frags[fr.id]) continue;
+        var fg = ex.frags[fr.id]; if (!fg || !fg.visible) continue;
+        test("frag:" + fr.id, fg.position.x, fg.position.y, fg.position.z, 1.25, 11.5, 1.35, { kind: "frag", fragId: fr.id, bp: fr.bp });
+      }
+    }
     return best;
+  }
+  function completeFragment(cand) {
+    var fr = fragById(cand.fragId), bp = cand.bp, info = X.BLUEPRINTS[bp];
+    if (!fr || S.frags[fr.id]) return false;
+    S.frags[fr.id] = true;
+    var ex = extras(); if (ex && ex.frags[fr.id]) ex.frags[fr.id].visible = false;
+    var need = (info && info.frags) || 2, have = fragsFoundFor(bp);
+    A.sfx("scanDone"); popup("FRAGMENT SCANNED", "amber big");
+    env.bubbles.burst(fr.x, fr.y, fr.z, 10, { spread: 1.4, size: 0.16, life: 1.2, color: [0.7, 1.0, 0.95] });
+    if (have >= need) unlockBlueprint(bp);
+    else {
+      showBanner("FRAGMENT SCANNED", (fr.label || "BLUEPRINT FRAGMENT").toUpperCase(), have + " / " + need + " for " + (info ? info.name : bp) + " · scan the rest with K", "amber", 4200);
+      toast("Fragment logged (" + have + "/" + need + "): " + (info ? info.name : bp), "mint");
+    }
+    S.objDirty = true; refreshObjective(); saveGame();
+    return true;
   }
   function completeScan(species) {
     if (S.scans[species]) return;
@@ -1737,14 +2203,15 @@
     }
     var cand = findScanCandidate(); S.scanCand = cand;
     var held = !!(keys.KeyK || mouseScanHeld || touchAct.scan);
-    if (cand && !S.scans[cand.species] && held) {
+    var already = cand ? (cand.kind === "frag" ? !!S.frags[cand.fragId] : !!S.scans[cand.species]) : false;
+    if (cand && !already && held) {
       if (S.scan.id !== cand.species) { S.scan.id = cand.species; S.scan.progress = 0; S.scanTickT = 0; }
-      S.scan.progress += dt / (cand.species === "leviathan" ? 2.5 : (cand.species === "stalker" ? 1.6 : 2.05));
+      S.scan.progress += dt / (cand.dur || (cand.species === "leviathan" ? 2.5 : (cand.species === "stalker" ? 1.6 : 2.05)));
       S.scanTickT -= dt;
       if (S.scanTickT <= 0) { S.scanTickT = 0.27; A.sfx("scanTick"); }
       if (S.scan.progress >= 1) {
         var done = cand.species;
-        completeScan(done);
+        if (cand.kind === "frag") completeFragment(cand); else completeScan(done);
         S.scan.id = ""; S.scan.progress = 1; S.scan.doneT = 1.0; S.scan.doneSpecies = done; S.scanCand = null;
       }
     } else {
@@ -1757,9 +2224,23 @@
     var live = S.mode === "playing" || S.mode === "paused" || S.mode === "fabricator" || S.mode === "log";
     if (!live) { D.scanRing.classList.add("hidden"); D.scanLabel.classList.add("hidden"); D.centerUI.classList.remove("hasScan"); return; }
     var show = false, name = "", hint = "", logged = false, ringOn = false, prog = 0, doneShow = false;
+    var fragCand = S.scanCand && S.scanCand.kind === "frag" ? S.scanCand : null;
     if (S.scan.doneT > 0 && S.scan.doneSpecies) {
-      var spd = null; for (var a = 0; a < SPECIES.length; a++) if (SPECIES[a].id === S.scan.doneSpecies) spd = SPECIES[a];
-      show = true; logged = true; name = spd ? spd.name : ""; hint = "Dossier logged"; ringOn = true; prog = 1; doneShow = true;
+      if (String(S.scan.doneSpecies).indexOf("frag:") === 0) {
+        var frd = fragById(String(S.scan.doneSpecies).slice(5)), bpd = frd ? X.BLUEPRINTS[frd.bp] : null;
+        show = true; logged = true; name = (bpd ? bpd.name : "Blueprint") + " fragment"; hint = "Blueprint data logged"; ringOn = true; prog = 1; doneShow = true;
+      } else {
+        var spd = null; for (var a = 0; a < SPECIES.length; a++) if (SPECIES[a].id === S.scan.doneSpecies) spd = SPECIES[a];
+        show = true; logged = true; name = spd ? spd.name : ""; hint = "Dossier logged"; ringOn = true; prog = 1; doneShow = true;
+      }
+    } else if (fragCand) {
+      var bpf = X.BLUEPRINTS[fragCand.bp];
+      if (!S.frags[fragCand.fragId]) {
+        show = true; name = (bpf ? bpf.name : "Blueprint") + " fragment";
+        var scanningF = S.scan.id === fragCand.species && S.scan.progress > 0.008;
+        prog = scanningF ? clamp(S.scan.progress, 0, 1) : 0; ringOn = scanningF;
+        hint = scanningF ? "Scanning fragment… keep it centred" : (IS_TOUCH ? "Hold SCAN to read the fragment" : "Hold K / RMB to scan the fragment");
+      }
     } else if (S.scanCand) {
       var sp = null; for (var b = 0; b < SPECIES.length; b++) if (SPECIES[b].id === S.scanCand.species) sp = SPECIES[b];
       if (sp && !S.scans[sp.id]) {
@@ -1787,6 +2268,11 @@
   /* ------------------------------------------------------------ input & UI bindings */
   function applyLook(dx, dy) {
     var s = 0.0022 * S.settings.sensitivity;
+    if (S.hab) {
+      S.hab.yaw -= dx * s; S.hab.pitch = clamp(S.hab.pitch - dy * s * (S.settings.invert ? -1 : 1), -1.1, 1.1);
+      S.hab.yaw = ((S.hab.yaw + PI) % TAU + TAU) % TAU - PI;
+      return;
+    }
     player.yaw -= dx * s;
     player.pitch = clamp(player.pitch - dy * s * (S.settings.invert ? -1 : 1), -1.25, 1.25);
     player.yaw = ((player.yaw + PI) % TAU + TAU) % TAU - PI;
@@ -1809,6 +2295,14 @@
   function onCanvasDown(e) {
     if (S.intro.active) { if (S.intro.t > 0.25) finishIntro(); return; }
     if (!activePlay()) return;
+    if (S.lockerBase >= 0) return;
+    if (S.hab) {
+      if (document.pointerLockElement === D.game) { e.preventDefault(); return; }
+      dragMouse = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: IS_TOUCH || e.pointerType === "touch" };
+      try { D.game.setPointerCapture(e.pointerId); } catch (err) {}
+      if (!IS_TOUCH && e.pointerType !== "touch") requestLock();
+      e.preventDefault(); return;
+    }
     if (IS_TOUCH || e.pointerType === "touch") {
       dragMouse = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: true };
       try { D.game.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1851,6 +2345,7 @@
     }
     if (S.mode === "playing") {
       if (!activePlay()) return;
+      if (S.lockerBase >= 0) { if (e.code === "Escape" || e.code === "KeyE" || e.code === "Tab") { e.preventDefault(); closeLocker(); } return; }
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].indexOf(e.code) >= 0) e.preventDefault();
       var holdKeys = ["KeyW", "KeyA", "KeyS", "KeyD", "KeyC", "ShiftLeft", "ShiftRight", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyK", "Space"];
       if (e.repeat) { if (holdKeys.indexOf(e.code) >= 0) keys[e.code] = true; return; }
@@ -1858,7 +2353,7 @@
         if (e.code === "KeyB" || e.code === "Escape") { e.preventDefault(); toggleBuild(false); return; }
         if (e.code === "KeyE") { placeBase(); return; }
         if (e.code === "Tab") { e.preventDefault(); openLog(); return; }
-        var dn = ["Digit1", "Digit2", "Digit3", "Digit4"].indexOf(e.code);
+        var dn = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].indexOf(e.code);
         if (dn >= 0 && dn < X.BASE_TYPES.length) { S.buildSel = dn; renderBuildPanel(); setBuildGhost(X.BASE_TYPES[S.buildSel].id); A.sfx("ui"); return; }
         if (e.code === "KeyQ" || e.code === "KeyR") {
           var step = e.code === "KeyQ" ? -1 : 1;
@@ -1871,10 +2366,13 @@
       if (e.code === "Escape" || e.code === "KeyP") { keys[e.code] = false; pauseGame(); return; }
       if (e.code === "Tab") { keys[e.code] = false; openLog(); return; }
       if (e.code === "KeyE") { doInteract(); return; }
-      if (e.code === "KeyJ") { attack(); return; }
-      if (e.code === "KeyQ") { useStun(); return; }
+      if (e.code === "KeyJ") { if (!S.hab) attack(); return; }
+      if (e.code === "KeyQ") { if (!S.hab) useStun(); return; }
+      if (e.code === "KeyR") { useStasis(); return; }
+      if (e.code === "KeyV") { dropBeacon(); return; }
+      if (e.code === "KeyG" && S.riding === "goliath") { openFabricator(); return; }
       if (e.code === "KeyF") { toggleLamp(); return; }
-      if (e.code === "KeyB") { toggleBuild(); return; }
+      if (e.code === "KeyB") { if (!S.hab) toggleBuild(); return; }
       if (e.code === "KeyZ") { useItem("food"); return; }
       if (e.code === "KeyX") { useItem("water"); return; }
       if (e.code === "KeyH") { useItem("med"); return; }
@@ -1897,6 +2395,9 @@
 
   function bindTouchControls() {
     if (!IS_TOUCH) return;
+    /* Touch buttons act on pointerdown. Cancel the follow-up click, or it lands on whatever panel button
+       appears under the finger (for example USE opening the fabricator right above its Back button). */
+    if (D.touch) D.touch.addEventListener("touchend", function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });
     var zone = D.stickZone, base = D.stickBase, knob = D.stickKnob;
     function setStick(e) {
       var r = base.getBoundingClientRect();
@@ -1923,8 +2424,8 @@
       el.addEventListener("pointerdown", function (e) { if (!activePlay()) return; e.preventDefault(); e.stopPropagation(); fn(); });
     }
     holdBtn(D.tRise, "rise"); holdBtn(D.tDive, "dive"); holdBtn(D.tBoost, "boost"); holdBtn(D.tScan, "scan");
-    tap(D.tUse, doInteract); tap(D.tSlash, function () { attack(); }); tap(D.tStun, useStun); tap(D.tLamp, toggleLamp);
-    [D.tRise, D.tDive, D.tLamp, D.tBoost, D.tStun, D.tScan, D.tUse, D.tSlash].forEach(function (b) { if (b) b.addEventListener("contextmenu", function (e) { e.preventDefault(); }); });
+    tap(D.tUse, doInteract); tap(D.tSlash, function () { attack(); }); tap(D.tStun, useStun); tap(D.tLamp, toggleLamp); tap(D.tStasis, useStasis);
+    [D.tRise, D.tDive, D.tLamp, D.tBoost, D.tStun, D.tScan, D.tUse, D.tSlash, D.tStasis].forEach(function (b) { if (b) b.addEventListener("contextmenu", function (e) { e.preventDefault(); }); });
   }
 
   function bindInput() {
@@ -1956,7 +2457,7 @@
     click(D.pauseHowBtn, function () { openHow("pause"); });
     click(D.quitBtn, quitToTitle);
     click(D.logBtn, openLog); click(D.logClose, closeLog); click(D.logCloseX, closeLog);
-    click(D.fabCloseX, closeFabricator);
+    click(D.fabCloseX, closeFabricator); click(D.fabCloseBtn, closeFabricator);
     click(D.againBtn, function () { A.init(); A.startAmbient(); diveAgain(); });
     click(D.titleBtn, victoryToTitle);
     if (D.fabGrid) D.fabGrid.addEventListener("click", function (e) {
@@ -1993,6 +2494,15 @@
       var txt = D.qualitySel.options[D.qualitySel.selectedIndex] ? D.qualitySel.options[D.qualitySel.selectedIndex].text : S.settings.quality;
       toast("Graphics quality: " + txt, "mint");
     });
+    if (D.habLockerGrid) D.habLockerGrid.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-lk]") : null;
+      if (!b || b.disabled) return;
+      A.init(); A.startAmbient();
+      lockerAction(b.getAttribute("data-lk"), b.getAttribute("data-res"));
+    });
+    click(D.habLockerClose, closeLocker); click(D.habLockerX, closeLocker);
+    click(D.chipBeacon, function () { A.init(); A.startAmbient(); dropBeacon(); });
+    click(D.vehFab, function () { A.init(); A.startAmbient(); openFabricator(); });
     window.addEventListener("pointerdown", onFirstGesture, true);
     window.addEventListener("storage", function (e) {
       if (e.key === "ug.mute") { A.setMuted(e.newValue === "true"); updateMuteUI(); }
@@ -2002,23 +2512,23 @@
   }
 
   /* ------------------------------------------------------------ vehicles, base building & consumables */
-  function vehicleRestY(kind, x, z) { return DW.floorY(x, z) + (kind === "skiff" ? 2.6 : 2.4); }
+  function vehicleRestY(kind, x, z) { return DW.floorY(x, z) + (kind === "skiff" ? 2.6 : kind === "goliath" ? 3.0 : 2.4); }
   function spawnVehicle(kind, x, z, yaw) {
     if (!worldExp) return false;
     if (!vehGroups[kind]) { vehGroups[kind] = X.buildVehicle(kind); worldExp.root.add(vehGroups[kind]); }
     var v = S.vehicles[kind];
-    v.built = true; v.hull = kind === "skiff" ? 120 : 240; v.power = 100;
+    v.built = true; v.hull = vehicleMaxHull(kind); v.power = 100;
     v.x = x; v.z = z; v.y = Math.max(vehicleRestY(kind, x, z), -30); v.yaw = yaw || 0;
     vehGroups[kind].visible = true;
     syncVehiclesVisual(0, true);
     return true;
   }
   function syncVehiclesVisual(dt, snap) {
-    ["skiff", "rig"].forEach(function (kind) {
+    VEH_KEYS.forEach(function (kind) {
       var g = vehGroups[kind], v = S.vehicles[kind]; if (!g) return;
       g.visible = !!v.built;
       if (!v.built) return;
-      var lift = kind === "skiff" ? 0.45 : 1.05;
+      var lift = kind === "skiff" ? 0.45 : kind === "goliath" ? 1.0 : 1.05;
       var bob = S.riding === kind ? 0 : Math.sin(S.vt * 1.3 + (kind === "skiff" ? 0 : 2)) * 0.12;
       g.position.set(v.x, v.y - lift + bob, v.z);
       g.rotation.set(0, v.yaw, Math.sin(S.vt * 1.1 + (kind === "rig" ? 1.4 : 0)) * (S.riding === kind ? 0.03 : 0.06));
@@ -2035,7 +2545,7 @@
     player.y = clamp(v.y, DW.floorY(player.x, player.z) + 1.6, -1.3);
     player.yaw = v.yaw || 0; player.pitch = 0; player.vx = player.vy = player.vz = 0;
     A.sfx("vehicle");
-    toast(kind === "skiff" ? "Skiff online. Space rises, C dives, E exits. Hull is taking hits for you." : "Rig online. Crush-proof and armoured. Space rises, C dives, E exits.", "mint");
+    toast(kind === "skiff" ? "Skiff online. Space rises, C dives, E exits. Hull is taking hits for you." : kind === "rig" ? "Rig online. Crush-proof and armoured. Space rises, C dives, E exits." : "Goliath online. Slow, crush-proof mobile base. G opens the fabricator on board. Space rises, C dives, E exits.", "mint");
     S.objDirty = true; refreshGearRow(); updateHud(0);
     return true;
   }
@@ -2049,7 +2559,7 @@
       var nx = clamp(player.x + rx * -2.1, -boundLim(), boundLim()), nz = clamp(player.z + rz * -2.1, -boundLim(), boundLim());
       player.x = nx; player.z = nz; player.y = clamp(Math.max(player.y + 0.4, DW.floorY(nx, nz) + 1.08), -84, -0.6);
     } else {
-      v.built = false; v.hull = kind === "skiff" ? 120 : 240; v.power = 100;
+      v.built = false; v.hull = vehicleMaxHull(kind); v.power = 100;
       if (vehGroups[kind]) vehGroups[kind].visible = false;
     }
     player.vx = player.vy = player.vz = 0; S.zoneCheck = 0.05; S.objDirty = true;
@@ -2058,7 +2568,7 @@
   }
   function updateVehicleRide(dt) {
     var kind = S.riding, v = S.vehicles[kind];
-    var turn = 1.9 * dt, lookV = 1.35 * dt;
+    var turn = (kind === "goliath" ? 1.2 : 1.9) * dt, lookV = 1.35 * dt;
     if (keys.ArrowLeft) player.yaw += turn;
     if (keys.ArrowRight) player.yaw -= turn;
     if (keys.ArrowUp) player.pitch += lookV;
@@ -2078,7 +2588,7 @@
     if (S.boostLockT > 0) S.boostLockT -= dt;
     S.wasBoosting = wantBoost; player.stamina = S.stamina;
     var powerK = v.power > 0 ? 1 : 0.42;
-    var maxSp = (kind === "skiff" ? 10.4 : 6.4) * powerK * (wantBoost ? 1.36 : 1);
+    var maxSp = (kind === "skiff" ? 10.4 : kind === "rig" ? 6.4 : 6.8) * powerK * (wantBoost ? (kind === "goliath" ? 1.14 : 1.36) : 1);
     var fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
     var wx = fx * f + rx * r, wz = fz * f + rz * r, wy = up;
     var wl = Math.hypot(wx, wy, wz); if (wl > 1) { wx /= wl; wy /= wl; wz /= wl; }
@@ -2086,13 +2596,13 @@
     player.vx = damp(player.vx, wx * maxSp, rate, dt); player.vy = damp(player.vy, wy * maxSp, rate, dt); player.vz = damp(player.vz, wz * maxSp, rate, dt);
     player.x = clamp(player.x + player.vx * dt, -boundLim(), boundLim()); player.z = clamp(player.z + player.vz * dt, -boundLim(), boundLim());
     player.y += player.vy * dt;
-    var fy = DW.floorY(player.x, player.z) + (kind === "rig" ? 1.75 : 1.3);
+    var fy = DW.floorY(player.x, player.z) + (kind === "rig" ? 1.75 : kind === "goliath" ? 2.9 : 1.3);
     if (player.y < fy) { player.y = fy; if (player.vy < 0) player.vy = 0; }
     if (player.y > -1.35) { player.y = -1.35; if (player.vy > 0) player.vy = 0; }
     for (var i = 0; i < world.colliders.length; i++) {
       var c = world.colliders[i];
       if (player.y < c.yMin - 0.5 || player.y > c.yMax + 1.6) continue;
-      var dx = player.x - c.x, dz = player.z - c.z, dd = Math.hypot(dx, dz), cr = c.r + (kind === "skiff" ? 0.6 : 0.4);
+      var dx = player.x - c.x, dz = player.z - c.z, dd = Math.hypot(dx, dz), cr = c.r + (kind === "skiff" ? 0.6 : kind === "goliath" ? 1.7 : 0.4);
       if (dd < cr) { if (dd < 0.001) { dx = 1; dz = 0; dd = 1; } player.x = c.x + dx / dd * cr; player.z = c.z + dz / dd * cr; }
     }
     v.x = player.x; v.y = player.y; v.z = player.z; v.yaw = player.yaw;
@@ -2116,6 +2626,7 @@
   function toggleBuild(force) {
     if (!S.gear.builder) { A.sfx("deny"); toast("Craft the Habitat Builder first (blueprint from Camp Alpha).", "amber"); return false; }
     if (S.riding) { A.sfx("deny"); toast("Exit the vehicle before building.", "amber"); return false; }
+    if (S.hab) { return false; }
     S.buildMode = force == null ? !S.buildMode : !!force;
     if (S.buildMode) { S.scan.id = ""; S.scan.progress = 0; }
     if (D.buildPanel) D.buildPanel.classList.toggle("hidden", !S.buildMode);
@@ -2150,14 +2661,17 @@
     if (!D.buildList) return;
     D.buildList.innerHTML = X.BASE_TYPES.map(function (b, i) {
       var costs = "", can = true;
+      var lock = b.bp && !S.bp[b.bp] ? (X.BLUEPRINTS[b.bp] ? X.BLUEPRINTS[b.bp].name : b.bp) + " blueprint needed" : "";
       for (var k in b.cost) { var ok = S.resources[k] >= b.cost[k]; if (!ok) can = false; costs += '<span class="bc ' + (ok ? "ok" : "no") + '">' + RES_LABEL[k] + " " + S.resources[k] + "/" + b.cost[k] + "</span>"; }
-      return '<button class="build-btn ' + (i === S.buildSel ? "sel" : "") + (can ? "" : " off") + '" type="button" data-build="' + i + '"><b>' + (i + 1) + '. ' + b.name + '</b><span class="bc-row">' + costs + '</span></button>';
+      if (lock) can = false;
+      return '<button class="build-btn ' + (i === S.buildSel ? "sel" : "") + (can ? "" : " off") + (lock ? " locked" : "") + '" type="button" data-build="' + i + '"><b>' + (i + 1) + '. ' + b.name + '</b>' + (lock ? '<span class="bc no">' + lock + '</span>' : '<span class="bc-row">' + costs + '</span>') + '</button>';
     }).join("");
-    if (D.buildHint) D.buildHint.textContent = X.BASE_TYPES[S.buildSel].desc + " · E places · B exits";
+    if (D.buildHint) D.buildHint.textContent = X.BASE_TYPES[S.buildSel].name + " — " + X.BASE_TYPES[S.buildSel].desc + " · E places · B exits";
   }
   function placeBase() {
     if (!S.buildMode || S.riding) return false;
     var b = X.BASE_TYPES[S.buildSel]; if (!b) return false;
+    if (b.bp && !S.bp[b.bp]) { A.sfx("deny"); toast((X.BLUEPRINTS[b.bp] ? X.BLUEPRINTS[b.bp].name : b.bp) + " blueprint needed. Scan fragments with K.", "amber"); return false; }
     for (var k in b.cost) if (S.resources[k] < b.cost[k]) { A.sfx("deny"); toast("Not enough materials for " + b.name + ".", "amber"); return false; }
     if (S.bases.length >= 60) { A.sfx("deny"); toast("Base limit reached.", "amber"); return false; }
     var p = ghostSpot();
@@ -2167,7 +2681,7 @@
       }
     }
     for (var k2 in b.cost) S.resources[k2] -= b.cost[k2];
-    S.bases.push({ t: b.id, x: p.x, y: p.y, z: p.z, rot: player.yaw });
+    S.bases.push({ t: b.id, x: p.x, y: p.y, z: p.z, rot: player.yaw, store: {}, growT: b.id === "room" ? 25 : 0 });
     buildBaseGroup(S.bases.length - 1);
     A.sfx("build"); popup("BUILT " + b.name.toUpperCase(), "amber big");
     toast("Built: " + b.name, "mint");
@@ -2188,7 +2702,7 @@
   function clearBaseGroups() { for (var k in baseGroups) { var g = baseGroups[k]; if (g && g.parent) g.parent.remove(g); } baseGroups = {}; }
   function rebuildBases() { clearBaseGroups(); for (var i = 0; i < S.bases.length; i++) buildBaseGroup(i); }
   function resetVehiclesVisual() {
-    ["skiff", "rig"].forEach(function (kind) {
+    VEH_KEYS.forEach(function (kind) {
       var v = S.vehicles[kind], g = vehGroups[kind];
       if (!v.built || !g) { if (g) g.visible = false; return; }
       if (!g.parent && worldExp) worldExp.root.add(g);
@@ -2218,11 +2732,18 @@
 
   /* ------------------------------------------------------------ player actions */
   function attack() {
-    if (!activePlay() || S.attackCd > 0) return false;
+    if (!activePlay() || S.attackCd > 0 || S.hab || S.lockerBase >= 0) return false;
     var dur = S.gear.lance ? 0.34 : 0.28, cd = S.gear.lance ? 0.62 : 0.48;
     S.attackDur = dur; S.attackT = dur; S.attackCd = cd;
     A.sfx("slash"); player.trauma = Math.max(player.trauma, 0.1);
+    if (slashNest()) { player.trauma = Math.max(player.trauma, 0.2); return true; }
     var f = camForward(), best = null, bestScore = 1e9;
+    /* Sunfin schools are skittish: a slash through one catches a meal and scatters the rest. */
+    if (!S.riding && creatures.sunfins && creatures.sunfins.catchAt && creatures.sunfins.catchAt(player.x, player.z, f.x, f.z, 11.5) >= 0) {
+      if (S.items.food < 9) { S.items.food++; popup("CAUGHT SUNFIN · +1 RATION", "amber big"); }
+      else popup("CAUGHT SUNFIN", "amber");
+      A.sfx("pickup"); updateHud(0); saveGame();
+    }
     for (var i = 0; i < dusk.length; i++) {
       var d = dusk[i];
       if (!d.model.group.visible || d.respawnT > 0) continue;
@@ -2235,7 +2756,7 @@
       if (score < bestScore) { bestScore = score; best = d; }
     }
     if (!best) return true;
-    var dmg = S.gear.lance ? 42 : 24;
+    var dmg = S.gear.lance ? 42 : (S.gear.thermals ? 36 : 24);
     best.hp -= dmg; A.sfx("hit"); player.trauma = Math.max(player.trauma, 0.36);
     env.bubbles.burst(best.pos.x, best.pos.y, best.pos.z, 12, { spread: 2.2, size: 0.2, life: 1.2, color: [1.0, 0.74, 0.82] });
     popup("-" + dmg, "amber");
@@ -2249,6 +2770,7 @@
     return true;
   }
   function defeatDusk(d) {
+    if (d.carry) dropStalkerCarry(d);
     d.respawnT = d.kind === "leviathan" ? 80 : (d.kind === "stalker" ? 30 : 38); d.stunT = 0; d.state = "patrol"; d.model.group.visible = false;
     A.sfx("kill"); popup(predatorLabel(d.kind) + " REPELLED", "amber big"); player.trauma = Math.max(player.trauma, 0.55);
     env.bubbles.burst(d.pos.x, d.pos.y, d.pos.z, 26, { spread: 2.8, size: 0.22, life: 1.8, color: [0.78, 0.9, 1.0], up: 0.4 });
@@ -2265,9 +2787,41 @@
       var dx = d.pos.x - player.x, dy = d.pos.y - player.y, dz = d.pos.z - player.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (dist > 14) continue;
       d.hp -= 8; d.stunT = d.kind === "leviathan" ? 1.5 : 3.2; d.jaw = 0.25; d.uSwim = 0.15;
+      if (d.carry) dropStalkerCarry(d);
       var nl = dist || 1, kbz = d.kind === "leviathan" ? 0.4 : 2.2; d.pos.x += dx / nl * kbz; d.pos.y += dy / nl * 1.0 * kbz + 0.5 * kbz; d.pos.z += dz / nl * kbz;
       if (d.hp <= 0) defeatDusk(d);
     }
+    return true;
+  }
+  function dropStalkerCarry(d) {
+    if (!d || !d.carry) return false;
+    var id = d.carry; d.carry = null;
+    var lo = looseById(id); if (!lo) return false;
+    if (S.loose[id] === "carried") S.loose[id] = "";
+    var lx = clamp(d.pos.x, -boundLim(), boundLim()), lz = clamp(d.pos.z, -boundLim(), boundLim());
+    lo.x = lx; lo.z = lz; lo.y = DW.floorY(lx, lz) + 0.6;
+    var ex = extras();
+    if (ex && ex.loose[id]) { ex.loose[id].visible = true; ex.loose[id].position.set(lo.x, lo.y, lo.z); }
+    return true;
+  }
+  function useStasis() {
+    if (!activePlay() || S.hab) return false;
+    if (!S.gear.stasis) { A.sfx("deny"); toast("Scan a Precursor cache for the Stasis Emitter blueprint.", "amber"); return false; }
+    if (S.stasisCd > 0) { A.sfx("deny"); toast("Stasis Emitter recharging — " + Math.ceil(S.stasisCd) + "s.", "amber"); return false; }
+    S.stasisCd = 14; S.stunFlash = 0.45; player.trauma = Math.max(player.trauma, 0.25);
+    A.sfx("stun"); popup("STASIS FIELD", "amber big");
+    env.bubbles.burst(player.x, player.y, player.z, 34, { spread: 6.5, size: 0.22, life: 1.5, color: [0.6, 0.95, 1.0], up: 0.15 });
+    var froze = 0;
+    for (var i = 0; i < dusk.length; i++) {
+      var d = dusk[i]; if (!d.model.group.visible || d.respawnT > 0) continue;
+      var dx = d.pos.x - player.x, dy = d.pos.y - player.y, dz = d.pos.z - player.z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (dist > 13) continue;
+      froze++;
+      d.stunT = Math.max(d.stunT, d.kind === "leviathan" ? 2.8 : 4.5); d.jaw = 0.25; d.uSwim = 0.1;
+      if (d.carry) dropStalkerCarry(d);
+    }
+    if (froze) popup(froze + " FROZEN", "amber");
+    updateHud(0);
     return true;
   }
   function toggleLamp() {
@@ -2280,12 +2834,13 @@
     if (!activePlay() || player.invuln > 0) return;
     if (S.riding && S.vehicles[S.riding] && S.vehicles[S.riding].hull > 0) {
       /* the vehicle hull takes the hit first */
-      var v = S.vehicles[S.riding], arm = S.riding === "rig" ? 0.5 : 1;
+      var v = S.vehicles[S.riding], arm = S.riding === "rig" ? 0.5 : S.riding === "goliath" ? 0.3 : 1;
       v.hull = Math.max(0, v.hull - amount * arm); player.invuln = 0.35; player.trauma = Math.max(player.trauma, 0.35);
-      A.sfx("hit"); popup(S.riding === "rig" ? "HULL -" + Math.round(amount * arm) : "HULL -" + Math.round(amount * arm), "red");
+      A.sfx("hit"); popup("HULL -" + Math.round(amount * arm), "red");
       if (v.hull <= 0) {
+        var broke = S.riding;
         exitVehicle(true);
-        toast(S.riding === "rig" ? "The Rig seized up and sank back to the reef." : "The Skiff hull buckled. You are back in the water.", "amber");
+        toast(broke === "rig" ? "The Rig seized up and sank back to the reef." : broke === "goliath" ? "The Goliath hull gave out. You are back in the water." : "The Skiff hull buckled. You are back in the water.", "amber");
       }
       return;
     }
@@ -2417,10 +2972,10 @@
     player.trauma = Math.max(0, player.trauma - dt * 1.45);
     var sh = player.trauma * player.trauma;
     var sx = (Math.random() - 0.5) * 0.28 * sh, sy = (Math.random() - 0.5) * 0.28 * sh, sr = (Math.random() - 0.5) * 0.075 * sh;
-    var seat = S.riding === "rig" ? 0.95 : S.riding === "skiff" ? 0.62 : 0;
+    var seat = S.riding === "rig" ? 0.95 : S.riding === "skiff" ? 0.62 : S.riding === "goliath" ? 1.75 : 0;
     camera.position.set(player.x + rx * sway * (S.riding ? 0.3 : 1) + sx, player.y + bob + sy + seat + Math.sin(vt * 1.1) * 0.012, player.z + rz * sway * (S.riding ? 0.3 : 1) - sx * 0.5);
     camera.rotation.set(player.pitch + (Math.random() - 0.5) * 0.04 * sh, player.yaw + (Math.random() - 0.5) * 0.04 * sh, player.strafe * 0.02 + Math.sin(player.camBob * 0.5) * 0.012 + sr, "YXZ");
-    var wantFov = (S.riding ? 78 : 72) + (S.boosting ? 8.5 : 0) + (S.gear.seaglide && !S.riding ? 1.5 : 0);
+    var wantFov = (S.riding ? (S.riding === "goliath" ? 76 : 78) : 72) + (S.boosting ? 8.5 : 0) + (S.gear.seaglide && !S.riding ? 1.5 : 0);
     if (S.dead) wantFov = 68;
     if (Math.abs(camera.fov - wantFov) > 0.02) { camera.fov = damp(camera.fov, wantFov, 5.5, dt); camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld(true);
@@ -2452,16 +3007,20 @@
     if (!activePlay()) return;
     S.playTime += dt;
     updateRadio(dt);
+    var inHab = !!S.hab;
+    if (inHab) { var rb = roomBase(S.hab.i); if (rb) rb.growT = Math.min(25, (rb.growT || 0) + dt); }
+    if (S.stasisCd > 0) S.stasisCd = Math.max(0, S.stasisCd - dt);
+    if (S.roarFlash > 0) S.roarFlash = Math.max(0, S.roarFlash - dt);
     var nearPod = Math.hypot(player.x - DW.POD.x, player.z - DW.POD.z) < 7.8 && player.y > -7.2;
     var nearSurface = player.y > -1.45 && !S.riding;
     var nearVent = false;
     for (var i = 0; i < DW.VENTS.length; i++) { var v = DW.VENTS[i]; if (dist3(player.x, player.y, player.z, v.x, v.ey, v.z) < 3.9) { nearVent = true; break; } }
     var ridingVeh = S.riding ? S.vehicles[S.riding] : null;
-    var src = S.riding ? (S.riding === "rig" ? "RIG AIR" : "SKIFF AIR") : (nearSurface ? "SURFACE AIR" : nearVent ? "BUBBLE VENT" : nearPod ? "LIFEPOD AIR" : "");
+    var src = S.riding ? (S.riding === "rig" ? "RIG AIR" : S.riding === "goliath" ? "GOLIATH AIR" : "SKIFF AIR") : (S.hab ? "HABITAT AIR" : (nearSurface ? "SURFACE AIR" : nearVent ? "BUBBLE VENT" : nearPod ? "LIFEPOD AIR" : ""));
     S.airSource = src;
-    if (nearPod) {
+    if (nearPod || inHab) {
       player.o2 = Math.min(player.maxO2, player.o2 + 30 * dt);
-      if (player.hp < 100) player.hp = Math.min(100, player.hp + 5 * dt);
+      if (player.hp < 100) player.hp = Math.min(100, player.hp + (inHab ? 2.5 : 5) * dt);
     } else if (src !== "") player.o2 = Math.min(player.maxO2, player.o2 + (S.riding ? 26 : nearSurface ? 35 : 22) * dt);
     else {
       var use = 1;
@@ -2480,7 +3039,7 @@
     if (player.invuln <= 0) {
       if (S.hunger <= 0) { player.hp -= 1.4 * dt; S.hurtPulse = Math.max(S.hurtPulse, 0.15); if (!S.starveSaid) { S.starveSaid = true; toast("Starving! Craft a Ration Pack (Z to eat).", "amber"); } if (S.hunger > 6) S.starveSaid = false; }
       if (S.thirst <= 0) { player.hp -= 2.2 * dt; S.hurtPulse = Math.max(S.hurtPulse, 0.2); if (!S.thirstSaid) { S.thirstSaid = true; toast("Dehydrated! Craft Filtered Water (X to drink).", "amber"); } if (S.thirst > 6) S.thirstSaid = false; }
-      if (player.y < -38 && !S.gear.suit && !S.riding) {
+      if (player.y < -38 && !S.gear.suit && !S.riding && !inHab) {
         player.hp -= 4 * dt; S.hurtPulse = Math.max(S.hurtPulse, 0.3); player.hurtT = Math.max(player.hurtT, 0.2);
         S.suitWarnT -= dt;
         if (S.suitWarnT <= 0) { S.suitWarnT = 7; A.sfx("alarm"); toast("Crushing depth! Craft a Reinforced Dive Suit to dive below 38 m.", "amber"); }
@@ -2515,13 +3074,15 @@
     if (S.heartT <= 0) {
       if ((src === "" && player.o2 < 14) || player.hp < 32) { A.sfx("heartbeat"); S.heartT = (player.o2 < 6 || player.hp < 18) ? 0.8 : 1.15; }
     }
-    S.zoneCheck -= dt;
-    if (S.zoneCheck <= 0) {
-      S.zoneCheck = 0.35;
-      var z = DW.zoneAt(player.x, player.y, player.z);
-      if (z.id !== S.zoneId) {
-        S.zoneId = z.id; S.zone = z.id;
-        if (!S.visited[z.id]) { S.visited[z.id] = true; showBanner("NOW ENTERING", z.name, z.sub, "", 4600); }
+    if (!inHab) {
+      S.zoneCheck -= dt;
+      if (S.zoneCheck <= 0) {
+        S.zoneCheck = 0.35;
+        var z = DW.zoneAt(player.x, player.y, player.z);
+        if (z.id !== S.zoneId) {
+          S.zoneId = z.id; S.zone = z.id;
+          if (!S.visited[z.id]) { S.visited[z.id] = true; showBanner("NOW ENTERING", z.name, z.sub, "", 4600); }
+        }
       }
     }
     if (!S.tipsShown) {
@@ -2544,6 +3105,15 @@
     m.group.rotation.set(d.pitch, d.yaw, Math.sin(S.vt * 1.7 + d.phase) * 0.05, "YXZ");
     d.jawCur = damp(d.jawCur, d.jaw, 12, dt);
     m.jaw.rotation.x = -0.45 * d.jawCur;
+    if (d.carry) {
+      var exC = extras();
+      if (exC && exC.loose[d.carry]) {
+        var gmC = exC.loose[d.carry];
+        gmC.visible = true;
+        gmC.position.set(d.pos.x - Math.sin(d.yaw) * 0.9, d.pos.y - 0.1, d.pos.z - Math.cos(d.yaw) * 0.9);
+        gmC.rotation.y = d.yaw;
+      }
+    }
     m.uniforms.uSwim.value = damp(m.uniforms.uSwim.value, d.uSwim, 4, dt);
     var lunge = d.state === "lunge" && d.stunT <= 0;
     var em;
@@ -2592,6 +3162,29 @@
         if (ml > 0.25) { d.pos.x += mx / ml * sp * dt; d.pos.y += my / ml * sp * dt; d.pos.z += mz / ml * sp * dt; d.faceX = mx; d.faceY = my * 0.5; d.faceZ = mz; d.uSwim = 1.0; }
         else { d.faceX = -Math.sin(d.angle); d.faceY = 0; d.faceZ = Math.cos(d.angle); d.uSwim = 0.65; }
         d.jaw = 0.1 + 0.08 * Math.sin(vt * 2.2 + d.phase);
+        if (d.kind === "stalker" && !d.carry) {
+          var exL = extras();
+          for (var li = 0; li < X.LOOSE.length; li++) {
+            var lo = X.LOOSE[li]; if (S.loose[lo.id]) continue;
+            if (exL && exL.loose[lo.id] && exL.loose[lo.id].visible === false) continue;
+            var ldx = lo.x - d.pos.x, ldy = lo.y - d.pos.y, ldz = lo.z - d.pos.z;
+            if (ldx * ldx + ldy * ldy + ldz * ldz < 36 && distP > 6.5) {
+              d.carry = lo.id; S.loose[lo.id] = "carried";
+              if (exL && exL.loose[lo.id]) exL.loose[lo.id].visible = false;
+              A.sfx("growl");
+              if (!S.seenStalkerGrab) { S.seenStalkerGrab = true; toast("A Cinder Stalker snatched a shiny salvage! Slash or stun it to make it drop the loot.", "amber"); }
+              break;
+            }
+          }
+        }
+        if (d.kind === "leviathan") {
+          d.roarT = (d.roarT == null ? 7 : d.roarT) - dt;
+          if (d.roarT <= 0 && distP < 46) {
+            d.roarT = 15; S.roarFlash = 2.6; A.sfx("roar");
+            env.bubbles.burst(d.pos.x, d.pos.y, d.pos.z, 12, { spread: 4.5, size: 0.3, life: 1.8, color: [0.8, 0.9, 1.0], up: 0.4 });
+            if (!S.seenLeviRoar) { S.seenLeviRoar = true; toast("A Marrow Leviathan roars through the trench. Answer it with distance — it will grab anything that lingers.", "amber"); }
+          }
+        }
         if (!safe && distP < detect && homeLen < d.radius * 2.3) {
           d.state = "notice"; d.t = 0; d.jaw = 0.3;
           if (!d.growlSaid) { d.growlSaid = true; A.sfx(d.kind === "leviathan" ? "roar" : "growl"); }
@@ -2646,9 +3239,31 @@
           d.hitDone = true;
           var dmg = d.kind === "duskjaw" ? (S.scans.duskjaw ? 11 : 15) : d.kind === "stalker" ? (S.scans.stalker ? 13 : 18) : (S.scans.leviathan ? 26 : 34);
           hurtPlayer(dmg, ddx / (hd2 || 1), ddz / (hd2 || 1), d.kind === "duskjaw" ? "bitten" : d.kind === "stalker" ? "stalked" : "leviathan");
-          d.state = "recover"; d.t = 0; d.jaw = 0.18;
           env.bubbles.burst(player.x, player.y, player.z, 10, { spread: 2.2, size: 0.2, life: 1.1, color: [1.0, 0.8, 0.8] });
+          if (d.kind === "leviathan" && !S.dead && !S.rescuing && hd2 > 0.01) {
+            d.state = "grab"; d.t = 0; d.jaw = 1; player.trauma = 1; S.roarFlash = 1.4;
+            if (S.riding) toast("The Leviathan has the " + (S.riding === "goliath" ? "Goliath" : S.riding === "skiff" ? "Skiff" : "Rig") + "! It is shaking you — hold on!", "amber");
+            else toast("The Leviathan has you in its jaws! It will let go in a moment.", "amber");
+          } else { d.state = "recover"; d.t = 0; d.jaw = 0.18; }
         } else if (d.t > 0.8) { d.state = "recover"; d.t = 0; d.jaw = 0.18; }
+      } else if (d.state === "grab") {
+        d.t += dt; d.uSwim = 1.8; d.jaw = 1;
+        d.faceX = pdx; d.faceY = pdy; d.faceZ = pdz;
+        var gx = player.x - d.pos.x, gy = player.y - d.pos.y, gz = player.z - d.pos.z, gl = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1, keepG = 6.3;
+        if (gl > keepG + 0.5 || gl < keepG - 0.5) { d.pos.x += gx / gl * (gl - keepG); d.pos.y += gy / gl * (gl - keepG); d.pos.z += gz / gl * (gl - keepG); }
+        player.trauma = Math.max(player.trauma, 0.72);
+        if (S.riding) { player.vx += (Math.random() - 0.5) * 5 * dt; player.vz += (Math.random() - 0.5) * 5 * dt; }
+        if (Math.random() < dt * 8) env.bubbles.burst(player.x, player.y, player.z, 2, { spread: 1.4, size: 0.16, life: 1.0, color: [1.0, 0.82, 0.8] });
+        if (d.t >= 1.15 || S.dead || S.rescuing || S.launching || S.hab) {
+          if (!S.dead && !S.rescuing && !S.launching && !S.hab) {
+            var gfx = gx / gl, gfz = gz / gl;
+            hurtPlayer(5, gfx, gfz, "leviathan");
+            if (S.riding && S.vehicles[S.riding]) { player.vx += -gfx * 5; player.vz += -gfz * 5; }
+            else if (!S.dead) { player.vx += -gfx * 6; player.vz += -gfz * 6; player.vy += 3.2; }
+          }
+          d.state = "recover"; d.t = 0; d.jaw = 0.18; d.orbitDir = -d.orbitDir; S.roarFlash = 0;
+        }
+      } else if (d.state === "recover") {
       } else if (d.state === "recover") {
         d.t += dt; d.uSwim = 0.55; d.jaw = 0.16;
         d.faceX = pdx; d.faceY = pdy * 0.4; d.faceZ = pdz;
@@ -2713,14 +3328,15 @@
     if (D.chipFoodN) { setTxt(D.chipFoodN, String(S.items.food || 0)); setCls(D.chipFood, "empty", !S.items.food); }
     if (D.chipWaterN) { setTxt(D.chipWaterN, String(S.items.water || 0)); setCls(D.chipWater, "empty", !S.items.water); }
     if (D.chipMedN) { setTxt(D.chipMedN, String(S.items.med || 0)); setCls(D.chipMed, "empty", !S.items.med); }
+    if (D.chipBeaconN) { setTxt(D.chipBeaconN, String(S.items.beacon || 0)); setCls(D.chipBeacon, "empty", !S.items.beacon); }
     if (D.infectFx) D.infectFx.style.opacity = S.infected ? clamp(0.14 + S.infection / 100 * 0.42, 0, 0.58).toFixed(2) : "0";
     if (D.vehCard) {
       var showVeh = !!S.riding;
       D.vehCard.classList.toggle("hidden", !showVeh);
       if (showVeh) {
         var vv = S.vehicles[S.riding];
-        setTxt(D.vehName, S.riding === "skiff" ? "SKIFF SUBMERSIBLE" : "RIG EXOSUIT");
-        if (D.vehHullFill) D.vehHullFill.style.width = clamp(vv.hull / (S.riding === "skiff" ? 120 : 240) * 100, 0, 100).toFixed(1) + "%";
+        setTxt(D.vehName, S.riding === "skiff" ? "SKIFF SUBMERSIBLE" : S.riding === "rig" ? "RIG EXOSUIT" : "GOLIATH MOBILE BASE");
+        if (D.vehHullFill) D.vehHullFill.style.width = clamp(vv.hull / vehicleMaxHull(S.riding) * 100, 0, 100).toFixed(1) + "%";
         setTxt(D.vehPower, "POWER " + Math.round(vv.power) + "%");
       }
     }
@@ -2730,14 +3346,30 @@
       if (S.stunCd > 0) { setTxt(D.gearLanceChip, "STUN " + Math.ceil(S.stunCd) + "s"); setCls(D.gearLanceChip, "cool", true); setCls(D.gearLanceChip, "ready", false); }
       else { setTxt(D.gearLanceChip, "STUN READY"); setCls(D.gearLanceChip, "cool", false); setCls(D.gearLanceChip, "ready", true); }
     }
+    if (D.gearStasisChip) {
+      if (S.stasisCd > 0) { setTxt(D.gearStasisChip, "STASIS " + Math.ceil(S.stasisCd) + "s"); setCls(D.gearStasisChip, "cool", true); setCls(D.gearStasisChip, "ready", false); }
+      else { setTxt(D.gearStasisChip, "STASIS READY"); setCls(D.gearStasisChip, "cool", false); setCls(D.gearStasisChip, "ready", true); }
+    }
+    /* the gear chip row is hidden on touch screens, so the STUN / STASIS buttons show their own cooldown */
+    if (D.tStun) {
+      if (S.stunCd > 0) { setTxt(D.tStun, Math.ceil(S.stunCd) + "s"); setCls(D.tStun, "cool", true); }
+      else { setTxt(D.tStun, "STUN"); setCls(D.tStun, "cool", false); }
+    }
+    if (D.tStasis) {
+      if (S.stasisCd > 0) { setTxt(D.tStasis, Math.ceil(S.stasisCd) + "s"); setCls(D.tStasis, "cool", true); }
+      else { setTxt(D.tStasis, "STASIS"); setCls(D.tStasis, "cool", false); }
+    }
+    if (D.vehFab) D.vehFab.style.display = (S.riding === "goliath") ? "" : "none";
     var threat = null;
     if (S.mode === "playing" && !S.dead && !S.rescuing) {
       for (var i = 0; i < dusk.length; i++) {
         var d = dusk[i]; if (!d.model.group.visible || d.respawnT > 0) continue;
         if (dist3(player.x, player.y, player.z, d.pos.x, d.pos.y, d.pos.z) > (d.kind === "leviathan" ? 38 : 28)) continue;
         if (d.state === "lunge" && d.stunT <= 0) { threat = predatorLabel(d.kind) + " LUNGING"; break; }
+        if (d.state === "grab") { threat = predatorLabel(d.kind) + " HAS YOU"; break; }
         if ((d.state === "circle" || d.state === "notice" || d.state === "recover") && !threat) threat = predatorLabel(d.kind) + " CIRCLING";
       }
+      if (!threat && S.roarFlash > 0) threat = "MARROW LEVIATHAN CALLING";
     }
     setCls(D.threat, "hidden", !threat);
     if (threat) setTxt(D.threatTxt, threat);
@@ -2793,7 +3425,9 @@
       else if (S.dead) { updateDead(dt); updateCamera(dt, vt); }
       else if (S.rescuing) { updateRescue(dt); updateCamera(dt, vt); }
       else if (S.launching) { updateLaunch(dt); updateCamera(dt, vt); }
-      else {
+      else if (S.hab) {
+        updateHab(dt); updateStats(dt); updateDuskjaws(dt, vt, false); updateInteractions(); updateScan(dt, vt);
+      } else {
         updatePlayer(dt); updateStats(dt);
         if (S.mode === "playing" && !S.dead) { updateDuskjaws(dt, vt, true); updateCamera(dt, vt); updateInteractions(); updateScan(dt, vt); }
       }
@@ -2807,6 +3441,8 @@
     world.update(dt, vt, camera);
     if (S.mode === "playing" && !S.launching && S.ready) { syncVehiclesVisual(dt); positionGhost(); }
     if (worldNodes) worldNodes.update(vt, camera);
+    updateExtras();
+    updateNests(dt);
     updateVentBubbles(dt);
     env.update(dt, vt, camera);
     cullDistant();
@@ -2821,7 +3457,11 @@
     if (S.mode === "playing" && !S.dead && !S.rescuing) {
       S.autosaveT += dt; if (S.autosaveT >= 8) { S.autosaveT = 0; saveGame(true); }
     }
-    renderer.render(scene, camera);
+    if (S.hab && habScene && roomCam) {
+      var ra = window.innerWidth / Math.max(1, window.innerHeight);
+      if (Math.abs(roomCam.aspect - ra) > 0.001) { roomCam.aspect = ra; roomCam.updateProjectionMatrix(); }
+      renderer.render(habScene.scene, roomCam);
+    } else renderer.render(scene, camera);
     if (!S.ready && S.mode === "title") { S.ready = true; hideLoader(); }
   }
 
@@ -2932,7 +3572,10 @@
       cellsPos: { cargo: DW.CELL_POS.cargo, trench: DW.CELL_POS.trench }, stations: DW.STATIONS, vents: DW.VENTS,
       dusk: dusk.map(function (d) { return { kind: d.kind, name: d.name, state: d.state, hp: d.hp, stunT: d.stunT, respawnT: d.respawnT, visible: d.model.group.visible, dist: dist3(player.x, player.y, player.z, d.pos.x, d.pos.y, d.pos.z), pos: { x: d.pos.x, y: d.pos.y, z: d.pos.z } }; }),
       ray: (function () { var r = creatures.rays.list[0]; return { x: r.pos.x, y: r.pos.y, z: r.pos.z, dist: dist3(player.x, player.y, player.z, r.pos.x, r.pos.y, r.pos.z) }; })(),
-      scansDone: scanCount(), attacks: S.attackT, stunCd: S.stunCd, battle: S.flagDusk
+      scansDone: scanCount(), attacks: S.attackT, stunCd: S.stunCd, battle: S.flagDusk, stasisCd: S.stasisCd,
+      hab: S.hab ? { i: S.hab.i, x: S.hab.x, z: S.hab.z, yaw: S.hab.yaw, pitch: S.hab.pitch } : null, lockerBase: S.lockerBase,
+      items: JSON.parse(JSON.stringify(S.items)), beacons: JSON.parse(JSON.stringify(S.beacons)), frags: JSON.parse(JSON.stringify(S.frags)),
+      bps: Object.keys(S.bp).filter(function (k) { return S.bp[k]; }), roarFlash: S.roarFlash
     };
   }
   function installDebug() {
@@ -2983,6 +3626,54 @@
       spawnAt: function (kind, x, z, yaw) { return spawnVehicle(kind, x, z, yaw); },
       getSites: function () { return X.SITES.map(function (s) { return { id: s.id, name: s.name, x: s.x, y: X.siteY(s), z: s.z, r: s.r }; }); },
       setRenderScale: function (s) { S.renderScaleOverride = clamp(Number(s) || 1, 0.35, 2); applyQuality(S.settings.quality); return S.renderScaleOverride; },
+      gotoFrag: function (id) {
+        var f = fragById(id); if (!f) return false;
+        var dx = DW.POD.x - f.x, dz = DW.POD.z - f.z, dl = Math.hypot(dx, dz) || 1;
+        var px = f.x + dx / dl * 4.2, pz = f.z + dz / dl * 4.2, py = clamp(Math.max(DW.floorY(px, pz) + 1.2, f.y), DW.floorY(px, pz) + 1.08, -0.7);
+        if (S.riding) exitVehicle(false); if (S.hab) exitHabitat(false);
+        debugTeleport(px, py, pz); debugLookAt(f.x, f.y, f.z); S.zoneCheck = 0.01; return { x: px, y: py, z: pz };
+      },
+      gotoLoose: function (id) {
+        var lo = looseById(id); if (!lo) return false;
+        var dx = DW.POD.x - lo.x, dz = DW.POD.z - lo.z, dl = Math.hypot(dx, dz) || 1;
+        var px = lo.x + dx / dl * 2.6, pz = lo.z + dz / dl * 2.6, py = clamp(Math.max(DW.floorY(px, pz) + 1.2, lo.y), DW.floorY(px, pz) + 1.08, -0.7);
+        if (S.riding) exitVehicle(false); if (S.hab) exitHabitat(false);
+        debugTeleport(px, py, pz); debugLookAt(lo.x, lo.y, lo.z); return { x: px, y: py, z: pz };
+      },
+      gotoNest: function (id) {
+        for (var i = 0; i < X.NESTS.length; i++) if (X.NESTS[i].id === id) {
+          var ne = X.NESTS[i], px = ne.x + 2.95, pz = ne.z, py = clamp(DW.floorY(px, pz) + 1.3, DW.floorY(px, pz) + 1.08, -0.7);
+          if (S.riding) exitVehicle(false); if (S.hab) exitHabitat(false);
+          debugTeleport(px, py, pz); debugLookAt(ne.x, ne.y + 1.4, ne.z); return true;
+        }
+        return false;
+      },
+      dropBeacon: dropBeacon, useStasis: useStasis,
+      enterHab: enterHabitat, exitHab: function () { return exitHabitat(false); },
+      habInteract: habInteract,
+      getHabStations: function () { return habScene ? habScene.stations.map(function (s) { return { id: s.id, label: s.label, x: s.x, y: s.y, z: s.z }; }) : []; },
+      aimHab: function (id) {
+        if (!S.hab || !habScene) return false;
+        for (var i = 0; i < habScene.stations.length; i++) if (habScene.stations[i].id === id) {
+          var s = habScene.stations[i], dx = s.x - S.hab.x, dy = s.y - habScene.eye, dz = s.z - S.hab.z;
+          S.hab.yaw = Math.atan2(-dx, -dz); S.hab.pitch = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.1, 1.1); return true;
+        }
+        return false;
+      },
+      lockerAction: lockerAction, closeLocker: closeLocker, getLockerBase: function () { return S.lockerBase; },
+      getExtras: function () {
+        return {
+          frags: X.FRAGMENTS.map(function (f) { return { id: f.id, bp: f.bp, x: f.x, y: f.y, z: f.z, found: !!S.frags[f.id] }; }),
+          loose: X.LOOSE.map(function (l) { return { id: l.id, x: l.x, z: l.z, state: S.loose[l.id] || "" }; }),
+          nests: nests.map(function (n) { return { id: n.id, x: n.x, z: n.z, active: n.active, cooldown: Math.round(n.cooldown * 10) / 10 }; }),
+          beacons: JSON.parse(JSON.stringify(S.beacons)), bp: JSON.parse(JSON.stringify(S.bp)), items: JSON.parse(JSON.stringify(S.items))
+        };
+      },
+      getPredators: function () { return dusk.map(function (d) { return { kind: d.kind, name: d.name, state: d.state, hp: d.hp, stunT: d.stunT, carry: d.carry || null, respawnT: d.respawnT, x: d.pos.x, y: d.pos.y, z: d.pos.z }; }); },
+      gotoPredator: function (kind, idx) { return debugGotoCreature(kind, idx || 0); },
+      forceNest: function (id) { for (var i = 0; i < nests.length; i++) if (nests[i].id === id) { nests[i].cooldown = 0; return true; } return false; },
+      getRecipes: function () { return X.RECIPES.map(function (r) { return { id: r.id, kind: r.kind, cat: r.cat, bp: r.bp || "", item: r.item || "" }; }); },
+      getBlueprints: function () { return JSON.parse(JSON.stringify(X.BLUEPRINTS)); },
       title: function () { victoryToTitle(); return S.mode; }
     };
   }

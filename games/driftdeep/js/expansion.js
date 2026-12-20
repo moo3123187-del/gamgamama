@@ -59,7 +59,16 @@
       desc: "The Precursor guidance core. It knows the way through the quarantine field." },
     /* call for rescue (first act) */
     { id: "battery", kind: "battery", cat: "Escape", name: "Beacon Battery", tag: "Calls rescue when installed", cost: { scrap: 3, quartz: 3, bio: 2 }, needCells: 2, hideUntilBp: true,
-      desc: "Takes both Energy Cells and a full charge from the fabricator. Install it at the lifepod antenna." }
+      desc: "Takes both Energy Cells and a full charge from the fabricator. Install it at the lifepod antenna." },
+    /* scanned-blueprint tools and the mobile base */
+    { id: "beacon", kind: "item", item: "beacon", cat: "Tools", name: "Signal Beacon", tag: "Drop with V · marks a spot", cost: { scrap: 1, quartz: 1, copper: 1 }, bp: "beacon",
+      desc: "A floating locator lamp. Drop one with V to pin a spot on your compass and HUD, then find it again from anywhere on the shelf." },
+    { id: "stasis", kind: "gear", cat: "Gear", name: "Stasis Emitter", tag: "R freezes nearby predators", cost: { scrap: 3, crystal: 2, quartz: 2, lumen: 2 }, bp: "stasis",
+      desc: "A Precursor-derived field emitter. Press R for a stasis pulse that freezes every predator within 12 m for about four seconds." },
+    { id: "thermals", kind: "gear", cat: "Gear", name: "Thermal Blade Coil", tag: "+50% slash damage · heated edge", cost: { copper: 3, crystal: 2, quartz: 2 }, bp: "thermals",
+      desc: "A red-hot coil wound around your dive knife. Every slash hits half again as hard and leaves a trail of bubbles." },
+    { id: "goliath", kind: "vehicle", cat: "Vehicles", name: "Goliath Mobile Base", tag: "Hull 520 · fabricator · crush-proof", cost: { scrap: 12, quartz: 8, copper: 6, crystal: 4, lumen: 4, salt: 2 }, bp: "goliath",
+      desc: "A slow, armoured mobile base. Its own air, a hull that shrugs off leviathans and a fabricator on board (press G while piloting)." }
   ];
 
   /* ------------------------------------------------------------ species beyond the home shelf */
@@ -86,7 +95,12 @@
     builder: { name: "Habitat Builder", from: "Camp Alpha terminal", desc: "Lets you print seabed habitat modules with the builder (B)." },
     skiff: { name: "Skiff Submersible", from: "Camp Beta terminal", desc: "Unlocks the Skiff Submersible at the fabricator." },
     rig: { name: "Rig Exosuit", from: "Camp Gamma terminal", desc: "Unlocks the Rig Exosuit at the fabricator." },
-    rocket: { name: "Escape Rocket", from: "Precursor Vault", desc: "Four rocket parts you can fabricate at the lifepod." }
+    rocket: { name: "Escape Rocket", from: "Precursor Vault", desc: "Four rocket parts you can fabricate at the lifepod." },
+    beacon: { name: "Signal Beacon", from: "2 salvage fragments · hold K to scan them", desc: "Lets you craft Signal Beacons and drop them with V to mark a spot on the compass and HUD.", frags: 2 },
+    scanner: { name: "Scanner Array", from: "2 scanner fragments · hold K to scan them", desc: "Unlocks the Scanner Array base module (build slot 5). It pings nearby blueprint fragments.", frags: 2 },
+    goliath: { name: "Goliath Mobile Base", from: "3 hull fragments across the shelf · hold K to scan them", desc: "Unlocks the Goliath Mobile Base at the fabricator: a slow, crush-proof mobile base with a fabricator on board.", frags: 3 },
+    stasis: { name: "Stasis Emitter", from: "Precursor Cache terminal · The Dunes", desc: "Unlocks the Stasis Emitter gear: press R to freeze nearby predators." },
+    thermals: { name: "Thermal Blade Coil", from: "Precursor Cache terminal · Lantern Ravine", desc: "Unlocks the Thermal Blade Coil gear: +50% slash damage." }
   };
 
   /* ------------------------------------------------------------ radio script */
@@ -102,7 +116,9 @@
     vault_found: { speaker: "PRECURSOR VAULT", title: "Quarantine field", text: "The vault wakes as you enter. A quarantine field wraps the whole planet and the Bloom — a bacteria from this world — is already in your blood. The vault gives you the guidance core plans for an escape rocket. You need a cure first." },
     bloom_found: { speaker: "EMBER HOLLOW", title: "The Bloom", text: "The Bloom grows where the water burns. You seal a sample. Craft a Panacea at a fabricator: Bloom sample, two Lumen Pods and two Deep Crystal." },
     cured: { speaker: "LIFEPOD 07", title: "The Bloom is gone", text: "The infection is out of your blood. The vault launch code is unlocked. Fabricate the four Escape Rocket parts at a fabricator and launch from the pad beside the lifepod." },
-    launch_ok: { speaker: "ROCKET PAD", title: "All four parts ready", text: "The Escape Rocket stands complete. Climb aboard and launch. It is time to leave Kestrel Reef." }
+    launch_ok: { speaker: "ROCKET PAD", title: "All four parts ready", text: "The Escape Rocket stands complete. Climb aboard and launch. It is time to leave Kestrel Reef." },
+    cache_dunes: { speaker: "PRECURSOR CACHE · DUNES", title: "Relay node", text: "A cache left for the wardens of this shelf. Its vault network is a quarantine relay — every moon and every ship that crosses it is logged. The terminal hands over a stasis emitter schematic. The Bloom is not a sickness to them. It is the lock." },
+    cache_jelly: { speaker: "PRECURSOR CACHE · LANTERN", title: "Warden field kit", text: "This cache stored tools for the wardens who watched the shelf. One entry reads: heat kills the Bloom in open cuts, so their blades ran hot. The terminal releases a thermal blade coil schematic." }
   };
 
   /* ------------------------------------------------------------ points of interest */
@@ -112,7 +128,9 @@
     { id: "seabase3", kind: "seabase", name: "CAMP GAMMA", region: "grandreef", x: 78, z: -70, yOff: 1.5, r: 5.6, log: "camp_gamma", bp: "rig" },
     { id: "vault", kind: "vault", name: "PRECURSOR VAULT", region: "lostriver", x: -20, z: -103, yOff: 3.2, r: 6.4, log: "vault_found", bp: "rocket" },
     { id: "bloom", kind: "bloom", name: "THE BLOOM", region: "lava", x: -74, z: -98, yOff: 1.2, r: 4.4, log: "bloom_found" },
-    { id: "pad", kind: "pad", name: "ROCKET PAD", region: "shallows", x: 10, z: 27, yOff: 0.3, r: 5.2 }
+    { id: "pad", kind: "pad", name: "ROCKET PAD", region: "shallows", x: 10, z: 27, yOff: 0.3, r: 5.2 },
+    { id: "cache_dunes", kind: "cache", name: "PRECURSOR CACHE · DUNES", region: "dunes", x: 88, z: 76, yOff: 1.2, r: 4.6, log: "cache_dunes", bp: "stasis" },
+    { id: "cache_jelly", kind: "cache", name: "PRECURSOR CACHE · LANTERN", region: "jelly", x: -60, z: 56, yOff: 1.2, r: 4.6, log: "cache_jelly", bp: "thermals" }
   ];
   X.site = function (id) {
     for (var i = 0; i < X.SITES.length; i++) if (X.SITES[i].id === id) return X.SITES[i];
@@ -535,7 +553,8 @@
     { id: "room", name: "Habitat Room", cost: { scrap: 3, quartz: 2, copper: 2 }, desc: "A dry room on the seabed. Sets your respawn point." },
     { id: "fab", name: "Fabricator Bay", cost: { scrap: 2, quartz: 1, copper: 1 }, desc: "A second fabricator you can use anywhere." },
     { id: "garden", name: "Aqua Garden", cost: { kelp: 2, bio: 1, scrap: 1 }, desc: "Grows one Ration Pack every 25 seconds." },
-    { id: "med", name: "Med Station", cost: { bio: 2, quartz: 1, copper: 1 }, desc: "Heals you to full when you use it." }
+    { id: "med", name: "Med Station", cost: { bio: 2, quartz: 1, copper: 1 }, desc: "Heals you to full when you use it." },
+    { id: "scanner", name: "Scanner Array", cost: { scrap: 2, quartz: 3, copper: 2 }, bp: "scanner", desc: "Pings uncollected blueprint fragments within 45 m and marks them on your compass." }
   ];
   X.buildBasePiece = function (type) {
     var C = palette(), S = new G.GeoBuilder(), Gl = new G.GeoBuilder();
@@ -566,6 +585,16 @@
         S.addTube([[gx, 0.45, gz], [gx + 0.1, 0.45 + gh * 0.6, gz - 0.06], [gx + 0.04, 0.45 + gh, gz]], [0.09, 0.075, 0.04], 4, lin(0x1c4a24), lin(0x58b248), lin(0xc8f08a), true);
         Gl.addBlob(gx + 0.04, 0.5 + gh, gz, 0.12, 0.14, 0.12, lin(0xe0ffc0), lin(0x7dffca), 5, 3);
       }
+    } else if (type === "scanner") {
+      /* scanner array: mast with a rotating-looking dish and a mint beacon */
+      S.addBlob(0, 0.22, 0, 1.2, 0.28, 1.2, C.steelD, C.dark, 9, 3);
+      S.addTube([[0, 0.3, 0], [0, 1.5, 0], [0, 2.35, 0]], [0.24, 0.17, 0.12], 8, C.steelD, C.steel, C.steel, false);
+      S.addBlob(0, 2.5, 0.12, 0.95, 0.34, 0.95, C.cream, C.steelD, 10, 4);
+      S.addBlob(0, 2.62, 0.12, 0.7, 0.2, 0.7, C.steel, C.steelD, 10, 3);
+      S.addTube([[0, 2.72, 0.12], [0, 3.15, 0.12], [0, 3.3, 0.12]], [0.06, 0.05, 0.08], 6, C.steelD, C.steel, C.mint, true);
+      Gl.addBlob(0, 3.38, 0.12, 0.15, 0.15, 0.15, C.mint, C.cyan, 6, 3);
+      Gl.addBlob(0, 2.5, 0.94, 0.4, 0.08, 0.1, C.mint, C.cyan, 6, 2);
+      for (var sb = 0; sb < 4; sb++) { var sa = sb / 4 * TAU + 0.5; S.addTube([[Math.cos(sa) * 0.9, 0.28, Math.sin(sa) * 0.9], [Math.cos(sa) * 0.9, 0.7, Math.sin(sa) * 0.9]], [0.07, 0.05], 5, C.steelD, C.steel, C.mint, true); }
     } else {
       /* med station */
       S.addBlob(0, 0.25, 0, 1.25, 0.3, 0.85, C.steelD, C.dark, 9, 3);
@@ -608,7 +637,7 @@
       var propMesh = new T.Mesh(pg.geo(), structMat(0x0a1826, 0.5)); propMesh.frustumCulled = false;
       prop.add(propMesh); prop.position.set(0, -0.02, 2.2); g.add(prop);
       g.userData.prop = prop;
-    } else {
+    } else if (kind === "rig") {
       /* rig exosuit: torso pod, visor, drill arm and heavy legs, faces -z */
       var org = lin(0xffa23c), orgD = lin(0xb85a1e), steel = lin(0x3a4e62), steelL = lin(0x8fa4b6), gold = lin(0xffcf6a);
       S.addBlob(0, 1.6, 0, 0.74, 0.88, 0.62, org, orgD, 10, 5);
@@ -633,6 +662,32 @@
       S.addTube([[0.9, 0.46, -1.2], [0.78, 0.52, -1.5]], [0.12, 0.03], 5, steel, gold, gold, true);
       S.addTube([[0.9, 0.46, -1.2], [1.04, 0.4, -1.5]], [0.12, 0.03], 5, steel, gold, gold, true);
       S.addBlob(0, 1.0, -0.5, 0.36, 0.24, 0.2, gold, orgD, 6, 3);
+    } else {
+      /* Goliath mobile base: long armoured hull, bow glass bubble, side pontoons and a conning tower. Forward is -z. */
+      var hullD = lin(0x24384c), hullM = lin(0x3f617a), hullL = lin(0x7fa3b8), trim = lin(0xffb85c), trimD = lin(0xb86f24), glass = lin(0x62efff), glassD = lin(0x123e5a), dark = lin(0x14202c);
+      S.addTube([[0, 0.2, 2.9], [0, 0.3, 1.6], [0, 0.36, 0.2], [0, 0.3, -1.3], [0, 0.16, -2.5], [0, 0.02, -3.1]], [0.5, 1.02, 1.22, 1.12, 0.82, 0.36], 12, hullD, hullM, hullL, true);
+      S.addTube([[0, -0.62, 2.2], [0, -0.7, 0.2], [0, -0.6, -1.9]], [0.5, 0.72, 0.46], 9, dark, hullD, hullM, true);
+      S.addBlob(0, 0.72, -1.85, 0.78, 0.66, 0.95, glass, glassD, 10, 6);
+      Gl.addBlob(0, 0.76, -1.9, 0.6, 0.5, 0.76, lin(0xc8fbff), glass, 9, 4);
+      S.addTube([[0, 0.95, -1.28], [0, 1.14, -1.78], [0, 0.92, -2.42]], [0.86, 0.8, 0.42], 9, hullM, hullL, trim, true);
+      S.addTube([[0, 0.12, -1.34], [0, 0.02, -1.95], [0, 0.1, -2.62]], [0.9, 0.86, 0.4], 9, hullD, hullM, trimD, true);
+      for (var gs = -1; gs <= 1; gs += 2) {
+        S.addTube([[gs * 1.28, 0.05, 1.9], [gs * 1.42, 0.12, 0.4], [gs * 1.38, 0.14, -1.1], [gs * 1.1, 0.14, -1.95]], [0.34, 0.5, 0.46, 0.22], 9, hullD, hullM, hullL, true);
+        S.addTube([[gs * 0.96, 0.26, 0.9], [gs * 1.42, 0.14, 0.4]], [0.2, 0.16], 6, hullD, hullM, hullL, false);
+        S.addTube([[gs * 0.96, 0.26, -0.9], [gs * 1.38, 0.14, -1.1]], [0.2, 0.16], 6, hullD, hullM, hullL, false);
+        S.addTube([[gs * 1.28, 0.05, 2.1], [gs * 1.28, 0.05, 2.7]], [0.34, 0.28], 8, trim, trimD, trim, false);
+        Gl.addBlob(gs * 1.28, 0.05, 2.73, 0.22, 0.22, 0.07, lin(0xfff2c0), trim, 7, 3);
+        Gl.addBlob(gs * 0.86, 0.42, -2.74, 0.2, 0.14, 0.08, lin(0xffffff), lin(0xfff0b0), 6, 3);
+        S.addTube([[gs * 1.02, 1.0, 1.4], [gs * 1.12, 1.0, 0.2]], [0.07, 0.07], 5, hullD, hullL, trim, false);
+      }
+      S.addTube([[0, 1.3, 0.55], [0, 1.86, 0.5], [0, 1.98, 0.42]], [0.7, 0.52, 0.32], 9, hullM, hullL, trim, true);
+      S.addTube([[0, 1.95, 0.5], [0.06, 2.7, 0.56], [0.14, 3.25, 0.6]], [0.07, 0.055, 0.03], 5, hullD, hullL, trim, true);
+      Gl.addBlob(0.15, 3.3, 0.6, 0.13, 0.13, 0.13, trim, lin(0xff6a3c), 5, 3);
+      Gl.addBlob(0, 1.36, 0.15, 0.28, 0.06, 0.7, lin(0xc8fbff), glass, 7, 3);
+      S.addTube([[0, 1.02, 1.6], [0, 1.86, 2.2], [0, 1.9, 2.75]], [0.2, 0.12, 0.045], 6, hullM, hullL, trim, true);
+      Gl.addBlob(0, 1.94, 2.78, 0.1, 0.1, 0.1, trim, lin(0xff5a3c), 5, 2);
+      S.addBlob(0, -0.92, 0.4, 0.62, 0.16, 0.9, hullD, dark, 8, 3);
+      Gl.addBlob(0, -1.0, 0.4, 0.36, 0.05, 0.56, lin(0xc8fbff), glass, 6, 2);
     }
     var struct = new T.Mesh(S.geo(), structMat(0x0a1826, 0.55)); struct.frustumCulled = false;
     g.add(struct);
@@ -660,8 +715,10 @@
       else if (s.kind === "vault") g = buildVault(s);
       else if (s.kind === "bloom") g = buildBloom(s);
       else if (s.kind === "pad") g = buildPad(s);
+      else if (s.kind === "cache") g = (X.buildCache ? X.buildCache(s) : buildVault(s));
       if (g) { out.root.add(g); out.sites[s.id] = g; }
     });
+    out.extras = X.buildExtras(scene, out.root);
     var pad = X.site("pad");
     var rp = buildRocketParts();
     var rocket = new T.Group();
@@ -674,6 +731,271 @@
     out.ship = X.buildShipwreck(scene);
     return out;
   };
+
+
+  /* ============================================================ precursor caches, scan fragments,
+     loose salvage, Snapfin burrows, beacons and the habitat interior */
+  function buildCache(site) {
+    var S = new G.GeoBuilder(), Gl = new G.GeoBuilder();
+    var dk = lin(0x1a2c40), md = lin(0x35566f), lt = lin(0x8fc0d8), rune = lin(0xffd27a), hot = lin(0xfff6dc), violet = lin(0xb48cff);
+    /* low circular plinth */
+    S.addBlob(0, 0.22, 0, 3.1, 0.5, 3.1, dk, lin(0x0a1018), 12, 4);
+    S.addBlob(0, 0.62, 0, 2.2, 0.3, 2.2, md, dk, 12, 4);
+    /* three stubby pylons leaning in to cradle a relay orb */
+    for (var k = 0; k < 3; k++) {
+      var a = k / 3 * TAU + 0.5, px = Math.cos(a) * 2.0, pz = Math.sin(a) * 2.0;
+      S.addTube([[px, 0.4, pz], [px * 0.92, 1.7, pz * 0.92], [px * 0.62, 2.95, pz * 0.62], [px * 0.34, 3.55, pz * 0.34]], [0.46, 0.38, 0.26, 0.12], 7, dk, md, lt, true);
+      for (var r = 0; r < 3; r++) { var t = 0.25 + r * 0.22; Gl.addBlob(lerp(px, px * 0.34, t), lerp(0.4, 3.55, t), lerp(pz, pz * 0.34, t), 0.07, 0.14, 0.07, hot, rune, 5, 2); }
+    }
+    S.addBlob(0, 2.75, 0, 0.72, 0.72, 0.72, lt, md, 9, 5);
+    Gl.addBlob(0, 2.75, 0, 0.5, 0.5, 0.5, hot, rune, 9, 5);
+    Gl.addBlob(0, 2.75, 0.5, 0.24, 0.24, 0.14, hot, violet, 6, 3);
+    /* terminal pedestal facing the open shelf */
+    S.addTube([[0, 0.35, 3.0], [0, 1.35, 3.0]], [0.36, 0.26], 7, dk, md, lt, false);
+    S.addBlob(0, 1.6, 3.02, 0.62, 0.4, 0.34, md, dk, 8, 4);
+    Gl.addBlob(0, 1.72, 3.3, 0.42, 0.22, 0.08, hot, rune, 6, 3);
+    for (var st = 0; st < 3; st++) S.addBlob(0, 0.1 + st * 0.2, 4.25 - st * 0.38, 1.25, 0.11, 0.3, st === 2 ? md : dk, dk, 8, 2);
+    var g = meshPair(S, Gl, 0x081826, 0.55);
+    g.position.set(site.x, floorY(site.x, site.z), site.z);
+    return g;
+  }
+  X.buildCache = buildCache;
+
+  /* Blueprint fragments: broken Precursor scanner pieces half-buried on the shelf. */
+  X.FRAGMENTS = [
+    { id: "frag-beacon-1", bp: "beacon", label: "Salvage Fragment", x: 7.5, z: 14.5, yOff: 1.2 },
+    { id: "frag-beacon-2", bp: "beacon", label: "Salvage Fragment", x: -36, z: -25, yOff: 1.2 },
+    { id: "frag-scanner-1", bp: "scanner", label: "Scanner Fragment", x: -30, z: -10, yOff: 1.2 },
+    { id: "frag-scanner-2", bp: "scanner", label: "Scanner Fragment", x: -15, z: -4, yOff: 1.2 },
+    { id: "frag-goliath-1", bp: "goliath", label: "Hull Fragment", x: 65, z: -68, yOff: 1.3 },
+    { id: "frag-goliath-2", bp: "goliath", label: "Hull Fragment", x: -65, z: -63, yOff: 1.3 },
+    { id: "frag-goliath-3", bp: "goliath", label: "Hull Fragment", x: 82, z: 68, yOff: 1.3 }
+  ];
+  /* Loose shiny salvage that Cinder Stalkers like to snatch. */
+  X.LOOSE = [
+    { id: "loose-1", x: -12, z: 68, yOff: 0.6 }, { id: "loose-2", x: 2, z: 78, yOff: 0.6 }, { id: "loose-3", x: 28, z: 84, yOff: 0.6 },
+    { id: "loose-4", x: -24, z: 70, yOff: 0.6 }, { id: "loose-5", x: -30, z: -6, yOff: 0.6 }, { id: "loose-6", x: 22, z: 80, yOff: 0.6 }
+  ];
+  /* Snapfin burrows: harmless pods that spit an angry fish when you swim too close. */
+  X.NESTS = [
+    { id: "nest-1", x: -24, z: -16 }, { id: "nest-2", x: -34, z: -4 }, { id: "nest-3", x: 8, z: 76 },
+    { id: "nest-4", x: 24, z: 88 }, { id: "nest-5", x: 70, z: 64 }, { id: "nest-6", x: 44, z: -44 }
+  ];
+
+  function fragmentMesh() {
+    var S2 = new G.GeoBuilder(), G2 = new G.GeoBuilder();
+    var dk = lin(0x1c3448), md = lin(0x3f6a86), lt = lin(0x8fd3ea), hot = lin(0x9ffcff), mint = lin(0x74ffd4);
+    function arc(a0, a1, cy) {
+      var prev = null;
+      for (var a = a0; a <= a1 + 0.001; a += 0.24) {
+        var p = [Math.cos(a) * 0.36, cy + Math.sin(a) * 0.36, 0];
+        if (prev) S2.addTube([prev, p], [0.075, 0.075], 5, md, lt, hot, false);
+        prev = p;
+      }
+    }
+    arc(0.25, 2.6, 0.02); arc(3.5, 4.7, -0.04);
+    S2.addBlob(0, 0, 0, 0.24, 0.3, 0.15, lt, dk, 8, 4);
+    G2.addBlob(0, 0, 0.03, 0.11, 0.16, 0.1, hot, mint, 6, 3);
+    S2.addTube([[-0.22, -0.36, 0.02], [0.2, -0.42, 0.04]], [0.055, 0.03], 5, dk, md, hot, true);
+    return meshPair(S2, G2, 0x082430, 0.7);
+  }
+  function looseMesh() {
+    var C = palette(), S2 = new G.GeoBuilder(), G2 = new G.GeoBuilder();
+    S2.addBlob(0, 0, 0, 0.36, 0.24, 0.3, C.steel, C.steelD, 8, 4);
+    S2.addBlob(0.2, 0.12, 0.08, 0.24, 0.15, 0.22, C.gold, C.steelD, 7, 3);
+    S2.addTube([[-0.28, -0.06, 0.16], [0.26, 0.08, -0.14]], [0.065, 0.05], 5, C.steelD, C.steel, C.gold, false);
+    S2.addBlob(-0.16, 0.14, -0.12, 0.16, 0.12, 0.14, C.cream, C.steelD, 6, 3);
+    G2.addBlob(0.06, 0.21, 0.05, 0.13, 0.05, 0.13, lin(0xffffff), C.gold, 5, 2);
+    return meshPair(S2, G2, 0x0a1826, 0.65);
+  }
+  function nestPodMesh() {
+    var S2 = new G.GeoBuilder(), G2 = new G.GeoBuilder();
+    var podD = lin(0x2a1a22), podM = lin(0x6a3a3c), rim = lin(0xff7a4a), hot = lin(0xffd08a);
+    S2.addBlob(0, 0.25, 0, 0.78, 0.5, 0.78, podM, podD, 9, 4);
+    S2.addTube([[0, 0.5, 0], [0.05, 1.05, 0.04], [0.02, 1.32, 0]], [0.44, 0.27, 0.16], 8, podM, podD, rim, true);
+    for (var i = 0; i < 5; i++) {
+      var a = i / 5 * TAU + 0.3;
+      S2.addTube([[Math.cos(a) * 0.42, 0.14, Math.sin(a) * 0.42], [Math.cos(a) * 0.86, 0.58, Math.sin(a) * 0.86]], [0.09, 0.03], 5, podD, podM, rim, true);
+    }
+    G2.addBlob(0.02, 1.2, 0.02, 0.21, 0.12, 0.21, hot, rim, 6, 3);
+    G2.addBlob(0, 0.74, 0, 0.3, 0.06, 0.3, rim, hot, 7, 2);
+    return meshPair(S2, G2, 0x220c10, 0.65);
+  }
+  function snapfinMesh() {
+    var S2 = new G.GeoBuilder(), G2 = new G.GeoBuilder();
+    var hot = lin(0xff9a3c), dk = lin(0xb83a1e), tip = lin(0xffe07a);
+    S2.addBlob(0, 0, 0, 0.3, 0.26, 0.42, hot, dk, 9, 5);
+    for (var s = -1; s <= 1; s += 2) {
+      S2.addTube([[s * 0.2, 0.14, 0.02], [s * 0.44, 0.4, 0.12], [s * 0.36, 0.56, 0.28]], [0.08, 0.055, 0.02], 5, dk, hot, tip, true);
+      S2.addTube([[s * 0.2, -0.1, 0.06], [s * 0.42, -0.3, 0.2], [s * 0.34, -0.42, 0.36]], [0.07, 0.05, 0.02], 5, dk, hot, tip, true);
+      G2.addBlob(s * 0.15, 0.09, -0.31, 0.065, 0.065, 0.045, lin(0xfff6c0), lin(0xffd24a), 5, 2);
+    }
+    S2.addTube([[0, 0.05, 0.36], [0, 0.14, 0.7], [0, 0.02, 0.96]], [0.16, 0.22, 0.04], 6, hot, lin(0xff7a2a), tip, true);
+    G2.addBlob(0, -0.08, -0.2, 0.2, 0.12, 0.2, lin(0xfff0a0), lin(0xff7a2a), 6, 3);
+    return meshPair(S2, G2, 0x3a1206, 0.8);
+  }
+  X.buildBeaconMesh = function () {
+    var C = palette(), S2 = new G.GeoBuilder(), G2 = new G.GeoBuilder();
+    S2.addBlob(0, 0.06, 0, 0.36, 0.1, 0.36, C.steelD, C.dark, 8, 3);
+    S2.addTube([[0, 0.12, 0], [0, 0.86, 0]], [0.085, 0.06], 6, C.steelD, C.steel, C.gold, true);
+    S2.addBlob(0, 0.92, 0, 0.16, 0.1, 0.16, C.steel, C.steelD, 7, 3);
+    G2.addBlob(0, 1.06, 0, 0.19, 0.2, 0.19, lin(0xfff6d0), C.amber, 7, 4);
+    G2.addBlob(0, 1.34, 0, 0.07, 0.1, 0.07, lin(0xffffff), C.amber, 5, 2);
+    return meshPair(S2, G2, 0x0a1826, 0.6);
+  };
+  X.buildExtras = function (scene, root) {
+    var out = { frags: {}, loose: {}, nests: {} };
+    X.FRAGMENTS.forEach(function (fr) {
+      fr.y = floorY(fr.x, fr.z) + (fr.yOff == null ? 1.2 : fr.yOff);
+      var g = fragmentMesh(); g.position.set(fr.x, fr.y, fr.z); root.add(g); out.frags[fr.id] = g;
+    });
+    X.LOOSE.forEach(function (lo) {
+      lo.ox = lo.x; lo.oz = lo.z;
+      lo.y = floorY(lo.x, lo.z) + (lo.yOff == null ? 0.6 : lo.yOff);
+      var g = looseMesh(); g.position.set(lo.x, lo.y, lo.z); root.add(g); out.loose[lo.id] = g;
+    });
+    X.NESTS.forEach(function (ne, i) {
+      ne.y = floorY(ne.x, ne.z);
+      var pod = nestPodMesh(); pod.position.set(ne.x, ne.y + 0.05, ne.z); pod.rotation.y = i * 1.3; root.add(pod);
+      var fish = snapfinMesh(); fish.visible = false; fish.position.set(ne.x, ne.y + 1.4, ne.z); root.add(fish);
+      out.nests[ne.id] = { pod: pod, fish: fish };
+    });
+    return out;
+  };
+
+  /* The inside of a built Habitat Room: a dry round room with a fabricator, storage
+     locker, med fabricator, bed, grow bed and the exit hatch. Built once on first use. */
+  X.buildHabitatInterior = function () {
+    var C = palette();
+    var sc = new T.Scene();
+    sc.background = new T.Color(0x0a2030);
+    sc.fog = new T.Fog(0x0a2030, 7, 16);
+    sc.add(new T.HemisphereLight(0xd8f3ff, 0x2a4458, 1.05));
+    var lamp = new T.PointLight(0xbfefff, 1.4, 9, 1.5); lamp.position.set(0, 2.0, 0.2); sc.add(lamp);
+    var warm = new T.PointLight(0xffc27a, 0.75, 6, 1.8); warm.position.set(0.9, 1.4, -1.0); sc.add(warm);
+    var metal = lin(0xbfc9cf), metalD = lin(0x5d7386), steel = lin(0x7e92a3), dark = lin(0x223244), floorC = lin(0x3a5266), floorD = lin(0x1d2e3e), cyan = lin(0x62efff), mint = lin(0x74ffd4), amber = lin(0xffb347), red = lin(0xff5a4a), cream = lin(0xf3ecd9), creamD = lin(0xc9bfa4), wood = lin(0x8a6a4a), woodD = lin(0x4f3826), green = lin(0x58b248), soil = lin(0x2a231c), white = lin(0xf4f8fb), sheet = lin(0x3f8ab0), sheetD = lin(0x245570);
+    var S = new G.GeoBuilder(), Gl = new G.GeoBuilder();
+    var R = 2.62, H = 2.42, doorA = PI / 2, gap = 0.5;
+    /* floor and ceiling */
+    S.addBlob(0, -0.16, 0, 2.82, 0.16, 2.82, floorD, dark, 16, 3);
+    S.addBlob(0, 0.01, 0, 2.45, 0.03, 2.45, floorC, floorD, 16, 2);
+    S.addBlob(0, H + 0.16, 0, 2.86, 0.22, 2.86, metalD, dark, 16, 4);
+    /* curved wall panels leaving a doorway on +z */
+    var aStart = doorA + gap, aEnd = doorA - gap + TAU, N = 14;
+    for (var i = 0; i < N; i++) {
+      var a0 = aStart + (aEnd - aStart) * i / N, a1 = aStart + (aEnd - aStart) * (i + 1) / N;
+      var x0 = Math.cos(a0) * R, z0 = Math.sin(a0) * R, x1 = Math.cos(a1) * R, z1 = Math.sin(a1) * R;
+      S.quadC([x0, 0, z0], [x1, 0, z1], [x1, 1.05, z1], [x0, 1.05, z0], metalD, metalD, steel, steel);
+      S.quadC([x0, 1.05, z0], [x1, 1.05, z1], [x1, H, z1], [x0, H, z0], metal, metal, cream, cream);
+    }
+    /* lintel above the doorway and two door posts */
+    var dx0 = Math.cos(doorA + gap) * R, dz0 = Math.sin(doorA + gap) * R, dx1 = Math.cos(doorA - gap) * R, dz1 = Math.sin(doorA - gap) * R;
+    S.quadC([dx1, 2.06, dz1], [dx0, 2.06, dz0], [dx0, H, dz0], [dx1, H, dz1], metalD, metalD, metal, metal);
+    S.addTube([[dx0, 0, dz0], [dx0, 2.2, dz0]], [0.11, 0.11], 6, dark, steel, metal, false);
+    S.addTube([[dx1, 0, dz1], [dx1, 2.2, dz1]], [0.11, 0.11], 6, dark, steel, metal, false);
+    /* ribs */
+    for (var k = 0; k < 8; k++) {
+      var ra = doorA + gap + 0.25 + k * (TAU - gap * 2 - 0.5) / 7;
+      if (Math.abs(angNorm(ra - doorA)) < 0.32) continue;
+      S.addTube([[Math.cos(ra) * (R - 0.06), 0, Math.sin(ra) * (R - 0.06)], [Math.cos(ra) * (R - 0.06), H, Math.sin(ra) * (R - 0.06)]], [0.09, 0.09], 5, dark, steel, metal, false);
+    }
+    /* round portholes with glow glass */
+    var winA = [-2.45, -1.57, -0.72, 0.6, 2.6, 3.45];
+    for (var w = 0; w < winA.length; w++) {
+      var wa = winA[w], wx = Math.cos(wa), wz = Math.sin(wa);
+      S.addBlob(wx * (R - 0.12), 1.68, wz * (R - 0.12), 0.42, 0.32, 0.42, metalD, dark, 10, 4);
+      Gl.addBlob(wx * (R - 0.2), 1.68, wz * (R - 0.2), 0.3, 0.22, 0.3, lin(0xc8fbff), cyan, 9, 4);
+    }
+    /* ceiling light ring */
+    for (var l = 0; l < 6; l++) {
+      var la = l / 6 * TAU + 0.3;
+      Gl.addBlob(Math.cos(la) * 1.25, H - 0.12, Math.sin(la) * 1.25, 0.22, 0.05, 0.22, lin(0xffffff), cyan, 7, 2);
+    }
+    /* thin floor trim ring */
+    for (var t = 0; t < 24; t++) {
+      var ta0 = t / 24 * TAU, ta1 = (t + 1) / 24 * TAU;
+      S.addTube([[Math.cos(ta0) * 2.3, 0.05, Math.sin(ta0) * 2.3], [Math.cos(ta1) * 2.3, 0.05, Math.sin(ta1) * 2.3]], [0.035, 0.035], 4, amber, amber, amber, false);
+    }
+    var shell = new T.Mesh(S.geo(), structMat(0x0c1e2e, 0.6)); shell.frustumCulled = false;
+    var shellGlow = new T.Mesh(Gl.geo(), glowMat()); shellGlow.frustumCulled = false;
+    sc.add(shell); sc.add(shellGlow);
+
+    function station(S2, G2, x, y, z, ry) {
+      var g = meshPair(S2, G2, 0x0a1826, 0.6);
+      g.position.set(x, y, z); g.rotation.y = ry || 0; g.frustumCulled = false; sc.add(g); return g;
+    }
+    /* --- fabricator --- */
+    var Sf = new G.GeoBuilder(), Gf = new G.GeoBuilder();
+    Sf.addBlob(0, 0.1, 0, 0.58, 0.14, 0.58, steel, dark, 9, 3);
+    Sf.addTube([[0, 0.18, 0], [0, 1.05, 0]], [0.34, 0.24], 8, dark, steel, metal, false);
+    Sf.addBlob(0, 1.26, 0.04, 0.62, 0.42, 0.44, cream, creamD, 9, 5);
+    Gf.addBlob(0, 1.34, 0.42, 0.42, 0.2, 0.08, cyan, mint, 6, 3);
+    Sf.addBlob(-0.52, 0.5, -0.06, 0.18, 0.34, 0.2, amber, lin(0xb86f24), 6, 4);
+    Sf.addBlob(0.52, 0.44, -0.06, 0.16, 0.3, 0.18, steel, dark, 6, 4);
+    station(Sf, Gf, -1.42, 0, -1.52, 0.75);
+    /* --- storage locker --- */
+    var Sl = new G.GeoBuilder(), Gl2 = new G.GeoBuilder();
+    Sl.addBlob(0, 0.08, 0, 0.72, 0.1, 0.48, dark, dark, 9, 2);
+    Sl.addBlob(0, 0.96, 0, 0.66, 0.9, 0.36, steel, dark, 10, 5);
+    Sl.addBlob(-0.31, 0.96, 0.31, 0.3, 0.82, 0.06, metal, steel, 8, 4);
+    Sl.addBlob(0.31, 0.96, 0.31, 0.3, 0.82, 0.06, metal, steel, 8, 4);
+    Sl.addBlob(-0.06, 0.96, 0.37, 0.045, 0.2, 0.04, amber, lin(0xb86f24), 5, 3);
+    Sl.addBlob(0.06, 0.96, 0.37, 0.045, 0.2, 0.04, amber, lin(0xb86f24), 5, 3);
+    Sl.addBlob(0, 1.9, 0.02, 0.5, 0.1, 0.3, dark, dark, 8, 3);
+    Gl2.addBlob(-0.3, 1.62, 0.38, 0.18, 0.05, 0.04, mint, cyan, 5, 2);
+    Gl2.addBlob(0.3, 1.62, 0.38, 0.18, 0.05, 0.04, amber, amber, 5, 2);
+    station(Sl, Gl2, 1.42, 0, -1.46, -0.75);
+    /* --- med fabricator --- */
+    var Sm = new G.GeoBuilder(), Gm = new G.GeoBuilder();
+    Sm.addBlob(0, 0.3, 0, 0.5, 0.34, 0.34, steel, dark, 8, 3);
+    Sm.addBlob(0, 1.22, 0, 0.56, 0.66, 0.26, white, creamD, 10, 5);
+    Sm.addBlob(0, 0.96, 0.22, 0.34, 0.1, 0.16, steel, dark, 7, 3);
+    Gm.addBlob(0, 1.32, 0.27, 0.24, 0.07, 0.05, red, lin(0xb8322a), 5, 2);
+    Gm.addBlob(0, 1.32, 0.27, 0.07, 0.24, 0.05, red, lin(0xb8322a), 5, 2);
+    Gm.addBlob(0, 0.78, 0.24, 0.22, 0.05, 0.05, mint, cyan, 5, 2);
+    station(Sm, Gm, 0, 0, -2.08, 0);
+    /* --- bed --- */
+    var Sb = new G.GeoBuilder(), Gb = new G.GeoBuilder();
+    Sb.addBlob(0, 0.24, 0, 0.48, 0.18, 0.92, wood, woodD, 8, 4);
+    Sb.addTube([[0, 0.16, -0.88], [0, 0.78, -0.9]], [0.42, 0.42], 6, woodD, wood, wood, true);
+    Sb.addBlob(0, 0.45, 0.02, 0.43, 0.13, 0.82, white, cream, 8, 4);
+    Sb.addBlob(0, 0.56, -0.62, 0.34, 0.1, 0.22, white, creamD, 7, 3);
+    Sb.addBlob(0, 0.55, 0.22, 0.45, 0.08, 0.55, sheet, sheetD, 8, 3);
+    Gb.addBlob(-0.52, 0.72, -0.86, 0.06, 0.1, 0.06, amber, amber, 5, 2);
+    station(Sb, Gb, 1.8, 0, 0.3, -PI / 2);
+    /* --- grow bed --- */
+    var Sg = new G.GeoBuilder(), Gg = new G.GeoBuilder();
+    Sg.addBlob(0, 0.26, 0, 0.58, 0.16, 0.78, steel, dark, 9, 4);
+    Sg.addBlob(0, 0.4, 0, 0.5, 0.08, 0.7, soil, lin(0x18140f), 8, 2);
+    for (var p = 0; p < 5; p++) {
+      var pz = -0.5 + p * 0.25, px = (p % 2 ? 0.16 : -0.16);
+      Sg.addTube([[px, 0.42, pz], [px + 0.06, 0.7, pz - 0.04], [px, 0.94, pz + 0.02]], [0.07, 0.06, 0.035], 4, lin(0x1c4a24), green, lin(0xc8f08a), true);
+      Gg.addBlob(px, 0.98, pz + 0.02, 0.1, 0.11, 0.1, lin(0xe0ffc0), lin(0x7dffca), 5, 2);
+    }
+    Sg.addTube([[-0.56, 0.2, -0.7], [-0.56, 1.65, -0.7], [-0.4, 1.8, -0.55]], [0.07, 0.06, 0.05], 5, dark, steel, metal, true);
+    Sg.addBlob(-0.16, 1.78, 0.0, 0.42, 0.09, 0.62, metal, steel, 7, 3);
+    Gg.addBlob(-0.16, 1.7, 0.0, 0.34, 0.04, 0.54, lin(0xe0ffd0), lin(0xb8ff8a), 6, 2);
+    station(Sg, Gg, -1.82, 0, 0.25, PI / 2);
+    /* --- exit hatch --- */
+    var Sh = new G.GeoBuilder(), Gh = new G.GeoBuilder();
+    Sh.addBlob(0, 1.05, 0, 0.74, 1.0, 0.12, steel, dark, 12, 5);
+    Sh.addBlob(0, 1.05, -0.1, 0.5, 0.72, 0.07, metalD, steel, 10, 4);
+    Gh.addBlob(0, 1.05, -0.15, 0.26, 0.26, 0.07, amber, lin(0xb86f24), 9, 4);
+    Gh.addBlob(0, 2.14, -0.08, 0.16, 0.08, 0.08, lin(0xffffff), mint, 6, 2);
+    station(Sh, Gh, 0, 0, 2.48, PI);
+    var cam = new T.PerspectiveCamera(72, window.innerWidth / Math.max(1, window.innerHeight), 0.05, 30);
+    var stations = [
+      { id: "fab", label: "Use Fabricator", x: -1.42, y: 1.15, z: -1.52 },
+      { id: "locker", label: "Open Storage Locker", x: 1.42, y: 1.05, z: -1.46 },
+      { id: "medfab", label: "Use Med Fabricator", x: 0, y: 1.2, z: -2.08 },
+      { id: "bed", label: "Rest in Bed", x: 1.72, y: 0.6, z: 0.3 },
+      { id: "grow", label: "Check Grow Bed", x: -1.74, y: 0.6, z: 0.25 },
+      { id: "hatch", label: "Leave Habitat", x: 0, y: 1.05, z: 2.42 }
+    ];
+    return { scene: sc, camera: cam, stations: stations, radius: 1.95, eye: 1.28 };
+  };
+
+  function angNorm(a) { a = ((a + PI) % TAU + TAU) % TAU - PI; return a; }
 
   window.DDExp = X;
   X._part = 4;

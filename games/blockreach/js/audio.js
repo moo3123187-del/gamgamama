@@ -32,6 +32,7 @@
       } catch (e) { this.ctx = null; this.master = null; return; }
     }
     if (this.ctx.state === "suspended" && !this.muted) { try { var p = this.ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    if (this._rainWanted && !this.rainSrc) this.setRain(true);
   };
 
   AudioSys.prototype.setMuted = function (m) {
@@ -191,6 +192,19 @@
       case "smelt": this.noise(0.22, 0.07, "lowpass", 640, 0.9, t); this.tone(180, 0.18, "triangle", 0.04, t, 240); break;
       case "crystal": this.tone(1760, 0.22, "sine", 0.07, t, 2637); this.tone(2093, 0.3, "triangle", 0.05, t + 0.05, 3136); this.noise(0.2, 0.06, "highpass", 3000, 0.6, t); break;
       case "win": [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, i) { this.tone(f, 0.5, "triangle", 0.085, t + i * 0.13); }, this); break;
+      case "trade": this.tone(620, 0.07, "triangle", 0.07, t, 780); this.tone(930, 0.1, "sine", 0.06, t + 0.06); this.noise(0.05, 0.04, "highpass", 2600, 0.7, t); break;
+      case "no_trade": this.tone(260, 0.12, "triangle", 0.06, t, 180); break;
+      case "enchant": [659.25, 987.77, 1318.5, 1975.5].forEach(function (f, i) { this.tone(f, 0.35, "sine", 0.055, t + i * 0.06); }, this); this.noise(0.4, 0.035, "highpass", 3200, 0.7, t); break;
+      case "quaff": this.noise(0.08, 0.07, "bandpass", 700, 1.3, t); this.noise(0.08, 0.06, "bandpass", 520, 1.3, t + 0.12); this.tone(240, 0.16, "sine", 0.06, t + 0.24, 420); break;
+      case "cast": this.noise(0.12, 0.06, "bandpass", 1500, 2.2, t); this.tone(880, 0.16, "sine", 0.035, t, 520); break;
+      case "splash": this.noise(0.22, 0.13, "lowpass", 1300, 0.8, t); this.tone(240, 0.12, "sine", 0.05, t, 120); break;
+      case "bite": this.tone(740, 0.08, "triangle", 0.08, t, 980); this.tone(980, 0.1, "triangle", 0.07, t + 0.09, 760); this.noise(0.14, 0.09, "lowpass", 1100, 0.8, t); break;
+      case "catch": [523.25, 783.99, 1046.5].forEach(function (f, i) { this.tone(f, 0.13, "triangle", 0.07, t + i * 0.06); }, this); this.noise(0.14, 0.08, "lowpass", 1500, 0.8, t); break;
+      case "lever": this.tone(210, 0.05, "square", 0.06, t, 140); this.noise(0.05, 0.07, "bandpass", 900, 1.8, t); break;
+      case "piston": this.noise(0.14, 0.1, "lowpass", 520, 0.9, t); this.tone(92, 0.15, "square", 0.05, t, 62); break;
+      case "door": this.tone(140, 0.16, "triangle", 0.07, t, 96); this.noise(0.12, 0.06, "bandpass", 420, 1.5, t); break;
+      case "brew": this.tone(330, 0.2, "sine", 0.05, t, 440); this.noise(0.3, 0.05, "bandpass", 900, 1.4, t); this.tone(660, 0.12, "sine", 0.04, t + 0.25); break;
+      case "thunder": this.noise(1.4, 0.3, "lowpass", 220, 0.7, t); this.tone(58, 1.1, "sawtooth", 0.12, t + 0.05, 30); break;
       default: break;
     }
   };
@@ -227,6 +241,28 @@
   };
 
   AudioSys.prototype.resetMusic = function () { this.padT = 0.3; this.pluckT = 0.2; this.birdT = 2.4; };
+
+  /* Soft rain bed: one looping noise source through a band-pass, faded in and out. */
+  AudioSys.prototype.setRain = function (on) {
+    this._rainWanted = !!on;
+    if (!this.ctx || !this.noiseBuf || !this.master) return;
+    var c = this.ctx, t = c.currentTime;
+    try {
+      if (on && !this.rainSrc) {
+        var src = c.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+        var f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1500; f.Q.value = 0.35;
+        var g = c.createGain(); g.gain.value = 0.0001;
+        src.connect(f); f.connect(g); g.connect(this.master);
+        src.start(t); this.rainGain = g; this.rainSrc = src;
+      }
+      if (this.rainGain) this.rainGain.gain.setTargetAtTime(on ? 0.09 : 0.0001, t, 0.35);
+    } catch (e) {}
+    if (!on && this.rainSrc) {
+      var oldSrc = this.rainSrc, oldGain = this.rainGain;
+      this.rainSrc = null; this.rainGain = null;
+      setTimeout(function () { try { oldSrc.stop(); } catch (e) {} try { oldGain.disconnect(); } catch (e) {} }, 1400);
+    }
+  };
 
   window.BRAudio = { create: function () { return new AudioSys(); } };
 })();

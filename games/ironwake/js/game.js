@@ -56,6 +56,7 @@
   var runTotals = { kills: 0, items: 0, secrets: 0, shots: 0, hits: 0, score: 0, time: 0 };
   var stats = { kills: 0, spawnedTotal: 0, items: 0, itemsTotal: 0, secrets: 0, secretsTotal: 0, shots: 0, hits: 0, score: 0, time: 0, combo: 0, comboT: 0 };
   var AMMO_MAX = { bullets: 200, shells: 50, rockets: 20, cells: 300 };
+  function ammoCap(kind) { return AMMO_MAX[kind] * (backpack ? 2 : 1); }
   var owned = [true, true, false, false, false, false, false, false, false];
   var ammo = { bullets: 50, shells: 0, rockets: 0, cells: 0 };
   var cards = { blue: false, yellow: false, red: false };
@@ -64,6 +65,7 @@
   var keys = {}, mouseDown = false, dragging = false, lastMX = 0, lastMY = 0, locked = false, ignoreUnlock = false, hasLooked = false, lastAutoPause = 0, lockHintT = 0, fireTapT = 0;
   var stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 }, touchFire = false, lookPtr = null, lookX = 0, lookY = 0;
   var lookDX = 0, lookDY = 0, kickPitch = 0, kickYaw = 0, trauma = 0, hurtFlash = 0, invulnT = 0, berserkT = 0, hazmatT = 0, hurtCd = 0, hazardT = 0, muzzleFlashT = 0, hitmarkT = 0, hitmarkCritFlag = false;
+  var backpack = false, areaMap = false, teleportCd = 0, teleportLock = false, crushT = 0, respawnT = 26, deadSpawns = [], infightsSeen = 0;
   var bannerTimer = 0, titleT = 0, emberAcc = 0, worldTime = 0, visorT = 0, crossGapCache = -1, howReturn = "title", currentMusic = "none", lastT = 0, titleBoss = null, titleLights = [], titleCoreGlow = null;
   var introT = 0, INTRO_DUR = 2.35, introLook = 0, bossCardT = 0, bossCardShown = false, hitmarkKillT = 0, dmgArrows = [], scorchDecals = [], scorchGeo = null, scorchMat = null;
   var storyEpisode = 0, storyAction = "begin", mapOpen = false, mapTemp = false, promptState = false, promptMode = "", powerKey = "", titleSceneActive = false;
@@ -202,6 +204,27 @@
       var band2 = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 5, 12), pm(0x2a2622, 0x000000, 0, 0.5, 0.5)); band2.rotation.x = Math.PI / 2; band2.position.y = -0.08; g.add(band2);
       var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.1, 8), pm(0x3a3632, 0x000000, 0, 0.5, 0.6)); cap.position.y = 0.3; g.add(cap);
       addPickSprite(g, 0xffd044, 1.5, 0.08, 0.5);
+    } else if (type === "healthbonus") {
+      var hb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), pm(0x7ad0ff, 0x2a8ae0, 1.6, 0.2, 0.2)); hb.position.y = 0.02; g.add(hb);
+      addPickSprite(g, 0x6cc4ff, 0.9, 0.02, 0.5);
+    } else if (type === "armorbonus") {
+      var ab = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), pm(0x5cff8a, 0x1a9a4a, 1.4, 0.25, 0.3)); ab.position.y = 0.03; g.add(ab);
+      addPickSprite(g, 0x5cff8a, 0.9, 0.03, 0.5);
+    } else if (type === "soulorb") {
+      var so = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 9), pm(0x8a9bff, 0x3a4ae0, 1.6, 0.2, 0.2)); so.position.y = 0.06; g.add(so);
+      var sor = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.026, 6, 14), pm(0xd8e0ff, 0x4a5ae0, 1.2, 0.3, 0.5)); sor.rotation.x = Math.PI / 2; sor.position.y = 0.06; g.add(sor);
+      addPickSprite(g, 0x8a9bff, 1.8, 0.06, 0.5);
+    } else if (type === "backpack") {
+      var bp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.4, 0.26), pm(0x4a5a3a, 0x141c0c, 0.18, 0.75, 0.1)); bp.position.y = 0.02; g.add(bp);
+      var bpFlap = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.12, 0.28), pm(0x5a6a48, 0x1a2410, 0.18, 0.75, 0.1)); bpFlap.position.y = 0.23; g.add(bpFlap);
+      var bpP1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.08), pm(0x6a5a3a, 0x221a0c, 0.2, 0.6, 0.2)); bpP1.position.set(-0.13, -0.06, 0.15); g.add(bpP1);
+      var bpP2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.08), pm(0x6a5a3a, 0x221a0c, 0.2, 0.6, 0.2)); bpP2.position.set(0.13, -0.06, 0.15); g.add(bpP2);
+      var bpStrap = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 5, 12), pm(0xdca650, 0x5a3a10, 0.3, 0.4, 0.7)); bpStrap.position.y = 0.1; bpStrap.rotation.y = Math.PI / 2; g.add(bpStrap);
+      addPickSprite(g, 0xffc070, 1.6, 0.08, 0.5);
+    } else if (type === "map") {
+      var mpT = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.4), pm(0x2a2e33, 0x0a0c0e, 0.2, 0.5, 0.5)); mpT.position.y = 0.06; g.add(mpT);
+      var mpS = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.3), pm(0x5cffb0, 0x22a866, 1.7, 0.3, 0.1)); mpS.position.y = 0.11; g.add(mpS);
+      addPickSprite(g, 0x5cffb0, 1.5, 0.12, 0.5);
     } else if (type.indexOf("key_") === 0) {
       var key = type.slice(4), kc = key === "blue" ? 0x49a8ff : key === "yellow" ? 0xffd044 : 0xff4a32;
       var card = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.3, 0.055), pm(0xd8d0c0, 0x4a4438, 0.25, 0.45, 0.35)); card.position.y = 0.05; g.add(card);
@@ -475,7 +498,7 @@
       var sl = D.slots[i], w = Wp.LIST[i], has = owned[i], at = w.ammo ? ammo[w.ammo] : Infinity;
       sl.btn.classList.toggle("hidden", !has);
       sl.btn.classList.toggle("active", i === currentWeapon);
-      sl.btn.classList.toggle("low", has && w.ammo && at > 0 && at <= Math.ceil(AMMO_MAX[w.ammo] * 0.2));
+      sl.btn.classList.toggle("low", has && w.ammo && at > 0 && at <= Math.ceil(ammoCap(w.ammo) * 0.2));
       sl.btn.classList.toggle("empty", has && w.ammo && at <= 0);
       setText(sl.ammoEl, has ? weaponAmmoText(i) : "");
     }
@@ -535,9 +558,11 @@
     // secret alcoves stay hidden until their door opens
     var hidden = {};
     var areas = level.secretAreas || [];
-    for (var ai = 0; ai < areas.length; ai++) {
-      var ar = areas[ai], dd = level.doorAtCell(ar.doorC, ar.doorR);
-      if (dd && !dd.open) for (var ac = 0; ac < ar.cells.length; ac++) hidden[ar.cells[ac][0] + "," + ar.cells[ac][1]] = 1;
+    if (!areaMap) {
+      for (var ai = 0; ai < areas.length; ai++) {
+        var ar = areas[ai], dd = level.doorAtCell(ar.doorC, ar.doorR);
+        if (dd && !dd.open) for (var ac = 0; ac < ar.cells.length; ac++) hidden[ar.cells[ac][0] + "," + ar.cells[ac][1]] = 1;
+      }
     }
     for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++) {
       var tag = level.grid[r * cols + c]; if (!tag || hidden[c + "," + r]) continue;
@@ -578,12 +603,33 @@
     g.save(); g.translate(px, py); g.rotate(-player.yaw);
     g.fillStyle = "#fff2d8"; g.beginPath(); g.moveTo(0, -cs * 0.62); g.lineTo(cs * 0.42, cs * 0.5); g.lineTo(0, cs * 0.24); g.lineTo(-cs * 0.42, cs * 0.5); g.closePath(); g.fill();
     g.restore();
+    /* computer area map: marks every remaining pickup, teleporter pad and the hidden gate */
+    if (areaMap) {
+      for (var mi = 0; mi < pickups.length; mi++) {
+        var pk2 = pickups[mi], pkx = ox + (pk2.x / CELL + cols / 2) * cs, pky = oy + (pk2.z / CELL + rows / 2) * cs;
+        g.fillStyle = pk2.type === "weapon" || pk2.type === "key_blue" || pk2.type === "key_yellow" || pk2.type === "key_red" ? "#ffd166" : "rgba(150,255,170,0.9)";
+        g.beginPath(); g.arc(pkx, pky, Math.max(1.6, cs * 0.17), 0, TAU); g.fill();
+      }
+      if (level.teleporters) for (var mt = 0; mt < level.teleporters.length; mt++) {
+        var tpp = level.teleporters[mt];
+        [tpp.a, tpp.b].forEach(function (pad2) {
+          g.strokeStyle = "#63e6ff"; g.lineWidth = 1.6;
+          g.beginPath(); g.arc(ox + (pad2.x / CELL + cols / 2) * cs, oy + (pad2.z / CELL + rows / 2) * cs, Math.max(2, cs * 0.26), 0, TAU); g.stroke();
+        });
+      }
+      if (level.secretExitPad) {
+        g.strokeStyle = "#ffd166"; g.lineWidth = 2;
+        var sxm = ox + (level.secretExitPad.x / CELL + cols / 2) * cs, sym = oy + (level.secretExitPad.z / CELL + rows / 2) * cs;
+        g.beginPath(); g.arc(sxm, sym, Math.max(2.4, cs * 0.32), 0, TAU); g.stroke();
+        g.beginPath(); g.moveTo(sxm - cs * 0.2, sym); g.lineTo(sxm + cs * 0.2, sym); g.moveTo(sxm, sym - cs * 0.2); g.lineTo(sxm, sym + cs * 0.2); g.stroke();
+      }
+    }
     var kk = []; if (cards.blue) kk.push("BLUE"); if (cards.yellow) kk.push("YELLOW"); if (cards.red) kk.push("RED");
-    if (D.mapInfo) D.mapInfo.textContent = def.number + " " + def.name.toUpperCase() + " · KEYS: " + (kk.length ? kk.join(" ") : "NONE") + " · SECRETS " + stats.secrets + "/" + stats.secretsTotal + " · KILLS " + stats.kills + "/" + stats.spawnedTotal;
+    if (D.mapInfo) D.mapInfo.textContent = def.number + " " + def.name.toUpperCase() + (def.secret ? " · SECRET" : "") + " · KEYS: " + (kk.length ? kk.join(" ") : "NONE") + " · SECRETS " + stats.secrets + "/" + stats.secretsTotal + " · KILLS " + stats.kills + "/" + stats.spawnedTotal + (areaMap ? " · AREA MAP" : "");
   }
 
   /* ---------------------------------------------------------------- saves & settings */
-  function defaultSave() { return { v: 2, difficulty: 1, unlocked: 0, currentLevel: 0, campaignDone: false, sensitivity: 1, best: {} }; }
+  function defaultSave() { return { v: 3, difficulty: 1, unlocked: 0, currentLevel: 0, campaignDone: false, sensitivity: 1, best: {}, secretFound: {} }; }
   function readSave() {
     try {
       var raw = null;
@@ -591,9 +637,10 @@
       if (!raw) { try { raw = localStorage.getItem(OLD_KEY); } catch (e) {} }
       if (!raw) return null;
       var s = JSON.parse(raw); if (!s || typeof s !== "object") return null;
-      var out = defaultSave(), n = Lv.defs.length;
-      out.unlocked = clamp(Math.floor(Number(s.unlocked) || 0), 0, n - 1);
+      var out = defaultSave(), n = Lv.defs.length, regularN = L.REGULAR_COUNT || 15;
+      out.unlocked = clamp(Math.floor(Number(s.unlocked) || 0), 0, regularN - 1);
       out.currentLevel = clamp(Math.floor(Number(s.currentLevel) || 0), 0, n - 1);
+      if (s.secretFound && typeof s.secretFound === "object") { for (var sfk in s.secretFound) if (Object.prototype.hasOwnProperty.call(s.secretFound, sfk) && /^[0-2]$/.test(sfk) && s.secretFound[sfk]) out.secretFound[sfk] = true; }
       out.difficulty = clamp(Math.floor(Number(s.difficulty) || 1), 0, L.DIFFICULTY.length - 1);
       out.campaignDone = !!s.campaignDone;
       out.sensitivity = clamp(Number(s.sensitivity) || 1, 0.4, 2.4);
@@ -609,16 +656,17 @@
     } catch (e) { return null; }
   }
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
-  function hasContinue() { return !!(save && (save.unlocked > 0 || save.currentLevel > 0) && !save.campaignDone); }
+  function hasContinue() { return !!(save && (save.unlocked > 0 || save.currentLevel > 0 || save.currentLevel >= (L.SECRET_START || 15)) && !save.campaignDone); }
   function careerBestScore() { var sum = 0; for (var k in save.best) if (Object.prototype.hasOwnProperty.call(save.best, k)) sum += save.best[k].score || 0; return sum; }
   function currentDiff() { return L.DIFFICULTY[clamp(save ? save.difficulty : 1, 0, L.DIFFICULTY.length - 1)]; }
   function refreshTitleUI() {
     var cont = hasContinue();
     D.continueBtn.classList.toggle("hidden", !cont);
     if (cont) { var idx = clamp(save.currentLevel, 0, Lv.defs.length - 1); setText(D.continueBtn, "Continue · " + Lv.defs[idx].number + " " + Lv.defs[idx].name + " →"); }
-    var cleared = Math.min(save.unlocked, Lv.defs.length), clearedN = (save.campaignDone ? Lv.defs.length : save.unlocked);
-    if (save.campaignDone) setText(D.titleMeta, "Campaign cleared on " + currentDiff().name + " · career score " + fmtNum(careerBestScore()) + ". All 15 sectors are open in Episode Select.");
-    else if (save.unlocked > 0) setText(D.titleMeta, clearedN + " / " + Lv.defs.length + " sectors reached · next: " + Lv.defs[clamp(save.currentLevel, 0, Lv.defs.length - 1)].number + " " + Lv.defs[clamp(save.currentLevel, 0, Lv.defs.length - 1)].name + " · career score " + fmtNum(careerBestScore()) + ".");
+    var regN = L.REGULAR_COUNT || 15, clearedN = (save.campaignDone ? regN : save.unlocked);
+    var secN = 0; for (var sfk2 in save.secretFound) if (Object.prototype.hasOwnProperty.call(save.secretFound, sfk2) && save.secretFound[sfk2]) secN++;
+    if (save.campaignDone) setText(D.titleMeta, "Campaign cleared on " + currentDiff().name + " · career score " + fmtNum(careerBestScore()) + ". All 15 sectors" + (secN ? " and " + secN + " secret sector" + (secN > 1 ? "s" : "") : "") + " are open in Episode Select.");
+    else if (save.unlocked > 0 || save.currentLevel >= 0 && save.currentLevel >= (L.SECRET_START || 15)) setText(D.titleMeta, clearedN + " / " + regN + " sectors reached" + (secN ? " · " + secN + " secret sector" + (secN > 1 ? "s" : "") + " found" : "") + " · next: " + Lv.defs[clamp(save.currentLevel, 0, Lv.defs.length - 1)].number + " " + Lv.defs[clamp(save.currentLevel, 0, Lv.defs.length - 1)].name + " · career score " + fmtNum(careerBestScore()) + ".");
     else setText(D.titleMeta, "3 episodes. 15 sectors. 9 weapons. One burning gate to close.");
     D.diffBtns.forEach(function (b) {
       var d = Number(b.getAttribute("data-diff"));
@@ -713,9 +761,9 @@
   }
   function nextLevel() {
     if (mode !== "intermission") return false;
-    var n = levelIndex + 1;
-    if (n >= Lv.defs.length) return false;
-    if (n % L.LEVELS_PER_EP === 0) { showStory(Math.floor(n / L.LEVELS_PER_EP), "begin"); return true; }
+    var n = L.nextAfter ? L.nextAfter(levelIndex) : levelIndex + 1;
+    if (n == null) return false;
+    if (n < (L.REGULAR_COUNT || 15) && n % L.LEVELS_PER_EP === 0) { showStory(Math.floor(n / L.LEVELS_PER_EP), "begin"); return true; }
     return startLevel(n);
   }
 
@@ -726,6 +774,10 @@
     setText(D.storyKicker, "INTERMISSION REPORT · " + ep.name + " · " + ep.title.toUpperCase());
     setText(D.storyTitle, ep.title);
     D.storyText.innerHTML = "";
+    if (storyEpisode > 0 && action !== "select" && L.EPISODE_OUTRO && L.EPISODE_OUTRO[storyEpisode - 1]) {
+      setText(D.storyKicker, "EPISODE " + roman(storyEpisode - 1) + " CLEARED · NEXT: " + ep.name + " · " + ep.title.toUpperCase());
+      var po = document.createElement("p"); po.className = "storyOutro"; po.textContent = L.EPISODE_OUTRO[storyEpisode - 1]; D.storyText.appendChild(po);
+    }
     (ep.story || []).forEach(function (para) { var p = document.createElement("p"); p.textContent = para; D.storyText.appendChild(p); });
     setText(D.storyBegin, "Begin Episode " + roman(storyEpisode) + " ▶");
     setMode("story");
@@ -755,13 +807,25 @@
           col.appendChild(b);
         })(e * L.LEVELS_PER_EP + li);
       }
+      (function (ep2) {
+        var sg = L.secretForEpisode(ep2), sdef = Lv.defs[sg], found = !!(save.secretFound && save.secretFound[ep2]);
+        var sb = document.createElement("button"); sb.type = "button"; sb.className = "lvCard secret" + (found ? "" : " locked");
+        var sn = document.createElement("span"); sn.className = "lcNum"; sn.textContent = sdef.number;
+        var snm = document.createElement("b"); snm.className = "lcName"; snm.textContent = found ? sdef.name : "Secret Sector";
+        var smeta = document.createElement("span"); smeta.className = "lcMeta";
+        smeta.textContent = found ? ("SECRET · " + (save.best[sg] ? "BEST " + fmtNum(save.best[sg].score) + " · RANK " + save.best[sg].rank : "REACHED")) : "LOCKED — FIND THE HIDDEN GATE IN " + Lv.defs[ep2 * 5 + 2].number;
+        sb.appendChild(sn); sb.appendChild(snm); sb.appendChild(smeta); sb.disabled = !found;
+        sb.addEventListener("click", function () { selectLevel(sg); });
+        col.appendChild(sb);
+      })(e);
       D.levelsGrid.appendChild(col);
     }
   }
   function openLevels() { buildLevelsGrid(); setMode("levels"); }
   function selectLevel(g) {
     g = clamp(Number(g) || 0, 0, Lv.defs.length - 1);
-    if (g > save.unlocked && !save.campaignDone) return false;
+    if (g >= (L.SECRET_START || 15)) { if (!(save.secretFound && save.secretFound[g - (L.SECRET_START || 15)])) return false; }
+    else if (g > save.unlocked && !save.campaignDone) return false;
     try { Au.unlock(); } catch (e) {}
     runTotals = { kills: 0, items: 0, secrets: 0, shots: 0, hits: 0, score: 0, time: 0 };
     return startLevel(g);
@@ -875,17 +939,19 @@
   function startLevel(index) {
     if (index < 0 || index >= Lv.defs.length) return false;
     clearWorld();
+    if (mapOpen) toggleMap(false);
     titleSceneActive = false;
     levelIndex = index;
     level = Lv.build(index, scene);
     applyMood(level);
     var def = level.def;
-    lv = { index: index, def: def, world: level, bossRef: null, bossActive: false, bossDead: false, exitOpen: !def.bossReq, time: 0, emberT: 0 };
+    lv = { index: index, def: def, world: level, bossRef: null, bossActive: false, bossDead: false, exitOpen: !def.bossReq, time: 0, emberT: 0, secretExit: level.secretExitPad || null };
     ctx.diff = currentDiff();
     stats = { kills: 0, spawnedTotal: 0, items: 0, itemsTotal: (def.pickups || []).length, secrets: 0, secretsTotal: level.secretsTotal || 0, shots: 0, hits: 0, score: 0, time: 0, combo: 0, comboT: 0 };
     player.x = level.startPos.x; player.z = level.startPos.z; player.y = 0; player.vy = 0; player.vx = 0; player.vz = 0;
     player.yaw = level.startYaw; player.pitch = 0; player.hp = 100; player.armor = 0; player.armorTier = 0; player.dead = false; player.grounded = true; player.bobT = 0; player.moveAmt = 0; player.stepT = 0;
-    initArsenal(index);
+    initArsenal(L.arsenalIndex ? L.arsenalIndex(index) : index);
+    backpack = false; areaMap = false; teleportCd = 0; teleportLock = false; crushT = 0; respawnT = 26; deadSpawns = [];
     kickPitch = 0; kickYaw = 0; trauma = 0; hurtFlash = 0; invulnT = 0; berserkT = 0; hazmatT = 0; hurtCd = 0; hazardT = 0; muzzleFlashT = 0; hitmarkT = 0; hitmarkCritFlag = false; crossGapCache = -1;
     level.setExitOpen(lv.exitOpen);
     ctx.level = level;
@@ -951,6 +1017,7 @@
   }
   function onEnemyKilled(e) {
     stats.kills++;
+    if (!e.stats.boss) { deadSpawns.push({ type: e.type, x: e.x, z: e.z }); if (deadSpawns.length > 24) deadSpawns.shift(); }
     stats.combo = stats.comboT > 0 ? stats.combo + 1 : 1; stats.comboT = 3.2;
     var gained = Math.round(e.stats.score * (1 + Math.min(stats.combo - 1, 12) * 0.05));
     stats.score += gained;
@@ -1021,13 +1088,17 @@
     if (type === "supercharge") return player.hp < 200;
     if (type === "armor") return player.armorTier < 1 || player.armor < 100;
     if (type === "megaarmor") return player.armorTier < 2 || player.armor < 200;
-    if (type === "bullets") return ammo.bullets < AMMO_MAX.bullets;
-    if (type === "shells") return ammo.shells < AMMO_MAX.shells;
-    if (type === "rockets") return ammo.rockets < AMMO_MAX.rockets;
-    if (type === "cells") return ammo.cells < AMMO_MAX.cells;
+    if (type === "bullets") return ammo.bullets < ammoCap("bullets");
+    if (type === "shells") return ammo.shells < ammoCap("shells");
+    if (type === "rockets") return ammo.rockets < ammoCap("rockets");
+    if (type === "cells") return ammo.cells < ammoCap("cells");
     if (type === "invuln") return invulnT < 6;
     if (type === "berserk") return berserkT < 8;
     if (type === "hazmat") return hazmatT < 20;
+    if (type === "healthbonus" || type === "soulorb") return player.hp < 200;
+    if (type === "armorbonus") return player.armor < 200;
+    if (type === "backpack") return !backpack;
+    if (type === "map") return !areaMap;
     if (type === "weapon") { var idx = weaponIndexById(p && p.weapon); return idx >= 0 && !owned[idx]; }
     if (type.indexOf("key_") === 0) return !cards[type.slice(4)];
     return false;
@@ -1045,6 +1116,11 @@
     invuln: { label: "INVULNERABLE", feed: "Aegis shard · invulnerable for 8 seconds", cls: "armor", color: 0x8fffb2, sfx: "invuln" },
     berserk: { label: "BERSERK", feed: "Berserk · melee damage ×4 for 14 seconds", cls: "crit", color: 0xff5a3a, sfx: "berserk" },
     hazmat: { label: "HAZARD SUIT", feed: "Hazard suit · immune to toxic and lava floors for 30 seconds", cls: "armor", color: 0xffd044, sfx: "hazmat" },
+    healthbonus: { label: "+2 HEALTH", feed: "Health orb · +2 health (up to 200)", cls: "heal", color: 0x6cc4ff, sfx: "pickupHealth" },
+    armorbonus: { label: "+2 ARMOR", feed: "Armor shard · +2 armor", cls: "armor", color: 0x5cff8a, sfx: "pickupArmor" },
+    soulorb: { label: "+10 HEALTH", feed: "Soul orb · +10 health (up to 200)", cls: "heal", color: 0x8a9bff, sfx: "supercharge" },
+    backpack: { label: "BACKPACK", feed: "Backpack · ammunition capacity doubled", cls: "ammo", color: 0xffc070, sfx: "pickupAmmo" },
+    map: { label: "AREA MAP", feed: "Computer area map · the whole sector is revealed on the automap", cls: "armor", color: 0x5cffb0, sfx: "powerup" },
     weapon: { label: "WEAPON", feed: "Weapon acquired", cls: "ammo", color: 0xffc070, sfx: "weaponPickup" },
     key_blue: { label: "BLUE KEYCARD", feed: "Blue keycard · opens blue doors", cls: "armor", color: 0x49a8ff, sfx: "keyPickup" },
     key_yellow: { label: "YELLOW KEYCARD", feed: "Yellow keycard · opens yellow doors", cls: "ammo", color: 0xffd044, sfx: "keyPickup" },
@@ -1060,10 +1136,15 @@
     else if (t === "supercharge") player.hp = Math.max(player.hp, 200);
     else if (t === "armor") { player.armorTier = Math.max(player.armorTier, 1); player.armor = Math.min(100, player.armor + 50); }
     else if (t === "megaarmor") { player.armorTier = 2; player.armor = Math.min(200, player.armor + 100); }
-    else if (t === "bullets") ammo.bullets = Math.min(AMMO_MAX.bullets, ammo.bullets + 20);
-    else if (t === "shells") ammo.shells = Math.min(AMMO_MAX.shells, ammo.shells + 8);
-    else if (t === "rockets") ammo.rockets = Math.min(AMMO_MAX.rockets, ammo.rockets + 2);
-    else if (t === "cells") ammo.cells = Math.min(AMMO_MAX.cells, ammo.cells + 30);
+    else if (t === "bullets") ammo.bullets = Math.min(ammoCap("bullets"), ammo.bullets + 20);
+    else if (t === "shells") ammo.shells = Math.min(ammoCap("shells"), ammo.shells + 8);
+    else if (t === "rockets") ammo.rockets = Math.min(ammoCap("rockets"), ammo.rockets + 2);
+    else if (t === "cells") ammo.cells = Math.min(ammoCap("cells"), ammo.cells + 30);
+    else if (t === "healthbonus") player.hp = Math.min(200, player.hp + 2);
+    else if (t === "soulorb") player.hp = Math.min(200, player.hp + 10);
+    else if (t === "armorbonus") { player.armor = Math.min(200, player.armor + 2); if (player.armorTier < 1) player.armorTier = 1; }
+    else if (t === "backpack") { backpack = true; ammo.bullets = Math.min(ammoCap("bullets"), ammo.bullets + 10); ammo.shells = Math.min(ammoCap("shells"), ammo.shells + 4); ammo.rockets = Math.min(ammoCap("rockets"), ammo.rockets + 2); ammo.cells = Math.min(ammoCap("cells"), ammo.cells + 20); }
+    else if (t === "map") { areaMap = true; }
     else if (t === "invuln") invulnT = 8;
     else if (t === "berserk") { berserkT = 14; player.hp = Math.min(200, player.hp + 10); }
     else if (t === "hazmat") hazmatT = 30;
@@ -1071,7 +1152,7 @@
       var wi = weaponIndexById(p.weapon); if (wi < 0) return false;
       owned[wi] = true;
       var wid = Wp.LIST[wi].id, addAmmo = { breacher: ["shells", 10], vulcan: ["bullets", 50], hammer: ["rockets", 6], ion: ["cells", 70], twin: ["shells", 12], sunfire: ["cells", 80] }[wid];
-      if (addAmmo) ammo[addAmmo[0]] = Math.min(AMMO_MAX[addAmmo[0]], ammo[addAmmo[0]] + addAmmo[1]);
+      if (addAmmo) ammo[addAmmo[0]] = Math.min(ammoCap(addAmmo[0]), ammo[addAmmo[0]] + addAmmo[1]);
       label = Wp.LIST[wi].name + " ACQUIRED"; feed = Wp.LIST[wi].name + " (" + Wp.LIST[wi].sub + ") acquired — press " + Wp.LIST[wi].slot;
       if (wid !== "ripper" && wid !== "gauntlet") { lastWeapon = currentWeapon; currentWeapon = wi; Wp.setWeapon(wi, false); fireCd = Math.max(fireCd, 0.22); switchT = 0.24; }
       scoreAdd = 100;
@@ -1128,8 +1209,27 @@
     if (res.locked && manual) { Au.sfx("doorLocked"); addFeed("Locked — needs the " + res.locked + " keycard.", "warn"); return true; }
     return false;
   }
+  function enterSecretExit() {
+    if (mode !== "playing" || !lv || player.dead) return false;
+    var sid = L.SECRET_OF ? L.SECRET_OF[levelIndex] : null;
+    if (sid == null || !Lv.defs[sid]) return false;
+    var ep2 = Math.floor(levelIndex / L.LEVELS_PER_EP);
+    if (!save.secretFound) save.secretFound = {};
+    save.secretFound[ep2] = true;
+    save.currentLevel = sid;
+    save.unlocked = Math.max(save.unlocked, Math.min((L.REGULAR_COUNT || 15) - 1, ep2 * L.LEVELS_PER_EP + 3));
+    persist();
+    Au.sfx("secret");
+    startLevel(sid); endIntro();
+    showBanner("SECRET SECTOR", lv && lv.def ? lv.def.name.toUpperCase() : "SECRET", "gold", 2800);
+    return true;
+  }
   function interact() {
     if (mode !== "playing" || !lv || player.dead) return false;
+    if (lv.secretExit) {
+      var sdx = player.x - lv.secretExit.x, sdz = player.z - lv.secretExit.z;
+      if (sdx * sdx + sdz * sdz < 2.4 * 2.4) { enterSecretExit(); return true; }
+    }
     if (lv.exitOpen) {
       var dx = player.x - level.exitPos.x, dz = player.z - level.exitPos.z;
       if (dx * dx + dz * dz < 2.35 * 2.35) { completeLevel(); return true; }
@@ -1149,6 +1249,10 @@
       if (lv.exitOpen) {
         var dx = player.x - level.exitPos.x, dz = player.z - level.exitPos.z;
         near = dx * dx + dz * dz < 2.2 * 2.2;
+      }
+      if (!near && lv.secretExit) {
+        var sdx2 = player.x - lv.secretExit.x, sdz2 = player.z - lv.secretExit.z;
+        if (sdx2 * sdx2 + sdz2 * sdz2 < 2.3 * 2.3) { near = true; txt = "Enter the hidden gate"; }
       }
       if (!near) {
         for (var i = 0; i < level.doors.length; i++) {
@@ -1244,6 +1348,8 @@
     summonAdds: summonAdds, removeEnemy: removeEnemy, onEnemyKilled: onEnemyKilled, onBossEnrage: onBossEnrage, onEnemySpawnEnd: onEnemySpawnEnd,
     tracer: function (ax, ay, az, bx, by, bz, color, life) { fx.tracer(ax, ay, az, bx, by, bz, color, life || 0.08); },
     enemyHitByOrb: function (o, e) { return En.orbHits(e, o.x, o.y, o.z, (o.radius || 0.17) * 0.9); },
+    orbHitsEnemy: function (o, e) { if (!e || e.dead) return; En.hurtByEnemy(e, o.dmg, o.x, o.z, o.src, ctx); fx.burst(e.x, 1.15, e.z, 0xffb050, 8, 3.6, { life: 0.35, gravity: -5 }); },
+    onInfight: function (e, attacker) { infightsSeen++; },
     orbImpact: orbImpact
   };
   var _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _up = new THREE.Vector3();
@@ -1509,6 +1615,13 @@
           var pd2 = Math.hypot(player.x - x, player.z - z);
           if (pd2 < 2.6) takeDamage(o.dmg * 0.5 * (1 - pd2 / 3.4), x, z, "blast");
         }
+        /* splash also hits rival monsters, which starts a brawl */
+        var foeSplash = enemies.slice();
+        for (var fs = 0; fs < foeSplash.length; fs++) {
+          var fse = foeSplash[fs]; if (!fse || fse.dead || fse === o.src || fse.stats.boss) continue;
+          var fsd = Math.hypot(fse.x - x, fse.z - z);
+          if (fsd < 2.6) En.hurtByEnemy(fse, o.dmg * 0.5 * (1 - fsd / 3.4), x, z, o.src, ctx);
+        }
         fx.burst(x, y, z, kind === "knight" ? 0xb8ff6a : 0xffa040, 14, 5.5, { life: 0.45, gravity: -4 });
         trauma = Math.min(1, trauma + 0.18); Au.sfx("rocketBoom");
       }
@@ -1600,6 +1713,21 @@
     if (introT > 0) { stepIntro(dt); return; }
     stats.time += dt; lv.time += dt; worldTime += dt;
     updatePlayer(dt);
+    /* teleporter pads: stepping onto a lit pad sends you to its twin */
+    if (teleportCd > 0) teleportCd -= dt;
+    if (level.teleporterAt && teleportCd <= 0 && player.y < 0.9) {
+      if (teleportLock) { if (!level.onTelePad(player.x, player.z)) teleportLock = false; }
+      if (!teleportLock) {
+        var tp2 = level.teleporterAt(player.x, player.z);
+        if (tp2 && Math.hypot(player.x - tp2.from.x, player.z - tp2.from.z) < 0.78) {
+          player.x = tp2.to.x; player.z = tp2.to.z; player.vx = 0; player.vz = 0; player.y = 0; player.vy = 0; player.grounded = true;
+          player.yaw += Math.PI; teleportLock = true; teleportCd = 0.45;
+          fx.burst(tp2.from.x, 0.9, tp2.from.z, 0x63e6ff, 16, 4.4, { life: 0.5, gravity: -1 });
+          fx.burst(tp2.to.x, 0.9, tp2.to.z, 0x63e6ff, 22, 5.0, { life: 0.55, gravity: -1 });
+          Au.sfx("portal"); trauma = Math.min(1, trauma + 0.22); addFeed("Teleported across the sector.", "good");
+        }
+      }
+    }
     applyCamera(dt);
     updateFiring(dt);
     Lv.update(level, dt);
@@ -1612,12 +1740,35 @@
       }
       if (Math.random() < dt * 9) fx.burst(player.x + rnd(-0.3, 0.3), 0.15, player.z + rnd(-0.3, 0.3), level.hazardName === "lava" ? 0xff7a22 : 0x8fe65a, 2, 2.2, { life: 0.4, gravity: -1, drag: 1.5 });
     } else if (hazardT > 0.2) hazardT = 0.2;
+    /* piston crushers: if the slab is on your head, it hurts */
+    if (level.crusherAt) {
+      var crz = level.crusherAt(player.x, player.z);
+      if (crz && player.y + 1.78 > crz.bottom && invulnT <= 0) {
+        crushT -= dt;
+        if (crushT <= 0) { crushT = 0.5; trauma = Math.min(1, trauma + 0.42); takeDamage(crz.movingDown ? 14 : 8, player.x + 0.3, player.z, "crusher"); if (mode !== "playing") return; }
+      } else if (crushT > 0.2) crushT = 0.2;
+    }
     for (var i = enemies.length - 1; i >= 0; i--) {
       var e = enemies[i]; if (!e) continue;
       e.update(dt, ctx);
     }
     if (mode !== "playing") return;
     updatePickups(dt);
+    /* Night Terror: dead monsters get back up away from the player */
+    if (currentDiff().respawn && !lv.bossRef && !lv.bossDead && deadSpawns.length) {
+      respawnT -= dt;
+      if (respawnT <= 0) {
+        respawnT = rnd(16, 26); var raised = 0;
+        for (var ri = 0; ri < deadSpawns.length && raised < 2; ri++) {
+          var ds = deadSpawns[ri];
+          if (Math.hypot(ds.x - player.x, ds.z - player.z) < 11) continue;
+          if (level.isSolid(ds.x, ds.z) || En.circleBlocked(level, ds.x, ds.z, 0.6)) continue;
+          deadSpawns.splice(ri, 1); ri--;
+          var re = spawnEnemy(ds.type, ds.x, ds.z); re.dormant = false; raised++;
+        }
+        if (raised) { Au.sfx("portal"); addFeed("Night Terror — the dead rise again!", "warn"); }
+      }
+    } else if (!currentDiff().respawn) respawnT = 26;
     updateExitPrompt();
     if (level && level.barrels) {
       for (var bi = 0; bi < level.barrels.length; bi++) {
@@ -1683,20 +1834,24 @@
     return "Another hall of the citadel goes dark. The gate is close.";
   }
   function showIntermission(rank, acc, kp, ip, sp, isBest) {
-    setText(D.intTag, "SECTOR CLEARED · " + lv.def.number);
+    var par = lv.def.par || 0, beatPar = par > 0 && stats.time <= par;
+    setText(D.intTag, (lv.def.secret ? "SECRET SECTOR CLEARED · " : "SECTOR CLEARED · ") + lv.def.number);
     setText(D.intTitle, lv.def.name + " cleared");
-    setText(D.intSub, levelSub(lv.def));
-    setText(D.intRank, rank); setText(D.intRating, rankName(rank));
+    setText(D.intSub, lv.def.secret ? "The hidden vault falls silent. A service lift carries you back to the main line." : levelSub(lv.def));
+    setText(D.intRank, rank); setText(D.intRating, rankName(rank) + (beatPar ? " · UNDER PAR" : ""));
     setText(D.intKills, stats.kills + " / " + stats.spawnedTotal + "  (" + pctTxt(stats.kills, stats.spawnedTotal) + ")");
     setText(D.intItems, stats.items + " / " + stats.itemsTotal + "  (" + pctTxt(stats.items, stats.itemsTotal) + ")");
     setText(D.intSecrets, stats.secrets + " / " + stats.secretsTotal + "  (" + pctTxt(stats.secrets, stats.secretsTotal) + ")");
-    setText(D.intTime, fmtTime(stats.time)); setText(D.intAcc, Math.round(acc * 100) + "%"); setText(D.intScore, fmtNum(stats.score));
+    setText(D.intTime, fmtTime(stats.time) + (par > 0 ? "  / par " + fmtTime(par) + (beatPar ? " ✓" : "") : ""));
+    if (D.intTime) { D.intTime.classList.toggle("parBeat", beatPar); D.intTime.classList.toggle("parOver", par > 0 && !beatPar); }
+    setText(D.intAcc, Math.round(acc * 100) + "%"); setText(D.intScore, fmtNum(stats.score));
     setW(D.intBarKills, kp * 100); setW(D.intBarItems, ip * 100); setW(D.intBarSecrets, sp * 100);
     var b = save.best[levelIndex] || { score: Math.round(stats.score), rank: rank };
     setText(D.intBest, (isBest ? "New sector record! " : "Sector best: ") + fmtNum(b.score) + " pts · rank " + (b.rank || rank));
-    var nx = levelIndex + 1;
-    if (nx >= Lv.defs.length) setText(D.nextBtn, "Finish Campaign ▶");
-    else if (nx % L.LEVELS_PER_EP === 0) setText(D.nextBtn, "Next: Episode " + roman(nx / L.LEVELS_PER_EP) + " · " + L.EPISODES[nx / L.LEVELS_PER_EP].title + " ▶");
+    var nx = L.nextAfter ? L.nextAfter(levelIndex) : (levelIndex + 1 < Lv.defs.length ? levelIndex + 1 : null);
+    if (nx == null) setText(D.nextBtn, "Finish Campaign ▶");
+    else if (lv.def.secret) setText(D.nextBtn, "Return: " + Lv.defs[nx].number + " " + Lv.defs[nx].name + " ▶");
+    else if (nx % L.LEVELS_PER_EP === 0 && nx < (L.REGULAR_COUNT || 15)) setText(D.nextBtn, "Next: Episode " + roman(nx / L.LEVELS_PER_EP) + " · " + L.EPISODES[nx / L.LEVELS_PER_EP].title + " ▶");
     else setText(D.nextBtn, "Next: " + Lv.defs[nx].number + " " + Lv.defs[nx].name + " ▶");
     setMode("intermission");
     Au.sfx("levelClear");
@@ -1707,9 +1862,15 @@
     setText(D.vicRank, vrank); setText(D.vicRating, vrank === "S" ? "GATE BREAKER" : vrank === "A" ? "CLEAN WORK" : "SCRAPED THROUGH");
     setText(D.vicScore, fmtNum(t.score)); setText(D.vicKills, String(t.kills));
     setText(D.vicTime, fmtTime(t.time)); setText(D.vicAcc, Math.round(totalAcc * 100) + "%");
-    setText(D.vicBest, "Career score " + fmtNum(careerBestScore()) + " · difficulty " + currentDiff().name + " · thanks for playing Ironwake.");
+    setText(D.vicBest, "Career score " + fmtNum(careerBestScore()) + " · difficulty " + currentDiff().name + " · scroll the ending text for the credits · thanks for playing Ironwake.");
     D.vicText.innerHTML = "";
     (L.ENDING_TEXT || []).forEach(function (para) { var p = document.createElement("p"); p.textContent = para; D.vicText.appendChild(p); });
+    if (L.CREDITS && L.CREDITS.length) {
+      var cr = document.createElement("div"); cr.className = "credits";
+      var ch = document.createElement("b"); ch.textContent = "CREDITS"; cr.appendChild(ch);
+      L.CREDITS.forEach(function (line) { var cp = document.createElement("p"); cp.textContent = line; cr.appendChild(cp); });
+      D.vicText.appendChild(cr);
+    }
     setMode("victory");
     Au.sfx("victory");
   }
@@ -1725,11 +1886,20 @@
     var prev = save.best[levelIndex];
     var isBest = !prev || stats.score > prev.score;
     if (isBest) save.best[levelIndex] = { score: Math.round(stats.score), time: Math.round(stats.time * 10) / 10, kills: stats.kills, items: stats.items, secrets: stats.secrets, acc: Math.round(acc * 1000) / 1000, rank: rank };
-    if (levelIndex < Lv.defs.length - 1) { save.unlocked = Math.max(save.unlocked, levelIndex + 1); save.currentLevel = levelIndex + 1; save.campaignDone = false; }
-    else { save.unlocked = Lv.defs.length - 1; save.currentLevel = Lv.defs.length - 1; save.campaignDone = true; }
+    var regN = L.REGULAR_COUNT || 15, isSecret = levelIndex >= (L.SECRET_START || 15);
+    var nx = L.nextAfter ? L.nextAfter(levelIndex) : (levelIndex < Lv.defs.length - 1 ? levelIndex + 1 : null);
+    if (isSecret) {
+      var epS = levelIndex - (L.SECRET_START || 15);
+      if (!save.secretFound) save.secretFound = {};
+      save.secretFound[epS] = true;
+      if (nx != null) { save.unlocked = Math.max(save.unlocked, Math.min(regN - 1, nx)); save.currentLevel = nx; }
+      save.campaignDone = false;
+    } else if (levelIndex < regN - 1) {
+      save.unlocked = Math.max(save.unlocked, levelIndex + 1); save.currentLevel = Math.max(save.currentLevel, levelIndex + 1); save.campaignDone = false;
+    } else { save.unlocked = regN - 1; save.currentLevel = regN - 1; save.campaignDone = true; }
     persist();
     mouseDown = false; touchFire = false; dragging = false;
-    if (levelIndex < Lv.defs.length - 1) showIntermission(rank, acc, kp, ip, sp, isBest); else showVictory();
+    if (nx != null) showIntermission(rank, acc, kp, ip, sp, isBest); else showVictory();
     return true;
   }
 
@@ -1756,7 +1926,8 @@
     D.pauseQuitBtn.addEventListener("click", quitToTitle);
     D.nextBtn.addEventListener("click", function () {
       if (mode !== "intermission") return;
-      if (levelIndex + 1 >= Lv.defs.length) { showVictory(); return; }
+      var nx2 = L.nextAfter ? L.nextAfter(levelIndex) : (levelIndex + 1 < Lv.defs.length ? levelIndex + 1 : null);
+      if (nx2 == null) { showVictory(); return; }
       nextLevel();
     });
     D.intQuitBtn.addEventListener("click", quitToTitle);
@@ -1928,6 +2099,12 @@
         orbs: fx.activeOrbs(), shocks: fx.activeShocks(), godMode: godMode, intro: introT > 0, bossCard: bossCardT > 0,
         barrels: level && level.barrels ? level.barrels.filter(function (b) { return b.alive; }).length : 0,
         mapOpen: mapOpen, powerups: { invuln: invulnT, berserk: berserkT, hazmat: hazmatT },
+        backpack: backpack, areaMap: areaMap, ammoMax: { bullets: ammoCap("bullets"), shells: ammoCap("shells"), rockets: ammoCap("rockets"), cells: ammoCap("cells") },
+        par: lv ? lv.def.par : 0, secret: lv ? !!lv.def.secret : false, secretExit: (lv && lv.secretExit) ? { x: lv.secretExit.x, z: lv.secretExit.z } : null,
+        deadWaiting: deadSpawns.length, infights: infightsSeen, fightCount: enemies.filter(function (e2) { return !e2.dead && e2.fightT > 0; }).length,
+        teleporters: level && level.teleporters ? level.teleporters.map(function (t2) { return { ax: t2.a.x, az: t2.a.z, bx: t2.b.x, bz: t2.b.z }; }) : [],
+        crushers: level && level.crushers ? level.crushers.map(function (c2) { return { bottom: c2.bottom, minX: c2.minX, maxX: c2.maxX, minZ: c2.minZ, maxZ: c2.maxZ, cx: (c2.minX + c2.maxX) / 2, cz: (c2.minZ + c2.maxZ) / 2 }; }) : [],
+        secretFound: save.secretFound ? Object.keys(save.secretFound).filter(function (k2) { return save.secretFound[k2]; }) : [],
         unlocked: save.unlocked, currentLevel: save.currentLevel, campaignDone: save.campaignDone, sensitivity: save.sensitivity, canContinue: hasContinue()
       };
     },
@@ -1950,10 +2127,10 @@
     heal: function (n) { player.hp = clamp(player.hp + (Number(n) || 0), 0, 200); refreshHud(); return player.hp; },
     hurt: function (n) { hurtCd = 0; takeDamage(Number(n) || 10, player.x + 1, player.z, "test"); return player.hp; },
     giveAmmo: function (bullets, shells, rockets, cells) {
-      ammo.bullets = clamp(ammo.bullets + (Number(bullets) || 0), 0, AMMO_MAX.bullets);
-      ammo.shells = clamp(ammo.shells + (Number(shells) || 0), 0, AMMO_MAX.shells);
-      ammo.rockets = clamp(ammo.rockets + (Number(rockets) || 0), 0, AMMO_MAX.rockets);
-      ammo.cells = clamp(ammo.cells + (Number(cells) || 0), 0, AMMO_MAX.cells);
+      ammo.bullets = clamp(ammo.bullets + (Number(bullets) || 0), 0, ammoCap("bullets"));
+      ammo.shells = clamp(ammo.shells + (Number(shells) || 0), 0, ammoCap("shells"));
+      ammo.rockets = clamp(ammo.rockets + (Number(rockets) || 0), 0, ammoCap("rockets"));
+      ammo.cells = clamp(ammo.cells + (Number(cells) || 0), 0, ammoCap("cells"));
       refreshHud(); return { bullets: ammo.bullets, shells: ammo.shells, rockets: ammo.rockets, cells: ammo.cells };
     },
     giveWeapon: function (idOrIndex) {
@@ -1971,6 +2148,34 @@
       if (typeof yaw === "number") player.yaw = yaw; return true;
     },
     teleportCell: function (c, r, yaw) { if (!level) return false; var p = level.cellCenter(c, r); api.teleport(p.x, p.z, yaw); return { x: p.x, z: p.z }; },
+    floorSpot: function (tx, tz, minD, maxD, needLos) {
+      if (!level) return null;
+      minD = minD == null ? 3 : minD; maxD = maxD == null ? 6 : maxD;
+      var w = level.worldToCell(tx, tz), span = Math.ceil(maxD / CELL) + 1, best = null, bestD = 1e9;
+      for (var rr = -span; rr <= span; rr++) for (var cc = -span; cc <= span; cc++) {
+        var c2 = w.c + cc, r2 = w.r + rr;
+        if (!level.isRawFloorCell(c2, r2)) continue;
+        var ce = level.cellCenter(c2, r2), d = Math.hypot(ce.x - tx, ce.z - tz);
+        if (d < minD || d > maxD) continue;
+        if (level.doorAtCell(c2, r2) || En.circleBlocked(level, ce.x, ce.z, player.radius + 0.05)) continue;
+        if (needLos !== false && !En.hasLOS(level, ce.x, 1.3, ce.z, tx, 1.15, tz)) continue;
+        if (d < bestD) { bestD = d; best = { x: ce.x, z: ce.z, dist: d, c: c2, r: r2 }; }
+      }
+      return best;
+    },
+    solidAt: function (x, z) { return level ? level.isSolid(x, z) : true; },
+    doorApproach: function (c, r) {
+      if (!level) return null;
+      var best = null, bestD = 1e9, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (var i = 0; i < 4; i++) {
+        var nc = c + dirs[i][0], nr = r + dirs[i][1];
+        if (!level.isRawFloorCell(nc, nr) || level.doorAtCell(nc, nr)) continue;
+        var ce = level.cellCenter(nc, nr), d = Math.hypot(ce.x - player.x, ce.z - player.z);
+        if (En.circleBlocked(level, ce.x, ce.z, player.radius + 0.05)) continue;
+        if (d < bestD) { bestD = d; best = { x: ce.x, z: ce.z, c: nc, r: nr }; }
+      }
+      return best;
+    },
     aimAt: function (x, z, y) {
       var ty = y == null ? 1.15 : Number(y); var dx = Number(x) - player.x, dz = Number(z) - player.z, dy = ty - (player.y + 1.62);
       player.yaw = Math.atan2(-dx, -dz); player.pitch = clamp(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz) || 0.001), -1.32, 1.32);
@@ -1989,7 +2194,11 @@
         name: d.name, number: d.number, episode: d.episode, cols: d.cols, rows: d.rows, theme: d.theme,
         start: { x: level.startPos.x, z: level.startPos.z, yaw: level.startYaw }, exit: { x: level.exitPos.x, z: level.exitPos.z, c: d.exit.c, r: d.exit.r },
         doors: level.doors.map(function (dr) { return { c: dr.c, r: dr.r, x: dr.x, z: dr.z, key: dr.key, secret: !!dr.secret, open: !!dr.open }; }),
-        secretsTotal: level.secretsTotal, boss: d.boss ? { type: d.boss.type, c: d.boss.c, r: d.boss.r, x: level.cellCenter(d.boss.c, d.boss.r).x, z: level.cellCenter(d.boss.c, d.boss.r).z } : null,
+        secretsTotal: level.secretsTotal, par: d.par, secret: !!d.secret,
+        secretExit: level.secretExitPad ? { x: level.secretExitPad.x, z: level.secretExitPad.z, c: d.secretExit.c, r: d.secretExit.r } : null,
+        teleporters: level.teleporters.map(function (t3) { return { ax: t3.a.x, az: t3.a.z, bx: t3.b.x, bz: t3.b.z }; }),
+        crushers: level.crushers.map(function (c3) { return { cx: (c3.minX + c3.maxX) / 2, cz: (c3.minZ + c3.maxZ) / 2, minX: c3.minX, maxX: c3.maxX, minZ: c3.minZ, maxZ: c3.maxZ }; }),
+        boss: d.boss ? { type: d.boss.type, c: d.boss.c, r: d.boss.r, x: level.cellCenter(d.boss.c, d.boss.r).x, z: level.cellCenter(d.boss.c, d.boss.r).z } : null,
         pickups: d.pickups.map(function (pk) { var p = level.cellCenter(pk.c, pk.r); return { type: pk.type, c: pk.c, r: pk.r, x: p.x, z: p.z, weapon: pk.weapon || null, key: pk.key || null }; }),
         enemies: d.enemies.map(function (en) { var p = level.cellCenter(en.c, en.r); return { type: en.type, c: en.c, r: en.r, x: p.x, z: p.z, boss: !!en.boss }; }),
         blockers: level.blockers.map(function (b) { return { x: b.x, z: b.z, r: b.r }; }),
@@ -1997,6 +2206,11 @@
       };
     },
     takeKey: function (key) { if (key !== "blue" && key !== "yellow" && key !== "red") return false; cards[key] = true; refreshHud(); return true; },
+    takeSecretExit: function () { return enterSecretExit(); },
+    infightTest: function () { var live = enemies.filter(function (e) { return !e.dead && !e.stats.boss && e.state !== "spawn"; }); if (live.length < 2) return false; var a = live[0], b = live[1]; En.hurtByEnemy(b, 6, a.x, a.z, a, ctx); return { fightT: b.fightT, targeted: b.fightTarget === a }; },
+    respawnNow: function () { respawnT = 0.05; return true; },
+    audio: function () { return { state: Au.state(), muted: Au.isMuted(), music: currentMusic }; },
+    feedText: function () { return D.feed ? D.feed.textContent : ""; },
     openDoorAt: function (c, r) { if (!level) return false; var d = level.doorAtCell(c, r); if (!d) return false; d.open = true; return true; },
     openAllDoors: function () { if (level) level.openAllDoors(); return true; },
     use: function () { return interact(); },

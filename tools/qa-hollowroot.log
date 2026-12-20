@@ -1,0 +1,102 @@
+PASS boot: new world in playing mode, day 1, on ground  {"mode":"playing","x":1160,"y":736}
+PASS content: new items, tiles and recipes exist
+PASS atlas: 64 tile rows rendered (new tiles have art)  {"w":64,"h":1024,"rows":64}
+PASS audio: AudioContext runs after a gesture and plays music/sfx  {"muted":false,"ready":true,"scene":"overworld","state":"running","suspended":false,"osc":12,"buf":2}
+PASS audio: mute button mutes and persists  {"muted":true,"stored":"true","pressed":"true"}
+PASS audio: no new sources while muted  {"audBefore":14,"audMuted0":16,"audMuted":16}
+PASS audio: unmute restores sound and saves the setting  {"muted":false,"stored":"false","osc":19}
+PASS input: D key walks right  {"from":1194,"to":1259}
+PASS input: Space jumps  {"y0":736,"airY":700,"vy":-176}
+PASS world: a reachable tree trunk exists near spawn  {"tx":79,"ty":45,"sx":81,"sy":45}
+PASS input: holding LMB on a trunk fells it, drops wood and completes the goal  {"tile":0,"wood":6,"flag":true}
+PASS inventory: E opens the bag panel
+PASS craft: planks and workbench crafted from the real recipe buttons  {"planks":8,"workbench":1}
+PASS world: flat build strip found near camp  {"bx":71,"by":45}
+PASS place: RMB places the workbench tile  {"tile":9,"tx":74,"ty":45}
+PASS craft: workbench nearby is detected
+PASS craft: Copper Pickaxe crafted at the placed workbench  {"pick":1}
+PASS npc: E beside the Wayfarer opens the talk panel  {"name":"The Wayfarer","line":"Build a small house — a roof, a door, a table, a chair and a"}
+PASS npc: E closes the talk panel
+PASS summon: RMB with the Thornling Staff spends mana and calls a minion  {"minions":["thornling"],"mana":11}
+PASS sentry: RMB with the Spore Turret Rod plants one sentry  {"sentries":["spore"]}
+PASS summon combat: minion + sentry attacks kill nearby enemies  {"kills":1}
+PASS whip: LMB swing hits at long reach and damages the foe  {"hpBefore":41,"hpAfter":-1}
+PASS summon: Summoner's Charm allows a second minion  {"cap":2,"minions":["thornling","thornling"]}
+PASS fishing: found a lake shore tile  {"ax":176,"ay":48,"wtx":177,"wty":48}
+PASS fishing: RMB casts the bobber into water  {"state":"wait","wait":3.95}
+PASS fishing: a fish bites after a short wait
+PASS fishing: using again during the bite reels in a catch  {"fish":["junk_weed"],"fishCaught":1,"anglerN":1,"state":null}
+PASS fishing: catch counts toward the Angler quest  {"anglerN":1}
+PASS fishing: using again before a bite reels the line back  {"cast":"wait","after":null}
+PASS fishing: Sunken Crate opens with Use for coin and supplies  {"coins":"9 -> 18","crates":"1 -> 0"}
+PASS fishing: cooked fish restores health when eaten  {"hp":100,"left":1}
+PASS brewing: flat build strip near camp  {"bx":71,"by":46}
+PASS brewing: Brewing Stand places and counts as a brewing station
+PASS brewing: using a Glass Bottle beside water fills it with Spring Water  {"water_bottle":1}
+PASS brewing: Herb Broth (campfire) then Strength Brew and Grove Flask (Brewing Stand) craft  {"base":{"base":true,"inv0":{"brew_base":4}},"pot":{"pot":true,"pot2":true,"inv":{"potion_might":1,"potion_heal3":1}}}
+PASS brewing: drinking Strength Brew starts a timed buff and shows a HUD chip  {"might":180}
+PASS brewing: Grove Flask heals a large amount  {"hp":100,"left":0}
+PASS brewing: Alchemy Table brews the new recipes too  {"alTile":32}
+PASS mechanisms: flat ground for the wire rig  {"bx":71,"by":42}
+PASS mechanisms: lever, wires, lamp and spike trap all place as tiles  {"r":[true,true,true,true,true,true,true],"tilesPlaced":{"lev":59,"w1":56,"w4":56,"lamp":57,"spike":60}}
+PASS mechanisms: real E toggles the lever, powering wires, lighting the lamp and arming the spike trap  {"mode":"playing","lamp":58,"spike":61,"lev":[true]}
+PASS mechanisms: armed spike trap wounds an enemy standing on it  {"h0":36,"h1":20,"base":52}
+PASS mechanisms: toggling the lever off darkens the lamp and disarms the spikes  {"lamp":57,"spike":60,"lev":[false]}
+PASS mechanisms: breaking a lamp removes the device and drops it  {"before":11,"after":12,"tile":0}
+PASS mechanisms: a fresh lamp on the same wire places dead while the lever is off  {"tile":57}
+PASS events: night of day 6 rises a blood moon with red overlay and HUD label  {"bm":true,"cls":true,"overlay":true,"clock":"Day 6 · 19:13 · BLOOD MOON"}
+PASS events: blood moon night spawns enemies, with blood-marked variants  {"total":4,"blood":1,"types":["mossback","mossback","mossback","walker*"]}
+PASS events: surviving until dawn completes the Blood Moon goal and clears the sky  {"bm":false,"done":true,"cls":false}
+PASS events: using a Raider Horn starts a three-wave Thornraid  {"wave":1,"left":5,"killed":0}
+PASS events: clearing all three waves completes the Thornraid and pays out  {"inv":null,"done":true}
+PASS events: a starfall meteor lands, places Starfall Ore tiles and completes its goal  {"ok":true,"found":11,"meteors":1,"flag":true}
+PASS events: a placed furnace smelts Starfall Ore into a Starfall Bar  {"furnace":30,"smelted":true}
+PASS angler: E beside Pike opens his panel with quest button and housing info  {"name":"Pike the Angler","line":"The lake is generous today. Bring me three fish and I'll make it worth your while. Housed: fish bite sooner and his ques","anglerN":3}
+PASS angler: trading 3 fish pays 50 coin (40 + 10 housed bonus) and a Sunken Crate  {"before":64,"coins":114,"crate":1,"n":0,"mode":"npc"}
+PASS merchant: housed discount applies to shop prices (lantern 18 -> 16, torch 3 -> 3)  {"mode":"npc","lantern":16,"torch":3}
+PASS save: save data includes minions, levers, devices, angler progress, buffs and flags  {"minions":["thornling"],"levers":1,"devices":2,"buffs":{"might":179}}
+PASS save: after reload the title offers Continue with the saved summary  {"cont":true,"txt":"Continue · Day 7 · 0:42 · 2/17 goals","muted":false}
+PASS save: Continue resumes with minions, buffs, flags and mechanism state (lamp lit, spikes armed)  {"mode":"playing","day":7,"minions":["thornling"],"buffs":{"might":178.61679999999996},"anglerN":0,"invasionDone":true,"bloodDone":true,"lamp":58,"spike":61,"coins":114,"inv":16,"leverOn":true}
+PASS campaign: wood -> workbench -> copper pickaxe with real clicks  {"pick":1}
+PASS campaign: Gloom Lens at night summons the Duskwing Matriarch (boss bar up)  {"hp":420,"maxHp":420,"state":"intro","enraged":false,"dead":false,"x":1350,"y":538}
+PASS campaign: Matriarch falls -> eyeDead flag  {"eyeDead":true}
+PASS campaign: Blight Lure inside the Blight summons Blightcoil  {"hp":520,"maxHp":520,"state":"intro","enraged":false,"dead":false,"x":4646,"y":866}
+PASS campaign: Blightcoil falls -> wormDead flag
+PASS campaign: entering the dungeon vault wakes the Hollow Guardian  {"hp":620,"maxHp":620,"state":"intro","enraged":false,"dead":false,"x":5830,"y":1658}
+PASS campaign: Guardian falls -> guardianDead flag
+PASS campaign: standing in the Underworld completes the Reach the Underworld goal  {"pos":{"tx":39,"ty":154}}
+PASS campaign: Guiding Effigy beside underworld lava summons the Hollow Maw  {"hp":900,"maxHp":900,"state":"intro","enraged":false,"dead":false,"x":822,"y":2330}
+PASS campaign: Hollow Maw falls -> Hardmode begins (flag + body class)  {"hardmode":true}
+PASS campaign: Twin Lens at night summons the Twin Watchers and sets mechEye  {"hp":900,"maxHp":900,"state":"intro","enraged":false,"dead":false,"x":752,"y":2330}
+PASS campaign: Prime Idol in the dungeon summons the Prime Skull and sets mechSkull  {"hp":1100,"maxHp":1100,"state":"intro","enraged":false,"dead":false,"x":5830,"y":1658}
+PASS campaign: Iron Lure in the Blight summons Ironcoil and sets mechWorm  {"hp":1300,"maxHp":1300,"state":"intro","enraged":false,"dead":false,"x":4646,"y":866}
+PASS campaign: Colossus Idol in the temple summons the Groveheart Colossus  {"hp":1700,"maxHp":1700,"state":"intro","enraged":false,"dead":false,"x":3966,"y":2064}
+PASS campaign: real sword swing damages the Colossus  {"before":1700,"after":1618,"stand":{"tx":248,"ty":129,"gtx":247,"gty":129},"px":4001,"bossX":3966}
+PASS campaign: Colossus falls -> golemDead flag
+PASS campaign: lifting the Sunken Rootheart wakes the Rootbound Warden (real E near the heart)  {"hp":2600,"maxHp":2600,"state":"intro","enraged":false,"dead":false,"x":1912,"y":1712}
+PASS campaign: real sword swing damages the Rootbound Warden  {"before":2600,"after":2477}
+PASS campaign: Rootbound Warden falls -> victory screen with story and stats  {"mode":"victory","visible":true}
+PASS campaign: Keep Exploring returns to play after victory
+PASS campaign: Save & Quit to Title returns to the title with Continue available
+PASS campaign: Continue after victory keeps bossDead, hardmode and the healed world  {"bossDead":true,"hardmode":true}
+PASS death: lethal damage opens the death screen  {"mode":"dead","vis":true}
+PASS death: Wake at Camp respawns at camp with full health  {"hp":100,"x":1160}
+PASS save: victory + hardmode survive a full page reload  {"day":1}
+PASS desktop: no JS errors during the whole run  []
+PASS campaign: breaking three Blight Orbs in the chasm wakes Blightcoil  {"broken":3,"boss":"intro"}
+PASS campaign: orb-summoned Blightcoil also sets wormDead
+PASS desktop: no JS errors after orb test  []
+PASS phone: touch UI is visible after starting on a phone viewport  {"mode":"playing","screen":{"w":390,"h":844,"dpr":1}}
+PASS phone: dragging the virtual stick walks the player  {"from":1160,"to":1232}
+PASS phone: JUMP button makes the player jump  {"y0":688,"airY":653}
+PASS phone: USE button talks to the nearby Wayfarer
+PASS phone: bag button opens the inventory with usable recipes  {"mode":"inventory","vis":true,"btns":111,"fits":true}
+PASS phone: tapping a bag item puts planks on the hotbar  {"hot":0,"tapped":true}
+PASS phone: PLACE mode + tapping a tile places the selected block  {"tile":8,"at":{"x":259,"y":498.0006597214258,"tx":74,"ty":42}}
+PASS phone: HUD columns, hotbar and touch controls do not overlap each other  {"clashes":[],"rects":{"hearts":{"x":8,"y":8,"w":116,"h":19},"manaRow":{"x":8,"y":32,"w":171.125,"h":21.640625},"chips":{"x":8,"y":63.640625,"w":118.609375,"h":25.59375},"hudBtns":{"x":236,"y":8,"w":146,"h":32},"quests":{"x":140.203125,"y":55,"w":241.796875,"h":100.5},"hotbarWrap":{"x":5.296875,"y":582.5625,"w":379.40625,"h":73.4375},"stick":{"x":16,"y":698,"w":128,"h":128},"tPlace":{"x":264,"y":666,"w":46,"h":36},"tUse":{"x":325,"y":666,"w":46,"h":36},"tSwing":{"x":261,"y":711,"w":52,"h":52},"tJump":{"x":317,"y":764,"w":62,"h":62}}}
+PASS phone: no HUD element spills off the screen horizontally  {"bad":[],"sw":390,"iw":390}
+PASS phone: audio is running after touch gestures  {"muted":false,"ready":true,"scene":"overworld","state":"running","suspended":false,"osc":91}
+PASS phone: no JS errors during the phone run  []
+
+99/99 checks passed
+EXIT 0

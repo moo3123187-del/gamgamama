@@ -1670,6 +1670,26 @@
       c.fillStyle = "#2a1a12"; c.beginPath(); c.arc(-3, -10, 2, 0, 6.3); c.fill(); c.beginPath(); c.arc(8, -10, 2, 0, 6.3); c.fill(); c.fillStyle = "#ff9aa8"; c.beginPath(); c.arc(2.4, -6, 1.8, 0, 6.3); c.fill();
       c.strokeStyle = INK; c.lineWidth = 1.8; c.beginPath(); c.moveTo(-8, -6); c.lineTo(-18, -9); c.moveTo(-8, -4); c.lineTo(-17, -1); c.moveTo(13, -6); c.lineTo(22, -9); c.moveTo(13, -4); c.lineTo(21, -1); c.stroke();
       c.fillStyle = "#f6c453"; c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 6, 6, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = INK; c.font = "900 8px Georgia"; c.textAlign = "center"; c.fillText("$", 0, 9);
+    } else if (petId === "bat") {
+      glow(c, 0, 0, 24, "rgba(190,140,255,.55)", 0.8);
+      c.fillStyle = "#5a3a7a"; c.strokeStyle = INK; c.lineWidth = 3;
+      c.save(); c.rotate(-0.25 + fl * 0.9); c.beginPath(); c.moveTo(-4, -2); c.quadraticCurveTo(-20, -18, -28, -4); c.quadraticCurveTo(-20, -6, -16, 4); c.quadraticCurveTo(-10, 0, -4, 6); c.closePath(); c.fill(); c.stroke(); c.restore();
+      c.save(); c.rotate(0.25 - fl * 0.9); c.beginPath(); c.moveTo(4, -2); c.quadraticCurveTo(20, -18, 28, -4); c.quadraticCurveTo(20, -6, 16, 4); c.quadraticCurveTo(10, 0, 4, 6); c.closePath(); c.fill(); c.stroke(); c.restore();
+      c.fillStyle = "#6f4a96"; c.beginPath(); c.ellipse(0, 2, 10, 12, 0, 0, 6.3); c.fill(); c.stroke();
+      c.fillStyle = "#6f4a96"; poly(c, [[-8, -8], [-10, -20], [-2, -10]], "#6f4a96", INK, 2.5); poly(c, [[8, -8], [10, -20], [2, -10]], "#6f4a96", INK, 2.5);
+      c.fillStyle = "#ffe08a"; c.beginPath(); c.arc(-3.4, -1, 2, 0, 6.3); c.fill(); c.beginPath(); c.arc(3.4, -1, 2, 0, 6.3); c.fill();
+      c.fillStyle = "#fff"; poly(c, [[-2, 5], [0, 8], [2, 5]], "#fff", INK, 1.4);
+    } else if (petId === "bee") {
+      glow(c, 0, 0, 24, "rgba(255,215,110,.6)", 0.85);
+      c.fillStyle = "rgba(220,240,255,.7)"; c.strokeStyle = "#9fc8e0"; c.lineWidth = 2;
+      c.save(); c.rotate(-0.3 + fl * 1.1); c.beginPath(); c.ellipse(-8, -14, 13, 6, -0.4, 0, 6.3); c.fill(); c.stroke(); c.restore();
+      c.save(); c.rotate(0.3 - fl * 1.1); c.beginPath(); c.ellipse(8, -14, 13, 6, 0.4, 0, 6.3); c.fill(); c.stroke(); c.restore();
+      c.fillStyle = "#f6c453"; c.strokeStyle = INK; c.lineWidth = 3.2; c.beginPath(); c.ellipse(0, 2, 14, 11, -0.1, 0, 6.3); c.fill(); c.stroke();
+      c.save(); c.beginPath(); c.ellipse(0, 2, 14, 11, -0.1, 0, 6.3); c.clip(); c.fillStyle = "#3a2a1a"; rr(c, -3, -10, 5, 24, 1); c.fill(); rr(c, 6, -10, 5, 24, 1); c.fill(); c.restore();
+      c.strokeStyle = INK; c.lineWidth = 3.2; c.beginPath(); c.ellipse(0, 2, 14, 11, -0.1, 0, 6.3); c.stroke();
+      c.fillStyle = "#f6c453"; c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.arc(13, 0, 6, 0, 6.3); c.fill(); c.stroke();
+      c.fillStyle = "#8fe8ff"; c.beginPath(); c.arc(-6, 2, 2.6, 0, 6.3); c.fill(); c.strokeStyle = "#2a1a12"; c.lineWidth = 1.4; c.stroke();
+      c.fillStyle = "#2a1a12"; c.beginPath(); c.arc(17, -2, 1.6, 0, 6.3); c.fill();
     } else {
       // phoenix chick
       glow(c, 0, 0, 34, "rgba(255,140,70,.75)", 0.9);

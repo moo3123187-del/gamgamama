@@ -11,9 +11,10 @@
     CHEST: 29, FURNACE: 30, ANVIL: 31, ALCHEMY: 32, LIFE_CRYSTAL: 33, JUNGLE_GRASS: 34, JUNGLE_LOG: 35, MUD: 36,
     HIVE: 37, TEMPLE_BRICK: 38, DUNGEON_BRICK: 39, SNOW: 40, ICE: 41, CACTUS: 42, LAVA: 43, HELLFORGE: 44,
     GLIMMER_GRASS: 45, ALTAR: 46, TABLE: 47, CHAIR: 48, DOOR: 49, TINKER: 50, CHEST_OPEN: 51,
-    AZURE_ORE: 52, AMBER_ORE: 53, LUMEN_ORE: 54, CRYSTAL_BRICK: 55
+    AZURE_ORE: 52, AMBER_ORE: 53, LUMEN_ORE: 54, CRYSTAL_BRICK: 55,
+    WIRE: 56, LAMP_OFF: 57, LAMP_ON: 58, LEVER: 59, SPIKE_OFF: 60, SPIKE_ON: 61, BREW: 62, METEOR: 63
   };
-  const NUM_TILES = 56;
+  const NUM_TILES = 64;
 
   /* tile definitions:
      solid: blocks player; opaque: blocks light; tier: pickaxe tier needed (0 = any tool/hand);
@@ -74,7 +75,15 @@
     { name: "Azure Ore", solid: true, opaque: true, tier: 4, hardness: 1.2, drops: [{ id: "azure_ore", min: 1, max: 1 }], sound: "stone", light: ["cool", 0.45] },
     { name: "Amber Ore", solid: true, opaque: true, tier: 5, hardness: 1.3, drops: [{ id: "amber_ore", min: 1, max: 1 }], sound: "stone", light: ["warm", 0.4] },
     { name: "Lumen Ore", solid: true, opaque: true, tier: 5, hardness: 1.4, drops: [{ id: "lumen_ore", min: 1, max: 1 }], sound: "stone", light: ["cool", 0.7] },
-    { name: "Crystal Brick", solid: true, opaque: true, tier: 0, hardness: 0.6, drops: [{ id: "crystal_brick", min: 1, max: 1 }], sound: "stone" }
+    { name: "Crystal Brick", solid: true, opaque: true, tier: 0, hardness: 0.6, drops: [{ id: "crystal_brick", min: 1, max: 1 }], sound: "stone" },
+    { name: "Wire", solid: false, opaque: false, tier: 0, hardness: 0.05, drops: [{ id: "wire", min: 1, max: 1 }], sound: "plant" },
+    { name: "Lumen Lamp", solid: false, opaque: false, tier: 0, hardness: 0.12, drops: [{ id: "lamp", min: 1, max: 1 }], sound: "wood" },
+    { name: "Lumen Lamp", solid: false, opaque: false, tier: 0, hardness: 0.12, drops: [{ id: "lamp", min: 1, max: 1 }], sound: "wood", light: ["warm", 1.25] },
+    { name: "Lever", solid: false, opaque: false, tier: 0, hardness: 0.12, drops: [{ id: "lever", min: 1, max: 1 }], sound: "wood", light: ["warm", 0.25], needsSupport: true },
+    { name: "Spike Trap", solid: false, opaque: false, tier: 0, hardness: 0.25, drops: [{ id: "spike_trap", min: 1, max: 1 }], sound: "stone" },
+    { name: "Spike Trap", solid: false, opaque: false, tier: 0, hardness: 0.25, drops: [{ id: "spike_trap", min: 1, max: 1 }], sound: "stone", light: ["warm", 0.3] },
+    { name: "Brewing Stand", solid: true, opaque: false, tier: 0, hardness: 0.5, drops: [{ id: "brew_stand", min: 1, max: 1 }], sound: "wood", light: ["warm", 0.5], station: "brew" },
+    { name: "Starfall Ore", solid: true, opaque: true, tier: 2, hardness: 1.15, drops: [{ id: "meteor_ore", min: 1, max: 1 }], sound: "stone", light: ["cool", 0.45] }
   ];
 
   const ITEMS = {

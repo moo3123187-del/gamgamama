@@ -1,0 +1,73 @@
+--- Blockreach desktop QA ---
+--- desktop run ---
+PASS title screen loads
+PASS how-to-play opens
+PASS how-to-play closes
+PASS intro starts after Create World
+PASS intro skips into play  [playing]
+PASS seed applied  [12345]
+PASS Web Audio context running  [{"n":1,"state":"running","osc":17,"src":0}]
+PASS sound synthesis active (music/sfx sources)  [osc=17 src=0]
+PASS mute button mutes and persists
+PASS mute button unmutes
+PASS W key walks  [3.10]
+PASS punching trees gives logs  [logs=8 adv=true]
+PASS wood advancement
+PASS E opens the pack  [inventory hp=20 locked=false]
+PASS craft planks, sticks and workbench in the pack  [{"planks":10,"stick":4,"workbench":1}]
+PASS workbench advancement
+PASS workbench placed with right click
+PASS craft wooden pickaxe at workbench (real click)  [pick=1]
+PASS iron ore mined with wooden pick  [raw_iron=4]
+PASS coal ore mined  [coal=13]
+PASS stone mined into cobblestone  [cobble=28]
+PASS stone blocks mined into cobblestone  [mined=8 cobble=36]
+PASS craft furnace and stone pickaxe (real clicks)  [{"furnace":1,"pick_stone":1}]
+PASS smelt UI starts iron and charcoal  [iron=true charcoal=true]
+PASS smelted iron ingot  [iron=1 smelts=[{"out":"charcoal","t":0.7334000000000233,"total":1.5}]]
+PASS craft sparkstone and stone sword  [{"spark":1,"sword":1}]
+PASS craft voidstone blocks  [voidstone=6]
+PASS right-click opens smith trade
+PASS traded for an iron sword with real clicks  [sword=1 emerald=0]
+PASS brewing stand UI brews awkward then strength potion  [strength=1]
+PASS enchanting table UI enchants the pickaxe  [pick=true table=[32,28,37] target="Enchanting Table" ench={"pick_stone":{"fort":1}}]
+PASS fishing cast, bite and catch with real clicks  [state=bite gained=raw_fish inv={"fish":1,"glow":1}]
+PASS drinking a potion applies its effect  [held=true {"strength":43.98330000000004,"swift":0,"fireres":0,"breath":0}]
+PASS sparkstone lights the Voidstone portal frame  [held=true portalBlocks=6 target={"x":22,"y":26,"z":67,"name":"Stone Bricks"}]
+PASS walking into the portal enters the Emberdepths  [ember mode=playing found=true]
+PASS mine Ember Quartz in the Emberdepths  [quartz=5]
+PASS defeat a Cinderwraith for an Ember Core (real F attacks)  [core=1 adv=wood,bench,stone,pick,iron,spark,trader,brewer,enchanter,angler,ember,hunter,embercore]
+PASS return portal brings you back to the overworld  [overworld portalFound=true mode=playing]
+PASS craft the Void Eye (real click)  [eye=1]
+PASS Void Eye opens the Pale Portal at the altar  [held=true portalBlocks=6 target={"x":24,"y":27,"z":70,"name":"Pale Altar"}]
+PASS entering the Pale Void starts the dragon fight  [void dragon=200]
+PASS Void Crystals shattered  [crystals=0]
+PASS Pale Wyrm defeated and victory screen shown (real F attacks)  [hits=23 dragon=null]
+PASS victory screen shows stats  [{"title":"You beat Blockreach.","adv":"18/25"}]
+PASS Keep Exploring returns to play
+PASS Esc pauses
+PASS Save & Quit returns to title with a save  [Saved world · Day 1 · 51 blocks changed · 18 advancements  ·  Best: Day 1]
+PASS reload + Continue restores the saved world  [{"before":{"adv":18,"inv":24,"ench":1,"dims":["overworld","ember","void"],"day":1,"flags":{"wood":true,"craftedBench":true,"craftedPick":true,"torched":false,"survivedNight":false,"iron":true,"ember":true,"void":true,"dragon":true,"bench":false,"night":false,"dragonDead":true}},"after":{"adv":18,"inv":24,"ench":1,"mode":"playing","dragonDead":true,"villagers":4}}]
+PASS advancements screen lists progress  [18/25]
+PASS Resume returns to play
+PASS desktop console/page errors: none  []
+
+QA summary: 51/51 checks passed
+
+--- Blockreach phone QA ---
+--- phone run ---
+PASS phone: touch mode detected, no horizontal scroll on title  [{"touch":true,"overflowX":false}]
+PASS phone: new world starts, intro skips by tap
+PASS phone: touch controls visible
+PASS phone: HUD controls do not overlap  [hudTL@8,8 108x28 | hudTR@142,8 240x65 | hotbarWrap@16,753 358x83 | stickBase@20,636 112x112 | tMine@232,660 56x56 | tPlace@162,592 56x56 | tJump@302,676 66x66 | tInv@320,620 44x44]
+PASS phone: left stick walks the player  [3.93]
+PASS phone: dragging the world turns the camera  [0.30]
+PASS phone: pack button opens the pack
+PASS phone: pack panel fits the screen  [{"fits":true,"scroll":"auto"}]
+PASS phone: holding Mine breaks a tree block  [logs=2]
+PASS phone: audio context runs after touch input  [{"n":1,"state":"running","osc":64,"src":6}]
+PASS phone: pause button pauses
+PASS phone: resume works
+PASS phone console/page errors: none  []
+
+QA summary: 13/13 checks passed

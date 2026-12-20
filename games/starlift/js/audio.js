@@ -100,6 +100,8 @@
       else if (name === "science") { note(880, t, 0.09, "sine", 0.07); note(1175, t + 0.09, 0.12, "sine", 0.06); note(1568, t + 0.2, 0.22, "triangle", 0.04); }
       else if (name === "transmit") { note(1047, t, 0.06, "sine", 0.06); note(1319, t + 0.08, 0.06, "sine", 0.06); note(1047, t + 0.16, 0.06, "sine", 0.06); note(1568, t + 0.24, 0.26, "triangle", 0.05); }
       else if (name === "thud") { noiseBurst(t, 0.35, 0.28, 80, 0.5); note(52, t, 0.3, "sawtooth", 0.12); }
+      else if (name === "rover") { note(150, t, 0.16, "sawtooth", 0.05); note(225, t + 0.08, 0.2, "triangle", 0.06); noiseBurst(t, 0.3, 0.08, 360, 0.7); }
+      else if (name === "reentry") { noiseBurst(t, 1.7, 0.3, 230, 0.5); note(68, t, 1.3, "sawtooth", 0.1); note(136, t + 0.2, 1.0, "triangle", 0.06); }
     } catch (e) {}
   }
 

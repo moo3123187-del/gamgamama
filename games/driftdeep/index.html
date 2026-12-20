@@ -11,7 +11,7 @@
 <title>Driftdeep</title>
 <meta name="description" content="Driftdeep — an original first-person underwater survival game. Explore twelve reef biomes, gather resources, scan wildlife, build a habitat, pilot submersibles and uncover a Precursor vault, a cure and an escape rocket.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23051d30'/%3E%3Cpath d='M7 42c9-11 17-11 25 0s16 11 25 0v14H7z' fill='%230c607f'/%3E%3Cpath d='M7 42c9-11 17-11 25 0s16 11 25 0' fill='none' stroke='%2378edff' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='25' r='11' fill='none' stroke='%23ffbe6b' stroke-width='4'/%3E%3Ccircle cx='32' cy='25' r='3.5' fill='%23ffe2ad'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body class="mode-loading">
 <div id="app">
@@ -77,6 +77,7 @@
         <button id="chipFood" class="use-chip" type="button" title="Eat a Ration Pack (Z)"><span>Z</span>FOOD <b id="chipFoodN">1</b></button>
         <button id="chipWater" class="use-chip" type="button" title="Drink Filtered Water (X)"><span>X</span>WATER <b id="chipWaterN">1</b></button>
         <button id="chipMed" class="use-chip" type="button" title="Use a Med Kit (H)"><span>H</span>MED <b id="chipMedN">0</b></button>
+        <button id="chipBeacon" class="use-chip beacon-chip" type="button" title="Drop a Signal Beacon (V)"><span>V</span>BCN <b id="chipBeaconN">0</b></button>
       </div>
     </div>
 
@@ -125,16 +126,18 @@
       <div class="veh-head"><span>PILOTING</span><b id="vehName">SKIFF SUBMERSIBLE</b></div>
       <div class="veh-hull"><i id="vehHullFill"></i></div>
       <div class="veh-foot"><span>HULL</span><span id="vehPower">POWER 100%</span></div>
+      <button id="vehFab" class="veh-fab" type="button" style="display:none">OPEN FABRICATOR (G)</button>
       <p class="veh-hint">E to leave · Space rise · C dive</p>
     </div>
 
     <div id="buildPanel" class="build-panel glass hidden">
-      <div class="bp-head"><b>BUILD MODE</b><span>1–4 choose · Q/R cycle · E place · B exit</span></div>
+      <div class="bp-head"><b>BUILD MODE</b><span>1–5 choose · Q/R cycle · E place · B exit</span></div>
       <div id="buildList" class="build-list"></div>
       <p id="buildHint" class="build-hint"></p>
     </div>
 
-    <div id="hintBar" class="hint-bar glass">WASD swim <i>·</i> Space / C rise &amp; dive <i>·</i> Shift boost <i>·</i> E use <i>·</i> J slash <i>·</i> Hold K scan <i>·</i> Q stun <i>·</i> F lamp <i>·</i> B build <i>·</i> Z/X/H food/water/heal <i>·</i> Tab log</div>
+    <div id="habBadge" class="hab-badge hidden">HABITAT INTERIOR · dry air · aim at a station and press E · the hatch behind you leads out</div>
+    <div id="hintBar" class="hint-bar glass">WASD swim <i>·</i> Space / C rise &amp; dive <i>·</i> Shift boost <i>·</i> E use <i>·</i> J slash <i>·</i> Hold K scan <i>·</i> Q stun <i>·</i> R stasis <i>·</i> V beacon <i>·</i> F lamp <i>·</i> B build <i>·</i> Z/X/H food/water/heal <i>·</i> Tab log</div>
   </div>
 
   <!-- ===================================================== touch controls -->
@@ -148,6 +151,7 @@
       <button id="tLamp" class="tbtn small" type="button" aria-label="Toggle flashlight">LAMP</button>
       <button id="tBoost" class="tbtn small" type="button" aria-label="Boost">BOOST</button>
       <button id="tStun" class="tbtn small" type="button" aria-label="Stun lance">STUN</button>
+      <button id="tStasis" class="tbtn small" type="button" aria-label="Stasis field" style="display:none">STASIS</button>
       <button id="tBuild" class="tbtn small" type="button" aria-label="Toggle build mode">BUILD</button>
       <button id="tScan" class="tbtn" type="button" aria-label="Hold to scan">SCAN</button>
       <button id="tUse" class="tbtn use" type="button" aria-label="Interact">USE</button>
@@ -230,8 +234,10 @@
             <li><span class="keys"><kbd>J</kbd><kbd>LMB</kbd></span><span>Slash with your dive knife</span></li>
             <li><span class="keys"><kbd>K</kbd><kbd>RMB</kbd></span><span>Hold on a creature or plant to scan it</span></li>
             <li><span class="keys"><kbd>Q</kbd></span><span>Stun burst (with the Stun Lance)</span></li>
+            <li><span class="keys"><kbd>R</kbd><kbd>V</kbd></span><span>Stasis field (Stasis Emitter) / drop a Signal Beacon</span></li>
+            <li><span class="keys"><kbd>G</kbd></span><span>Fabricator on board the Goliath while piloting it</span></li>
             <li><span class="keys"><kbd>F</kbd></span><span>Flashlight</span></li>
-            <li><span class="keys"><kbd>B</kbd></span><span>Build mode (with the Habitat Builder): 1–4 choose, E place</span></li>
+            <li><span class="keys"><kbd>B</kbd></span><span>Build mode (with the Habitat Builder): 1–5 choose, E place</span></li>
             <li><span class="keys"><kbd>Z</kbd><kbd>X</kbd><kbd>H</kbd></span><span>Eat / drink / use a Med Kit</span></li>
             <li><span class="keys"><kbd>Tab</kbd></span><span>Field log: dossiers, story, radio logs and blueprints</span></li>
             <li><span class="keys"><kbd>Esc</kbd><kbd>P</kbd></span><span>Pause, settings and save</span></li>
@@ -244,7 +250,9 @@
             <li><b>Air.</b> The tank holds 60 seconds (160 with the High-Capacity Tank; the Rebreather halves use below 20 m). Refill at the surface, the lifepod, bubble vents, or inside a vehicle.</li>
             <li><b>Depth.</b> Below 38 m the pressure hurts unless you wear the Reinforced Suit. Lumen Pods grow in the Lantern Ravine and Mushroom Groves; Copper is on the Crimson Plateau; Salt is in the Dunes and Blood-Kelp Trench; Deep Crystal is in the Grand Reef, Lost River and Ember Hollow.</li>
             <li><b>Predators.</b> Duskjaws and Cinder Stalkers circle before they lunge; Marrow Leviathans own the deep trenches. Slash with J, stun with Q, use cover, or let a vehicle hull take the hit. Scans lower their bite.</li>
-            <li><b>Base and vehicles.</b> Print Habitat Rooms (respawn point), Fabricator Bays, Aqua Gardens (free food) and Med Stations. Craft the Skiff for fast travel or the Rig Exosuit to ignore depth and bites.</li>
+            <li><b>Base and vehicles.</b> Print Habitat Rooms (respawn point), Fabricator Bays, Aqua Gardens (free food) and Med Stations. Aim at a Habitat Room and press <b>E</b> to step inside: dry air, a fabricator, a storage locker, a bed, a grow bed and a med fabricator wait within. Craft the Skiff for fast travel, the Rig Exosuit to ignore depth and bites, or the Goliath mobile base for a slow, crush-proof home on the move (press G inside to open its fabricator).</li>
+            <li><b>Scan blueprints.</b> Broken Precursor fragments lie across the shelf. Aim at one and hold <b>K</b> / right click to scan it: two salvage fragments unlock the Signal Beacon (drop with <b>V</b>), two scanner fragments unlock the Scanner Array base module (pings remaining fragments), three hull fragments unlock the Goliath. Two hidden Precursor caches — the Dunes and Lantern Ravine — hold the Stasis Emitter (<b>R</b>, freezes predators) and the Thermal Blade Coil (+50% slash damage).</li>
+            <li><b>Life on the reef.</b> Slash through a Sunfin school to catch a meal. Cinder Stalkers snatch loose shiny salvage — slash or stun them to make them drop it. Snapfin burrows spit an exploding fish when you swim too close. Marrow Leviathans roar before they strike and will grab and shake you or your vehicle.</li>
             <li><b>Saving.</b> Progress saves in this browser automatically. Pause to save and quit, or choose Continue dive from the title.</li>
           </ul>
           <p class="small-note">On a phone or tablet: use the left stick to swim, drag anywhere to look, and the on-screen buttons to rise, dive, use, slash, scan, stun, build, boost and toggle the lamp.</p>
@@ -295,6 +303,19 @@
       <p class="tag">The fabricator hums as it reads your pack. Spend what you gathered on gear that takes you deeper — then build the battery that calls rescue.</p>
       <div id="fabGrid" class="fab-grid"></div>
       <div class="fab-foot"><span>Press <kbd>E</kbd> at the console to open · <kbd>Esc</kbd> to close</span><span id="fabCellsLine">Energy Cells 0 / 2</span></div>
+      <div class="panel-actions"><button id="fabCloseBtn" class="btn primary" type="button">Back to the dive</button></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== habitat storage locker -->
+  <section id="habLocker" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="habLockerName">
+    <div class="panel locker-panel">
+      <button id="habLockerX" class="close-x" type="button" aria-label="Close storage locker">✕</button>
+      <p class="kicker">HABITAT · STORAGE LOCKER</p>
+      <h2 id="habLockerName">Stored supplies</h2>
+      <p class="tag">Move resources between your pack and this habitat. Stored items stay here when you swim out.</p>
+      <div id="habLockerGrid" class="lk-grid"></div>
+      <div class="panel-actions"><button id="habLockerClose" class="btn primary" type="button">Back to the habitat</button></div>
     </div>
   </section>
 
@@ -349,8 +370,8 @@
 <script src="js/world-base.js?v=2"></script>
 <script src="js/world-sites.js?v=2"></script>
 <script src="js/world-decor.js?v=2"></script>
-<script src="js/creatures.js?v=2"></script>
-<script src="js/expansion.js?v=1"></script>
-<script src="js/game.js?v=3"></script>
+<script src="js/creatures.js?v=4"></script>
+<script src="js/expansion.js?v=3"></script>
+<script src="js/game.js?v=5"></script>
 </body>
 </html>

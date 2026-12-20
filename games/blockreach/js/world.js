@@ -15,7 +15,15 @@
     CINDERSOIL: 25, EMBER_BRICKS: 26, EMBERLIGHT: 27, EMBERQUARTZ: 28, EMBER_PORTAL: 29,
     VOID_PORTAL: 30, LAVA: 31, PALE_STONE: 32, VOID_CRYSTAL: 33, PALE_ALTAR: 34,
     CROP: 35, CROP_RIPE: 36, FARMLAND: 37, WOOL: 38, GEM_BLOCK: 39, GOLD_BLOCK: 40,
-    EMBERBLOOM: 41, PALE_BRICKS: 42
+    EMBERBLOOM: 41, PALE_BRICKS: 42,
+    ENCHANT_TABLE: 43, BREW_STAND: 44, LAMP_OFF: 45, LAMP_ON: 46, LEVER_OFF: 47, LEVER_ON: 48,
+    WIRE_OFF: 49, WIRE_ON: 50, PLATE_OFF: 51, PLATE_ON: 52, DOOR_CLOSED: 53, DOOR_OPEN: 54,
+    PISTON: 55, PISTON_HEAD: 56, ARCANITE_ORE: 57,
+    STONE_SLAB: 58, COBBLE_SLAB: 59, PLANKS_SLAB: 60, BRICKS_SLAB: 61,
+    STONE_STAIRS_N: 62, STONE_STAIRS_E: 63, STONE_STAIRS_S: 64, STONE_STAIRS_W: 65,
+    COBBLE_STAIRS_N: 66, COBBLE_STAIRS_E: 67, COBBLE_STAIRS_S: 68, COBBLE_STAIRS_W: 69,
+    PLANKS_STAIRS_N: 70, PLANKS_STAIRS_E: 71, PLANKS_STAIRS_S: 72, PLANKS_STAIRS_W: 73,
+    BRICKS_STAIRS_N: 74, BRICKS_STAIRS_E: 75, BRICKS_STAIRS_S: 76, BRICKS_STAIRS_W: 77
   };
 
   /* Atlas tile indices */
@@ -29,7 +37,10 @@
     EMBER_BRICKS: 33, EMBERLIGHT: 34, EMBERQUARTZ: 35, EMBER_PORTAL: 36, VOID_PORTAL: 37,
     LAVA: 38, PALE_STONE: 39, VOID_CRYSTAL: 40, ALTAR_TOP: 41, ALTAR_SIDE: 42,
     CROP0: 43, CROP1: 44, FARMLAND: 45, WOOL: 46, GEM_BLOCK: 47, GOLD_BLOCK: 48,
-    EMBERBLOOM: 49, PALE_BRICKS: 50
+    EMBERBLOOM: 49, PALE_BRICKS: 50,
+    ENCH_TOP: 51, ENCH_SIDE: 52, BREW_TOP: 53, BREW_SIDE: 54, LAMP_OFF: 55, LAMP_ON: 56,
+    LEVER: 57, LEVER_ON: 58, WIRE: 59, WIRE_ON: 60, PLATE: 61, PLATE_ON: 62,
+    DOOR: 63, PISTON_SIDE: 64, PISTON_TOP: 65, PISTON_HEAD: 66, ARCANITE: 67, PISTON_FACE: 68
   };
 
   /* tiles: [top, bottom, side]. solid: blocks the player. opaque: used for face culling.
@@ -77,6 +88,43 @@
   DEFS[B.GOLD_BLOCK] = { name: "Gold Block", tiles: [T.GOLD_BLOCK, T.GOLD_BLOCK, T.GOLD_BLOCK], solid: true, opaque: true, pick: 2, hard: 4.0, drop: "gold_block", snd: "stone" };
   DEFS[B.EMBERBLOOM] = { name: "Emberbloom", tiles: [T.EMBERBLOOM, T.EMBERBLOOM, T.EMBERBLOOM], solid: false, opaque: false, pick: 0, hard: 0.05, drop: "ember_bloom", snd: "leaves", plant: true, cutout: true };
   DEFS[B.PALE_BRICKS] = { name: "Pale Bricks", tiles: [T.PALE_BRICKS, T.PALE_BRICKS, T.PALE_BRICKS], solid: true, opaque: true, pick: 1, hard: 2.8, drop: "pale_bricks", snd: "stone" };
+  DEFS[B.ENCHANT_TABLE] = { name: "Enchanting Table", tiles: [T.ENCH_TOP, T.PLANKS, T.ENCH_SIDE], solid: true, opaque: true, pick: 0, hard: 1.3, drop: "enchanting_table", snd: "wood", use: "enchant" };
+  DEFS[B.BREW_STAND] = { name: "Brewing Stand", tiles: [T.BREW_TOP, T.COBBLE, T.BREW_SIDE], solid: true, opaque: true, pick: 1, hard: 1.5, drop: "brewing_stand", snd: "stone", use: "brew" };
+  DEFS[B.LAMP_OFF] = { name: "Lamp", tiles: [T.LAMP_OFF, T.LAMP_OFF, T.LAMP_OFF], solid: true, opaque: true, pick: 0, hard: 0.6, drop: "lamp", snd: "glass" };
+  DEFS[B.LAMP_ON] = { name: "Lit Lamp", tiles: [T.LAMP_ON, T.LAMP_ON, T.LAMP_ON], solid: true, opaque: true, pick: 0, hard: 0.6, drop: "lamp", snd: "glass", glow: true };
+  DEFS[B.LEVER_OFF] = { name: "Lever", tiles: [T.LEVER, T.LEVER, T.LEVER], solid: false, opaque: false, pick: 0, hard: 0.08, drop: "lever", snd: "wood", cross: true, lever: true, use: "lever" };
+  DEFS[B.LEVER_ON] = { name: "Lever (on)", tiles: [T.LEVER_ON, T.LEVER_ON, T.LEVER_ON], solid: false, opaque: false, pick: 0, hard: 0.08, drop: "lever", snd: "wood", cross: true, lever: true, use: "lever" };
+  DEFS[B.WIRE_OFF] = { name: "Sparkwire", tiles: [T.WIRE, T.WIRE, T.WIRE], solid: false, opaque: false, pick: 0, hard: 0.05, drop: "sparkwire", snd: "leaves", flat: true, wire: true };
+  DEFS[B.WIRE_ON] = { name: "Live Sparkwire", tiles: [T.WIRE_ON, T.WIRE_ON, T.WIRE_ON], solid: false, opaque: false, pick: 0, hard: 0.05, drop: "sparkwire", snd: "leaves", flat: true, wire: true, glow: true };
+  DEFS[B.PLATE_OFF] = { name: "Pressure Plate", tiles: [T.PLATE, T.PLATE, T.PLATE], solid: false, opaque: false, pick: 0, hard: 0.08, drop: "pressure_plate", snd: "wood", flat: true, plate: true, use: "plate" };
+  DEFS[B.PLATE_ON] = { name: "Pressure Plate (pressed)", tiles: [T.PLATE_ON, T.PLATE_ON, T.PLATE_ON], solid: false, opaque: false, pick: 0, hard: 0.08, drop: "pressure_plate", snd: "wood", flat: true, plate: true, use: "plate" };
+  DEFS[B.DOOR_CLOSED] = { name: "Timber Door", tiles: [T.DOOR, T.DOOR, T.DOOR], solid: true, opaque: true, pick: 0, hard: 0.9, drop: "door", snd: "wood", use: "door" };
+  DEFS[B.DOOR_OPEN] = { name: "Timber Door (open)", tiles: [T.DOOR, T.DOOR, T.DOOR], solid: false, opaque: false, pick: 0, hard: 0.9, drop: "door", snd: "wood", use: "door", thin: true };
+  DEFS[B.PISTON] = { name: "Piston", tiles: [T.PISTON_TOP, T.COBBLE, T.PISTON_SIDE], solid: true, opaque: true, pick: 0, hard: 1.2, drop: "piston", snd: "stone", use: "piston", piston: true };
+  DEFS[B.PISTON_HEAD] = { name: "Piston Head", tiles: [T.PISTON_TOP, T.COBBLE, T.PISTON_HEAD], solid: true, opaque: true, pick: 0, hard: 1.0, drop: null, snd: "stone" };
+  DEFS[B.ARCANITE_ORE] = { name: "Arcanite Ore", tiles: [T.ARCANITE, T.ARCANITE, T.ARCANITE], solid: true, opaque: true, pick: 2, hard: 2.6, drop: "arcanite", snd: "stone", xp: 4 };
+  /* slabs and stairs: shape boxes [x0,y0,z0,x1,y1,z1], tile comes from the material. */
+  var MAT_TILE = { STONE: T.STONE, COBBLE: T.COBBLE, PLANKS: T.PLANKS, BRICKS: T.BRICKS };
+  var MAT_NAME = { STONE: "Stone", COBBLE: "Cobblestone", PLANKS: "Planks", BRICKS: "Stone Bricks" };
+  var MAT_PICK = { STONE: 1, COBBLE: 1, PLANKS: 0, BRICKS: 1 };
+  var MAT_DROP = { STONE: "stone", COBBLE: "cobblestone", PLANKS: "planks", BRICKS: "stone_bricks" };
+  var SHAPES = {};
+  (function () {
+    var mats = ["STONE", "COBBLE", "PLANKS", "BRICKS"];
+    for (var m = 0; m < mats.length; m++) {
+      var mt = mats[m], tile = MAT_TILE[mt], low = mt.toLowerCase(), snd = mt === "PLANKS" ? "wood" : mt === "BRICKS" ? "stone" : mt === "COBBLE" ? "stone" : "stone", hard = mt === "PLANKS" ? 0.8 : mt === "BRICKS" ? 1.5 : mt === "COBBLE" ? 1.2 : 1.25;
+      var slabId = B[mt + "_SLAB"];
+      DEFS[slabId] = { name: MAT_NAME[mt] + " Slab", tiles: [tile, tile, tile], solid: true, opaque: true, pick: MAT_PICK[mt], hard: hard, drop: low + "_slab", snd: snd, shape: true };
+      SHAPES[slabId] = [{ x0: 0, y0: 0, z0: 0, x1: 1, y1: 0.5, z1: 1, tile: tile }];
+      var dirs = ["N", "E", "S", "W"];
+      for (var d = 0; d < 4; d++) {
+        var stId = B[mt + "_STAIRS_" + dirs[d]];
+        DEFS[stId] = { name: MAT_NAME[mt] + " Stairs", tiles: [tile, tile, tile], solid: true, opaque: true, pick: MAT_PICK[mt], hard: hard, drop: low + "_stairs_" + dirs[d].toLowerCase(), snd: snd, shape: true, stairs: dirs[d].toLowerCase(), stairMat: low };
+        var hi = { N: { x0: 0, y0: 0.5, z0: 0, x1: 1, y1: 1, z1: 0.5 }, E: { x0: 0.5, y0: 0.5, z0: 0, x1: 1, y1: 1, z1: 1 }, S: { x0: 0, y0: 0.5, z0: 0.5, x1: 1, y1: 1, z1: 1 }, W: { x0: 0, y0: 0.5, z0: 0, x1: 0.5, y1: 1, z1: 1 } }[dirs[d]];
+        SHAPES[stId] = [{ x0: 0, y0: 0, z0: 0, x1: 1, y1: 0.5, z1: 1, tile: tile }, { x0: hi.x0, y0: hi.y0, z0: hi.z0, x1: hi.x1, y1: hi.y1, z1: hi.z1, tile: tile }];
+      }
+    }
+  })();
 
   /* Tool and armour tiers. lvl: lowest pickaxe tier that harvests the block (1 wood, 2 stone, 3 iron).
      speed: mining multiplier. uses: durability. */
@@ -154,14 +202,67 @@
     raw_mutton: { name: "Raw Mutton", food: 2 },
     cooked_mutton: { name: "Roast Mutton", food: 7 },
     raw_chicken: { name: "Raw Chicken", food: 2 },
-    cooked_chicken: { name: "Roast Chicken", food: 6 }
+    cooked_chicken: { name: "Roast Chicken", food: 6 },
+    /* village, magic, brewing, fishing and mechanism items */
+    enchanting_table: { name: "Enchanting Table", block: B.ENCHANT_TABLE, tile: T.ENCH_SIDE },
+    brewing_stand: { name: "Brewing Stand", block: B.BREW_STAND, tile: T.BREW_SIDE },
+    lamp: { name: "Lamp", block: B.LAMP_OFF, tile: T.LAMP_OFF },
+    lever: { name: "Lever", block: B.LEVER_OFF, tile: T.LEVER },
+    sparkwire: { name: "Sparkwire", block: B.WIRE_OFF, tile: T.WIRE },
+    pressure_plate: { name: "Pressure Plate", block: B.PLATE_OFF, tile: T.PLATE },
+    door: { name: "Timber Door", block: B.DOOR_CLOSED, tile: T.DOOR },
+    piston: { name: "Piston", block: B.PISTON, tile: T.PISTON_SIDE },
+    arcanite_ore: { name: "Arcanite Ore", block: B.ARCANITE_ORE, tile: T.ARCANITE },
+    stone_slab: { name: "Stone Slab", block: B.STONE_SLAB, tile: T.STONE },
+    cobble_slab: { name: "Cobblestone Slab", block: B.COBBLE_SLAB, tile: T.COBBLE },
+    planks_slab: { name: "Planks Slab", block: B.PLANKS_SLAB, tile: T.PLANKS },
+    bricks_slab: { name: "Stone Bricks Slab", block: B.BRICKS_SLAB, tile: T.BRICKS },
+    stone_stairs_n: { name: "Stone Stairs", block: B.STONE_STAIRS_N, tile: T.STONE },
+    stone_stairs_e: { name: "Stone Stairs (east)", block: B.STONE_STAIRS_E, tile: T.STONE },
+    stone_stairs_s: { name: "Stone Stairs (south)", block: B.STONE_STAIRS_S, tile: T.STONE },
+    stone_stairs_w: { name: "Stone Stairs (west)", block: B.STONE_STAIRS_W, tile: T.STONE },
+    cobble_stairs_n: { name: "Cobblestone Stairs", block: B.COBBLE_STAIRS_N, tile: T.COBBLE },
+    cobble_stairs_e: { name: "Cobblestone Stairs (east)", block: B.COBBLE_STAIRS_E, tile: T.COBBLE },
+    cobble_stairs_s: { name: "Cobblestone Stairs (south)", block: B.COBBLE_STAIRS_S, tile: T.COBBLE },
+    cobble_stairs_w: { name: "Cobblestone Stairs (west)", block: B.COBBLE_STAIRS_W, tile: T.COBBLE },
+    planks_stairs_n: { name: "Planks Stairs", block: B.PLANKS_STAIRS_N, tile: T.PLANKS },
+    planks_stairs_e: { name: "Planks Stairs (east)", block: B.PLANKS_STAIRS_E, tile: T.PLANKS },
+    planks_stairs_s: { name: "Planks Stairs (south)", block: B.PLANKS_STAIRS_S, tile: T.PLANKS },
+    planks_stairs_w: { name: "Planks Stairs (west)", block: B.PLANKS_STAIRS_W, tile: T.PLANKS },
+    bricks_stairs_n: { name: "Stone Bricks Stairs", block: B.BRICKS_STAIRS_N, tile: T.BRICKS },
+    bricks_stairs_e: { name: "Stone Bricks Stairs (east)", block: B.BRICKS_STAIRS_E, tile: T.BRICKS },
+    bricks_stairs_s: { name: "Stone Bricks Stairs (south)", block: B.BRICKS_STAIRS_S, tile: T.BRICKS },
+    bricks_stairs_w: { name: "Stone Bricks Stairs (west)", block: B.BRICKS_STAIRS_W, tile: T.BRICKS },
+    emerald: { name: "Emerald" },
+    arcanite: { name: "Arcanite" },
+    glowroot: { name: "Glowroot" },
+    gillweed: { name: "Gillweed" },
+    string: { name: "String" },
+    fishing_rod: { name: "Fishing Rod", dur: 64, rod: true },
+    raw_fish: { name: "Raw Fish", food: 2 },
+    cooked_fish: { name: "Cooked Fish", food: 7 },
+    water_flask: { name: "Flask of Water", potion: true, potionKind: "base", drinkText: "A plain flask of water" },
+    awkward_potion: { name: "Cloudy Brew", potion: true, potionKind: "base", drinkText: "The base for every potion" },
+    potion_healing: { name: "Potion of Healing", potion: true, potionKind: "heal", drinkText: "Restores 8 health at once" },
+    potion_strength: { name: "Potion of Strength", potion: true, potionKind: "strength", drinkText: "+40% melee damage for 45 s" },
+    potion_swiftness: { name: "Potion of Swiftness", potion: true, potionKind: "swift", drinkText: "+35% speed for 45 s" },
+    potion_fireres: { name: "Potion of Fire Resistance", potion: true, potionKind: "fireres", drinkText: "Lava and fire cannot hurt you for 60 s" },
+    potion_breath: { name: "Potion of Water Breathing", potion: true, potionKind: "breath", drinkText: "Breathe under water for 60 s" },
+    xp_bottle: { name: "Bottled Insight", potion: true, potionKind: "xp", drinkText: "Grants 12 experience" }
   };
   var ITEM_ORDER = [
     "planks", "log", "cobblestone", "dirt", "grass_block", "sand", "stone_bricks", "pale_bricks", "ember_bricks",
     "workbench", "furnace", "chest", "bed", "torch", "glass", "leaves", "snow", "wool", "voidstone", "emberstone", "cindersoil",
     "emberlight", "pale_stone", "gold_block", "gem_block",
     "stick", "coal", "charcoal", "raw_iron", "iron", "raw_gold", "gold_ingot", "diamond", "ember_quartz", "ember_core", "ember_bloom", "crystal_shard", "void_eye", "sparkstone", "wheat", "seeds", "leather", "feather",
-    "apple", "roasted_apple", "bread", "raw_pork", "cooked_pork", "raw_beef", "steak", "raw_mutton", "cooked_mutton", "raw_chicken", "cooked_chicken"
+    "apple", "roasted_apple", "bread", "raw_pork", "cooked_pork", "raw_beef", "steak", "raw_mutton", "cooked_mutton", "raw_chicken", "cooked_chicken",
+    "raw_fish", "cooked_fish",
+    "enchanting_table", "brewing_stand", "lamp", "lever", "sparkwire", "pressure_plate", "door", "piston", "arcanite_ore",
+    "stone_slab", "cobble_slab", "planks_slab", "bricks_slab",
+    "stone_stairs_n", "stone_stairs_e", "stone_stairs_s", "stone_stairs_w", "cobble_stairs_n", "cobble_stairs_e", "cobble_stairs_s", "cobble_stairs_w",
+    "planks_stairs_n", "planks_stairs_e", "planks_stairs_s", "planks_stairs_w", "bricks_stairs_n", "bricks_stairs_e", "bricks_stairs_s", "bricks_stairs_w",
+    "emerald", "arcanite", "glowroot", "gillweed", "string", "fishing_rod",
+    "water_flask", "awkward_potion", "potion_healing", "potion_strength", "potion_swiftness", "potion_fireres", "potion_breath", "xp_bottle"
   ];
 
   /* Build tool and armour items + recipes from the tier tables. */
@@ -226,6 +327,30 @@
     }
   })();
 
+  RECIPES.push(
+    { id: "enchanting_table", out: "enchanting_table", n: 1, need: { planks: 4, gold_ingot: 2, diamond: 1 }, station: "workbench", cat: "gear" },
+    { id: "brewing_stand", out: "brewing_stand", n: 1, need: { cobblestone: 3, glass: 1, stick: 1 }, station: "workbench", cat: "gear" },
+    { id: "lamp", out: "lamp", n: 1, need: { glass: 2, stick: 2, coal: 1 }, station: "workbench", cat: "build" },
+    { id: "lamp_charcoal", out: "lamp", n: 1, need: { glass: 2, stick: 2, charcoal: 1 }, station: "workbench", cat: "build", hideIf: "coal" },
+    { id: "lever", out: "lever", n: 1, need: { cobblestone: 1, stick: 1 }, station: null, cat: "basic" },
+    { id: "sparkwire", out: "sparkwire", n: 6, need: { coal: 1, cobblestone: 1 }, station: null, cat: "basic" },
+    { id: "sparkwire_charcoal", out: "sparkwire", n: 6, need: { charcoal: 1, cobblestone: 1 }, station: null, cat: "basic", hideIf: "coal" },
+    { id: "pressure_plate", out: "pressure_plate", n: 1, need: { planks: 2 }, station: null, cat: "basic" },
+    { id: "door", out: "door", n: 1, need: { planks: 4, iron: 1 }, station: "workbench", cat: "build" },
+    { id: "piston", out: "piston", n: 1, need: { planks: 3, cobblestone: 2, iron: 1, sparkwire: 1 }, station: "workbench", cat: "build" },
+    { id: "fishing_rod", out: "fishing_rod", n: 1, need: { stick: 3, string: 2 }, station: null, cat: "tools" },
+    { id: "water_flask", out: "water_flask", n: 2, need: { glass: 1 }, station: null, cat: "gear" }
+  );
+  (function () {
+    var mats = [["stone", "STONE"], ["cobblestone", "COBBLE"], ["planks", "PLANKS"], ["stone_bricks", "BRICKS"]];
+    for (var m = 0; m < mats.length; m++) {
+      var mat = mats[m][0], key = mats[m][1].toLowerCase();
+      RECIPES.push({ id: key + "_slab", out: key + "_slab", n: 6, need: (function () { var o = {}; o[mat] = 3; return o; })(), station: mat === "planks" ? null : "workbench", cat: "build" });
+      var dirs = ["n", "e", "s", "w"];
+      for (var d = 0; d < 4; d++) RECIPES.push({ id: key + "_stairs_" + dirs[d], out: key + "_stairs_" + dirs[d], n: 4, need: (function () { var o = {}; o[mat] = 6; return o; })(), station: "workbench", cat: "build" });
+    }
+  })();
+
   /* Furnace smelting recipes. A furnace must be within five blocks. */
   var SMELT = [
     { id: "smelt_iron", in: "raw_iron", out: "iron", n: 1, cat: "smelt" },
@@ -238,7 +363,8 @@
     { id: "smelt_mutton", in: "raw_mutton", out: "cooked_mutton", n: 1, cat: "smelt" },
     { id: "smelt_chicken", in: "raw_chicken", out: "cooked_chicken", n: 1, cat: "smelt" },
     { id: "smelt_apple", in: "apple", out: "roasted_apple", n: 1, cat: "smelt" },
-    { id: "smelt_emberstone", in: "emberstone", out: "ember_bricks", n: 1, cat: "smelt" }
+    { id: "smelt_emberstone", in: "emberstone", out: "ember_bricks", n: 1, cat: "smelt" },
+    { id: "smelt_fish", in: "raw_fish", out: "cooked_fish", n: 1, cat: "smelt" }
   ];
   ITEM_DEFS.stone = { name: "Stone", block: B.STONE, tile: T.STONE };
   ITEM_DEFS.ember_quartz_ore = { name: "Ember Quartz Ore", block: B.EMBERQUARTZ, tile: T.EMBERQUARTZ };
@@ -472,6 +598,10 @@
       if (inBounds(sx, sy, sz2) && getRaw(w, sx, sy, sz2) === B.STONE) w.data[idx(sx, sy, sz2)] = chamberOres[i];
     }
     if (inBounds(chamberX + 2, chamberFloor + 1, chamberZ - 2) && getRaw(w, chamberX + 2, chamberFloor + 1, chamberZ - 2) === B.STONE) w.data[idx(chamberX + 2, chamberFloor + 1, chamberZ - 2)] = B.DIAMOND_ORE;
+    /* early arcanite seam beside the chamber, so enchanters can start without deep mining */
+    [[chamberX + 1, chamberFloor + 1, chamberZ - 3], [chamberX, chamberFloor + 2, chamberZ - 3], [chamberX - 1, chamberFloor + 2, chamberZ - 3]].forEach(function (c) {
+      if (inBounds(c[0], c[1], c[2]) && getRaw(w, c[0], c[1], c[2]) !== B.AIR) w.data[idx(c[0], c[1], c[2])] = B.ARCANITE_ORE;
+    });
 
     /* trees */
     var trees = [];
@@ -516,6 +646,7 @@
       if (Math.abs(tx2 - 62) < 5 && Math.abs(tz2 - 37) < 10) continue;
       if (Math.abs(tx2 - 37) < 4 && Math.abs(tz2 - 57) < 4) continue;
       if (Math.abs(tx2 - 55) < 4 && Math.abs(tz2 - 52) < 4) continue;
+      if (Math.abs(tx2 - 36) < 10 && Math.abs(tz2 - 41) < 10) continue;
       var bi3 = biome[tx2 + tz2 * WX];
       if (bi3 === 2) continue;
       if (bi3 === 3 && rnd() > 0.45) continue;
@@ -557,12 +688,16 @@
         var gv = noise3(x * 0.2 + 41, y * 0.24 + 7, z * 0.2 + 13, seed + 401);
         var dv = noise3(x * 0.23 + 23, y * 0.26 + 31, z * 0.23 + 5, seed + 433);
         var vv = noise3(x * 0.19 + 53, y * 0.22 + 17, z * 0.19 + 29, seed + 467);
+        var av = noise3(x * 0.21 + 71, y * 0.23 + 43, z * 0.21 + 59, seed + 491);
         if (gv > 0.8 && gv < 0.88 && y < 16) {
           if (w.data[idx(x, y, z)] === B.STONE) w.data[idx(x, y, z)] = B.GOLD_ORE;
           if (x + 1 < WX && w.data[idx(x + 1, y, z)] === B.STONE) w.data[idx(x + 1, y, z)] = B.GOLD_ORE;
         } else if (dv > 0.83 && y < 10) {
           if (w.data[idx(x, y, z)] === B.STONE) w.data[idx(x, y, z)] = B.DIAMOND_ORE;
           if (y + 1 < 10 && w.data[idx(x, y + 1, z)] === B.STONE) w.data[idx(x, y + 1, z)] = B.DIAMOND_ORE;
+        } else if (av > 0.78 && y < 15) {
+          if (w.data[idx(x, y, z)] === B.STONE) w.data[idx(x, y, z)] = B.ARCANITE_ORE;
+          if (x + 1 < WX && w.data[idx(x + 1, y, z)] === B.STONE) w.data[idx(x + 1, y, z)] = B.ARCANITE_ORE;
         } else if (vv > 0.8 && y < 7) {
           if (w.data[idx(x, y, z)] === B.STONE) w.data[idx(x, y, z)] = B.VOIDSTONE;
           if (x + 1 < WX && w.data[idx(x + 1, y, z)] === B.STONE) w.data[idx(x + 1, y, z)] = B.VOIDSTONE;
@@ -608,17 +743,83 @@
         for (var py2 = 1; py2 <= 3; py2++) w.data[idx(sx0 + c[0], gyS + py2, sz0 + c[1])] = B.VOIDSTONE;
         w.data[idx(sx0 + c[0], gyS + 4, sz0 + c[1])] = B.EMBERLIGHT;
       });
-      /* portal frame (4 wide, 5 tall) on the north side of the platform */
+      /* portal frame (4 wide, 5 tall) on the north side of the platform, bottom row flush with the floor so you can walk in */
       var fz = sz0 - 4, fx0 = sx0 - 2;
       for (var rxx = 0; rxx <= 3; rxx++) for (var ryy = 0; ryy <= 4; ryy++) {
         var edgeF = (rxx === 0 || rxx === 3 || ryy === 0 || ryy === 4);
-        var bx4 = fx0 + rxx, by4 = gyS + 1 + ryy;
-        w.data[idx(bx4, by4, fz)] = edgeF ? B.VOIDSTONE : B.AIR;
+        var bx4 = fx0 + rxx, by4 = gyS + ryy;
+        w.data[idx(bx4, by4, fz)] = edgeF ? B.VOIDSTONE : (ryy === 0 ? B.BRICKS : B.AIR);
       }
       /* a chest with supplies tucked beside the altar */
       w.data[idx(sx0 + 2, gyS + 1, sz0 + 2)] = B.CHEST;
       w.lootChests.push([sx0 + 2, gyS + 1, sz0 + 2, "shrine"]);
-      w.shrine = { x: sx0, z: sz0, y: gyS, frame: { x0: fx0, x1: fx0 + 3, y0: gyS + 1, y1: gyS + 5, z: fz }, portal: { x0: fx0 + 1, x1: fx0 + 2, y0: gyS + 2, y1: gyS + 4, z: fz } };
+      w.shrine = { x: sx0, z: sz0, y: gyS, frame: { x0: fx0, x1: fx0 + 3, y0: gyS, y1: gyS + 4, z: fz }, portal: { x0: fx0 + 1, x1: fx0 + 2, y0: gyS + 1, y1: gyS + 3, z: fz } };
+    })();
+
+    /* Trailside village west of the trailhead: a well, four huts with workstations and four traders. */
+    (function () {
+      var vx = 36, vz = 41, R = 7;
+      var gyV = 0;
+      for (var dz = -R; dz <= R; dz++) for (var dx = -R; dx <= R; dx++) {
+        var hh = rawHeight(vx + dx, vz + dz, seed); if (hh > gyV && hh <= 29) gyV = hh;
+      }
+      gyV = clamp(gyV, SY + 2, 27);
+      for (var dz2 = -R; dz2 <= R; dz2++) for (var dx2 = -R; dx2 <= R; dx2++) {
+        if (Math.abs(dx2) === R && Math.abs(dz2) === R) continue;
+        var cxx = vx + dx2, czz = vz + dz2;
+        if (cxx < 2 || czz < 2 || cxx >= WX - 2 || czz >= WZ - 2) continue;
+        for (var yy = gyV + 1; yy <= gyV + 9 && yy < WY; yy++) w.data[idx(cxx, yy, czz)] = B.AIR;
+        for (var fy = gyV - 3; fy <= gyV; fy++) {
+          if (fy < 1) continue;
+          var cc = w.data[idx(cxx, fy, czz)];
+          if (fy === gyV) {
+            var path = (Math.abs(dx2) <= 1 && Math.abs(dz2) <= 1) || (Math.abs(dx2) + Math.abs(dz2) <= 4 && (dx2 === 0 || dz2 === 0));
+            w.data[idx(cxx, fy, czz)] = path ? B.COBBLE : B.GRASS;
+          } else if (cc === B.AIR || cc === B.WATER || cc === B.LEAVES || cc === B.LOG) w.data[idx(cxx, fy, czz)] = B.DIRT;
+        }
+        heights[cxx + czz * WX] = gyV; biome[cxx + czz * WX] = 1;
+      }
+      function put(x, y, z, b) { if (inBounds(x, y, z)) w.data[idx(x, y, z)] = b; }
+      function fillB(x0, y0, z0, x1, y1, z1, b) { for (var y = y0; y <= y1; y++) for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) put(x, y, z, b); }
+      /* well */
+      for (var wx = -1; wx <= 1; wx++) for (var wz = -1; wz <= 1; wz++) {
+        put(vx + wx, gyV, vz + wz, (wx === 0 && wz === 0) ? B.WATER : B.COBBLE);
+        put(vx + wx, gyV - 1, vz + wz, B.COBBLE);
+      }
+      put(vx, gyV - 1, vz, B.WATER);
+      [[-2, -2], [2, -2], [-2, 2], [2, 2]].forEach(function (c) { put(vx + c[0], gyV + 1, vz + c[1], B.LOG); put(vx + c[0], gyV + 2, vz + c[1], B.LOG); put(vx + c[0], gyV + 3, vz + c[1], B.LAMP_OFF); });
+      /* huts: doorSide = the wall facing the well. */
+      function hut(hx, hz, doorSide, roofB, station) {
+        var x0 = hx, z0 = hz, x1 = hx + 4, z1 = hz + 4;
+        fillB(x0, gyV + 1, z0, x1, gyV + 5, z1, B.AIR);
+        fillB(x0, gyV, z0, x1, gyV, z1, B.PLANKS);
+        for (var y = gyV + 1; y <= gyV + 3; y++) {
+          for (var x = x0; x <= x1; x++) { put(x, y, z0, B.PLANKS); put(x, y, z1, B.PLANKS); }
+          for (var z = z0; z <= z1; z++) { put(x0, y, z, B.PLANKS); put(x1, y, z, B.PLANKS); }
+        }
+        [[x0, z0], [x0, z1], [x1, z0], [x1, z1]].forEach(function (c) { for (var y2 = gyV + 1; y2 <= gyV + 3; y2++) put(c[0], y2, c[1], B.LOG); });
+        fillB(x0 - 1, gyV + 4, z0 - 1, x1 + 1, gyV + 4, z1 + 1, roofB);
+        /* windows */
+        put(x0 + 2, gyV + 2, z0, B.GLASS); put(x0 + 2, gyV + 2, z1, B.GLASS); put(x0, gyV + 2, z0 + 2, B.GLASS); put(x1, gyV + 2, z0 + 2, B.GLASS);
+        /* doorway */
+        var dxo, dzo;
+        if (doorSide === "n") { dxo = x0 + 2; dzo = z0; } else if (doorSide === "s") { dxo = x0 + 2; dzo = z1; } else if (doorSide === "w") { dxo = x0; dzo = z0 + 2; } else { dxo = x1; dzo = z0 + 2; }
+        put(dxo, gyV + 1, dzo, B.DOOR_CLOSED); put(dxo, gyV + 2, dzo, B.AIR);
+        if (station) put(station[0], gyV + 1, station[1], station[2]);
+      }
+      hut(vx - 6, vz - 6, "s", B.BRICKS, [vx - 4, vz - 4, B.ENCHANT_TABLE]);
+      hut(vx + 2, vz - 6, "s", B.PLANKS, [vx + 4, vz - 4, B.BREW_STAND]);
+      hut(vx - 6, vz + 2, "n", B.PLANKS, [vx - 4, vz + 4, B.FURNACE]);
+      put(vx - 3, gyV + 1, vz + 4, B.WORKBENCH);
+      hut(vx + 2, vz + 2, "n", B.BRICKS, [vx + 4, vz + 4, B.WORKBENCH]);
+      put(vx + 3, gyV + 1, vz + 4, B.CHEST);
+      w.village = { x: vx, z: vz, y: gyV };
+      w.npcs = [
+        { kind: "trader", name: "Mira", x: vx - 2.5, z: vz + 0.5, y: gyV + 1 },
+        { kind: "smith", name: "Bran", x: vx + 2.5, z: vz - 1.5, y: gyV + 1 },
+        { kind: "brewer", name: "Nessa", x: vx - 1.5, z: vz + 2.5, y: gyV + 1 },
+        { kind: "enchanter", name: "Fen", x: vx + 2.5, z: vz + 2.5, y: gyV + 1 }
+      ];
     })();
 
     /* spawn */
@@ -723,11 +924,11 @@
     var gx = 48, gz = 62, gy = 0;
     for (var pz2 = -3; pz2 <= 3; pz2++) for (var px3 = -3; px3 <= 3; px3++) { var hh2 = heights[clamp(gx + px3, 0, WX - 1) + clamp(gz + pz2, 0, WZ - 1) * WX]; if (hh2 > gy) gy = hh2; }
     gy = Math.max(gy, LY + 2);
-    for (var dz3 = -4; dz3 <= 4; dz3++) for (var dx3 = -4; dx3 <= 4; dx3++) {
+    for (var dz3 = -6; dz3 <= 4; dz3++) for (var dx3 = -4; dx3 <= 4; dx3++) {
       var cx4 = gx + dx3, cz4 = gz + dz3;
       if (cx4 < 1 || cz4 < 1 || cx4 >= WX - 1 || cz4 >= WZ - 1) continue;
       for (y = gy + 1; y <= gy + 8 && y < WY; y++) w.data[idx(cx4, y, cz4)] = B.AIR;
-      if (Math.abs(dx3) <= 3 && Math.abs(dz3) <= 3) {
+      if (Math.abs(dx3) <= 3 && dz3 >= -5 && dz3 <= 3) {
         w.data[idx(cx4, gy, cz4)] = B.EMBER_BRICKS;
         for (y = 1; y < gy; y++) if (w.data[idx(cx4, y, cz4)] === B.AIR || w.data[idx(cx4, y, cz4)] === B.LAVA) w.data[idx(cx4, y, cz4)] = B.EMBERSTONE;
       }
@@ -736,7 +937,8 @@
     var fzE = gz - 3, fx0E = gx - 2;
     for (var rx = 0; rx <= 3; rx++) for (var ry = 0; ry <= 4; ry++) {
       var edgeE = (rx === 0 || rx === 3 || ry === 0 || ry === 4);
-      w.data[idx(fx0E + rx, gy + 1 + ry, fzE)] = edgeE ? B.VOIDSTONE : ((ry >= 1 && ry <= 3) ? B.EMBER_PORTAL : B.AIR);
+      /* bottom row sits in the platform floor so the portal is walk-through */
+      w.data[idx(fx0E + rx, gy + ry, fzE)] = edgeE ? B.VOIDSTONE : ((ry >= 1 && ry <= 3) ? B.EMBER_PORTAL : B.EMBER_BRICKS);
     }
     w.spawn = { x: gx + 0.5, y: gy + 1.02, z: gz + 1.5 };
     w.returnPortal = { x: fx0E + 1.5, z: fzE + 0.5, y: gy + 2 };
@@ -778,7 +980,7 @@
       var pcx = cx + pdx, pcz = fz + pdz;
       if (pcx < 1 || pcz < 1 || pcx >= WX - 1 || pcz >= WZ - 1) continue;
       for (y = sgy + 1; y <= sgy + 7 && y < WY; y++) w.data[idx(pcx, y, pcz)] = B.AIR;
-      if (pdx >= -2 && pdx <= 1 && pdz >= 0 && pdz <= 1) {
+      if (pdx >= -2 && pdx <= 1 && pdz >= -2 && pdz <= 1) {
         for (y = 1; y <= sgy; y++) if (w.data[idx(pcx, y, pcz)] === B.AIR) w.data[idx(pcx, y, pcz)] = B.PALE_STONE;
         w.data[idx(pcx, sgy, pcz)] = B.PALE_BRICKS;
       } else if (topSolidY(w, pcx, pcz) < 0) {
@@ -787,7 +989,8 @@
     }
     for (var rx = 0; rx <= 3; rx++) for (var ry = 0; ry <= 4; ry++) {
       var edgeV = (rx === 0 || rx === 3 || ry === 0 || ry === 4);
-      w.data[idx(fx0 + rx, sgy + 1 + ry, fz)] = edgeV ? B.VOIDSTONE : ((ry >= 1 && ry <= 3) ? B.VOID_PORTAL : B.AIR);
+      /* bottom row sits in the platform floor so the portal is walk-through */
+      w.data[idx(fx0 + rx, sgy + ry, fz)] = edgeV ? B.VOIDSTONE : ((ry >= 1 && ry <= 3) ? B.VOID_PORTAL : B.PALE_BRICKS);
     }
     w.spawn = { x: cx + 0.5, y: sgy + 1.02, z: fz - 1.5 };
     /* dormant exit portal on the centre pad */
@@ -801,9 +1004,9 @@
     var efx = cx - 2;
     for (var erx = 0; erx <= 3; erx++) for (var ery = 0; ery <= 4; ery++) {
       var edgeX = (erx === 0 || erx === 3 || ery === 0 || ery === 4);
-      w.data[idx(efx + erx, ey + 1 + ery, cz)] = edgeX ? B.VOIDSTONE : B.AIR;
+      w.data[idx(efx + erx, ey + ery, cz)] = edgeX ? B.VOIDSTONE : (ery === 0 ? B.PALE_BRICKS : B.AIR);
     }
-    w.exit = { frame: { x0: efx, x1: efx + 3, y0: ey + 1, y1: ey + 5, z: cz }, portal: { x0: efx + 1, x1: efx + 2, y0: ey + 2, y1: ey + 4, z: cz }, padY: ey };
+    w.exit = { frame: { x0: efx, x1: efx + 3, y0: ey, y1: ey + 4, z: cz }, portal: { x0: efx + 1, x1: efx + 2, y0: ey + 1, y1: ey + 3, z: cz }, padY: ey };
     w.center = { x: cx + 0.5, y: ey + 1.02, z: cz + 0.5 };
     return w;
   }
@@ -1341,6 +1544,165 @@
     })();
     tileEnd(ctx);
 
+    /* 51 enchanting table top */
+    tileStart(ctx, T.ENCH_TOP);
+    (function () {
+      ctx.fillStyle = "#241436"; ctx.fillRect(0, 0, 16, 16);
+      ctx.fillStyle = "#3a2158"; ctx.fillRect(1, 1, 14, 14);
+      ctx.fillStyle = "#6a3fb0"; ctx.fillRect(4, 4, 8, 8); ctx.fillRect(2, 7, 12, 2); ctx.fillRect(7, 2, 2, 12);
+      ctx.fillStyle = "#a77cf0"; ctx.fillRect(6, 6, 4, 4);
+      ctx.fillStyle = "#ffe07a"; ctx.fillRect(7, 7, 2, 2);
+      ctx.fillStyle = "#e2b23c"; [[0,0],[13,0],[0,13],[13,13]].forEach(function (c) { ctx.fillRect(c[0], c[1], 3, 3); });
+      ctx.fillStyle = "#fff0a0"; ctx.fillRect(1, 1, 1, 1); ctx.fillRect(14, 1, 1, 1); ctx.fillRect(1, 14, 1, 1); ctx.fillRect(14, 14, 1, 1);
+    })();
+    tileEnd(ctx);
+    /* 52 enchanting table side */
+    tileStart(ctx, T.ENCH_SIDE);
+    (function () {
+      noiseTile(ctx, 100, ["#8a5a33", "#7a4d2b", "#96643a"], 3412);
+      ctx.fillStyle = "#241436"; ctx.fillRect(0, 0, 16, 5);
+      ctx.fillStyle = "#4a2c78"; ctx.fillRect(0, 5, 16, 1);
+      ctx.fillStyle = "#a77cf0"; ctx.fillRect(2, 2, 2, 2); ctx.fillRect(6, 1, 2, 3); ctx.fillRect(10, 2, 2, 2); ctx.fillRect(13, 1, 1, 3);
+      ctx.fillStyle = "#e2b23c"; ctx.fillRect(7, 7, 2, 2); ctx.fillRect(4, 9, 8, 1);
+    })();
+    tileEnd(ctx);
+    /* 53 brewing stand top */
+    tileStart(ctx, T.BREW_TOP);
+    (function () {
+      ctx.fillStyle = "#5d646b"; ctx.fillRect(0, 0, 16, 16);
+      ctx.fillStyle = "#7c838a"; ctx.fillRect(1, 1, 14, 14);
+      [[3,3],[9,3],[6,9]].forEach(function (c, i) {
+        ctx.fillStyle = "#2a2f34"; ctx.fillRect(c[0], c[1], 4, 4);
+        ctx.fillStyle = i === 2 ? "#ffb347" : "#8fd4ea"; ctx.fillRect(c[0] + 1, c[1] + 1, 2, 2);
+        ctx.fillStyle = "#e8f8ff"; ctx.fillRect(c[0] + 1, c[1] + 1, 1, 1);
+      });
+      ctx.fillStyle = "#4d5359"; ctx.fillRect(0, 0, 16, 1); ctx.fillRect(0, 15, 16, 1);
+    })();
+    tileEnd(ctx);
+    /* 54 brewing stand side */
+    tileStart(ctx, T.BREW_SIDE);
+    (function () {
+      noiseTile(ctx, 100, ["#737a81", "#7c838a", "#868d93"], 3413);
+      [[2,3],[7,2],[12,3]].forEach(function (c, i) {
+        ctx.fillStyle = "#2b3036"; ctx.fillRect(c[0] - 1, c[1] - 1, 4, 8);
+        ctx.fillStyle = i === 1 ? "#ffb347" : "#8fd4ea"; ctx.fillRect(c[0], c[1], 2, 6);
+        ctx.fillStyle = "#e8f8ff"; ctx.fillRect(c[0], c[1] + 1, 1, 3);
+      });
+      ctx.fillStyle = "#ff9a2e"; ctx.fillRect(6, 12, 4, 2); ctx.fillStyle = "#ffe07a"; ctx.fillRect(7, 13, 2, 2);
+      ctx.fillStyle = "#4d5359"; ctx.fillRect(0, 0, 16, 1);
+    })();
+    tileEnd(ctx);
+    /* 55 lamp off / 56 lamp on */
+    tileStart(ctx, T.LAMP_OFF);
+    (function () {
+      ctx.fillStyle = "#3d352c"; ctx.fillRect(0, 0, 16, 16);
+      ctx.fillStyle = "#5f5446"; ctx.fillRect(1, 1, 14, 14);
+      ctx.fillStyle = "#7a6c58"; ctx.fillRect(3, 3, 10, 10);
+      ctx.fillStyle = "#94846c"; ctx.fillRect(4, 4, 4, 4);
+      ctx.fillStyle = "#3d352c"; ctx.fillRect(7, 0, 2, 16); ctx.fillRect(0, 7, 16, 2);
+    })();
+    tileEnd(ctx);
+    tileStart(ctx, T.LAMP_ON);
+    (function () {
+      ctx.fillStyle = "#b58a1f"; ctx.fillRect(0, 0, 16, 16);
+      ctx.fillStyle = "#ffd66a"; ctx.fillRect(1, 1, 14, 14);
+      ctx.fillStyle = "#fff0a8"; ctx.fillRect(3, 3, 10, 10);
+      ctx.fillStyle = "#fffbe8"; ctx.fillRect(5, 5, 6, 6);
+      ctx.fillStyle = "#ffe07a"; ctx.fillRect(7, 0, 2, 16); ctx.fillRect(0, 7, 16, 2);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(6, 6, 2, 2);
+    })();
+    tileEnd(ctx);
+    /* 57 lever / 58 lever on (crossed quad art) */
+    function drawLeverTile(ti, on) {
+      tileStart(ctx, ti);
+      ctx.fillStyle = "#5a6067"; ctx.fillRect(5, 12, 6, 4);
+      ctx.fillStyle = "#8a939b"; ctx.fillRect(6, 12, 4, 1);
+      ctx.save(); ctx.translate(8, 12); ctx.rotate(on ? -0.7 : 0.7);
+      ctx.fillStyle = "#8a5a33"; ctx.fillRect(-1, -10, 2, 10);
+      ctx.fillStyle = "#b98750"; ctx.fillRect(-1, -10, 1, 10);
+      ctx.fillStyle = on ? "#ff5a3a" : "#d9d2c0"; ctx.fillRect(-2, -12, 4, 3);
+      if (on) { ctx.fillStyle = "#ffe07a"; ctx.fillRect(0, -13, 1, 1); ctx.fillRect(3, -9, 1, 1); }
+      ctx.restore(); tileEnd(ctx);
+    }
+    drawLeverTile(T.LEVER, false); drawLeverTile(T.LEVER_ON, true);
+    /* 59/60 sparkwire (flat fuse line) */
+    function drawWireTile(ti, on) {
+      tileStart(ctx, ti);
+      var a = on ? "#ff6a3a" : "#7a2c24", b = on ? "#ffe07a" : "#a8443a";
+      ctx.fillStyle = a; ctx.fillRect(6, 0, 4, 16); ctx.fillRect(0, 6, 16, 4);
+      ctx.fillStyle = b; ctx.fillRect(7, 1, 2, 14); ctx.fillRect(1, 7, 14, 2);
+      ctx.fillStyle = on ? "#fff6c4" : "#c26a5a"; ctx.fillRect(7, 7, 2, 2);
+      ctx.fillRect(4, 4, 2, 2); ctx.fillRect(10, 4, 2, 2); ctx.fillRect(4, 10, 2, 2); ctx.fillRect(10, 10, 2, 2);
+      tileEnd(ctx);
+    }
+    drawWireTile(T.WIRE, false); drawWireTile(T.WIRE_ON, true);
+    /* 61/62 pressure plate */
+    function drawPlateTile(ti, on) {
+      tileStart(ctx, ti);
+      ctx.fillStyle = on ? "#4f3a22" : "#6b4c2c"; ctx.fillRect(1, 1, 14, 14);
+      ctx.fillStyle = on ? "#7a5a36" : "#a67a4a"; ctx.fillRect(2, 2, 12, 12);
+      ctx.fillStyle = on ? "#ff8a5a" : "#c9a06a"; ctx.fillRect(3, 3, 10, 2);
+      ctx.fillStyle = on ? "#3a2a18" : "#5a4026"; ctx.fillRect(3, 11, 10, 2);
+      ctx.fillStyle = "#e2b23c"; [[4,5],[10,5],[4,8],[10,8]].forEach(function (c) { ctx.fillRect(c[0], c[1], 2, 2); });
+      tileEnd(ctx);
+    }
+    drawPlateTile(T.PLATE, false); drawPlateTile(T.PLATE_ON, true);
+    /* 63 timber door */
+    tileStart(ctx, T.DOOR);
+    (function () {
+      noiseTile(ctx, 100, ["#8a5a33", "#7a4d2b", "#96643a"], 3415);
+      ctx.fillStyle = "#5a3a1f"; [0, 5, 10, 15].forEach(function (x) { ctx.fillRect(x, 0, 1, 16); });
+      ctx.fillStyle = "#b9c6d2"; ctx.fillRect(0, 2, 16, 2); ctx.fillRect(0, 12, 16, 2);
+      ctx.fillStyle = "#eef6fc"; ctx.fillRect(1, 2, 14, 1); ctx.fillRect(1, 12, 14, 1);
+      ctx.fillStyle = "#3d4449"; [[3,2],[8,2],[13,2],[3,13],[8,13],[13,13]].forEach(function (c) { ctx.fillRect(c[0], c[1], 1, 1); });
+      ctx.fillStyle = "#e2b23c"; ctx.fillRect(11, 7, 2, 3); ctx.fillStyle = "#8a6a1e"; ctx.fillRect(12, 8, 1, 1);
+    })();
+    tileEnd(ctx);
+    /* 64 piston side / 65 piston top / 66 piston head / 68 piston face */
+    tileStart(ctx, T.PISTON_SIDE);
+    (function () {
+      noiseTile(ctx, 100, ["#7a6a5a", "#6a5c4e", "#8a7866"], 3416);
+      ctx.fillStyle = "#4d4034"; ctx.fillRect(0, 0, 16, 2); ctx.fillRect(0, 14, 16, 2);
+      ctx.fillStyle = "#b9c6d2"; ctx.fillRect(0, 3, 16, 2); ctx.fillRect(0, 11, 16, 2);
+      ctx.fillStyle = "#8a9aa9"; ctx.fillRect(2, 6, 12, 4); ctx.fillStyle = "#c9d4dc"; ctx.fillRect(3, 6, 10, 1);
+    })();
+    tileEnd(ctx);
+    tileStart(ctx, T.PISTON_TOP);
+    (function () {
+      noiseTile(ctx, 100, ["#b8834b", "#a2703f", "#c08e58"], 3417);
+      ctx.fillStyle = "#7a5430"; ctx.fillRect(0, 0, 16, 1); ctx.fillRect(0, 15, 16, 1); ctx.fillRect(0, 0, 1, 16); ctx.fillRect(15, 0, 1, 16);
+      ctx.fillStyle = "#8a9aa9"; [[2,2],[12,2],[2,12],[12,12]].forEach(function (c) { ctx.fillRect(c[0], c[1], 2, 2); });
+      ctx.fillStyle = "#6b4a2a"; ctx.fillRect(6, 6, 4, 4);
+    })();
+    tileEnd(ctx);
+    tileStart(ctx, T.PISTON_HEAD);
+    (function () {
+      ctx.fillStyle = "#8a9aa9"; ctx.fillRect(0, 0, 16, 16);
+      ctx.fillStyle = "#b9c6d2"; ctx.fillRect(1, 1, 14, 14);
+      ctx.fillStyle = "#eef6fc"; ctx.fillRect(2, 2, 5, 5);
+      ctx.fillStyle = "#6b7b8a"; ctx.fillRect(2, 11, 12, 3); ctx.fillRect(11, 2, 3, 12);
+      ctx.fillStyle = "#3d4449"; [[3,3],[11,3],[3,11],[11,11]].forEach(function (c) { ctx.fillRect(c[0], c[1], 2, 2); });
+    })();
+    tileEnd(ctx);
+    tileStart(ctx, T.PISTON_FACE);
+    (function () {
+      noiseTile(ctx, 100, ["#7a6a5a", "#6a5c4e", "#8a7866"], 3418);
+      ctx.fillStyle = "#b9c6d2"; ctx.fillRect(0, 0, 16, 2); ctx.fillRect(0, 14, 16, 2); ctx.fillRect(0, 0, 2, 16); ctx.fillRect(14, 0, 2, 16);
+      ctx.fillStyle = "#5d646b"; ctx.fillRect(5, 5, 6, 6); ctx.fillStyle = "#c9d4dc"; ctx.fillRect(6, 6, 4, 4);
+    })();
+    tileEnd(ctx);
+    /* 67 arcanite ore */
+    tileStart(ctx, T.ARCANITE);
+    (function () {
+      noiseTile(ctx, 100, ["#7f858b", "#878e94", "#777d84", "#8c9399"], 3419);
+      [[3,4,4,4],[9,2,4,5],[6,9,5,4],[11,10,3,3],[2,10,2,2]].forEach(function (c, i) {
+        ctx.fillStyle = i % 2 ? "#3f7fe6" : "#2f63c4"; ctx.fillRect(c[0], c[1], c[2], c[3]);
+        ctx.fillStyle = "#8fc4ff"; ctx.fillRect(c[0], c[1], c[2] - 1, 1); ctx.fillRect(c[0], c[1], 1, c[3] - 1);
+        ctx.fillStyle = "#d6ecff"; ctx.fillRect(c[0] + 1, c[1] + 1, 1, 1);
+      });
+    })();
+    tileEnd(ctx);
+
     var tex = new THREE.CanvasTexture(cv);
     tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -1475,6 +1837,40 @@
       var base = cooked ? ckCol : rawCol, edge = cooked ? "#6b3f1c" : "#a84242";
       if (id.indexOf("chicken") >= 0) { [[6, 4, 4, 4], [4, 7, 8, 5], [8, 11, 3, 2], [5, 12, 2, 2]].forEach(function (r) { P(r[0], r[1], base, r[2], r[3]); }); P(6, 5, cooked ? "#f2c987" : "#ffdcd0", 2, 3); P(9, 9, edge, 2, 2); P(4, 11, edge, 3, 1); }
       else { [[4, 5, 8, 3], [3, 8, 10, 4], [5, 12, 6, 2], [11, 4, 2, 2], [3, 6, 2, 2]].forEach(function (r) { P(r[0], r[1], base, r[2], r[3]); }); P(4, 6, cooked ? "#c98745" : "#ffb8b8", 5, 2); P(4, 10, edge, 7, 1); P(9, 7, cooked ? "#5c3417" : "#e26464", 2, 3); if (cooked) P(6, 8, "#f2c987", 1, 3); }
+    } else if (id === "emerald") {
+      [[6, 2, 4, 2], [4, 4, 8, 4], [3, 7, 10, 2], [4, 9, 8, 3], [6, 12, 4, 2]].forEach(function (r, k) { P(r[0], r[1], k % 2 ? "#2fb85a" : "#3fd46e", r[2], r[3]); });
+      P(5, 4, "#9ff2b4", 4, 1); P(6, 3, "#c8ffd6", 2, 1); P(4, 8, "#1f9a46", 2, 2); P(10, 8, "#1f9a46", 2, 2); P(7, 7, "#7ae89a", 2, 2);
+    } else if (id === "arcanite") {
+      [[7, 1, 2, 5], [4, 5, 8, 5], [5, 10, 6, 3], [7, 13, 2, 2]].forEach(function (r) { P(r[0], r[1], "#3f7fe6", r[2], r[3]); });
+      P(7, 2, "#a8d8ff", 2, 3); P(5, 6, "#8fc4ff", 3, 2); P(9, 7, "#2f63c4", 2, 3); P(6, 11, "#d6ecff", 2, 1); P(7, 0, "#d6ecff", 2, 1);
+    } else if (id === "glowroot") {
+      for (i = 9; i < 16; i++) { P(7, i, "#8a6a3a"); P(8, i, "#6b4f28"); }
+      P(5, 8, "#c9a45a", 3, 2); P(9, 7, "#c9a45a", 3, 2); P(4, 6, "#e8c878", 2, 2); P(10, 5, "#e8c878", 2, 2);
+      P(6, 3, "#ffe07a", 4, 4); P(7, 2, "#fff6c4", 2, 3); P(5, 4, "#ffd66a", 2, 2); P(9, 4, "#ffd66a", 2, 2); P(4, 2, "#ffe07a"); P(12, 3, "#ffe07a");
+    } else if (id === "gillweed") {
+      for (i = 6; i < 16; i++) { P(7, i, "#2f8a5a"); P(8, i, "#3fa86a"); P(5, i, "#2a7a4e"); P(10, i, "#35a060"); }
+      P(4, 4, "#5ac986", 3, 2); P(9, 3, "#5ac986", 3, 2); P(2, 8, "#3fa86a", 3, 2); P(11, 7, "#3fa86a", 3, 2); P(7, 3, "#8fe8a8", 2, 3);
+      P(6, 10, "#8fe8a8"); P(9, 12, "#8fe8a8"); P(5, 13, "#1f6a44"); P(10, 14, "#1f6a44");
+    } else if (id === "string") {
+      for (i = 0; i < 5; i++) { P(3 + i * 2, 4, "#e8e4d8", 2, 1); P(2 + i * 2, 6, "#cfc9b8", 2, 1); P(3 + i * 2, 8, "#e8e4d8", 2, 1); P(2 + i * 2, 10, "#cfc9b8", 2, 1); }
+      P(12, 11, "#e8e4d8", 2, 1); P(11, 12, "#cfc9b8", 2, 1); P(12, 13, "#b8b2a0", 2, 1); P(1, 5, "#ffffff", 1, 1); P(4, 2, "#ffffff", 1, 1);
+    } else if (id === "fishing_rod") {
+      for (j = 0; j < 10; j++) { P(2 + j, 13 - j, "#8a5a33", 2, 2); P(2 + j, 13 - j, "#b98750", 1, 1); }
+      P(12, 15, "#e8e4d8", 1, 1); P(12, 14, "#e8e4d8", 1, 1); P(13, 13, "#cfc9b8", 1, 1); P(13, 12, "#cfc9b8", 1, 1); P(13, 11, "#e8e4d8", 1, 1);
+      P(8, 9, "#e2b23c", 2, 2); P(4, 12, "#5a3a1e", 3, 2);
+    } else if (id === "raw_fish" || id === "cooked_fish") {
+      var ck = id === "cooked_fish";
+      var f1 = ck ? "#c98f45" : "#6aa6c9", f2 = ck ? "#e8b56a" : "#a8d8f0", f3 = ck ? "#8a5a25" : "#3f6f94";
+      [[5, 5, 7, 3], [4, 7, 9, 3], [6, 9, 6, 2], [8, 4, 3, 3]].forEach(function (r) { P(r[0], r[1], f1, r[2], r[3]); });
+      P(5, 6, f2, 5, 2); P(11, 3, f3, 2, 3); P(12, 2, f3, 2, 2); P(12, 6, f3, 2, 2); P(11, 7, f3, 2, 2);
+      P(3, 8, f3, 2, 2); P(6, 6, "#1c2024", 2, 1); P(7, 10, f3, 4, 1);
+    } else if (id === "water_flask" || id === "awkward_potion" || id.indexOf("potion_") === 0 || id === "xp_bottle") {
+      var liq = id === "water_flask" ? "#5fb8e8" : id === "awkward_potion" ? "#8a6ad0" : id === "potion_healing" ? "#e8556a" : id === "potion_strength" ? "#e8642a" : id === "potion_swiftness" ? "#3fd4dc" : id === "potion_fireres" ? "#ff9a2e" : id === "potion_breath" ? "#3f7fe6" : "#9ee35b";
+      var lhi = id === "water_flask" ? "#c8ecff" : id === "awkward_potion" ? "#c9b4ff" : id === "potion_healing" ? "#ffb0bc" : id === "potion_strength" ? "#ffb47a" : id === "potion_swiftness" ? "#a8f6fa" : id === "potion_fireres" ? "#ffe07a" : id === "potion_breath" ? "#a8c8ff" : "#e8ffc0";
+      P(6, 1, "#b9c6d2", 4, 2); P(7, 0, "#8a9aa9", 2, 2);
+      P(5, 3, "#d9e6ef", 6, 2); P(4, 5, "#e8f2f8", 8, 2); P(3, 7, "#d9e6ef", 2, 6); P(11, 7, "#d9e6ef", 2, 6); P(4, 12, "#b9c6d2", 8, 2);
+      P(4, 8, liq, 8, 4); P(5, 7, liq, 6, 1); P(5, 8, lhi, 2, 3); P(8, 10, lhi, 3, 1); P(5, 13, "#8a9aa9", 6, 1);
+      if (id === "xp_bottle") { P(9, 3, "#ffe07a", 2, 2); P(3, 4, "#ffe07a", 1, 1); P(13, 6, "#ffe07a", 1, 1); }
     }
     return cv.toDataURL("image/png");
   }
@@ -1552,8 +1948,17 @@
   function isOccluder(b) {
     if (b === B.AIR || b === B.WATER || b === B.LAVA || b === B.GLASS || b === B.TORCH) return false;
     var d = DEFS[b];
+    if (d && (d.plant || d.portal || d.shape || d.flat || d.cross || d.thin)) return false;
     return !(d && (d.plant || d.portal));
   }
+  /* Solid collision boxes (relative to the block cell) for any block: full cubes, slabs, stairs. */
+  function solidBoxes(b) {
+    if (SHAPES[b]) return SHAPES[b];
+    var d = DEFS[b];
+    if (d && d.solid) return FULL_BOX;
+    return null;
+  }
+  var FULL_BOX = [{ x0: 0, y0: 0, z0: 0, x1: 1, y1: 1, z1: 1 }];
 
   function buildChunkGeometry(w, cx, cz) {
     var op = { p: [], n: [], u: [], c: [], i: [] };
@@ -1574,11 +1979,11 @@
       if (b === B.AIR) continue;
       var def = DEFS[b];
       if (!def) continue;
-      if (b === B.TORCH || def.plant) {
-        /* crossed quads, bright and cutout: torches, wheat, emberbloom */
+      if (b === B.TORCH || def.plant || def.cross) {
+        /* crossed quads, bright and cutout: torches, wheat, emberbloom, levers */
         var tcol = b === B.TORCH ? T.TORCH : def.tiles[0];
-        var cxp = x + 0.5, czp = z + 0.5, d = def.plant ? 0.42 : 0.36;
-        var hgt = b === B.TORCH ? 0.86 : (b === B.CROP ? 0.5 : b === B.CROP_RIPE ? 0.9 : 0.62);
+        var cxp = x + 0.5, czp = z + 0.5, d = def.plant ? 0.42 : def.cross ? 0.38 : 0.36;
+        var hgt = b === B.TORCH ? 0.86 : def.cross ? 0.68 : (b === B.CROP ? 0.5 : b === B.CROP_RIPE ? 0.9 : 0.62);
         var quads = [
           [[cxp - d, y, czp - d, 0, 0], [cxp + d, y, czp + d, 1, 0], [cxp + d, y + hgt, czp + d, 1, 1], [cxp - d, y + hgt, czp - d, 0, 1]],
           [[cxp + d, y, czp - d, 0, 0], [cxp - d, y, czp + d, 1, 0], [cxp - d, y + hgt, czp + d, 1, 1], [cxp + d, y + hgt, czp - d, 0, 1]]
@@ -1588,9 +1993,40 @@
           for (var ci = 0; ci < 4; ci++) {
             var cq = qd[ci]; var uvq = uvFor(tcol, cq[3], cq[4]);
             to.p.push(cq[0], cq[1], cq[2]); to.n.push(0, 1, 0); to.u.push(uvq[0], uvq[1]);
-            if (b === B.TORCH) to.c.push(1.0, 0.93, 0.78); else to.c.push(0.86, 0.95, 0.82);
+            if (b === B.TORCH) to.c.push(1.0, 0.93, 0.78); else if (def.cross) to.c.push(1, 1, 1); else to.c.push(0.86, 0.95, 0.82);
           }
           to.i.push(baseT, baseT + 1, baseT + 2, baseT, baseT + 2, baseT + 3);
+        }
+        continue;
+      }
+      /* flat blocks (sparkwire, pressure plates) are a thin unlit layer on the floor */
+      if (def.flat) {
+        var flTile = def.tiles[0], ins = def.wire ? 0.08 : 0.1, yq = y + (def.plate ? 0.045 : 0.03), fbase = to.p.length / 3;
+        var fpts = [[x + ins, yq, z + 1 - ins, 0, 0], [x + 1 - ins, yq, z + 1 - ins, 1, 0], [x + 1 - ins, yq, z + ins, 1, 1], [x + ins, yq, z + ins, 0, 1]];
+        for (var fq = 0; fq < 4; fq++) {
+          var fp = fpts[fq], fuv = uvFor(flTile, fp[3], fp[4]);
+          to.p.push(fp[0], fp[1], fp[2]); to.n.push(0, 1, 0); to.u.push(fuv[0], fuv[1]);
+          var fc = def.glow ? 1.0 : 0.82; to.c.push(fc, fc, fc);
+        }
+        to.i.push(fbase, fbase + 1, fbase + 2, fbase, fbase + 2, fbase + 3);
+        continue;
+      }
+      /* shaped blocks (slabs, stairs) and the open door panel: draw each shape box face */
+      if (def.shape || def.thin) {
+        var sboxes = def.shape ? SHAPES[b] : [{ x0: 0, y0: 0, z0: 0, x1: 0.18, y1: 1, z1: 1, tile: def.tiles[0] }];
+        for (var sb = 0; sb < sboxes.length; sb++) {
+          var bx = sboxes[sb], bTile = bx.tile;
+          for (var sfi = 0; sfi < 6; sfi++) {
+            var sf = FACES[sfi], sbase = op.p.length / 3;
+            for (var sc = 0; sc < 4; sc++) {
+              var scc = sf.corners[sc];
+              var svx = x + (scc[0] ? bx.x1 : bx.x0), svy = y + (scc[1] ? bx.y1 : bx.y0), svz = z + (scc[2] ? bx.z1 : bx.z0);
+              var suv = uvFor(bTile, scc[3], scc[4]);
+              op.p.push(svx, svy, svz); op.n.push(sf.n[0], sf.n[1], sf.n[2]); op.u.push(suv[0], suv[1]);
+              op.c.push(sf.shade, sf.shade, sf.shade);
+            }
+            op.i.push(sbase, sbase + 1, sbase + 2, sbase, sbase + 2, sbase + 3);
+          }
         }
         continue;
       }
@@ -1693,6 +2129,7 @@
     generate: generate, generateEmber: generateEmber, generateVoid: generateVoid, load: load, get: getRaw, setRaw: setRaw, setEdit: setEdit, solidAt: solidAt,
     solidBlock: solidBlock, opaqueBlock: opaqueBlock, groundY: groundY, topSolidY: topSolidY, inBounds: inBounds,
     raycast: raycast, makeAtlas: makeAtlas, makeCrackTextures: makeCrackTextures, makeIcons: makeIcons,
+    SHAPES: SHAPES, solidBoxes: solidBoxes, fullBox: FULL_BOX,
     buildChunkGeometry: buildChunkGeometry, uvFor: uvFor, mulberry32: mulberry32, noise2: noise2, noise3: noise3, fbm2: fbm2,
     idx: idx
   };

@@ -1010,6 +1010,66 @@
     ctx.restore();
   }
 
+  /* ---------------- Thornraider, minions and sentries ---------------- */
+  function drawRaider(ctx, e, animT) {
+    const step = Math.sin(e.walkT || animT * 3), bob = -Math.abs(step) * 1.2;
+    shadow(ctx, 11.5, 2.8, 0.34);
+    rr(ctx, -7 + step * 2, -13, 5.6, 13 - Math.max(0, -step) * 1.4, 1.6, "#5a4a2c", "#241c10", 1);
+    rr(ctx, 1.4 - step * 2, -13, 5.6, 13 - Math.max(0, step) * 1.4, 1.6, "#6a5632", "#241c10", 1);
+    ctx.save(); ctx.translate(9, -22 + bob); ctx.rotate(0.42 + step * 0.16);
+    rr(ctx, -1.4, -15, 3, 25, 1, "#6b4a2a", "#2a1c10", 0.9);
+    poly(ctx, [[1, -17], [11, -14], [10, -5], [2, -7]], "#b8c0c8", "#3a4048", 1); ctx.fillStyle = "#e8eef2"; ctx.fillRect(3, -15, 6, 1.6);
+    ctx.restore();
+    rr(ctx, -8.5, -28 + bob, 17, 16, 4, "#6a2c2c", "#2a1010", 1.2);
+    rr(ctx, -6.5, -27 + bob, 13, 5, 2, "#8a3c34");
+    ctx.fillStyle = "#c8a23c"; ctx.fillRect(-1.5, -26 + bob, 3, 13); ctx.fillStyle = "#f0d070"; ctx.fillRect(-0.5, -25 + bob, 1, 6);
+    rr(ctx, -5.6, -37 + bob, 12.5, 10, 3.4, "#4f7a42", "#1c2c16", 1.2);
+    poly(ctx, [[1, -37 + bob], [10, -34 + bob], [2, -31 + bob]], "#8a8f96", "#2a2e33", 0.9);
+    poly(ctx, [[-2, -37 + bob], [-7, -44 + bob], [1, -38 + bob]], "#8a2c2c");
+    ctx.save(); ctx.shadowColor = "#ff5a3a"; ctx.shadowBlur = 6; ctx.fillStyle = "#ffd06a"; rr(ctx, 1.6, -35.4 + bob, 2.6, 2.2, 0.8); ctx.restore();
+    if (e.flash > 0) rr(ctx, -9, -37 + bob, 19, 37, 5, "rgba(255,255,255,.45)");
+  }
+  function drawMinion(ctx, m, animT) {
+    const bob = Math.sin(animT * 3.4 + (m.phase || 0)) * 1.8;
+    if (m.kind === "wisp") {
+      ctx.save(); ctx.translate(0, bob);
+      ctx.save(); ctx.shadowColor = "#ffb544"; ctx.shadowBlur = 10;
+      oval(ctx, 0, -12, 6.2, 6.8, "#ff9a3c", "#5a2410", 1);
+      oval(ctx, 0, -12, 3.6, 4.2, "#ffe08a"); oval(ctx, -1, -13, 1.6, 1.8, "#ffffff");
+      poly(ctx, [[-4, -6], [-1, 1 + Math.sin(animT * 12) * 2], [2, -6]], "#ff7a2a"); poly(ctx, [[2, -6], [5, Math.sin(animT * 10) * 2], [5, -8]], "#ffb544");
+      ctx.restore();
+      ctx.fillStyle = "#ffd76a"; ctx.fillRect(-4, -13, 2, 2); ctx.fillRect(2, -13, 2, 2);
+      ctx.restore(); return;
+    }
+    ctx.save(); ctx.translate(0, bob);
+    shadow(ctx, 8, 2.2, 0.28);
+    const big = m.kind === "sentinel";
+    const c1 = big ? "#c8a23c" : "#4f9a52", c2 = big ? "#fff3b0" : "#a9e98e", c3 = big ? "#7c5a20" : "#2f6b3a";
+    oval(ctx, 0, -9, big ? 8.6 : 7, big ? 9 : 7.6, c1, c3, 1.2);
+    ctx.fillStyle = c2; ctx.fillRect(-2, -16, 4, 12);
+    poly(ctx, [[-6, -13], [-12, -20], [-3, -15]], c1, c3, 0.9); poly(ctx, [[6, -13], [12, -20], [3, -15]], c1, c3, 0.9);
+    poly(ctx, [[0, -21], [3, -27], [-3, -27]], c2, c3, 0.9);
+    ctx.save(); ctx.shadowColor = c2; ctx.shadowBlur = 6; ctx.fillStyle = "#fff8d0"; ctx.fillRect(-3.4, -10, 2.6, 2.6); ctx.fillRect(1, -10, 2.6, 2.6); ctx.restore();
+    if (big) { ctx.strokeStyle = c2; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, -11, 10.5, -0.4, 0.9); ctx.stroke(); }
+    ctx.restore();
+  }
+  function drawSentry(ctx, s, animT) {
+    const d = s.kind === "lumen";
+    const bob = Math.sin(animT * 2.6 + s.phase) * 1.2;
+    ctx.save(); ctx.translate(0, bob);
+    shadow(ctx, 9, 2.4, 0.3);
+    ctx.strokeStyle = d ? "#8a6a2a" : "#2f5a3a"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.quadraticCurveTo(-8, -6, -4, -12); ctx.moveTo(6, 0); ctx.quadraticCurveTo(8, -6, 4, -12); ctx.stroke();
+    oval(ctx, 0, -15, 8.6, 8, d ? "#e9c46a" : "#5aa86a", d ? "#5a3a10" : "#1c3a22", 1.3);
+    oval(ctx, 0, -16, 5.4, 4.6, d ? "#fff6c0" : "#c8ffb0");
+    ctx.fillStyle = d ? "#7a5a20" : "#2f5a3a"; rr(ctx, s.face * 5, -19, 10, 6, 2);
+    ctx.fillStyle = d ? "#ffe27a" : "#8cdc78"; ctx.fillRect(s.face > 0 ? 13 : -15, -18.4, 3, 4.8);
+    ctx.save(); ctx.shadowColor = d ? "#fff0a8" : "#9fe08a"; ctx.shadowBlur = 8; ctx.fillStyle = "#ffffff";
+    for (let i = 0; i < 3; i++) { const a = animT * 2 + i * 2.1 + s.phase; ctx.fillRect(Math.cos(a) * 6, -24 + Math.sin(a) * 3, 1.8, 1.8); }
+    ctx.restore();
+    ctx.restore();
+  }
+
   /* ---------------- extra bosses ---------------- */
   function eyeBall(ctx, x, y, rx, ry, B, animT, tintA, tintB) {
     const tele = B.state === "dashTele", dash = B.state === "dash";
@@ -1190,5 +1250,5 @@
     ctx.restore();
   }
 
-  window.HArt = { palette, buildLayers, drawBackground, drawPlayer, drawBramble, drawMossback, drawDuskwing, drawHusk, drawBoss, drawPedestal, drawRootheart, drawTent, drawSignpost, drawCampfire, drawShock, drawSeed, drawNpc, drawWalker, drawSkeleton, drawHornet, drawEater, drawAntlion, drawImp, drawBurner, drawWraith, drawEyeBoss, drawWormSeg, drawSkullBoss, drawMawBoss, drawGolemBoss, drawProjectile };
+  window.HArt = { palette, buildLayers, drawBackground, drawPlayer, drawBramble, drawMossback, drawDuskwing, drawHusk, drawBoss, drawPedestal, drawRootheart, drawTent, drawSignpost, drawCampfire, drawShock, drawSeed, drawNpc, drawWalker, drawSkeleton, drawHornet, drawEater, drawAntlion, drawImp, drawBurner, drawWraith, drawEyeBoss, drawWormSeg, drawSkullBoss, drawMawBoss, drawGolemBoss, drawProjectile, drawRaider, drawMinion, drawSentry };
 })();

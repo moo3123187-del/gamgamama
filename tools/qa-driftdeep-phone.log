@@ -1,0 +1,48 @@
+
+=== PHONE PLAYTHROUGH (390x844, touch) ===
+ok   phone boots in touch mode
+ok   title has no horizontal overflow
+ok   tap Start dive begins intro
+ok   tap skips the intro
+ok   touch controls shown
+ok   phone HUD has no overlaps at start
+ok   phone radio box does not overlap other HUD
+ok   touch stick swims the diver
+ok   touch drag looks around
+ok   touch USE collects a node
+ok   holding touch SCAN reads a fragment
+ok   LOG button opens field log on phone
+ok   field log panel fits the phone screen
+ok   log close X works on phone
+ok   pause button opens pause on phone
+ok   resume returns to play
+ok   touch USE opens the fabricator
+ok   fabricator panel fits the phone screen
+ok   fabricator close X returns to play on phone
+ok   fabricator re-opens with touch USE
+ok   tapping a fabricator recipe crafts it on phone
+ok   tap-craft Habitat Builder
+ok   fabricator bottom Back button closes it after scrolling
+ok   touch BUILD enters build mode
+ok   touch BUILD + USE places a Habitat Room
+ok   touch BUILD again exits build mode
+ok   touch USE enters the habitat interior
+ok   phone habitat interior HUD has no overlaps
+ok   aiming at the fabricator selects it (not the closer grow bed)
+ok   touch USE opens the interior fabricator
+ok   interior fabricator closes with Back on phone
+ok   no station prompt when looking at the ceiling in the habitat
+ok   touch USE with no station aimed keeps you inside the habitat
+ok   touch USE at the hatch leaves the habitat
+ok   beacon chip drops a Signal Beacon on phone
+ok   tap-craft Stasis Emitter
+ok   STASIS touch button appears once owned
+ok   phone HUD still clean with extra buttons
+ok   tapping STASIS fires the stasis field
+ok   phone pause -> save & quit
+ok   phone Continue offered after reload
+ok   phone Continue resumes the dive
+ok   phone save kept habitat, builder and scanned fragment
+ok   phone: no page or console errors
+
+QA finished: all checks passed

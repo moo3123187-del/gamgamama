@@ -11,7 +11,7 @@
 <title>Blockreach</title>
 <meta name="description" content="Blockreach — an original first-person voxel sandbox. Mine, build, craft and survive the night in a living block island.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b1511'/%3E%3Cpath d='M14 50 50 28l36 22v26L50 98 14 76z' fill='%2384502f'/%3E%3Cpath d='M14 50 50 28l36 22L50 72z' fill='%237dbb49'/%3E%3Cpath d='M50 72v26L14 76V50z' fill='%2363422a'/%3E%3Cpath d='M50 72 86 50v26L50 98z' fill='%23523520'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <div id="app">
@@ -55,6 +55,7 @@
           <div id="hunger" aria-label="Hunger"></div>
         </div>
         <div id="breath" class="statRow" aria-label="Breath"></div>
+        <div id="effects" class="fxRow" aria-label="Active effects"></div>
       </div>
     </div>
     <div id="bossBar" class="hidden" aria-live="polite"><span id="bossName">THE PALE WYRM</span><div class="bossTrack"><i id="bossFill"></i></div></div>
@@ -181,7 +182,7 @@
             <li><kbd>Shift</kbd><span>Sprint · fly down in creative</span></li>
             <li><kbd>Space ×2</kbd><span>Toggle flying in Creative mode</span></li>
             <li><kbd>LMB</kbd><span>Hold to mine · click a creature to strike</span></li>
-            <li><kbd>RMB</kbd><span>Place, eat, use beds, chests, altars, hoes and seeds</span></li>
+            <li><kbd>RMB</kbd><span>Place, eat, use beds, chests, altars, hoes and seeds · talk to villagers · use the rod · flip levers and doors</span></li>
             <li><kbd>F</kbd><span>Swing at a creature in front of you</span></li>
             <li><kbd>E</kbd> / <kbd>Tab</kbd><span>Pack, crafting, armour, smelting and chests</span></li>
             <li><kbd>1–9</kbd> / <kbd>Wheel</kbd><span>Choose hotbar slot</span></li>
@@ -194,7 +195,7 @@
           <ol class="stepsList">
             <li><b>Survive day one.</b> Punch trees for logs, make planks, sticks, a workbench and a pickaxe. Keep your hunger above nine with apples, roasted apples, bread and cooked meat.</li>
             <li><b>Go mining.</b> Coal, iron, gold and diamonds sit deeper down. The lit chamber at the end of the hillside cave holds early ore. Smelt raw ore in a furnace.</li>
-            <li><b>Build a Voidstone portal.</b> Frame a 4-wide, 5-tall doorway of Voidstone (corners included, 2×3 empty inside). Craft a Sparkstone from iron and coal, then right-click the frame. Stand in the glow to enter the Emberdepths.</li>
+            <li><b>Build a Voidstone portal.</b> Frame a 4-wide, 5-tall doorway of Voidstone (corners included, 2×3 empty inside). Keep the bottom row level with the floor, or the glow will pull you in as you walk against it. Craft a Sparkstone from iron and coal, then right-click the frame. Stand in the glow to enter the Emberdepths.</li>
             <li><b>Brave the Emberdepths.</b> Lava lakes, a ceiling of emberstone, Cinderwraiths and a fortress bridge. Mine Ember Quartz, pick Emberbloom and take an Ember Core from a Cinderwraith.</li>
             <li><b>Open the Pale Shrine.</b> The shrine sits south-west of the trailhead, with four glowing pillars. Craft a Void Eye (diamond, Ember Quartz, Ember Core) and right-click the altar.</li>
             <li><b>Enter the Pale Void.</b> Break the five crystals on the voidstone pillars, then strike down the Pale Wyrm. Its exit portal opens when it falls and the victory screen appears.</li>
@@ -208,10 +209,17 @@
             <li><b>Beds and chests.</b> Right-click a bed to set your spawn point, or sleep through the night when it is dark. Chests store stacks; right-click a chest to open it.</li>
             <li><b>Mobs.</b> Husks, Rattlers, Boomers, Skitters and Gloamlings roam the dark. Undead burn in daylight. Boomers swell before they explode. Voidstalkers teleport.</li>
             <li><b>Farming.</b> Break grass for seeds, till dirt with a hoe and plant seeds on farmland. Wheat grows into ripe wheat for bread.</li>
+            <li><b>Village and trade.</b> Four traders live by the well west of the trailhead (X 36, Z 41): Mira the Trader, Bran the Smith, Nessa the Brewer and Fen the Enchanter. Aim at one and right-click to trade goods for emeralds and back. Doors open with a right-click or with power.</li>
+            <li><b>Enchanting.</b> Craft an Enchanting Table (planks, gold, diamond) or use Fen's. Right-click it while holding a tool or armour piece in the selected slot. Spend XP levels and Arcanite (mined from blue Arcanite Ore deep down, or sold by Fen) to add Efficiency, Sharpness, Protection, Unbreaking or Fortune.</li>
+            <li><b>Brewing.</b> Craft a Brewing Stand (cobblestone, glass, stick) or buy one from Nessa. Open it to see the Brewing tab: Flask of Water + Glowroot makes a Cloudy Brew, then add Apple (healing), Emberbloom (strength), Feather (swiftness), Ember Quartz (fire resistance) or Gillweed (water breathing). Drink a potion with right-click.</li>
+            <li><b>Fishing.</b> Craft a Fishing Rod from sticks and string (Skitters drop string). Right-click toward water to cast, then right-click again when the float dips. Fish can be cooked; Gillweed and Glowroot come from the water too.</li>
+            <li><b>Contraptions.</b> Sparkwire carries power from a Lever or Pressure Plate to Lamps, Doors and Pistons. Place a lever, wire or plate on solid ground; wires reach up to 18 blocks from the source. Pistons push one block in the direction you face when you place them.</li>
+            <li><b>Slabs and stairs.</b> Craft slabs and stairs from stone, cobblestone, planks or stone bricks. Stairs face the way you look when placed; walk up them without jumping.</li>
+            <li><b>Weather.</b> Some days bring rain. Rain darkens the sky and makes fish bite faster.</li>
             <li><b>Creative mode.</b> On the New World screen (or from Pause) switch to Creative to fly, break instantly and pick every block from the Creative tab of your pack.</li>
             <li><b>Your world saves itself.</b> Every dimension, block change, chest, your pack, armour and advancements are stored in this browser. Use Continue at the title.</li>
           </ul>
-          <p class="smallNote">The Pale Shrine is at roughly X 24, Z 70 on every seed.</p>
+          <p class="smallNote">The village well is at X 36, Z 41. The Pale Shrine is at roughly X 24, Z 70 on every seed.</p>
         </div>
       </div>
       <div class="panelFoot"><button id="howDone" class="btn primary" type="button">Back to it</button></div>
@@ -269,7 +277,21 @@
           <div id="creativeGrid" class="packGrid creativeGrid hidden"></div>
         </div>
       </div>
-      <p class="invFoot" id="invFoot"><kbd>E</kbd> / <kbd>Tab</kbd> / <kbd>Esc</kbd> close · workbench and furnace must be within five blocks · smelting needs a furnace and fuel (coal, charcoal, planks, logs or sticks).</p>
+      <p class="invFoot" id="invFoot"><kbd>E</kbd> / <kbd>Tab</kbd> / <kbd>Esc</kbd> close · workbench, furnace, brewing stand and enchanting table must be within five blocks · smelting needs fuel (coal, charcoal, planks, logs or sticks) · hold a tool or armour piece in the selected slot to see enchant offers.</p>
+    </div>
+  </section>
+
+  <!-- ======================= village trade ======================= -->
+  <section id="tradeScreen" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="tradeTitle">
+    <div class="panel tradePanel">
+      <div class="panelHead">
+        <div><p class="kicker" id="tradeKicker">VILLAGE TRADE</p><h2 id="tradeTitle">Trade</h2></div>
+        <button id="tradeClose" class="closeBtn" type="button" aria-label="Close trade">✕</button>
+      </div>
+      <p class="panelTag" id="tradeTag">Give goods, get emeralds, spend them here.</p>
+      <div id="tradePurse" class="tradePurse">Your emeralds: <b id="tradeEmeralds">0</b></div>
+      <div id="tradeList" class="tradeList"></div>
+      <div class="panelFoot"><button id="tradeDone" class="btn primary" type="button">Done</button></div>
     </div>
   </section>
 
@@ -314,8 +336,8 @@
 </div>
 
 <script src="../assets/three.min.js"></script>
-<script src="js/audio.js?v=3"></script>
-<script src="js/world.js?v=3"></script>
-<script src="js/game.js?v=3"></script>
+<script src="js/audio.js?v=4"></script>
+<script src="js/world.js?v=5"></script>
+<script src="js/game.js?v=7"></script>
 </body>
 </html>

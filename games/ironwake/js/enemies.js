@@ -164,10 +164,21 @@
     this.recoverDur = 0.6; this.chargeDirX = 0; this.chargeDirZ = 1; this.chargeHit = false; this.slamRec = false;
     this.anim = { armL: null, armR: null, elbL: null, elbR: null, lean: null, armLZ: null, armRZ: null };
     this.dormant = !st.boss;
+    this.fightT = 0; this.fightTarget = null;
     this.root.position.set(x, -0.5, z); this.root.scale.setScalar(0.01); this.root.rotation.y = this.yaw;
     ctx.scene.add(this.root);
   }
   E.create = function (type, x, z, ctx) { return new Enemy(type, x, z, ctx); };
+  /* Monster-on-monster damage (infighting): the victim turns on its attacker for a while. */
+  E.hurtByEnemy = function (e, dmg, sx, sz, attacker, ctx) {
+    if (!e || e.dead || e.state === "spawn") return 0;
+    if (attacker && attacker !== e && !e.stats.boss) { e.fightTarget = attacker; e.fightT = Math.max(e.fightT, 9); }
+    var dx = (sx == null ? (attacker ? attacker.x : e.x + 1) : sx) - e.x, dz = (sz == null ? (attacker ? attacker.z : e.z) : sz) - e.z;
+    var l = Math.sqrt(dx * dx + dz * dz) || 1;
+    var dealt = e.takeDamage(dmg, dx / l, dz / l, false, ctx);
+    if (dealt > 0 && !e.dead && ctx && ctx.onInfight) ctx.onInfight(e, attacker);
+    return dealt;
+  };
   E.setExposedCore = function (e, open, fwd, y, r) {
     e.exposedCore = !!open; if (open) { e.exposedFwd = fwd || 0; e.exposedY = y || 3; e.exposedR = r || 0.95; }
   };
@@ -290,6 +301,10 @@
       this.flashT -= dt;
       if (this.flashT <= 0 && this.wasFlash) { this.wasFlash = false; this.setFlash(false); }
     }
+    if (this.fightT > 0) {
+      this.fightT -= dt;
+      if (!this.fightTarget || this.fightTarget.dead || this.fightT <= 0) { this.fightT = 0; this.fightTarget = null; }
+    }
     if (this.state === "spawn") {
       this.spawnT += dt;
       var k = clamp(this.spawnT / this.spawnDur, 0, 1);
@@ -307,7 +322,7 @@
     }
     if (this.dormant) {
       var qdx = ctx.player.x - this.x, qdz = ctx.player.z - this.z, qd2 = qdx * qdx + qdz * qdz;
-      if (this.stats.boss || qd2 < 15 * 15 || (qd2 < 27 * 27 && hasLOS(ctx.level, this.x, 1.6, this.z, ctx.player.x, 1.2, ctx.player.z))) {
+      if (this.stats.boss || this.fightT > 0 || qd2 < 15 * 15 || (qd2 < 27 * 27 && hasLOS(ctx.level, this.x, 1.6, this.z, ctx.player.x, 1.2, ctx.player.z))) {
         this.dormant = false; this.state = "chase"; this.cd = Math.max(this.cd, rnd(0.35, 1.0));
       } else {
         this.root.position.set(this.x, 0, this.z); this.root.rotation.y = this.yaw;
@@ -328,18 +343,26 @@
     this.chargeCd = Math.max(0, this.chargeCd - dt); this.slamCd = Math.max(0, this.slamCd - dt);
     this.summonCd = Math.max(0, this.summonCd - dt);
     var ai = this.stats.ai;
-    if (ai === "gunner") this.updateGunner(dt, ctx);
-    else if (ai === "trooper") this.updateTrooper(dt, ctx);
-    else if (ai === "caster") this.updateCaster(dt, ctx);
-    else if (ai === "charger") this.updateCharger(dt, ctx);
-    else if (ai === "melee") this.updateMelee(dt, ctx);
-    else if (ai === "skull") this.updateSkull(dt, ctx);
-    else if (ai === "gazer") this.updateGazer(dt, ctx);
-    else if (ai === "mortar") this.updateMortar(dt, ctx);
+    /* Infighting: aim the usual AI at the rival monster with a stand-in player object. */
+    var uctx = ctx;
+    if (this.fightT > 0 && this.fightTarget && !this.fightTarget.dead && !this.stats.boss) {
+      var foe = this.fightTarget, self = this, realCtx = ctx;
+      uctx = Object.create(ctx);
+      uctx.player = { x: foe.x, z: foe.z, y: 0, dead: foe.dead, hp: 100 };
+      uctx.hurtPlayer = function (a, sx, sz) { if (!foe.dead) E.hurtByEnemy(foe, a, sx == null ? self.x : sx, sz == null ? self.z : sz, self, realCtx); };
+    }
+    if (ai === "gunner") this.updateGunner(dt, uctx);
+    else if (ai === "trooper") this.updateTrooper(dt, uctx);
+    else if (ai === "caster") this.updateCaster(dt, uctx);
+    else if (ai === "charger") this.updateCharger(dt, uctx);
+    else if (ai === "melee") this.updateMelee(dt, uctx);
+    else if (ai === "skull") this.updateSkull(dt, uctx);
+    else if (ai === "gazer") this.updateGazer(dt, uctx);
+    else if (ai === "mortar") this.updateMortar(dt, uctx);
     else if (ai === "boss") this.updateBoss(dt, ctx);
     else if (ai === "warlord") this.updateWarlord(dt, ctx);
     else if (ai === "overmind") this.updateOvermind(dt, ctx);
-    this.keepOutOfPlayer(ctx, dt);
+    this.keepOutOfPlayer(uctx, dt);
     this.root.position.set(this.x, 0, this.z);
     this.root.rotation.y = this.yaw;
     this.pose(dt, ctx);

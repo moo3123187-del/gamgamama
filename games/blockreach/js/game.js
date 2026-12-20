@@ -37,7 +37,8 @@
     advScreen: $("advScreen"), advList: $("advList"), advCount: $("advCount"), advClose: $("advClose"), advDone: $("advDone"), pauseAdvBtn: $("pauseAdvBtn"), pauseModeBtn: $("pauseModeBtn"),
     winScreen: $("winScreen"), winDays: $("winDays"), winMined: $("winMined"), winKills: $("winKills"), winAdv: $("winAdv"), winKeep: $("winKeep"), winTitle: $("winTitle"),
     deadKicker: $("deadKicker"), deadTag: $("deadTag"), tFly: $("tFly"),
-    armorRow: $("armorRow"), armorHint: $("armorHint"), chestPanel: $("chestPanel"), chestGrid: $("chestGrid"), craftTabs: $("craftTabs"), smeltStatus: $("smeltStatus"), creativeGrid: $("creativeGrid")
+    armorRow: $("armorRow"), armorHint: $("armorHint"), chestPanel: $("chestPanel"), chestGrid: $("chestGrid"), craftTabs: $("craftTabs"), smeltStatus: $("smeltStatus"), creativeGrid: $("creativeGrid"),
+    effects: $("effects"), tradeScreen: $("tradeScreen"), tradeKicker: $("tradeKicker"), tradeTitle: $("tradeTitle"), tradeTag: $("tradeTag"), tradeEmeralds: $("tradeEmeralds"), tradeList: $("tradeList"), tradeClose: $("tradeClose"), tradeDone: $("tradeDone")
   };
   var floatLayer = mk("div"); floatLayer.id = "floatLayer"; D.app.appendChild(floatLayer);
 
@@ -62,17 +63,23 @@
   var armor = { head: null, chest: null, legs: null, feet: null }, armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }, toolUse = {};
   var chests = {}, openChest = null, adv = {}, smelts = [], dragon = null, projectiles = [], portalT = 0, portalCd = 0, lastOverworld = null, deathCause = "", victoryT = -1;
   var newMode = "survival", invTab = "craft", craftFilter = "all", lastSpaceTap = 0, hungerDrain = 0, starveT = 0, drownT = 0, lavaT = 0, cropCoords = [];
-  var quality = "high";
+  var quality = "high", lowRes = 1, pDirty = false, skyPaintKey = "", mobGeoCache = {}, prewarmed = false;
   var keys = {}, lmb = false, mouseDown = false, dragButton = -1, drag = null, isLocked = false, ignoreLockLoss = false;
   var touch = { moveX: 0, moveY: 0, stickId: null, lookId: null, lookX: 0, lookY: 0, jump: false, mine: false };
   var target = null, mining = { key: "", progress: 0, time: 1, block: 0 }, swing = 0, equipDip = 0, attackCd = 0, placeCd = 0, warnT = 0, warnKey = "";
   var bannerT = 0, saveTimer = 0, mouseHintOn = false, downT = 0, pendMine = false;
   var player = { x: 48.5, y: 26, z: 49.5, vx: 0, vy: 0, vz: 0, yaw: -0.85, pitch: -0.06, onGround: false, inWater: false, eyeInWater: false, inLava: false,
-    hp: MAX_HP, hunger: MAX_HUNGER, breath: MAX_BREATH, xp: 0, level: 0, burnT: 0, flying: false, entitle: 0,
+    hp: MAX_HP, hunger: MAX_HUNGER, breath: MAX_BREATH, xp: 0, level: 0, burnT: 0, flying: false, entitle: 0, fx: { strength: 0, swift: 0, fireres: 0, breath: 0 },
     hurtT: 0, iframe: 0, regenAcc: 0, stepDist: 0, bobT: 0, moving: 0, coyote: 0, jumpQ: 0, flash: 0, shake: 0, fallStart: null,
     spawn: null };
   var audio = window.BRAudio.create();
   var mobs = [], spawnTimer = 2.0, mobSeq = 0;
+  /* village, enchanting, brewing, fishing, contraptions and weather state */
+  var npcList = [], npcAim = null, tradeOpen = null, stationMode = "craft", enchOffers = { key: "", list: [] }, brews = [], enchants = {};
+  var mech = { pistons: {}, powerDoors: {}, extended: {} }, activePlate = null, plateClock = 0;
+  var fishing = { active: false, state: "idle", x: 0, y: 0, z: 0, t: 0, bite: 0, bob: null, line: null, bx: 0, by: 0, bz: 0 };
+  var rainOn = false, rainMesh = null, rainDrops = [], rainT = 0, rainDay = -1, thunderT = 10;
+  var npcGeo = {};
 
   /* ---------------------------------------------------------------- three.js stage */
   var renderer, scene, camera, viewScene, viewCamera, viewRoot, viewItem = null, viewKey = "", viewPoseCur = { x: .5, y: -.42, z: -.82, rx: .1, ry: .4, rz: 0, s: 1 }, viewPoseTgt = { x: .5, y: -.42, z: -.82, rx: .1, ry: .4, rz: 0, s: 1 };
@@ -209,6 +216,9 @@
   }
 
   function paintSkyGradient() {
+    var k = skyInfo.top.getHexString() + skyInfo.hor.getHexString() + skyInfo.bot.getHexString();
+    if (k === skyPaintKey) return;
+    skyPaintKey = k;
     var g = skyTexCv.getContext("2d");
     var gr = g.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, "#" + tmpColor.copy(skyInfo.top).getHexString());
@@ -319,6 +329,13 @@
       light.intensity = (0.32 + (1 - dayF) * 1.35) * clamp(1 - dd / 13, 0, 1) * (0.93 + 0.07 * Math.sin(worldTime * 9 + p.x));
     }
     D.sunWash.style.opacity = ((mode === "playing" || mode === "intro") && !eyeWet) ? (tw * 0.55).toFixed(2) : "0";
+    if (rainOn && mode !== "title" && mode !== "loading" && !eyeWet) {
+      hemi.intensity *= 0.72; ambLight.intensity *= 0.9; sunLight.intensity *= 0.45;
+      scene.fog.color.multiplyScalar(0.78); renderer.setClearColor(scene.fog.color);
+      scene.fog.far = Math.min(scene.fog.far, 62);
+      clouds.material.opacity = 0.92;
+      D.sunWash.style.opacity = "0";
+    }
 
     /* fireflies at dusk/night and around the golden-hour title, butterflies by day, birds above */
     var nightF = clamp(1 - dayF * 1.7, 0, 1);
@@ -372,7 +389,13 @@
   }
 
   function initThree() {
-    renderer = new T.WebGLRenderer({ canvas: D.canvas, antialias: true, powerPreference: "high-performance" });
+    /* Probe for a software rasterizer first: MSAA (antialias) is very costly there. */
+    var softGL = false;
+    try {
+      var pc = document.createElement("canvas"), pgl = pc.getContext("webgl") || pc.getContext("experimental-webgl");
+      if (pgl) { var pext = pgl.getExtension("WEBGL_debug_renderer_info"), prn = pext ? pgl.getParameter(pext.UNMASKED_RENDERER_WEBGL) : ""; softGL = /swiftshader|llvmpipe|softpipe|software/i.test(String(prn)); var plose = pgl.getExtension("WEBGL_lose_context"); if (plose) plose.loseContext(); }
+    } catch (e) {}
+    renderer = new T.WebGLRenderer({ canvas: D.canvas, antialias: !softGL, powerPreference: "high-performance" });
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
     scene = new T.Scene(); scene.fog = new T.Fog(0x9fd3f2, 30, 80);
     camera = new T.PerspectiveCamera(74, 1, 0.08, 500); camera.rotation.order = "YXZ"; scene.add(camera);
@@ -422,27 +445,30 @@
     var storedQ = null; try { storedQ = localStorage.getItem(QUALITY_KEY); if (storedQ === "low" || storedQ === "high") quality = storedQ; } catch (e) {}
     var qq = QS.get("quality"); if (qq === "low" || qq === "high") quality = qq;
     /* software rasterizers get the fast path straight away; real GPUs start on High */
-    if (!storedQ && !qq) {
-      try {
-        var gl = renderer.getContext(), ext = gl.getExtension("WEBGL_debug_renderer_info"), rname = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : "";
-        if (/swiftshader|llvmpipe|softpipe|software/i.test(String(rname))) { quality = "low"; perfDropped = true; }
-      } catch (e) {}
-    }
+    if (!storedQ && !qq && softGL) { quality = "low"; perfDropped = true; }
     if (quality === "low") sunLight.castShadow = false;
     onResize(); window.addEventListener("resize", onResize);
     if (window.ResizeObserver) { try { new ResizeObserver(onResize).observe(D.app); } catch (e) {} }
   }
 
+  function lowPixelRatio(w, h) {
+    /* Low quality draws 100k-150k canvas pixels (scaled down further if frames stay slow). */
+    var dpr = window.devicePixelRatio || 1;
+    var px = Math.max(100000, 150000 * lowRes);
+    return Math.min(dpr, Math.sqrt(px / Math.max(1, w * h)));
+  }
   function onResize() {
     if (!renderer) return;
     var w = D.app.clientWidth || window.innerWidth || 1, h = D.app.clientHeight || window.innerHeight || 1;
-    renderer.setPixelRatio(quality === "high" ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 0.4));
+    renderer.setPixelRatio(quality === "high" ? Math.min(window.devicePixelRatio || 1, 1.5) : lowPixelRatio(w, h));
     renderer.setSize(w, h, false);
     if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
     if (viewCamera) { viewCamera.aspect = w / h; viewCamera.updateProjectionMatrix(); }
   }
   function applyQuality(q) {
-    quality = q === "low" ? "low" : "high";
+    quality = q === "low" ? "low" : "high"; lowRes = 1;
+    document.body.classList.toggle("q-low", quality === "low");
+    document.body.classList.toggle("q-high", quality === "high");
     try { localStorage.setItem(QUALITY_KEY, quality); } catch (e) {}
     sunLight.castShadow = quality === "high" && skyInfo.dayF > 0.12;
     for (var i = 0; i < chunks.length; i++) { var ch = chunks[i]; if (ch.opaque) ch.opaque.castShadow = quality === "high"; }
@@ -486,7 +512,7 @@
     p.life = p.max = o.life || 0.6; p.x = o.x; p.y = o.y; p.z = o.z; p.vx = o.vx || 0; p.vy = o.vy || 0; p.vz = o.vz || 0;
     p.size = o.size || 0.09; p.grav = o.grav == null ? 16 : o.grav; p.drag = o.drag == null ? 0.6 : o.drag;
     p.home = !!o.home; p.rot = Math.random() * 6; p.spin = (Math.random() - 0.5) * 8; p.r = col.r; p.g = col.g; p.b = col.b;
-    pMesh.setColorAt(idx, col); pColorDirty = true;
+    pMesh.setColorAt(idx, col); pColorDirty = true; pDirty = true;
   }
   var BLOCK_COLORS = {};
   BLOCK_COLORS[B.GRASS] = [0x79b649, 0x845535, 0x5f9c34]; BLOCK_COLORS[B.DIRT] = [0x845535, 0x966744, 0x6f472c];
@@ -539,9 +565,10 @@
       var k = clamp(p.life / (p.max * 0.35), 0, 1);
       pDummy.position.set(p.x, p.y, p.z); pDummy.rotation.set(p.rot, p.rot * 0.7, p.rot * 0.35); pDummy.scale.setScalar(p.size * k); pDummy.updateMatrix(); pMesh.setMatrixAt(i, pDummy.matrix);
     }
+    if (!any && !pDirty) return;
     pMesh.instanceMatrix.needsUpdate = true;
     if (pColorDirty && pMesh.instanceColor) { pMesh.instanceColor.needsUpdate = true; pColorDirty = false; }
-    if (!any) { /* matrices already zeroed; keep the flag false */ }
+    pDirty = false;
   }
   function clearParticles() {
     for (var i = 0; i < P_MAX; i++) { ps[i].life = 0; pDummy.position.set(0, -100, 0); pDummy.scale.setScalar(0.0001); pDummy.rotation.set(0, 0, 0); pDummy.updateMatrix(); pMesh.setMatrixAt(i, pDummy.matrix); }
@@ -717,12 +744,13 @@
     torchList = scanTorches(world);
     cropCoords = [];
     for (var ci0 = 0; ci0 < w.data.length; ci0++) if (w.data[ci0] === B.CROP) { var cy0 = Math.floor(ci0 / (WD.WX * WD.WZ)), rem0 = ci0 % (WD.WX * WD.WZ); cropCoords.push([rem0 % WD.WX, cy0, Math.floor(rem0 / WD.WX)]); }
-    clearChunkMeshes(); chunks = [];
+    clearChunkMeshes(); chunks = []; clearNpcs();
     for (var cz = 0; cz < WD.NCZ; cz++) for (var cx = 0; cx < WD.NCX; cx++) {
       var ch = { cx: cx, cz: cz, opaque: null, trans: null, torch: null, water: null, lava: null };
       chunks[cz * WD.NCX + cx] = ch; rebuildChunk(ch);
     }
     target = null; mining.key = ""; mining.progress = 0; crackStage = 0;
+    if (world.kind === "overworld" && world.npcs) spawnNpcs(world.npcs);
     if (selBox) { selBox.visible = false; ghostBox.visible = false; crackMesh.visible = false; }
     document.body.classList.toggle("dim-ember", dimName === "ember");
     document.body.classList.toggle("dim-void", dimName === "void");
@@ -893,6 +921,14 @@
       addBoxPart(g, 0.18, 0.03, 0.12, 0xa16e4b, 0, -0.1, 0, 0, 0.3, 0);
       return g;
     }
+    if (it.rod) {
+      armAt(0.02, -0.2, 0.03, 0.05);
+      addBoxPart(g, 0.036, 0.84, 0.036, 0x8a5a33, 0.05, 0.12, 0, 0, 0, -0.3);
+      addBoxPart(g, 0.042, 0.07, 0.042, 0xb98750, 0.05, -0.28, 0);
+      addBoxPart(g, 0.06, 0.035, 0.06, 0xe2b23c, 0.12, -0.05, 0.03, 0, 0, -0.3);
+      addBoxPart(g, 0.012, 0.36, 0.012, 0xe8e4d8, 0.24, 0.3, 0, 0, 0, -0.55);
+      return g;
+    }
     return g;
   }
   function itemPose(id) {
@@ -935,11 +971,33 @@
 
   /* ---------------------------------------------------------------- player physics and camera */
   function liquidAt(x, y, z) { return WD.get(world, Math.floor(x), Math.floor(y), Math.floor(z)) === B.WATER; }
+  function portalBlock(b) { return b === B.EMBER_PORTAL || b === B.VOID_PORTAL; }
   function lavaAt(x, y, z) { return WD.get(world, Math.floor(x), Math.floor(y), Math.floor(z)) === B.LAVA; }
   function collidesAt(px, py, pz) {
     var x0 = Math.floor(px - HALF_W), x1 = Math.floor(px + HALF_W - 0.0001), y0 = Math.floor(py), y1 = Math.floor(py + P_HEIGHT - 0.0001), z0 = Math.floor(pz - HALF_W), z1 = Math.floor(pz + HALF_W - 0.0001);
-    for (var y = y0; y <= y1; y++) for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) if (WD.solidAt(world, x, y, z)) return true;
+    var pxa = px - HALF_W, pxb = px + HALF_W, pya = py, pyb = py + P_HEIGHT, pza = pz - HALF_W, pzb = pz + HALF_W;
+    for (var y = y0; y <= y1; y++) for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) {
+      var boxes = WD.solidBoxes(WD.get(world, x, y, z)); if (!boxes) continue;
+      for (var i = 0; i < boxes.length; i++) {
+        var b = boxes[i];
+        if (pxa < x + b.x1 && pxb > x + b.x0 && pya < y + b.y1 && pyb > y + b.y0 && pza < z + b.z1 && pzb > z + b.z0) return true;
+      }
+    }
     return false;
+  }
+  /* Highest supporting surface between yLow and yHigh under the player's footprint (handles slabs and stairs). */
+  function landTopAt(px, pz, yHigh, yLow) {
+    var x0 = Math.floor(px - HALF_W), x1 = Math.floor(px + HALF_W - 0.0001), z0 = Math.floor(pz - HALF_W), z1 = Math.floor(pz + HALF_W - 0.0001);
+    var pxa = px - HALF_W, pxb = px + HALF_W, pza = pz - HALF_W, pzb = pz + HALF_W, best = null;
+    for (var y = Math.floor(yLow) - 1; y <= Math.floor(yHigh); y++) for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) {
+      var boxes = WD.solidBoxes(WD.get(world, x, y, z)); if (!boxes) continue;
+      for (var i = 0; i < boxes.length; i++) {
+        var b = boxes[i], top = y + b.y1;
+        if (top > yHigh + 0.001 || top < yLow - 0.001) continue;
+        if (pxa < x + b.x1 && pxb > x + b.x0 && pza < z + b.z1 && pzb > z + b.z0) { if (best == null || top > best) best = top; }
+      }
+    }
+    return best;
   }
   function applyLook(dx, dy, mul) { if (mode !== "playing") return; var s = 0.0022 * (mul || 1); player.yaw -= dx * s; player.pitch = clamp(player.pitch - dy * s, -1.52, 1.52); }
   function updateLookKeys(dt) {
@@ -950,6 +1008,12 @@
     var f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touch.moveY;
     var s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.moveX;
     var len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
+    /* a portal's glow catches you: walking stops while your body is inside a portal block */
+    if (portalCd <= 0 && mode === "playing" && world) {
+      var pxx = Math.floor(player.x), pzz = Math.floor(player.z);
+      var pbA = WD.get(world, pxx, Math.floor(player.y + 0.2), pzz), pbB = WD.get(world, pxx, Math.floor(player.y + 1.3), pzz);
+      if (pbA === B.EMBER_PORTAL || pbB === B.EMBER_PORTAL || pbA === B.VOID_PORTAL || pbB === B.VOID_PORTAL) { f = 0; s = 0; }
+    }
     var fwdX = -Math.sin(player.yaw), fwdZ = -Math.cos(player.yaw), rightX = Math.cos(player.yaw), rightZ = -Math.sin(player.yaw);
     var creative = worldMode === "creative";
     if (player.flying && !creative) player.flying = false;
@@ -968,6 +1032,7 @@
       player.fallStart = null;
     } else {
       var speed = player.inLava ? 1.7 : player.inWater ? 3.15 : (sprint ? 6.35 : 4.45);
+      if (player.fx && player.fx.swift > 0) speed *= 1.35;
       if (player.iframe > 0.28) speed *= 0.65;
       var accel = player.onGround ? 15 : (player.inWater ? 5 : 5.5);
       player.vx = damp(player.vx, (fwdX * f + rightX * s) * speed, accel, h);
@@ -990,28 +1055,34 @@
         if (!player.onGround && player.vy < 0 && player.fallStart == null) player.fallStart = player.y;
       }
     }
-    /* X */
+    /* X (with a half-block step-up so slabs and stairs can be walked) */
     var nx = player.x + player.vx * h;
-    if (!collidesAt(nx, player.y, player.z)) player.x = nx; else { player.vx = 0; }
+    if (!collidesAt(nx, player.y, player.z)) player.x = nx;
+    else if (player.onGround && player.vy <= 0.01 && Math.abs(player.vx) > 0.15 && !collidesAt(nx, player.y + 0.52, player.z)) { player.y += 0.5; player.x = nx; }
+    else { player.vx = 0; }
     /* Z */
     var nz = player.z + player.vz * h;
-    if (!collidesAt(player.x, player.y, nz)) player.z = nz; else { player.vz = 0; }
+    if (!collidesAt(player.x, player.y, nz)) player.z = nz;
+    else if (player.onGround && player.vy <= 0.01 && Math.abs(player.vz) > 0.15 && !collidesAt(player.x, player.y + 0.52, nz)) { player.y += 0.5; player.z = nz; }
+    else { player.vz = 0; }
     /* Y */
     var ny = player.y + player.vy * h; player.onGround = false;
     if (!collidesAt(player.x, ny, player.z)) { player.y = ny; player.coyote = 0; }
     else {
       if (player.vy < 0) {
-        player.onGround = true; var top = Math.floor(ny) + 1;
-        var landedAt = (top - player.y < 0.6 && top - player.y >= 0) ? top : player.y; if (landedAt < 0) landedAt = 0;
-        if (player.fallStart != null) {
-          var fallDist = player.fallStart - landedAt;
-          if (fallDist > 3.4 && worldMode !== "creative" && mode === "playing") {
-            var fd = Math.floor(fallDist - 3);
-            if (fd > 0) { player.iframe = 0; hurtPlayer(Math.min(fd, 16), player.x + 0.4, player.z, "You fell from a high place"); }
+        var top = landTopAt(player.x, player.z, player.y + 0.02, ny);
+        if (top != null) {
+          player.onGround = true; var landedAt = top < 0 ? 0 : top;
+          if (player.fallStart != null) {
+            var fallDist = player.fallStart - landedAt;
+            if (fallDist > 3.4 && worldMode !== "creative" && mode === "playing") {
+              var fd = Math.floor(fallDist - 3);
+              if (fd > 0) { player.iframe = 0; hurtPlayer(Math.min(fd, 16), player.x + 0.4, player.z, "You fell from a high place"); }
+            }
+            player.fallStart = null;
           }
-          player.fallStart = null;
+          player.y = landedAt; player.coyote = 0.11;
         }
-        player.y = landedAt; player.coyote = 0.11;
       } else { player.coyote = 0; }
       player.vy = 0;
     }
@@ -1036,26 +1107,40 @@
     /* portal travel */
     portalCd = Math.max(0, portalCd - dt);
     if (portalCd <= 0) {
-      var pfx = Math.floor(player.x), pfz = Math.floor(player.z);
-      var pb1 = WD.get(world, pfx, Math.floor(player.y + 0.2), pfz), pb2 = WD.get(world, pfx, Math.floor(player.y + 1.3), pfz);
+      var pfx = Math.floor(player.x), pfz = Math.floor(player.z), pfy1 = Math.floor(player.y + 0.2), pfy2 = Math.floor(player.y + 1.3);
+      var pb1 = WD.get(world, pfx, pfy1, pfz), pb2 = WD.get(world, pfx, pfy2, pfz);
+      if (!portalBlock(pb1) && !portalBlock(pb2)) {
+        /* brushing against a frame: the glow catches you when the column just ahead is a live portal at body height */
+        for (var pdi = 0; pdi < 4; pdi++) {
+          var pox = pdi === 0 ? 1 : pdi === 1 ? -1 : 0, poz = pdi === 2 ? 1 : pdi === 3 ? -1 : 0;
+          var ptx = Math.floor(player.x + pox * 0.62), ptz = Math.floor(player.z + poz * 0.62);
+          if (ptx === pfx && ptz === pfz) continue;
+          var tb1 = WD.get(world, ptx, pfy1, ptz), tb2 = WD.get(world, ptx, pfy2, ptz), tb3 = WD.get(world, ptx, pfy2 + 1, ptz);
+          if ((portalBlock(tb1) && portalBlock(tb2)) || (tb1 === B.VOIDSTONE && portalBlock(tb2) && portalBlock(tb3))) { pb1 = tb1; pb2 = tb2; break; }
+        }
+      }
       var inP = (pb1 === B.EMBER_PORTAL || pb2 === B.EMBER_PORTAL) ? "ember" : ((pb1 === B.VOID_PORTAL || pb2 === B.VOID_PORTAL) ? "void" : null);
       if (inP) {
         portalT += dt;
+        /* the glow catches you: walking into a portal slows you to a stop so it can pull you through */
+        player.vx *= Math.exp(-9 * dt); player.vz *= Math.exp(-9 * dt);
         if (Math.random() < dt * 24) spawnParticle({ x: player.x + rnd(-0.5, 0.5), y: player.y + rnd(0.2, 1.8), z: player.z + rnd(-0.5, 0.5), vx: rnd(-0.3, 0.3), vy: rnd(0.6, 1.4), vz: rnd(-0.3, 0.3), size: rnd(0.05, 0.1), life: rnd(0.4, 0.8), color: inP === "ember" ? 0xff9a2e : 0xc46bff, grav: -1, drag: 1 });
-        if (portalT > 1.35) { portalT = 0; portalCd = 2.4; usePortal(inP); return; }
+        if (portalT > 0.6) { portalT = 0; portalCd = 2.4; usePortal(inP); return; }
       } else portalT = 0;
     } else portalT = 0;
+    var fx = player.fx; for (var fk in fx) if (fx[fk] > 0) fx[fk] = Math.max(0, fx[fk] - dt);
+    var fireRes = fx.fireres > 0, waterBreath = fx.breath > 0;
     if (worldMode === "survival") {
       if (player.inLava) {
-        player.burnT = 4; lavaT -= dt;
-        if (lavaT <= 0) { lavaT = 0.5; player.iframe = 0; hurtPlayer(4, player.x + 0.4, player.z, "You tried to swim in lava"); if (mode !== "playing") return; }
+        player.burnT = fireRes ? 0 : 4; lavaT -= dt;
+        if (lavaT <= 0) { lavaT = 0.5; if (!fireRes) { player.iframe = 0; hurtPlayer(4, player.x + 0.4, player.z, "You tried to swim in lava"); if (mode !== "playing") return; } }
       }
-      if (player.burnT > 0 && !player.inWater) {
+      if (player.burnT > 0 && !player.inWater && !fireRes) {
         player.burnT -= dt; player.burnAcc2 = (player.burnAcc2 || 0) + dt;
         if (player.burnAcc2 > 1.1) { player.burnAcc2 = 0; player.iframe = 0; hurtPlayer(1, player.x + 0.3, player.z, "You burned to death"); if (mode !== "playing") return; }
         if (Math.random() < dt * 14) spawnParticle({ x: player.x + rnd(-0.3, 0.3), y: player.y + rnd(0.4, 1.6), z: player.z + rnd(-0.3, 0.3), vx: 0, vy: rnd(0.8, 1.6), vz: 0, size: rnd(0.05, 0.1), life: 0.4, color: 0xff9a3a, grav: -2, drag: 1 });
       } else if (player.inWater) player.burnT = 0;
-      if (player.eyeInWater) {
+      if (player.eyeInWater && !waterBreath) {
         player.breath = Math.max(0, player.breath - dt);
         if (player.breath <= 0) { drownT -= dt; if (drownT <= 0) { drownT = 1.3; player.iframe = 0; hurtPlayer(2, player.x + 0.4, player.z, "You drowned"); if (mode !== "playing") return; } }
       } else { player.breath = Math.min(MAX_BREATH, player.breath + dt * 4); drownT = 0; }
@@ -1087,7 +1172,7 @@
   }
 
   /* ---------------------------------------------------------------- targeting, mining, placing, combat */
-  function heldItem() { var id = hotbar[sel]; if (!id) return null; if (ITEMS[id] && !ITEMS[id].tool && getCount(id) <= 0) return null; return id; }
+  function heldItem() { var id = hotbar[sel]; if (!id) return null; if (ITEMS[id] && !ITEMS[id].tool && !ITEMS[id].rod && getCount(id) <= 0) return null; return id; }
   function selectedItem() { return heldItem(); }
   function toolPrefFor(b) {
     if (b === B.LOG || b === B.PLANKS || b === B.WORKBENCH || b === B.CHEST || b === B.BED) return "axe";
@@ -1106,10 +1191,11 @@
     if (def.pick === 3 && tier < 3) return { ok: false, msg: "Needs an iron pickaxe" };
     var speed = 1;
     if (it && it.tool && it.speed) {
-      var pref = toolPrefFor(b);
-      if (it.tool === pref) speed = it.speed;
-      else if (it.tool === "pick" && def.pick > 0) speed = it.speed;
+      var pref = toolPrefFor(b), effB = (enchants[id] && enchants[id].eff ? enchants[id].eff * 2.2 : 0);
+      if (it.tool === pref) speed = it.speed + effB;
+      else if (it.tool === "pick" && def.pick > 0) speed = it.speed + effB;
       else if (it.tool === "sword") speed = 1.45;
+      else if (effB) speed = 1 + effB * 0.45;
     }
     return { ok: true, time: Math.max(0.06, def.hard / speed) };
   }
@@ -1121,9 +1207,11 @@
   function wearTool(n) {
     if (mode !== "playing" && mode !== "inventory") return;
     var id = heldItem(); if (!id) return; var it = ITEMS[id]; if (!it || !it.dur) return;
+    var eW = enchants[id];
+    if (eW && eW.unb && Math.random() < Math.min(0.75, eW.unb * 0.22)) return; /* Unbreaking: this use costs nothing */
     toolUse[id] = (toolUse[id] || 0) + (n || 1);
     if (toolUse[id] >= it.dur) {
-      delete toolUse[id];
+      delete toolUse[id]; delete enchants[id];
       feedText(it.name + " broke", "warn"); audio.sfx("break_wood");
       removeItem(id, 1);
       refreshHotbar(); if (mode === "inventory") refreshInventory();
@@ -1158,6 +1246,14 @@
     return true;
   }
   function updateTargetVisuals() {
+    npcAim = (mode === "playing" && dimName === "overworld") ? findVillagerInFront() : null;
+    if (npcAim) {
+      if (selBox) { selBox.visible = false; ghostBox.visible = false; crackMesh.visible = false; }
+      D.breakRing.classList.remove("show");
+      D.targetLabel.textContent = (TRADES[npcAim.kind] ? TRADES[npcAim.kind].title : "Villager") + " · right-click to trade";
+      D.targetLabel.classList.remove("warn"); D.targetLabel.classList.add("show");
+      return;
+    }
     if (target && mode === "playing") {
       selBox.visible = true; selBox.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5);
       var id = heldItem(), it = id ? ITEMS[id] : null, pi = null;
@@ -1194,6 +1290,8 @@
     if (mode !== "playing" || attackCd > 0) return false;
     var m = findMobInFront(); attackCd = 0.42; swing = 1; audio.sfx("swing");
     var id = heldItem(), it = id ? ITEMS[id] : null, dmg = (it && it.dmg) ? it.dmg : 2;
+    if (id && enchants[id] && enchants[id].sharp) dmg += Math.round(enchants[id].sharp * 1.5);
+    if (player.fx && player.fx.strength > 0) dmg = Math.round(dmg * 1.4);
     if (dimName === "void" && dragon && dragon.hp > 0) {
       var cp0 = Math.cos(player.pitch), fx0 = -Math.sin(player.yaw) * cp0, fy0 = Math.sin(player.pitch), fz0 = -Math.cos(player.yaw) * cp0;
       var dx0 = dragon.x - player.x, dy0 = (dragon.y + dragon.hitY) - (player.y + EYE), dz0 = dragon.z - player.z, d3 = Math.sqrt(dx0 * dx0 + dy0 * dy0 + dz0 * dz0) || 0.001;
@@ -1249,18 +1347,33 @@
       else if (b === B.GOLD_ORE) { addItem("raw_gold", 1, false); addXp(3); }
       else if (b === B.DIAMOND_ORE) { addItem("diamond", 1, false); addXp(8); }
       else if (b === B.EMBERQUARTZ) { addItem("ember_quartz", 1, false); addXp(3); }
+      else if (b === B.ARCANITE_ORE) { addItem("arcanite", 1 + (Math.random() < 0.25 ? 1 : 0), false); addXp(3); }
       else if (b === B.VOID_CRYSTAL) { addItem("crystal_shard", 1, false); }
       else if (def.drop) addItem(def.drop, 1, false);
-      if (def.xp && b !== B.IRON && b !== B.COAL && b !== B.GOLD_ORE && b !== B.EMBERQUARTZ) addXp(def.xp);
+      /* Fortune: a chance at extra ore for every level */
+      var fortId = heldItem(), fortL = fortId && enchants[fortId] && enchants[fortId].fort ? enchants[fortId].fort : 0;
+      if (fortL > 0) {
+        var fortDrop = b === B.COAL ? "coal" : b === B.IRON ? "raw_iron" : b === B.GOLD_ORE ? "raw_gold" : b === B.DIAMOND_ORE ? "diamond" : b === B.EMBERQUARTZ ? "ember_quartz" : b === B.ARCANITE_ORE ? "arcanite" : null;
+        if (fortDrop) for (var fo = 0; fo < fortL; fo++) if (Math.random() < 0.2) addItem(fortDrop, 1, false);
+      }
+      if (def.xp && b !== B.IRON && b !== B.COAL && b !== B.GOLD_ORE && b !== B.EMBERQUARTZ && b !== B.ARCANITE_ORE) addXp(def.xp);
       if (b !== B.TORCH && b !== B.CROP && b !== B.CROP_RIPE && b !== B.EMBERBLOOM) wearTool(1);
     }
     if (b === B.VOID_CRYSTAL) {
       audio.sfx("crystal"); burstPuff(t.x + 0.5, t.y + 0.5, t.z + 0.5, 0xff7ae6, 18, 2.4);
       feedText("Void Crystal shattered", "warn");
-      if (dragon && dragon.hp > 0) damageDragon(6, true);
+      if (dragon) {
+        dragon.crystals = dragon.crystals.filter(function (c) { return !(c[0] === t.x && c[1] === t.y && c[2] === t.z); });
+        if (dragon.hp > 0) damageDragon(6, true);
+        if (D.bossFill) D.bossFill.style.width = clamp(dragon.hp / dragon.maxHp * 100, 0, 100).toFixed(1) + "%";
+      }
       addAdv("crystal");
     }
     if (b === B.CHEST) { delete chests[dimName + ":" + t.x + "," + t.y + "," + t.z]; }
+    if (b === B.PISTON) onPistonRemoved(t.x, t.y, t.z);
+    if (b === B.DOOR_OPEN && mech.powerDoors) delete mech.powerDoors[mechKey(t.x, t.y, t.z)];
+    if (mech.pistons) delete mech.pistons[mechKey(t.x, t.y, t.z)];
+    touchMech(t.x, t.y, t.z);
     if (b === B.FURNACE) floatText("Furnace", t.x + 0.5, t.y + 1.1, t.z + 0.5, "");
     target = null; mining.progress = 0; mining.key = ""; crackStage = 0;
     saveTimer = Math.max(saveTimer, 3.5);
@@ -1365,20 +1478,30 @@
     if (b === B.BED) { useBed(t.x, t.y, t.z); return true; }
     if (b === B.PALE_ALTAR) { return tryUseVoidEye(); }
     if (b === B.FURNACE) { openInventory(); invTab = "craft"; craftFilter = "smelt"; refreshInventory(); feedText("Add ore and fuel, then press Smelt", ""); return true; }
+    if (b === B.ENCHANT_TABLE) { openEnchantTable(); return true; }
+    if (b === B.BREW_STAND) { openInventory(); invTab = "craft"; stationMode = "craft"; craftFilter = "brew"; refreshInventory(); feedText("Pick a brew: base flask plus one ingredient", ""); return true; }
+    if (b === B.LEVER_OFF || b === B.LEVER_ON) return toggleLever(t.x, t.y, t.z);
+    if (b === B.DOOR_CLOSED || b === B.DOOR_OPEN) return toggleDoor(t.x, t.y, t.z);
+    if (b === B.PLATE_OFF || b === B.PLATE_ON) { feedText("Pressure plates work when you stand on them", ""); return true; }
+    if (b === B.PISTON) { feedText("Pistons push when sparkwire powers them", ""); return true; }
     return false;
   }
   function tryPlace() {
     if (mode !== "playing" || placeCd > 0) return false;
     var id = heldItem();
-    if (!id) {
-      if (target && DEFS[target.block] && DEFS[target.block].use) { recalcTargetNow(); if (target && DEFS[target.block] && DEFS[target.block].use) { placeCd = 0.3; return useInteractive(target); } }
-      return false;
-    }
-    var it = ITEMS[id];
-    if (it.food) { eatSelected(id); placeCd = 0.3; return true; }
+    recalcTargetNow();
+    /* blocks with a use (chest, bed, altar, furnace, enchanting table, brewing stand, lever, door) win over the held item */
     if (id === "sparkstone") { placeCd = 0.3; return tryUseSparkstone(); }
     if (id === "void_eye") { placeCd = 0.3; return tryUseVoidEye(); }
-    recalcTargetNow();
+    if (target && DEFS[target.block] && DEFS[target.block].use) { placeCd = 0.3; return useInteractive(target); }
+    /* talk to a villager in front of you */
+    var tv = findVillagerInFront(); if (tv) { placeCd = 0.3; openTrade(tv); return true; }
+    /* fishing rod: right-click casts, right-click again reels in */
+    if (id === "fishing_rod") { placeCd = 0.3; if (fishing.active) return reelRod(); return castRod(); }
+    if (!id) return false;
+    var it = ITEMS[id];
+    if (it.food) { eatSelected(id); placeCd = 0.3; return true; }
+    if (it.potion) { placeCd = 0.3; return drinkPotion(id); }
     if (id === "seeds") {
       if (target && target.block === B.FARMLAND) {
         var sx = target.x, sy = target.y + 1, sz = target.z;
@@ -1392,18 +1515,26 @@
       }
       feedText("Use the hoe on grass or dirt", "warn"); audio.sfx("error"); placeCd = 0.4; return false;
     }
-    if (target && DEFS[target.block] && DEFS[target.block].use) { placeCd = 0.3; return useInteractive(target); }
     if (!it.block || getCount(id) <= 0) return false;
     if (it.block === B.TORCH && target) {
       var pi0 = placeInfoAt(target); if (!pi0 || !canPlaceBlockAt(B.TORCH, pi0.x, pi0.y, pi0.z)) return false;
     }
     var pi = placeInfoAt(target); if (!pi || !canPlaceBlockAt(it.block, pi.x, pi.y, pi.z)) return false;
-    setWorldBlock(pi.x, pi.y, pi.z, it.block); if (worldMode !== "creative") removeItem(id, 1);
+    var placeBlock = stairsBlockFor(it.block, player.yaw);
+    if (placeBlock === B.LEVER_OFF || placeBlock === B.WIRE_OFF || placeBlock === B.PLATE_OFF) {
+      if (!WD.solidBlock(WD.get(world, pi.x, pi.y - 1, pi.z))) { feedText("Place it on solid ground", "warn"); audio.sfx("error"); placeCd = 0.4; return false; }
+    }
+    if (placeBlock === B.DOOR_CLOSED && playerBoxOverlapsCell(pi.x, pi.y, pi.z)) { feedText("You are standing in the doorway", "warn"); audio.sfx("error"); placeCd = 0.4; return false; }
+    setWorldBlock(pi.x, pi.y, pi.z, placeBlock); if (worldMode !== "creative") removeItem(id, 1);
+    if (placeBlock === B.PISTON) { mech.pistons = mech.pistons || {}; mech.pistons[mechKey(pi.x, pi.y, pi.z)] = pistonDirFor(player.yaw, player.pitch); }
+    touchMech(pi.x, pi.y, pi.z);
     stats.placed++; placeCd = 0.22; swing = 1;
     if (it.block === B.TORCH && !flags.torched) { flags.torched = true; updateGuide(); }
-    audio.sfx("place"); burstPuff(pi.x + 0.5, pi.y + 0.5, pi.z + 0.5, it.block === B.TORCH ? 0xffc25c : 0xffffff, 4, 0.7);
-    if (it.block === B.FURNACE) { showBanner("FURNACE PLACED", "Add ore and fuel in your pack to smelt", 2.6); audio.sfx("craft"); }
-    if (it.block === B.BED) showBanner("BED PLACED", "Right-click at night to sleep and set spawn", 2.6);
+    audio.sfx("place"); burstPuff(pi.x + 0.5, pi.y + 0.5, pi.z + 0.5, placeBlock === B.TORCH ? 0xffc25c : 0xffffff, 4, 0.7);
+    if (placeBlock === B.FURNACE) { showBanner("FURNACE PLACED", "Add ore and fuel in your pack to smelt", 2.6); audio.sfx("craft"); }
+    if (placeBlock === B.BED) showBanner("BED PLACED", "Right-click at night to sleep and set spawn", 2.6);
+    if (placeBlock === B.ENCHANT_TABLE) showBanner("ENCHANTING TABLE", "Right-click with a tool or armour piece in hand", 2.8); audio.sfx("craft");
+    if (placeBlock === B.BREW_STAND) showBanner("BREWING STAND", "Right-click to open the Brewing tab", 2.8); audio.sfx("craft");
     target = null; saveTimer = Math.max(saveTimer, 3.5); return true;
   }
   function updateAction(dt) {
@@ -1418,6 +1549,540 @@
     } else if (mining.progress > 0) {
       mining.progress = Math.max(0, mining.progress - dt * 1.8); if (mining.progress <= 0) { mining.key = ""; mining.progress = 0; }
     }
+  }
+
+  /* ================================================================ village, trade, enchanting, brewing, fishing, contraptions, weather */
+  var TRADES = {
+    trader: { title: "Mira the Trader", tag: "Sells food, light and building basics. Buys farm goods and fish.", offers: [
+      { give: { wheat: 8 }, get: { emerald: 1 } }, { give: { apple: 6 }, get: { emerald: 1 } }, { give: { raw_fish: 3 }, get: { emerald: 1 } },
+      { give: { emerald: 1 }, get: { bread: 3 } }, { give: { emerald: 1 }, get: { torch: 4 } }, { give: { emerald: 2 }, get: { cooked_pork: 2 } }, { give: { emerald: 2 }, get: { planks: 16 } }
+    ] },
+    smith: { title: "Bran the Smith", tag: "Buys stone, coal and ore. Sells iron work and lamps.", offers: [
+      { give: { cobblestone: 10 }, get: { emerald: 1 } }, { give: { coal: 6 }, get: { emerald: 1 } }, { give: { raw_iron: 3 }, get: { emerald: 1 } },
+      { give: { emerald: 2 }, get: { iron: 1 } }, { give: { emerald: 5 }, get: { pick_iron: 1 } }, { give: { emerald: 4 }, get: { sword_iron: 1 } }, { give: { emerald: 2 }, get: { lamp: 2 } }
+    ] },
+    brewer: { title: "Nessa the Brewer", tag: "Sells brewing gear and ingredients. Buys ember plants.", offers: [
+      { give: { ember_bloom: 3 }, get: { emerald: 1 } }, { give: { emerald: 1 }, get: { glowroot: 2 } }, { give: { emerald: 2 }, get: { brewing_stand: 1 } },
+      { give: { emerald: 1 }, get: { glass: 3 } }, { give: { emerald: 1 }, get: { feather: 3 } }, { give: { emerald: 2 }, get: { gillweed: 2 } }
+    ] },
+    enchanter: { title: "Fen the Enchanter", tag: "Trades Arcanite and Bottled Insight. Buys crystals and ember cores.", offers: [
+      { give: { emerald: 1 }, get: { arcanite: 2 } }, { give: { emerald: 2 }, get: { xp_bottle: 1 } }, { give: { crystal_shard: 2 }, get: { emerald: 1 } },
+      { give: { ember_core: 1 }, get: { emerald: 3 } }, { give: { emerald: 3 }, get: { diamond: 1 } }, { give: { emerald: 2 }, get: { enchanting_table: 1 } }
+    ] }
+  };
+  var NPC_LOOK = {
+    trader: { robe: 0x3f8a6a, trim: 0xe8d9a0, hat: 0x2f6a52, skin: 0xe8b890 },
+    smith: { robe: 0x6a5a4a, trim: 0xc9d2da, hat: 0x3d4449, skin: 0xd9a47a },
+    brewer: { robe: 0x5a4a8a, trim: 0xffd66a, hat: 0x3a2f66, skin: 0xf0c29a },
+    enchanter: { robe: 0x2a2466, trim: 0xc9a8ff, hat: 0x1c1848, skin: 0xe6c0a0 }
+  };
+  function npcGeoFor(kind, i, boxes) { var k = kind + ":" + i; if (!npcGeo[k]) npcGeo[k] = buildBoxBatch(boxes); return npcGeo[k]; }
+  function createNpc(npc) {
+    var look = NPC_LOOK[npc.kind] || NPC_LOOK.trader, g = new T.Group();
+    var bodyMat = new T.MeshLambertMaterial({ vertexColors: true }), eyeMat = new T.MeshBasicMaterial({ color: 0x1c1414 });
+    var mats = [bodyMat, eyeMat], seq = 0;
+    function part(parent, boxes, eye) { var mm = new T.Mesh(npcGeoFor(npc.kind, seq++, boxes), eye ? eyeMat : bodyMat); if (!eye && quality === "high") mm.castShadow = true; parent.add(mm); return mm; }
+    var S = look.skin, R = look.robe, TR = look.trim, H = look.hat, DK = 0x3a2a1e;
+    part(g, [[0.26, 0.62, 0.28, -0.16, 0.31, 0, 0, 0, 0, DK], [0.26, 0.62, 0.28, 0.16, 0.31, 0, 0, 0, 0, DK]]);
+    part(g, [[0.62, 0.72, 0.4, 0, 0.94, 0, 0, 0, 0, R], [0.66, 0.14, 0.44, 0, 0.62, 0, 0, 0, 0, TR], [0.18, 0.7, 0.42, -0.3, 0.96, 0, 0, 0, 0.12, R], [0.18, 0.7, 0.42, 0.3, 0.96, 0, 0, 0, -0.12, R], [0.2, 0.16, 0.3, -0.34, 0.68, -0.04, 0, 0, 0, S], [0.2, 0.16, 0.3, 0.34, 0.68, -0.04, 0, 0, 0, S]]);
+    var head = new T.Group(); head.position.set(0, 1.32, 0); g.add(head);
+    part(head, [[0.46, 0.44, 0.44, 0, 0.24, 0, 0, 0, 0, S], [0.5, 0.16, 0.48, 0, 0.5, 0, 0, 0, 0, H], [0.34, 0.18, 0.34, 0, 0.62, 0.02, 0, 0, 0, H]]);
+    part(head, [[0.1, 0.12, 0.1, 0, 0.2, -0.26, 0, 0, 0, S]]);
+    part(head, [[0.1, 0.1, 0.03, -0.13, 0.28, -0.23, 0, 0, 0, 0xffffff], [0.1, 0.1, 0.03, 0.13, 0.28, -0.23, 0, 0, 0, 0xffffff]], true);
+    part(head, [[0.055, 0.075, 0.04, -0.125, 0.275, -0.25, 0, 0, 0, 0x101010], [0.055, 0.075, 0.04, 0.125, 0.275, -0.25, 0, 0, 0, 0x101010]], true);
+    g.position.set(npc.x, npc.y, npc.z);
+    var yaw = Math.atan2(-(world.spawn.x - npc.x), -(world.spawn.z - npc.z));
+    g.rotation.y = yaw;
+    scene.add(g);
+    return { kind: npc.kind, name: npc.name || "Villager", x: npc.x, y: npc.y, z: npc.z, homeX: npc.x, homeZ: npc.z, homeYaw: yaw, group: g, head: head, mats: mats, yaw: yaw, age: Math.random() * 8 };
+  }
+  function clearNpcs() {
+    for (var i = 0; i < npcList.length; i++) {
+      var v = npcList[i];
+      if (v.group && v.group.parent) v.group.parent.remove(v.group);
+      for (var m = 0; m < v.mats.length; m++) { try { v.mats[m].dispose(); } catch (e) {} }
+    }
+    npcList.length = 0; npcAim = null;
+  }
+  function spawnNpcs(list) {
+    clearNpcs();
+    if (!list) return;
+    for (var i = 0; i < list.length; i++) { var n = list[i]; n.y = WD.groundY(world, Math.floor(n.x), Math.floor(n.z)) + 1; npcList.push(createNpc(n)); }
+  }
+  function updateVillagers(dt) {
+    for (var i = 0; i < npcList.length; i++) {
+      var v = npcList[i]; v.age += dt;
+      var dx = player.x - v.x, dz = player.z - v.z, d = Math.hypot(dx, dz);
+      var want = (d < 7 && dimName === "overworld") ? Math.atan2(-dx, -dz) : v.homeYaw;
+      v.yaw += angDiff(v.yaw, want) * Math.min(1, dt * 3.0);
+      v.group.rotation.y = v.yaw;
+      v.group.position.y = v.y + Math.sin(v.age * 1.7) * 0.022;
+      v.head.rotation.y = Math.sin(v.age * 0.8) * 0.14;
+    }
+  }
+  function findVillagerInFront() {
+    if (!npcList.length || dimName !== "overworld") return null;
+    var cp = Math.cos(player.pitch), fx = -Math.sin(player.yaw) * cp, fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * cp;
+    var ox = player.x, oy = player.y + EYE, oz = player.z, best = null, bestScore = 1e9;
+    for (var i = 0; i < npcList.length; i++) {
+      var v = npcList[i], mx = v.x - ox, my = (v.y + 1.3) - oy, mz = v.z - oz, d = Math.sqrt(mx * mx + my * my + mz * mz) || 0.001;
+      if (d > 4.9) continue;
+      var dot = (mx * fx + my * fy + mz * fz) / d; if (dot < 0.5) continue;
+      var score = d - dot * 1.8; if (score < bestScore) { bestScore = score; best = v; }
+    }
+    return best;
+  }
+  function openTrade(v) {
+    if (!v || (mode !== "playing" && mode !== "inventory")) return;
+    if (mode === "inventory") { document.body.classList.remove("inv-open"); D.invScreen.classList.add("hidden"); openChest = null; stationMode = "craft"; }
+    stopFishing(false);
+    tradeOpen = v; mode = "trade"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; mouseMask = 0; player.jumpQ = 0;
+    releaseLock(); hideBanner(); D.mouseHint.classList.add("hidden");
+    D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden"); floatLayer.style.display = "none"; D.targetLabel.classList.remove("show");
+    if (selBox) { selBox.visible = false; ghostBox.visible = false; crackMesh.visible = false; }
+    if (viewRoot) viewRoot.visible = false;
+    var tr = TRADES[v.kind] || TRADES.trader;
+    D.tradeKicker.textContent = "VILLAGE TRADE"; D.tradeTitle.textContent = tr.title; D.tradeTag.textContent = tr.tag;
+    v.yaw = Math.atan2(-(player.x - v.x), -(player.z - v.z));
+    renderTrade(); D.tradeScreen.classList.remove("hidden"); audio.sfx("click");
+  }
+  function renderTrade() {
+    if (!tradeOpen) return;
+    var tr = TRADES[tradeOpen.kind] || TRADES.trader;
+    D.tradeEmeralds.textContent = String(getCount("emerald"));
+    var html = "";
+    for (var i = 0; i < tr.offers.length; i++) {
+      var o = tr.offers[i], gk = Object.keys(o.give)[0], gv = o.give[gk], tk = Object.keys(o.get)[0], tv = o.get[tk];
+      var ok = getCount(gk) >= gv;
+      html += '<button class="tradeRow" type="button" data-offer="' + i + '"' + (ok ? "" : " disabled") + '>' +
+        '<span class="tSide"><img alt="" src="' + icons[gk] + '">×' + gv + '<small>' + ITEMS[gk].name + '</small></span><span class="tArrow">→</span>' +
+        '<span class="tSide"><img alt="" src="' + icons[tk] + '">×' + tv + '<small>' + ITEMS[tk].name + '</small></span>' +
+        '<span class="tName">' + (ok ? "You have " + getCount(gk) : "Need " + gv + " " + ITEMS[gk].name) + '</span><span class="tGo">Trade</span></button>';
+    }
+    D.tradeList.innerHTML = html;
+  }
+  function doTrade(i) {
+    if (!tradeOpen) return false;
+    var tr = TRADES[tradeOpen.kind] || TRADES.trader, o = tr.offers[i]; if (!o) return false;
+    var gk = Object.keys(o.give)[0], gv = o.give[gk], tk = Object.keys(o.get)[0], tv = o.get[tk];
+    if (getCount(gk) < gv) { audio.sfx("no_trade"); return false; }
+    removeItem(gk, gv);
+    inv[tk] = (inv[tk] || 0) + tv; ensureHotbarFor(tk);
+    if (ITEMS[tk].tool) delete toolUse[tk];
+    addAdv("trader");
+    audio.sfx("trade"); feedItem(tk, tv); refreshHotbar(); refreshViewItem(false);
+    addXp(1); renderTrade();
+    saveTimer = Math.max(saveTimer, 3.5);
+    return true;
+  }
+  function closeTrade() {
+    if (mode !== "trade") return;
+    tradeOpen = null; D.tradeScreen.classList.add("hidden");
+    mode = "playing"; D.hud.classList.remove("hidden"); floatLayer.style.display = ""; if (IS_TOUCH) D.touchUI.classList.remove("hidden");
+    if (D.bossBar) D.bossBar.classList.toggle("hidden", !(dragon && dimName === "void"));
+    audio.sfx("click"); lastFrameT = nowMs(); updateVitals(); updateMouseHint();
+    try { if (!IS_TOUCH) D.canvas.focus({ preventScroll: true }); } catch (e) {}
+    saveTimer = Math.max(saveTimer, 2);
+  }
+
+  /* ---- enchanting ---- */
+  var ENCH_DEFS = {
+    eff: { name: "Efficiency", max: 3, kinds: ["pick", "axe", "shovel", "hoe"], desc: "Mines faster" },
+    sharp: { name: "Sharpness", max: 3, kinds: ["sword", "axe"], desc: "Melee hits harder" },
+    prot: { name: "Protection", max: 3, armor: true, desc: "Adds armour points" },
+    unb: { name: "Unbreaking", max: 3, any: true, desc: "Durability lasts longer" },
+    fort: { name: "Fortune", max: 3, kinds: ["pick"], desc: "Extra ore drops" }
+  };
+  var ENCH_ORDER = ["eff", "sharp", "prot", "unb", "fort"];
+  var enchRoll = 0;
+  function validEnchants(id) {
+    var it = id ? ITEMS[id] : null; if (!it || !(it.tool || it.armor)) return [];
+    var out = [];
+    for (var i = 0; i < ENCH_ORDER.length; i++) {
+      var k = ENCH_ORDER[i], d = ENCH_DEFS[k];
+      if (d.armor && !it.armor) continue;
+      if (d.kinds && (it.armor || d.kinds.indexOf(it.tool) < 0)) continue;
+      if (d.any && !it.dur) continue;
+      out.push(k);
+    }
+    return out;
+  }
+  function enchantLabel(id) {
+    var e = enchants[id]; if (!e) return "";
+    var parts = [];
+    for (var i = 0; i < ENCH_ORDER.length; i++) { var k = ENCH_ORDER[i]; if (e[k] > 0) parts.push(ENCH_DEFS[k].name + " " + ["", "I", "II", "III"][Math.min(3, e[k])]); }
+    return parts.join(" · ");
+  }
+  function rollEnchOffers() {
+    var id = heldItem(), pool = validEnchants(id), cur = enchants[id] || {}, list = [];
+    if (pool.length) {
+      var open = pool.filter(function (k) { return (cur[k] || 0) < ENCH_DEFS[k].max; });
+      if (open.length) pool = open;
+      for (var i = 0; i < 3 && pool.length; i++) {
+        var k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], maxL = ENCH_DEFS[k].max;
+        var lvl = 1 + Math.floor(Math.random() * maxL);
+        if (cur[k] && lvl <= cur[k]) lvl = Math.min(maxL, cur[k] + 1);
+        if (cur[k] >= maxL) continue;
+        list.push({ key: k, lvl: lvl, levels: lvl + (Math.random() < 0.35 ? 1 : 0), arcanite: lvl });
+      }
+    }
+    enchOffers = { key: (id || "") + ":" + enchRoll, list: list };
+    return list;
+  }
+  function ensureEnchOffers() {
+    var id = heldItem();
+    if (enchOffers.key !== ((id || "") + ":" + enchRoll)) rollEnchOffers();
+    return enchOffers.list;
+  }
+  function applyEnchantOffer(i) {
+    var list = ensureEnchOffers(), o = list[i], id = heldItem();
+    if (!o || !id) return false;
+    if (player.level < o.levels) { feedText("Needs " + o.levels + " XP levels (you have " + player.level + ")", "warn"); audio.sfx("error"); return false; }
+    if (getCount("arcanite") < o.arcanite) { feedText("Needs " + o.arcanite + " Arcanite (you have " + getCount("arcanite") + ")", "warn"); audio.sfx("error"); return false; }
+    player.level -= o.levels; if (player.level < 0) { player.level = 0; player.xp = 0; }
+    removeItem("arcanite", o.arcanite);
+    if (!enchants[id]) enchants[id] = {};
+    enchants[id][o.key] = o.lvl;
+    addAdv("enchanter"); audio.sfx("enchant");
+    burstPuff(player.x, player.y + 1.3, player.z, 0xa77cf0, 12, 1.6);
+    feedText(ITEMS[id].name + " gained " + ENCH_DEFS[o.key].name + " " + ["", "I", "II", "III"][Math.min(3, o.lvl)], "warn");
+    enchRoll++; refreshHotbar(); refreshViewItem(false); updateVitals(); refreshInventory();
+    saveTimer = Math.max(saveTimer, 3.5);
+    return true;
+  }
+  function openEnchantTable() {
+    openInventory();
+    invTab = "craft"; stationMode = "enchant"; craftFilter = "enchant"; enchRoll++;
+    refreshInventory();
+    feedText("Hold a tool or armour piece in slot " + (sel + 1) + " to see its enchant offers", "");
+  }
+
+  /* ---- brewing and potions ---- */
+  var BREW_RECIPES = [
+    { id: "awkward", base: "water_flask", ing: "glowroot", out: "awkward_potion" },
+    { id: "heal", base: "awkward_potion", ing: "apple", out: "potion_healing" },
+    { id: "strength", base: "awkward_potion", ing: "ember_bloom", out: "potion_strength" },
+    { id: "swift", base: "awkward_potion", ing: "feather", out: "potion_swiftness" },
+    { id: "fireres", base: "awkward_potion", ing: "ember_quartz", out: "potion_fireres" },
+    { id: "breath", base: "awkward_potion", ing: "gillweed", out: "potion_breath" }
+  ];
+  function brewById(id) { for (var i = 0; i < BREW_RECIPES.length; i++) if (BREW_RECIPES[i].id === id) return BREW_RECIPES[i]; return null; }
+  function startBrew(rec) {
+    if (typeof rec === "string") rec = brewById(rec);
+    if (!rec) return false;
+    if (!hasBlockNear(B.BREW_STAND)) { feedText("Needs a brewing stand within five blocks", "warn"); audio.sfx("error"); return false; }
+    if (getCount(rec.base) <= 0 || getCount(rec.ing) <= 0) { audio.sfx("error"); return false; }
+    removeItem(rec.base, 1); removeItem(rec.ing, 1);
+    brews.push({ out: rec.out, t: 0, total: 2.4, name: ITEMS[rec.out].name });
+    audio.sfx("brew");
+    if (mode === "inventory") refreshInventory();
+    return true;
+  }
+  function updateBrewing(dt) {
+    if (!brews.length) return;
+    for (var i = brews.length - 1; i >= 0; i--) {
+      var b = brews[i]; b.t += dt;
+      if (b.t >= b.total) { brews.splice(i, 1); brewDone(b); }
+    }
+  }
+  function brewDone(b) {
+    inv[b.out] = (inv[b.out] || 0) + 1; ensureHotbarFor(b.out);
+    if (b.out !== "awkward_potion") addAdv("brewer");
+    feedItem(b.out, 1); audio.sfx("pickup"); addXp(2);
+    refreshHotbar(); refreshViewItem(false); if (mode === "inventory") refreshInventory();
+  }
+  function drinkPotion(id) {
+    var it = ITEMS[id]; if (!it || !it.potion || getCount(id) <= 0) return false;
+    var kind = it.potionKind;
+    if (kind === "base") { feedText(id === "water_flask" ? "Brew it with Glowroot at a brewing stand" : "Add an ingredient at a brewing stand", "warn"); return true; }
+    removeItem(id, 1); swing = 1;
+    if (kind === "heal") { if (worldMode !== "creative") { player.hp = Math.min(MAX_HP, player.hp + 8); updateHearts(); } floatText("+8 health", player.x, player.y + 1.9, player.z, "heal"); }
+    else if (kind === "strength") player.fx.strength = Math.max(player.fx.strength, 45);
+    else if (kind === "swift") player.fx.swift = Math.max(player.fx.swift, 45);
+    else if (kind === "fireres") { player.fx.fireres = Math.max(player.fx.fireres, 60); player.burnT = 0; }
+    else if (kind === "breath") { player.fx.breath = Math.max(player.fx.breath, 60); player.breath = MAX_BREATH; }
+    else if (kind === "xp") { addXp(12); floatText("+12 XP", player.x, player.y + 1.9, player.z, "heal"); }
+    var pc = kind === "heal" ? 0xff8a9a : kind === "strength" ? 0xff8a3a : kind === "swift" ? 0x6fe8f0 : kind === "fireres" ? 0xffc25c : kind === "breath" ? 0x6fa8ff : 0xc9a8ff;
+    burstPuff(player.x, player.y + 1.35, player.z, pc, 7, 1.0);
+    audio.sfx("quaff"); feedText("Drank " + it.name, ""); updateVitals(); saveTimer = Math.max(saveTimer, 3);
+    return true;
+  }
+
+  /* ---- fishing ---- */
+  function rodTipPos() {
+    var cp = Math.cos(player.pitch), fx = -Math.sin(player.yaw) * cp, fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * cp;
+    return { x: player.x + fx * 1.1 + Math.cos(player.yaw) * 0.25, y: player.y + EYE + fy * 1.1 - 0.15, z: player.z + fz * 1.1 - Math.sin(player.yaw) * 0.25 };
+  }
+  function castRod() {
+    if (fishing.active) return true;
+    var cp = Math.cos(player.pitch), dx = -Math.sin(player.yaw) * cp, dy = Math.sin(player.pitch), dz = -Math.cos(player.yaw) * cp;
+    var found = null;
+    for (var t = 0.6; t <= 13; t += 0.25) {
+      var x = player.x + dx * t, y = player.y + EYE + dy * t, z = player.z + dz * t;
+      var bx = Math.floor(x), by = Math.floor(y), bz = Math.floor(z);
+      if (bx < 1 || bz < 1 || bx >= WD.WX - 1 || bz >= WD.WZ - 1 || by < 1 || by >= WD.WY) break;
+      var b = WD.get(world, bx, by, bz);
+      if (b === B.WATER) { found = { x: bx + 0.5, y: by + 0.9, z: bz + 0.5 }; break; }
+      if (WD.solidAt(world, bx, by, bz)) break;
+    }
+    if (!found) { feedText("Aim at open water within 12 blocks, then right-click", "warn"); audio.sfx("error"); return false; }
+    fishing.active = true; fishing.state = "wait"; fishing.t = 0; fishing.x = found.x; fishing.y = found.y; fishing.z = found.z;
+    fishing.bite = rnd(2.6, 6.0) * (rainOn ? 0.55 : 1);
+    if (!fishing.bob) {
+      var bg = new T.Group();
+      var red = new T.Mesh(new T.SphereGeometry(0.085, 8, 6), new T.MeshBasicMaterial({ color: 0xe23a3a }));
+      var white = new T.Mesh(new T.SphereGeometry(0.06, 8, 6), new T.MeshBasicMaterial({ color: 0xf6f1e4 })); white.position.y = 0.07;
+      bg.add(red); bg.add(white); bg.renderOrder = 6; scene.add(bg); fishing.bob = bg;
+      var lg = new T.BufferGeometry(); lg.setAttribute("position", new T.BufferAttribute(new Float32Array(6), 3));
+      fishing.line = new T.Line(lg, new T.LineBasicMaterial({ color: 0xf2efe2, transparent: true, opacity: 0.85 })); fishing.line.frustumCulled = false; scene.add(fishing.line);
+    }
+    fishing.bob.visible = true; fishing.line.visible = true; fishing.bob.position.set(found.x, found.y, found.z);
+    audio.sfx("cast"); burstPuff(found.x, found.y + 0.05, found.z, 0xbfe8ff, 4, 0.6);
+    swing = 1; if (worldMode !== "creative") wearTool(1);
+    return true;
+  }
+  function stopFishing(splash) {
+    if (fishing.bob) fishing.bob.visible = false;
+    if (fishing.line) fishing.line.visible = false;
+    if (splash && fishing.active) { burstPuff(fishing.x, fishing.y, fishing.z, 0xbfe8ff, 5, 0.8); audio.sfx("splash"); }
+    fishing.active = false; fishing.state = "idle"; fishing.t = 0; fishing.bite = 0;
+  }
+  function reelRod() {
+    if (!fishing.active) return false;
+    if (fishing.state === "bite") {
+      var roll = Math.random(), item = "raw_fish", n = 1;
+      if (roll < 0.58) item = "raw_fish"; else if (roll < 0.72) item = "gillweed"; else if (roll < 0.81) item = "glowroot"; else if (roll < 0.89) item = "string"; else if (roll < 0.94) item = "leather"; else if (roll < 0.98) { item = "raw_fish"; n = 2; } else item = "iron";
+      stopFishing(false);
+      addItem(item, n, false); addXp(1 + Math.floor(Math.random() * 4));
+      if (item === "raw_fish") addAdv("angler");
+      audio.sfx("catch"); swing = 1; if (worldMode !== "creative") wearTool(1);
+      feedText(item === "raw_fish" ? "Caught a fish!" : "Caught " + ITEMS[item].name, "");
+      saveTimer = Math.max(saveTimer, 3);
+      return true;
+    }
+    stopFishing(true); feedText("Reeled in too early", ""); swing = 1; return true;
+  }
+  function updateFishing(dt) {
+    if (!fishing.active) return;
+    if (mode !== "playing" || heldItem() !== "fishing_rod") { stopFishing(mode === "playing"); return; }
+    if (Math.hypot(player.x - fishing.x, player.z - fishing.z) > 20) { stopFishing(true); return; }
+    fishing.t += dt;
+    var dip = 0;
+    if (fishing.state === "wait") {
+      dip = Math.sin(fishing.t * 2.4) * 0.025; fishing.bite -= dt;
+      if (fishing.bite <= 0) { fishing.state = "bite"; fishing.bite = 1.7; audio.sfx("bite"); burstPuff(fishing.x, fishing.y, fishing.z, 0xbfe8ff, 6, 0.9); feedText("A bite! Right-click to reel in", "warn"); }
+    } else if (fishing.state === "bite") {
+      dip = -0.14 + Math.sin(fishing.t * 26) * 0.05; fishing.bite -= dt;
+      if (fishing.bite <= 0) { fishing.state = "wait"; fishing.bite = rnd(2.6, 5.5); feedText("It got away…", ""); }
+    }
+    if (fishing.bob) { fishing.bob.position.set(fishing.x, fishing.y + dip, fishing.z); fishing.bob.rotation.z = Math.sin(fishing.t * 3) * 0.15; }
+    if (fishing.line) {
+      var tip = rodTipPos(), arr = fishing.line.geometry.attributes.position.array;
+      arr[0] = tip.x; arr[1] = tip.y; arr[2] = tip.z; arr[3] = fishing.x; arr[4] = fishing.y + (fishing.state === "bite" ? -0.1 : 0.02); arr[5] = fishing.z;
+      fishing.line.geometry.attributes.position.needsUpdate = true;
+    }
+  }
+
+  /* ---- contraptions: lever, sparkwire, pressure plate, lamp, door, piston ---- */
+  var MECH_IDS = {};
+  [B.LEVER_OFF, B.LEVER_ON, B.WIRE_OFF, B.WIRE_ON, B.PLATE_OFF, B.PLATE_ON, B.LAMP_OFF, B.LAMP_ON, B.DOOR_CLOSED, B.DOOR_OPEN, B.PISTON, B.PISTON_HEAD].forEach(function (id) { MECH_IDS[id] = 1; });
+  function isMechBlock(b) { return !!MECH_IDS[b]; }
+  function mechKey(x, y, z) { return dimName + ":" + x + "," + y + "," + z; }
+  function stairsBlockFor(b, yaw) {
+    var def = DEFS[b]; if (!def || !def.stairs) return b;
+    var mat = { stone: "STONE", cobblestone: "COBBLE", planks: "PLANKS", "stone_bricks": "BRICKS" }[def.stairMat];
+    var fx = -Math.sin(yaw), fz = -Math.cos(yaw), dir;
+    if (Math.abs(fx) > Math.abs(fz)) dir = fx > 0 ? "E" : "W"; else dir = fz > 0 ? "S" : "N";
+    return B[mat + "_STAIRS_" + dir] != null ? B[mat + "_STAIRS_" + dir] : b;
+  }
+  function pistonDirFor(yaw, pitch) {
+    var cp = Math.cos(pitch), dx = -Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = -Math.cos(yaw) * cp;
+    if (Math.abs(dy) > 0.72) return [0, dy > 0 ? 1 : -1, 0];
+    if (Math.abs(dx) > Math.abs(dz)) return [dx > 0 ? 1 : -1, 0, 0];
+    return [0, 0, dz > 0 ? 1 : -1];
+  }
+  function touchMech(x, y, z) {
+    var near = false;
+    for (var dy = -1; dy <= 1 && !near; dy++) for (var dz = -1; dz <= 1 && !near; dz++) for (var dx = -1; dx <= 1 && !near; dx++) if (isMechBlock(WD.get(world, x + dx, y + dy, z + dz))) near = true;
+    if (near) recomputePower(x, y, z);
+  }
+  function powerSet(x, y, z, b, dirty) {
+    if (!WD.inBounds(x, y, z)) return;
+    if (WD.get(world, x, y, z) === b) return;
+    WD.setEdit(world, x, y, z, b); dirty[Math.floor(z / WD.CH) * WD.NCX + Math.floor(x / WD.CH)] = 1;
+  }
+  function pistonDirAt(x, y, z) {
+    var d = mech.pistons && mech.pistons[mechKey(x, y, z)];
+    return d && d.length === 3 ? d : [0, 1, 0];
+  }
+  function canPushBlock(b) {
+    if (b === B.AIR || b === B.WATER) return 2;
+    var d = DEFS[b]; if (!d || !d.solid) return 0;
+    if (b === B.BEDROCK || b === B.PALE_ALTAR || d.portal || d.use || d.glow || d.crystal) return 0;
+    if (d.hard > 3.4) return 0;
+    return 1;
+  }
+  function extendPiston(x, y, z, dirty) {
+    var d = pistonDirAt(x, y, z), fx = x + d[0], fy = y + d[1], fz = z + d[2], bx = fx + d[0], by = fy + d[1], bz = fz + d[2];
+    if (!WD.inBounds(fx, fy, fz) || !WD.inBounds(bx, by, bz)) return false;
+    var fb = WD.get(world, fx, fy, fz), kind = canPushBlock(fb);
+    if (kind === 0) return false;
+    if (playerBoxOverlapsCell(fx, fy, fz)) return false;
+    if (kind === 1) {
+      var bb = WD.get(world, bx, by, bz);
+      if (bb !== B.AIR && bb !== B.WATER) return false;
+      if (playerBoxOverlapsCell(bx, by, bz)) return false;
+      powerSet(bx, by, bz, fb, dirty);
+      mech.pushed = mech.pushed || {}; mech.pushed[mechKey(x, y, z)] = fb;
+    } else { mech.pushed = mech.pushed || {}; delete mech.pushed[mechKey(x, y, z)]; }
+    powerSet(fx, fy, fz, B.PISTON_HEAD, dirty);
+    return true;
+  }
+  function retractPiston(x, y, z, dirty) {
+    var d = pistonDirAt(x, y, z), fx = x + d[0], fy = y + d[1], fz = z + d[2], bx = fx + d[0], by = fy + d[1], bz = fz + d[2];
+    if (!WD.inBounds(fx, fy, fz)) return true;
+    var head = WD.get(world, fx, fy, fz);
+    if (head !== B.PISTON_HEAD) return true;
+    powerSet(fx, fy, fz, B.AIR, dirty);
+    var pushed = mech.pushed && mech.pushed[mechKey(x, y, z)];
+    if (pushed && WD.inBounds(bx, by, bz) && WD.get(world, bx, by, bz) === pushed) {
+      if (!playerBoxOverlapsCell(fx, fy, fz)) { powerSet(bx, by, bz, B.AIR, dirty); powerSet(fx, fy, fz, pushed, dirty); }
+    }
+    if (mech.pushed) delete mech.pushed[mechKey(x, y, z)];
+    return true;
+  }
+  function recomputePower(cx, cy, cz) {
+    if (!world) return;
+    var x0 = clamp(cx - 18, 0, WD.WX - 1), x1 = clamp(cx + 18, 0, WD.WX - 1), z0 = clamp(cz - 18, 0, WD.WZ - 1), z1 = clamp(cz + 18, 0, WD.WZ - 1);
+    var y0 = clamp(cy - 7, 0, WD.WY - 1), y1 = clamp(cy + 7, 0, WD.WY - 1);
+    var dirty = {}, litLamp = false, i, x, y, z, guard = 0;
+    /* 1. put wires, lamps, powered doors and pistons in reach back to rest */
+    for (y = y0; y <= y1; y++) for (z = z0; z <= z1; z++) for (x = x0; x <= x1; x++) {
+      var b = WD.get(world, x, y, z);
+      if (b === B.WIRE_ON) powerSet(x, y, z, B.WIRE_OFF, dirty);
+      else if (b === B.LAMP_ON) powerSet(x, y, z, B.LAMP_OFF, dirty);
+    }
+    var pkeys = Object.keys(mech.powerDoors || {});
+    for (i = 0; i < pkeys.length; i++) {
+      var pk = pkeys[i], pp = pk.split(":"), pc = pp[1].split(",");
+      if (pp[0] !== dimName) continue;
+      var px = +pc[0], py = +pc[1], pz = +pc[2];
+      if (px >= x0 && px <= x1 && pz >= z0 && pz <= z1 && py >= y0 && py <= y1) { if (WD.get(world, px, py, pz) === B.DOOR_OPEN) powerSet(px, py, pz, B.DOOR_CLOSED, dirty); delete mech.powerDoors[pk]; }
+    }
+    var ekeys = Object.keys(mech.extended || {});
+    for (i = 0; i < ekeys.length; i++) {
+      var ek = ekeys[i], ep = ek.split(":"), ec = ep[1].split(",");
+      if (ep[0] !== dimName) continue;
+      var ex = +ec[0], ey = +ec[1], ez = +ec[2];
+      if (ex >= x0 && ex <= x1 && ez >= z0 && ez <= z1 && ey >= y0 && ey <= y1) { retractPiston(ex, ey, ez, dirty); delete mech.extended[ek]; }
+    }
+    /* 2. flood power from live levers and pressed plates through the sparkwire network */
+    var queue = [], seen = {}, targets = [];
+    for (y = y0; y <= y1; y++) for (z = z0; z <= z1; z++) for (x = x0; x <= x1; x++) {
+      var sb = WD.get(world, x, y, z);
+      if (sb === B.LEVER_ON || sb === B.PLATE_ON) { queue.push([x, y, z]); seen[x + "," + y + "," + z] = 1; }
+    }
+    var dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    while (queue.length && guard++ < 4000) {
+      var cur = queue.shift(), qx = cur[0], qy = cur[1], qz = cur[2];
+      for (var d = 0; d < 6; d++) {
+        var nx = qx + dirs[d][0], ny = qy + dirs[d][1], nz = qz + dirs[d][2];
+        if (nx < 0 || nz < 0 || ny < 0 || nx >= WD.WX || nz >= WD.WZ || ny >= WD.WY) continue;
+        var nk = nx + "," + ny + "," + nz; if (seen[nk]) continue;
+        var nb = WD.get(world, nx, ny, nz);
+        if (nb === B.WIRE_OFF || nb === B.WIRE_ON) { seen[nk] = 1; queue.push([nx, ny, nz]); if (nb === B.WIRE_OFF) powerSet(nx, ny, nz, B.WIRE_ON, dirty); }
+        else if (nb === B.LAMP_OFF || nb === B.LAMP_ON || nb === B.DOOR_CLOSED || nb === B.DOOR_OPEN || nb === B.PISTON) { seen[nk] = 1; targets.push([nx, ny, nz, nb]); }
+      }
+    }
+    var sndDoor = false, sndPiston = false;
+    for (i = 0; i < targets.length; i++) {
+      var t = targets[i], tx = t[0], ty = t[1], tz = t[2], tb = t[3];
+      if (tb === B.LAMP_OFF) { powerSet(tx, ty, tz, B.LAMP_ON, dirty); litLamp = true; }
+      else if (tb === B.DOOR_CLOSED) { powerSet(tx, ty, tz, B.DOOR_OPEN, dirty); mech.powerDoors[mechKey(tx, ty, tz)] = 1; sndDoor = true; }
+      else if (tb === B.PISTON) { var ek2 = mechKey(tx, ty, tz); if (!mech.extended[ek2]) { if (extendPiston(tx, ty, tz, dirty)) { mech.extended[ek2] = 1; sndPiston = true; } } }
+    }
+    if (sndDoor) audio.sfx("door");
+    if (sndPiston) audio.sfx("piston");
+    if (litLamp) addAdv("engineer");
+    for (var ck in dirty) { var ci = +ck, ch = chunks[ci]; if (ch) rebuildChunk(ch); }
+    if (litLamp || sndDoor || sndPiston) saveTimer = Math.max(saveTimer, 3.5);
+  }
+  function toggleLever(x, y, z) {
+    var b = WD.get(world, x, y, z); if (b !== B.LEVER_OFF && b !== B.LEVER_ON) return false;
+    setWorldBlock(x, y, z, b === B.LEVER_OFF ? B.LEVER_ON : B.LEVER_OFF);
+    audio.sfx("lever"); burstPuff(x + 0.5, y + 0.4, z + 0.5, b === B.LEVER_OFF ? 0xffe07a : 0x8a8f96, 4, 0.6);
+    recomputePower(x, y, z); saveTimer = Math.max(saveTimer, 3.5);
+    return true;
+  }
+  function toggleDoor(x, y, z) {
+    var b = WD.get(world, x, y, z); if (b !== B.DOOR_CLOSED && b !== B.DOOR_OPEN) return false;
+    if (b === B.DOOR_CLOSED) {
+      if (playerBoxOverlapsCell(x, y, z)) { feedText("Step back from the door", "warn"); return true; }
+      setWorldBlock(x, y, z, B.DOOR_OPEN); if (mech.powerDoors) delete mech.powerDoors[mechKey(x, y, z)];
+    } else {
+      if (playerBoxOverlapsCell(x, y, z)) { feedText("Step out of the doorway first", "warn"); return true; }
+      setWorldBlock(x, y, z, B.DOOR_CLOSED);
+    }
+    audio.sfx("door"); saveTimer = Math.max(saveTimer, 3.5);
+    return true;
+  }
+  function updatePlates(dt) {
+    plateClock += dt; if (plateClock < 0.08) return; plateClock = 0;
+    if (mode !== "playing" || !world) return;
+    var px = Math.floor(player.x), py = Math.floor(player.y + 0.06), pz = Math.floor(player.z);
+    var under = WD.get(world, px, py, pz), nowKey = (under === B.PLATE_ON || under === B.PLATE_OFF) ? px + "," + py + "," + pz : null;
+    if (nowKey === activePlate) return;
+    if (activePlate) {
+      var ap = activePlate.split(","), ax = +ap[0], ay = +ap[1], az = +ap[2];
+      if (WD.get(world, ax, ay, az) === B.PLATE_ON) { setWorldBlock(ax, ay, az, B.PLATE_OFF); audio.sfx("lever"); recomputePower(ax, ay, az); }
+    }
+    activePlate = nowKey;
+    if (nowKey && WD.get(world, px, py, pz) === B.PLATE_OFF) { setWorldBlock(px, py, pz, B.PLATE_ON); audio.sfx("lever"); recomputePower(px, py, pz); }
+  }
+  function onPistonRemoved(x, y, z) {
+    var dirty = {}, k = mechKey(x, y, z);
+    if (mech.extended && mech.extended[k]) { retractPiston(x, y, z, dirty); delete mech.extended[k]; }
+    if (mech.pistons) delete mech.pistons[k];
+    if (mech.pushed) delete mech.pushed[k];
+    for (var ck in dirty) { var ch = chunks[+ck]; if (ch) rebuildChunk(ch); }
+  }
+
+  /* ---- weather: rain and thunder ---- */
+  var rainDummy = null;
+  function buildRain() {
+    if (rainMesh) return;
+    rainDummy = new T.Object3D();
+    rainMesh = new T.InstancedMesh(new T.BoxGeometry(0.035, 0.62, 0.035), new T.MeshBasicMaterial({ color: 0xb9d4f2, transparent: true, opacity: 0.55, depthWrite: false }), 150);
+    rainMesh.frustumCulled = false; rainMesh.visible = false; rainMesh.renderOrder = 4; scene.add(rainMesh);
+    for (var i = 0; i < 150; i++) rainDrops.push({ x: 0, y: -999, z: 0, sp: rnd(21, 28), len: rnd(0.8, 1.3) });
+  }
+  function setWeather(on, announce) {
+    rainOn = !!on;
+    if (rainMesh) rainMesh.visible = false;
+    if (announce && mode === "playing") {
+      showBanner(rainOn ? "RAIN" : "CLEAR SKY", rainOn ? "Fish bite faster in the rain" : "The clouds are breaking", 2.8);
+      if (rainOn) audio.sfx("thunder");
+    }
+    saveTimer = Math.max(saveTimer, 3);
+  }
+  function updateWeather(dt) {
+    if (world && rainDay !== day) {
+      rainDay = day;
+      var wantRain = Math.random() < 0.38;
+      if (wantRain !== rainOn) setWeather(wantRain, mode === "playing");
+    }
+    var active = rainOn && mode === "playing" && dimName === "overworld";
+    if (rainMesh) rainMesh.visible = active;
+    audio.setRain(active);
+    if (!active) return;
+    thunderT -= dt;
+    if (thunderT <= 0) { thunderT = rnd(16, 38); audio.sfx("thunder"); }
+    for (var i = 0; i < rainDrops.length; i++) {
+      var d = rainDrops[i]; d.y -= d.sp * dt;
+      if (d.y < player.y - 4 || d.x === 0) { d.x = player.x + rnd(-15, 15); d.z = player.z + rnd(-15, 15); d.y = player.y + rnd(6, 17); }
+      rainDummy.position.set(d.x, d.y, d.z); rainDummy.rotation.set(0.16, 0, 0.1); rainDummy.scale.set(1, d.len, 1); rainDummy.updateMatrix(); rainMesh.setMatrixAt(i, rainDummy.matrix);
+    }
+    rainMesh.instanceMatrix.needsUpdate = true;
   }
 
   /* ---------------------------------------------------------------- creatures of the night */
@@ -1466,7 +2131,8 @@
     var eyeMat = new T.MeshBasicMaterial({ color: type === "gloam" ? 0xd9ff7c : type === "voidstalker" ? 0xd08cff : type === "cinderwraith" || type === "cinderkin" ? 0xffd24a : type === "rattler" ? 0xd9f2ff : 0xffb347 });
     mats.push(bodyMat, eyeMat); var flashMats = [bodyMat];
     function group(px, py, pz) { var gr = new T.Group(); gr.position.set(px || 0, py || 0, pz || 0); g.add(gr); return gr; }
-    function mesh(gr, boxes, eye) { var mm = new T.Mesh(buildBoxBatch(boxes), eye ? eyeMat : bodyMat); if (!eye && quality === "high") mm.castShadow = true; gr.add(mm); return mm; }
+    var meshSeq = 0;
+    function mesh(gr, boxes, eye) { var gk = type + ":" + (meshSeq++); var geo = mobGeoCache[gk] || (mobGeoCache[gk] = buildBoxBatch(boxes)); var mm = new T.Mesh(geo, eye ? eyeMat : bodyMat); if (!eye && quality === "high") mm.castShadow = true; gr.add(mm); return mm; }
     if (type === "gloam") {
       var PU = 0x52307a, PU2 = 0x6a42a0, PUD = 0x2c1a42, PUL = 0x7d55b8, TOOTH = 0xf1ecd6, GLOW = 0xc8ff6e;
       /* torso, belly patch, back ridge spikes and glowing back spots */
@@ -1749,11 +2415,26 @@
   }
   function spawnMob(type, x, y, z) { var m = createMob(type, x, y, z); mobs.push(m); return m; }
   function disposeMob(m, quiet) {
-    if (m.group) {
-      m.group.traverse(function (o) { if (o.geometry) { try { o.geometry.dispose(); } catch (e) {} } });
-      if (m.group.parent) m.group.parent.remove(m.group);
-    }
+    /* Geometries are shared per mob type (mobGeoCache), so only the group and its materials are freed. */
+    if (m.group && m.group.parent) m.group.parent.remove(m.group);
     for (var i = 0; i < m.disposeMats.length; i++) { try { m.disposeMats[i].dispose(); } catch (e) {} }
+  }
+  /* Build every mob model and shader once behind the loader, so the first spawn in play cannot hitch. */
+  function prewarm() {
+    if (prewarmed || !renderer) return; prewarmed = true;
+    try {
+      var warm = [];
+      for (var type in MOB_DEFS) warm.push(createMob(type, 0, -70, 0));
+      /* tiny probe boxes make sure every chunk material has its shader ready (lava and torches may be absent at spawn) */
+      var probeGeo = new T.BoxGeometry(0.001, 0.001, 0.001), probeGrp = new T.Group();
+      var probeMats = [matOpaque, matTrans, matTorch, matWater, matLava];
+      for (var pm = 0; pm < probeMats.length; pm++) { var pb = new T.Mesh(probeGeo, probeMats[pm]); pb.position.set(probeMats.length - pm, -90, 0); probeGrp.add(pb); }
+      scene.add(probeGrp);
+      renderer.compile(scene, camera);
+      scene.remove(probeGrp); probeGeo.dispose();
+      for (var i = 0; i < warm.length; i++) disposeMob(warm[i], true);
+      var wasVis = viewRoot.visible; viewRoot.visible = true; renderer.compile(viewScene, viewCamera); viewRoot.visible = wasVis;
+    } catch (e) {}
   }
   function clearMobs(quiet) {
     for (var i = mobs.length - 1; i >= 0; i--) { var m = mobs[i]; if (!quiet) burstPuff(m.x, m.y + 0.5, m.z, 0x9a8fb0, 5, 1); disposeMob(m); }
@@ -2112,8 +2793,8 @@
   function nightNow() { return dayTime >= 0.5; }
   function armorPoints() {
     var total = 0;
-    for (var i = 0; i < ARMOR_ORDER.length; i++) { var slot = ARMOR_ORDER[i], id = armor[slot]; if (id && ITEMS[id] && ITEMS[id].armor) total += ITEMS[id].armor.points; }
-    return Math.min(20, total);
+    for (var i = 0; i < ARMOR_ORDER.length; i++) { var slot = ARMOR_ORDER[i], id = armor[slot]; if (id && ITEMS[id] && ITEMS[id].armor) total += ITEMS[id].armor.points + ((enchants[id] && enchants[id].prot) || 0); }
+    return Math.min(22, total);
   }
   function updateHearts(popIdx) {
     if (!D.hearts) return;
@@ -2154,6 +2835,16 @@
       D.xpLevel.textContent = String(player.level);
     }
     if (D.modeChip) { D.modeChip.textContent = worldMode === "creative" ? "CREATIVE" : "SURVIVAL"; D.modeChip.classList.toggle("creative", worldMode === "creative"); }
+    updateEffectChips();
+  }
+  var FX_CHIPS = [["strength", "potion_strength", "Strength"], ["swift", "potion_swiftness", "Swiftness"], ["fireres", "potion_fireres", "Fire resist"], ["breath", "potion_breath", "Water breathing"]];
+  function updateEffectChips() {
+    if (!D.effects) return;
+    var html = "", fx = player.fx || {};
+    for (var i = 0; i < FX_CHIPS.length; i++) {
+      var c = FX_CHIPS[i]; if (fx[c[0]] > 0) html += '<span class="fxChip"><img alt="" src="' + ((icons && icons[c[1]]) || "") + '">' + c[2] + " " + Math.ceil(fx[c[0]]) + "s</span>";
+    }
+    if (D.effects.getAttribute("data-h") !== html) { D.effects.innerHTML = html; D.effects.setAttribute("data-h", html); }
   }
   function xpNeed(level) { return 8 + level * 5; }
   function addXp(n) {
@@ -2187,7 +2878,7 @@
   }
   function die() {
     if (mode !== "playing") return;
-    mode = "dead"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; player.vx = player.vy = player.vz = 0;
+    mode = "dead"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; player.vx = player.vy = player.vz = 0; stopFishing(false);
     releaseLock(); hideBanner(); updateTargetVisuals();
     D.deadDays.textContent = "Day " + day; D.deadMined.textContent = String(stats.mined); D.deadKills.textContent = String(stats.kills);
     if (D.deadKicker) D.deadKicker.textContent = "YOU DIED";
@@ -2247,7 +2938,12 @@
     { id: "eye", icon: "void_eye", name: "Eye Spy", desc: "Open the Pale Shrine with a Void Eye." },
     { id: "void", icon: "voidstone", name: "Void Walker", desc: "Enter the Pale Void." },
     { id: "crystal", icon: "crystal_shard", name: "Crystal Breaker", desc: "Shatter a Void Crystal." },
-    { id: "dragon", icon: "gem_block", name: "Dawnbreaker", desc: "Defeat the Pale Wyrm." }
+    { id: "dragon", icon: "gem_block", name: "Dawnbreaker", desc: "Defeat the Pale Wyrm." },
+    { id: "trader", icon: "emerald", name: "Fair Deal", desc: "Trade with a villager." },
+    { id: "enchanter", icon: "arcanite", name: "Arcane Edge", desc: "Enchant a tool or armour piece." },
+    { id: "brewer", icon: "potion_healing", name: "Apothecary", desc: "Brew a potion at a brewing stand." },
+    { id: "angler", icon: "raw_fish", name: "Gone Fishing", desc: "Catch a fish." },
+    { id: "engineer", icon: "lamp", name: "Power Up", desc: "Light a lamp with a lever or pressure plate." }
   ];
   var ADV_BY_ID = {}; for (var _ai = 0; _ai < ADV_LIST.length; _ai++) ADV_BY_ID[ADV_LIST[_ai].id] = ADV_LIST[_ai];
   function addAdv(id) {
@@ -2518,7 +3214,7 @@
       if (id) {
         if (img.getAttribute("src") !== icons[id]) img.src = icons[id];
         img.style.display = "block";
-        cnt.textContent = ITEMS[id].tool ? "" : String(getCount(id));
+        cnt.textContent = (ITEMS[id].tool || ITEMS[id].rod) ? "" : String(getCount(id));
         el.title = ITEMS[id].name + " — slot " + (i + 1);
         if (dur) { var b = toolBarInfo(id); if (b && b.frac < 1) { dur.style.display = "block"; dur.className = "dur " + durClass(b.frac); dur.firstChild.style.width = (b.frac * 100).toFixed(0) + "%"; } else dur.style.display = "none"; }
       } else { img.style.display = "none"; cnt.textContent = ""; el.title = "Empty slot " + (i + 1); if (dur) dur.style.display = "none"; }
@@ -2599,7 +3295,7 @@
     }
     refreshHotbar(); refreshViewItem(false); showItemName(); updateGuide();
     feedItem(r.out, r.n); audio.sfx("craft");
-    if (outIt && (outIt.tool || outIt.armor)) addXp(2);
+    if (outIt && (outIt.tool || outIt.armor || outIt.rod)) addXp(2);
     if (mode === "inventory") refreshInventory();
     saveTimer = Math.max(saveTimer, 4.6);
     return true;
@@ -2627,6 +3323,14 @@
     }
     D.armorRow.innerHTML = html;
   }
+  function refreshStationStatus() {
+    if (!D.smeltStatus) return;
+    var sh = "";
+    for (var q = 0; q < smelts.length; q++) { var s = smelts[q]; sh += '<div class="smeltRow"><span>' + s.name + '</span><span class="bar"><i style="width:' + clamp(s.t / s.total * 100, 0, 100).toFixed(0) + '%"></i></span></div>'; }
+    for (var qb = 0; qb < brews.length; qb++) { var bb = brews[qb]; sh += '<div class="smeltRow brewRow"><span>' + bb.name + '</span><span class="bar"><i style="width:' + clamp(bb.t / bb.total * 100, 0, 100).toFixed(0) + '%"></i></span></div>'; }
+    D.smeltStatus.innerHTML = sh;
+  }
+  var stationClock = 0;
   function refreshInventory() {
     if (!D.packGrid) return;
     D.invSlotNum.textContent = String(sel + 1);
@@ -2636,7 +3340,7 @@
     var html = "";
     for (var k = 0; k < owned.length; k++) {
       var id = owned[k], it = ITEMS[id];
-      html += '<button class="packItem' + (it.armor ? " gear" : "") + '" type="button" data-item="' + id + '" title="' + (it.armor ? "Wear " + it.name : "Put " + it.name + " in slot " + (sel + 1)) + '"><span class="pcount">' + (it.armor ? "" : getCount(id)) + '</span>' + (icons[id] ? '<img alt="" src="' + icons[id] + '">' : "") + '<span class="pname">' + it.name + (it.armor ? "<br>wear" : "") + '</span>' + durHTML(id) + '</button>';
+      html += '<button class="packItem' + (it.armor ? " gear" : "") + '" type="button" data-item="' + id + '" title="' + (it.armor ? "Wear " + it.name : "Put " + it.name + " in slot " + (sel + 1)) + '"><span class="pcount">' + (it.armor ? "" : getCount(id)) + '</span>' + (icons[id] ? '<img alt="" src="' + icons[id] + '">' : "") + '<span class="pname">' + it.name + (it.armor ? "<br>wear" : "") + (enchantLabel(id) ? '<em class="ench">' + enchantLabel(id) + '</em>' : "") + '</span>' + durHTML(id) + '</button>';
     }
     D.packGrid.innerHTML = html;
     if (D.chestPanel) {
@@ -2649,16 +3353,14 @@
       } else D.chestPanel.classList.add("hidden");
     }
     if (craftFilter === "creative" && worldMode !== "creative") craftFilter = "all";
-    var tabs = [["all", "All"], ["basic", "Basics"], ["tools", "Tools"], ["armor", "Armour"], ["gear", "Gear"], ["build", "Building"], ["food", "Food"], ["smelt", "Smelt"]];
+    if (craftFilter === "enchant" && stationMode !== "enchant") craftFilter = "all";
+    var tabs = [["all", "All"], ["basic", "Basics"], ["tools", "Tools"], ["armor", "Armour"], ["gear", "Gear"], ["build", "Building"], ["food", "Food"], ["smelt", "Smelt"], ["brew", "Brewing"]];
+    if (stationMode === "enchant") tabs.unshift(["enchant", "Enchanting"]);
     if (worldMode === "creative") tabs.push(["creative", "Creative"]);
     var th = "";
     for (var t = 0; t < tabs.length; t++) th += '<button type="button" class="craftTab' + (craftFilter === tabs[t][0] ? " on" : "") + (tabs[t][0] === "creative" ? " creative" : "") + '" data-tab="' + tabs[t][0] + '">' + tabs[t][1] + '</button>';
     if (D.craftTabs) D.craftTabs.innerHTML = th;
-    if (D.smeltStatus) {
-      var sh = "";
-      for (var q = 0; q < smelts.length; q++) { var s = smelts[q]; sh += '<div class="smeltRow"><span>' + s.name + '</span><span class="bar"><i style="width:' + clamp(s.t / s.total * 100, 0, 100).toFixed(0) + '%"></i></span></div>'; }
-      D.smeltStatus.innerHTML = sh;
-    }
+    refreshStationStatus();
     var isCreativeTab = craftFilter === "creative" && worldMode === "creative";
     if (D.creativeGrid) {
       D.creativeGrid.classList.toggle("hidden", !isCreativeTab);
@@ -2670,6 +3372,28 @@
       }
     }
     if (isCreativeTab) return;
+    if (craftFilter === "brew") {
+      var nearB = hasBlockNear(B.BREW_STAND), bh = "";
+      for (var br = 0; br < BREW_RECIPES.length; br++) {
+        var rec2 = BREW_RECIPES[br], haveB = getCount(rec2.base), haveI = getCount(rec2.ing), okB = nearB && haveB > 0 && haveI > 0;
+        var tagB = nearB ? '<span class="rTag near">Brewing stand nearby</span>' : '<span class="rTag">Needs brewing stand</span>';
+        bh += '<button class="recipe brew" type="button" data-brew="' + rec2.id + '"' + (okB ? "" : " disabled") + '><img alt="" src="' + icons[rec2.out] + '"><span class="rInfo"><span class="rName">' + ITEMS[rec2.out].name + ' ' + tagB + '<span class="rOut">×1</span></span><span class="rNeed">' + ITEMS[rec2.base].name + ' <span class="' + (haveB > 0 ? "ok" : "miss") + '">' + haveB + '/1</span> + ' + ITEMS[rec2.ing].name + ' <span class="' + (haveI > 0 ? "ok" : "miss") + '">' + haveI + '/1</span> · 2.4 s</span></span><span class="rAction">' + (okB ? "Brew" : "Need more") + '</span></button>';
+      }
+      D.craftList.innerHTML = bh; return;
+    }
+    if (craftFilter === "enchant") {
+      var tid = heldItem(), eh = "", pool = validEnchants(tid);
+      if (!pool.length) eh = '<p class="packEmpty">Hold a tool or armour piece in the selected slot (' + (sel + 1) + '), or tap one in your pack to move it there. Enchanting uses XP levels and Arcanite.</p>';
+      else {
+        var offers = ensureEnchOffers();
+        if (!offers.length) eh = '<p class="packEmpty">' + ITEMS[tid].name + ' already carries its strongest enchantments.</p>';
+        for (var eo = 0; eo < offers.length; eo++) {
+          var of = offers[eo], dE = ENCH_DEFS[of.key], lvHave = player.level, arHave = getCount("arcanite"), canL = lvHave >= of.levels, canA = arHave >= of.arcanite, okE = canL && canA;
+          eh += '<button class="recipe enchant" type="button" data-enchant="' + eo + '"' + (okE ? "" : " disabled") + '><img alt="" src="' + icons[tid] + '"><span class="rInfo"><span class="rName">✦ ' + dE.name + ' ' + ["", "I", "II", "III"][Math.min(3, of.lvl)] + ' <span class="rEnch">' + dE.desc + '</span></span><span class="rNeed">XP levels <span class="' + (canL ? "ok" : "miss") + '">' + lvHave + '/' + of.levels + '</span> · Arcanite <span class="' + (canA ? "ok" : "miss") + '">' + arHave + '/' + of.arcanite + '</span></span></span><span class="rAction">' + (okE ? "Enchant" : "Need more") + '</span></button>';
+        }
+      }
+      D.craftList.innerHTML = eh; return;
+    }
     var ch2 = "";
     if (craftFilter === "smelt" || craftFilter === "all") {
       var nearF = hasFurnaceNear(), fuel = fuelAvailable();
@@ -2734,6 +3458,9 @@
       player: { x: Math.round(player.x * 1000) / 1000, y: Math.round(player.y * 1000) / 1000, z: Math.round(player.z * 1000) / 1000, yaw: player.yaw, pitch: player.pitch, hp: player.hp, hunger: player.hunger, breath: player.breath, xp: player.xp, level: player.level, spawn: player.spawn || null, flying: !!player.flying },
       day: day, dayTime: dayTime, stats: { mined: stats.mined, placed: stats.placed, kills: stats.kills }, flags: JSON.parse(JSON.stringify(flags)),
       smelts: smelts.map(function (s) { return { out: s.out, n: s.n, t: s.t, total: s.total, name: s.name }; }),
+      brews: brews.map(function (b) { return { out: b.out, t: b.t, total: b.total, name: b.name }; }),
+      enchants: enchants, fx: JSON.parse(JSON.stringify(player.fx)), raining: rainOn,
+      mech: { pistons: mech.pistons || {}, pushed: mech.pushed || {} },
       lastOverworld: lastOverworld || null, savedAt: Date.now() };
     for (var k in inv) if (inv[k] > 0) sv.inv[k] = inv[k];
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); } catch (e) {}
@@ -2766,6 +3493,8 @@
     flags = { wood: false, craftedBench: false, craftedPick: false, torched: false, survivedNight: false, iron: false, ember: false, void: false, dragon: false, bench: false, night: false };
     armor = { head: null, chest: null, legs: null, feet: null }; armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }; toolUse = {}; chests = {}; adv = {}; smelts = []; openChest = null; dragon = null; victoryT = -1; lastOverworld = null; portalT = 0; portalCd = 0; deathCause = "";
     day = 1; dayTime = 0.08; lastNightFlag = false; spawnTimer = 1.6; target = null; mining = { key: "", progress: 0, time: 1, block: 0 }; crackStage = 0;
+    stationMode = "craft"; tradeOpen = null; enchOffers = { key: "", list: [] }; brews = []; enchants = {}; mech = { pistons: {}, powerDoors: {}, extended: {}, pushed: {} }; activePlate = null;
+    stopFishing(false); player.fx = { strength: 0, swift: 0, fireres: 0, breath: 0 }; rainOn = false; rainDay = -1; if (rainMesh) rainMesh.visible = false; audio.setRain(false);
     resetPlayerAtSpawn(); clearMobs(true); clearProjectiles(); clearParticles(); clearFloatTexts(); viewKey = ""; viewItem = null;
     if (viewRoot) { while (viewRoot.children.length) viewRoot.remove(viewRoot.children[0]); }
     document.body.classList.remove("dim-ember", "dim-void");
@@ -2774,7 +3503,7 @@
     inv = {}; armor = { head: null, chest: null, legs: null, feet: null }; armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }; toolUse = {}; adv = {}; smelts = []; chests = (sv.chests && typeof sv.chests === "object") ? sv.chests : {};
     for (var k in sv.inv) { var n = Math.floor(Number(sv.inv[k])); if (ITEMS[k] && n > 0) inv[k] = n; }
     hotbar = [null, null, null, null, null, null, null, null, null];
-    if (Array.isArray(sv.hotbar)) for (var i = 0; i < 9; i++) { var id = sv.hotbar[i]; if (id && ITEMS[id] && (inv[id] > 0 || ITEMS[id].tool)) hotbar[i] = id; }
+    if (Array.isArray(sv.hotbar)) for (var i = 0; i < 9; i++) { var id = sv.hotbar[i]; if (id && ITEMS[id] && (inv[id] > 0 || ITEMS[id].tool || ITEMS[id].rod)) hotbar[i] = id; }
     sel = clamp(Math.floor(Number(sv.sel) || 0), 0, 8);
     if (sv.armor) for (var ai = 0; ai < ARMOR_ORDER.length; ai++) { var sl = ARMOR_ORDER[ai], aid = sv.armor[sl]; if (aid && ITEMS[aid] && ITEMS[aid].armor) { armor[sl] = aid; armorDur[sl] = (sv.armorDur && isFinite(sv.armorDur[sl])) ? sv.armorDur[sl] : ITEMS[aid].dur; } }
     if (sv.toolUse) for (var tk in sv.toolUse) if (ITEMS[tk] && isFinite(sv.toolUse[tk])) toolUse[tk] = sv.toolUse[tk];
@@ -2797,6 +3526,12 @@
     }
     if (Array.isArray(sv.smelts)) smelts = sv.smelts.filter(function (s) { return s && ITEMS[s.out] && isFinite(s.t); });
     lastOverworld = sv.lastOverworld || null;
+    enchants = {}; if (sv.enchants && typeof sv.enchants === "object") for (var ek in sv.enchants) { if (!ITEMS[ek] || !sv.enchants[ek]) continue; var eio = {}; for (var ekk in sv.enchants[ek]) if (ENCH_DEFS[ekk] && sv.enchants[ek][ekk] > 0) eio[ekk] = clamp(Math.floor(sv.enchants[ek][ekk]), 1, ENCH_DEFS[ekk].max); if (Object.keys(eio).length) enchants[ek] = eio; }
+    brews = Array.isArray(sv.brews) ? sv.brews.filter(function (b) { return b && ITEMS[b.out] && isFinite(b.t); }) : [];
+    mech = { pistons: (sv.mech && sv.mech.pistons) || {}, powerDoors: {}, extended: {}, pushed: (sv.mech && sv.mech.pushed) || {} };
+    stationMode = "craft"; tradeOpen = null; activePlate = null;
+    player.fx = { strength: 0, swift: 0, fireres: 0, breath: 0 }; if (sv.fx && typeof sv.fx === "object") for (var fk2 in player.fx) if (isFinite(sv.fx[fk2]) && sv.fx[fk2] > 0) player.fx[fk2] = sv.fx[fk2];
+    rainOn = !!sv.raining; rainDay = day; if (rainMesh) rainMesh.visible = false;
     if (sv.v === 2 && sv.dim && sv.dim !== "overworld") {
       ensureDim(sv.dim); mountWorld(dims[sv.dim]);
       if (sv.dim === "void" && !flags.dragonDead) spawnDragon();
@@ -2912,7 +3647,7 @@
   }
   function pauseGame() {
     if (mode !== "playing") return;
-    mode = "paused"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; mouseMask = 0; player.jumpQ = 0;
+    mode = "paused"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; mouseMask = 0; player.jumpQ = 0; stopFishing(false);
     updateTargetVisuals(); releaseLock(); hideBanner();
     D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden"); floatLayer.style.display = "none"; D.mouseHint.classList.add("hidden");
     D.pauseDay.textContent = "Day " + day; D.pauseMined.textContent = String(stats.mined); D.pausePlaced.textContent = String(stats.placed);
@@ -2950,7 +3685,7 @@
     if (mode === "title" || mode === "loading") return;
     if (!fromDead) saveGame();
     if (dimName !== "overworld") { ensureDim("overworld"); removeDragon(); mountWorld(dims.overworld); }
-    mode = "title"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; mouseMask = 0; player.vx = player.vy = player.vz = 0;
+    mode = "title"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; mouseMask = 0; player.vx = player.vy = player.vz = 0; stopFishing(false); tradeOpen = null; if (D.tradeScreen) D.tradeScreen.classList.add("hidden");
     releaseLock(); hideBanner(); clearFloatTexts(); clearProjectiles(); clearMobs(true);
     D.pauseScreen.classList.add("hidden"); D.invScreen.classList.add("hidden"); D.deadScreen.classList.add("hidden"); D.howScreen.classList.add("hidden"); D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden");
     if (D.newScreen) D.newScreen.classList.add("hidden"); if (D.advScreen) D.advScreen.classList.add("hidden"); if (D.winScreen) D.winScreen.classList.add("hidden"); if (D.bossBar) D.bossBar.classList.add("hidden");
@@ -2966,7 +3701,7 @@
   function closeAdv() { D.advScreen.classList.add("hidden"); audio.sfx("click"); }
   function showWin() {
     if (mode !== "playing") return;
-    mode = "win"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; player.vx = player.vz = 0;
+    mode = "win"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; player.vx = player.vz = 0; stopFishing(false);
     releaseLock(); hideBanner(); updateTargetVisuals();
     D.winDays.textContent = String(day); D.winMined.textContent = String(stats.mined); D.winKills.textContent = String(stats.kills); D.winAdv.textContent = advCount() + "/" + ADV_LIST.length;
     D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden"); floatLayer.style.display = "none";
@@ -2989,14 +3724,14 @@
     if (mode !== "playing" && mode !== "inventory" && mode !== "paused") return;
     if (mode === "inventory") { document.body.classList.remove("inv-open"); D.invScreen.classList.add("hidden"); openChest = null; }
     if (mode === "paused") D.pauseScreen.classList.add("hidden");
-    mode = "loading"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; mouseMask = 0; player.jumpQ = 0;
+    mode = "loading"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; mouseMask = 0; player.jumpQ = 0; stopFishing(false);
     releaseLock(); hideBanner(); updateTargetVisuals(); clearProjectiles(); clearMobs(true);
     showLoader(name === "ember" ? "Descending into the Emberdepths…" : name === "void" ? "Stepping into the Pale Void…" : "Returning to the surface…");
     setTimeout(function () {
       try {
         if (name === "overworld" && dimName !== "overworld") removeDragon();
         ensureDim(name); mountWorld(dims[name]);
-        player.x = pos.x; player.y = pos.y; player.z = pos.z; player.vx = player.vy = player.vz = 0; player.yaw = yaw == null ? 0 : yaw; player.pitch = -0.05; player.onGround = false; player.fallStart = null; player.iframe = 1.0; portalT = 0; portalCd = 2.4;
+        player.x = pos.x; player.y = pos.y; player.z = pos.z; player.vx = player.vy = player.vz = 0; player.yaw = yaw == null ? 0 : yaw; player.pitch = -0.05; player.onGround = false; player.fallStart = null; player.iframe = 1.0; portalT = 0; portalCd = name === "overworld" ? 2.4 : 0.8;
         if (collidesAt(player.x, player.y, player.z)) { var gyT = WD.groundY(world, Math.floor(player.x), Math.floor(player.z)); if (gyT >= 0) player.y = gyT + 1.02; }
         clearParticles(); clearFloatTexts(); hideLoader();
         enterPlaying(false); onEnterDimension(name); saveGame();
@@ -3028,13 +3763,16 @@
   }
   function openInventory() {
     if (mode !== "playing") return;
+    stopFishing(false);
+    stationMode = "craft"; if (craftFilter === "enchant") craftFilter = "all";
     mode = "inventory"; openChest = null; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; mouseMask = 0; player.jumpQ = 0;
     updateTargetVisuals(); document.body.classList.add("inv-open"); refreshInventory(); D.invScreen.classList.remove("hidden"); hideBanner(); D.mouseHint.classList.add("hidden");
     releaseLock(); audio.sfx("click");
   }
   function closeInventory() {
     if (mode !== "inventory") return;
-    mode = "playing"; openChest = null; document.body.classList.remove("inv-open"); D.invScreen.classList.add("hidden"); audio.sfx("click"); lastFrameT = nowMs();
+    mode = "playing"; openChest = null; stationMode = "craft"; if (craftFilter === "enchant") craftFilter = "all";
+    document.body.classList.remove("inv-open"); D.invScreen.classList.add("hidden"); audio.sfx("click"); lastFrameT = nowMs();
     refreshHotbar(); refreshViewItem(false); updateMouseHint(); updateVitals(); saveGame();
     try { D.canvas.focus({ preventScroll: true }); } catch (e) {}
   }
@@ -3069,10 +3807,18 @@
   function releaseLock() {
     ignoreLockLoss = true;
     try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
-    setTimeout(function () { ignoreLockLoss = false; }, 90);
+    /* a lock request sent in the same click may resolve a moment later: drop it once the panel is up */
+    setTimeout(function () { if (document.pointerLockElement === D.canvas && mode !== "playing") { try { document.exitPointerLock(); } catch (e) {} } }, 70);
+    setTimeout(function () { ignoreLockLoss = false; }, 140);
   }
   function onLockChange() {
     var was = isLocked, lockedNow = document.pointerLockElement === D.canvas;
+    if (lockedNow && mode !== "playing") {
+      isLocked = false; D.canvas.style.cursor = "crosshair"; ignoreLockLoss = true;
+      try { document.exitPointerLock(); } catch (e) {}
+      setTimeout(function () { ignoreLockLoss = false; }, 90);
+      updateMouseHint(); return;
+    }
     isLocked = lockedNow; D.canvas.style.cursor = isLocked ? "none" : "crosshair";
     if (isLocked) {
       drag = null; dragButton = -1; pendMine = false; lockIgnoreUntil = nowMs() + 140;
@@ -3122,7 +3868,9 @@
     if (mode !== "playing" || !isLocked || nowMs() < lockIgnoreUntil) return;
     var mx = e.movementX || 0, my = e.movementY || 0;
     api.lastMove = [mx, my, Math.round(nowMs())];
-    if (Math.abs(mx) > 260 || Math.abs(my) > 260) return; /* ignore pointer-lock capture jumps */
+    /* the browser can deliver one big captured-cursor jump just after locking: ignore it for a moment */
+    if (nowMs() < lockIgnoreUntil + 350 && (Math.abs(mx) > 180 || Math.abs(my) > 180)) return;
+    if (Math.abs(mx) > 260 || Math.abs(my) > 260) return;
     applyLook(mx, my, 1);
   }
   function onPointerUp(e) {
@@ -3134,9 +3882,11 @@
   function onKeyDown(e) {
     if (mode === "intro") { if (e.code === "Space" || e.code === "Enter" || e.code === "Escape") { e.preventDefault(); if (!e.repeat && intro.t > 0.2) skipIntro(); } return; }
     if (e.code === "Tab") {
+      if (mode === "trade") { e.preventDefault(); if (!e.repeat) closeTrade(); return; }
       if (mode === "playing" || mode === "inventory") { e.preventDefault(); if (!e.repeat) { if (mode === "playing") openInventory(); else closeInventory(); } }
       return;
     }
+    if (mode === "trade") { if (e.code === "KeyE" || e.code === "Escape") { e.preventDefault(); if (!e.repeat) closeTrade(); } return; }
     if (e.code === "Escape") {
       if (e.repeat) return;
       if (!D.howScreen.classList.contains("hidden")) { e.preventDefault(); closeHow(); return; }
@@ -3234,7 +3984,7 @@
       var b = e.target.closest ? e.target.closest("[data-unequip]") : null; if (!b) return; unequipArmor(b.getAttribute("data-unequip")); refreshInventory();
     });
     D.craftTabs.addEventListener("click", function (e) {
-      var b = e.target.closest ? e.target.closest(".craftTab") : null; if (!b) return; craftFilter = b.getAttribute("data-tab"); audio.sfx("select"); refreshInventory();
+      var b = e.target.closest ? e.target.closest(".craftTab") : null; if (!b) return; craftFilter = b.getAttribute("data-tab"); stationMode = craftFilter === "enchant" ? "enchant" : "craft"; if (stationMode === "enchant") enchRoll++; audio.sfx("select"); refreshInventory();
     });
     D.creativeGrid.addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest(".packItem") : null; if (!b || worldMode !== "creative") return; var id = b.getAttribute("data-give"); if (!ITEMS[id]) return;
@@ -3246,8 +3996,15 @@
       var b = e.target.closest ? e.target.closest(".recipe") : null; if (!b || b.disabled) return;
       var sid = b.getAttribute("data-smelt");
       if (sid) { for (var i = 0; i < SMELT.length; i++) if (SMELT[i].id === sid) { startSmelt(SMELT[i]); break; } return; }
+      var bid = b.getAttribute("data-brew"); if (bid) { startBrew(bid); return; }
+      var eid = b.getAttribute("data-enchant"); if (eid != null) { applyEnchantOffer(parseInt(eid, 10)); return; }
       var r = recipeById(b.getAttribute("data-recipe")); if (r) craft(r);
     });
+    if (D.tradeList) D.tradeList.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".tradeRow") : null; if (!b || b.disabled) return; doTrade(parseInt(b.getAttribute("data-offer"), 10));
+    });
+    if (D.tradeClose) D.tradeClose.addEventListener("click", closeTrade);
+    if (D.tradeDone) D.tradeDone.addEventListener("click", closeTrade);
     D.newClose.addEventListener("click", closeNewScreen); D.newCancel.addEventListener("click", closeNewScreen); D.newStart.addEventListener("click", startFromNewScreen);
     D.modeSurvival.addEventListener("click", function () { newMode = "survival"; syncModeCards(); audio.sfx("select"); });
     D.modeCreative.addEventListener("click", function () { newMode = "creative"; syncModeCards(); audio.sfx("select"); });
@@ -3308,17 +4065,19 @@
     if (!ready || !world) return;
     var rawDt = Math.max(0, (now - lastFrameT) / 1000), dt = Math.min(0.1, Math.max(0.0005, rawDt)); lastFrameT = now; worldTime += dt;
     if (matWater && matWater.map) { matWater.map.offset.x = (worldTime * 0.04) % 1; matWater.map.offset.y = (worldTime * 0.025) % 1; }
+    updateWeather(dt);
     if (mode === "playing") {
       perfAcc += Math.min(1, Math.max(0.001, rawDt)); perfFrames++;
       if (perfAcc > 3.2) {
         var avgFps = perfFrames / perfAcc; perfAcc = 0; perfFrames = 0;
         if (!perfDropped && QS.get("adaptive") !== "0" && !QS.get("quality") && avgFps < 25 && quality === "high") { perfDropped = true; applyQuality("low"); }
+        else if (quality === "low" && QS.get("adaptive") !== "0" && avgFps < 32 && lowRes > 0.61) { lowRes = Math.max(0.6, lowRes - 0.2); onResize(); }
       }
       updateClock(dt); updateLookKeys(dt); updatePlayerPhysics(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; renderAll(false); return; }
-      updateCameraPlay(dt); recalcTargetNow(); updateAction(dt); updateMobs(dt); updateProjectiles(dt);
+      updateCameraPlay(dt); recalcTargetNow(); updateAction(dt); updateMobs(dt); updateProjectiles(dt); updateVillagers(dt); updatePlates(dt); updateFishing(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; floatLayer.style.display = "none"; renderAll(false); return; }
-      updateDragon(dt); updateSmelting(dt);
+      updateDragon(dt); updateSmelting(dt); updateBrewing(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; if (mode !== "win") floatLayer.style.display = "none"; updateParticles(dt); renderAll(false); return; }
       updateMobSpawning(dt); updateGrassSpread(dt); updateViewmodel(dt); updateParticles(dt); updateFloatTexts(dt); updateTargetVisuals();
       updateAmbientFx(dt); refreshDeco(player.x, player.z, false);
@@ -3350,6 +4109,10 @@
       if (viewRoot) viewRoot.visible = false;
       renderAll(false);
     } else {
+      if (mode === "inventory" && (smelts.length || brews.length)) {
+        updateSmelting(dt); updateBrewing(dt);
+        stationClock += dt; if (stationClock > 0.12) { stationClock = 0; refreshStationStatus(); }
+      }
       if (selBox) { selBox.visible = false; ghostBox.visible = false; crackMesh.visible = false; }
       if (viewRoot) viewRoot.visible = false;
       renderAll(false);
@@ -3413,7 +4176,33 @@
     setBlock: function (x, y, z, b) { return setWorldBlock(x, y, z, b); },
     renderInfo: function () { return { calls: lastRenderInfo.calls, triangles: lastRenderInfo.triangles, points: lastRenderInfo.points, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }; },
     setQuality: applyQuality,
-    toggleMute: toggleMute
+    toggleMute: toggleMute,
+    get villagers() { return npcList.map(function (v) { return { kind: v.kind, name: v.name, x: v.x, y: v.y, z: v.z }; }); },
+    get npcAim() { return npcAim ? npcAim.kind : null; },
+    openTrade: function (kind) { for (var i = 0; i < npcList.length; i++) if (npcList[i].kind === kind) { openTrade(npcList[i]); return true; } return false; },
+    tradeOffers: function () { if (!tradeOpen) return null; var tr = TRADES[tradeOpen.kind]; return tr.offers.map(function (o) { return { give: o.give, get: o.get }; }); },
+    trade: function (i) { return doTrade(i); },
+    closeTrade: closeTrade,
+    get enchants() { return JSON.parse(JSON.stringify(enchants)); },
+    get enchOffers() { return ensureEnchOffers().slice(); },
+    enchant: function (i) { return applyEnchantOffer(i); },
+    rollEnchants: function () { return rollEnchOffers(); },
+    openEnchant: openEnchantTable,
+    get brews() { return brews.map(function (b) { return { out: b.out, t: b.t, total: b.total }; }); },
+    brew: function (id) { return startBrew(id); },
+    refreshBrews: function (n) { for (var i = 0; i < (n || 10); i++) updateBrewing(2); return brews.length; },
+    drink: function (id) { return drinkPotion(id); },
+    get fx() { return JSON.parse(JSON.stringify(player.fx)); },
+    get fishing() { return { active: fishing.active, state: fishing.state, bite: fishing.bite, x: fishing.x, y: fishing.y, z: fishing.z }; },
+    cast: function () { return fishing.active ? reelRod() : castRod(); },
+    setFishingBite: function (t) { fishing.bite = t; return fishing.bite; },
+    get rain() { return rainOn; },
+    setWeather: function (on) { setWeather(!!on, false); return rainOn; },
+    get mech() { return { pistons: mech.pistons, extended: mech.extended, powerDoors: mech.powerDoors, pushed: mech.pushed }; },
+    power: function (x, y, z) { recomputePower(x, y, z); return true; },
+    toggleLever: toggleLever, toggleDoor: toggleDoor,
+    get station() { return { mode: stationMode, filter: craftFilter }; },
+    itemName: function (id) { return enchantLabel(id); }
   };
   window.__blockreach = api;
 
@@ -3424,8 +4213,10 @@
       initThree(); setupUI();
       var sv = readSave();
       buildWorld(sv ? (sv.seed >>> 0) : TITLE_SEED, sv ? sv.edits : null);
+      buildRain();
       resetNewState(); mode = "title";
       refreshTitleUI(); refreshHotbar(); refreshViewItem(true); updateHearts(); updateGuide(); updateClockUI(true); syncMuteUI(); applyQuality(quality);
+      prewarm();
       ready = true; lastFrameT = nowMs(); requestAnimationFrame(frame); hideLoader();
     } catch (err) {
       console.error(err); try { D.loaderTxt.textContent = "The island failed to load. Reload to try again."; D.loader.classList.remove("gone", "hidden"); } catch (e) {}
