@@ -1,0 +1,9 @@
+# node tools/perf-blockreach.mjs  (2026-12-20 23:43 UTC, VM load average 0.86; headless Chrome 159, SwiftShader, 1180x760, Low quality 482x310 canvas)
+modeLog [[0,"loading"],[203,"intro"],[2987,"playing"]] canvas [482,310] render {"calls":33,"triangles":29384,"points":420,"geometries":69,"textures":8} mobs 7
+TITLE    {"fps":"60.0","p50":17,"p95":17,"max":17,"slow":0,"n":149}
+PLAYING  {"fps":"59.4","p50":17,"p95":17,"max":34,"slow":0,"n":416}
+longtasks after play start [ms after play, duration] []
+longtasks before play start [[55,260],[316,339],[697,55],[6055,121],[8927,67]]
+fps/500ms (ms since first frame) 0:59 500:22 1000:60 1500:60 2000:60 2500:60 3000:60 3500:60 4000:60 4500:60 5000:60 5500:58 6000:44 6500:60 7000:60 7500:56 8000:60 8500:54 9000:60 9500:60 10000:60 10500:60 11000:60 11500:58 12000:60 12500:60 13000:60 13500:60 14000:58 14500:58 15000:60 15500:60 16000:58 16500:61
+playStartedAt 8951 ms since first frame
+errors []
