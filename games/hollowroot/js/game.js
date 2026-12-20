@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   const HW = window.HW, T = HW.T, TILE = HW.TILE, ITEMS = HW.ITEMS, TILES = HW.TILES, RECIPES = HW.RECIPES, QUESTS = HW.QUESTS, HArt = window.HArt, AU = window.HollowAudio;
+  const HC = window.HContent, BOSSES = HC.BOSSES, NPCS = HC.NPCS, SETS = HW.SETS;
   const W = HW.W, H = HW.H, ZOOM = 2;
   const SAVE_KEY = "arcade.hollowroot.v1", BEST_KEY = "arcade.hollowroot.best.v1";
   const TITLE_SEED = 771933;
@@ -32,15 +33,22 @@
     fade: $("fade"), boot: $("boot"), bootTxt: $("bootTxt"), hurtFlash: $("hurtFlash"), underwater: $("underwaterTint"),
     touch: $("touch"), stick: $("stick"), stickKnob: $("stickKnob"), tJump: $("tJump"), tSwing: $("tSwing"), tUse: $("tUse"), tPlace: $("tPlace"),
     intro: $("intro"), introKicker: $("introKicker"), introTitle: $("introTitle"), introSub: $("introSub"),
-    bossCard: $("bossCard"), combo: $("combo"), comboN: $("comboN")
+    bossCard: $("bossCard"), combo: $("combo"), comboN: $("comboN"),
+    manaFill: $("manaFill"), manaTxt: $("manaTxt"), buffRow: $("buffRow"), mapBtn: $("mapBtn"),
+    bossName: $("bossName"), bossCardKicker: $("bossCardKicker"), bossCardTitle: $("bossCardTitle"), bossCardSub: $("bossCardSub"),
+    npcPanel: $("npcPanel"), npcClose: $("npcClose"), npcPortrait: $("npcPortrait"), npcRole: $("npcRole"), npcName: $("npcName"), npcLine: $("npcLine"), npcCoins: $("npcCoins"), npcActions: $("npcActions"), npcShop: $("npcShop"),
+    mapPanel: $("mapPanel"), mapClose: $("mapClose"), mapCanvas: $("mapCanvas"), invEquip: $("invEquip"), equipSum: $("equipSum"), equipNote: $("equipNote")
   };
+  const DEFAULT_FLAGS = { woodGathered: false, craftedBench: false, craftedCopperPick: false, npcMoved: false, eyeDead: false, wormDead: false, guardianDead: false, reachedUnderworld: false, hardmode: false, hardmodeGear: false, mechEye: false, mechSkull: false, mechWorm: false, golemDead: false, heartTaken: false, bossDead: false };
 
   /* ---------------------------------------------------------------- state */
   const S = {
     mode: "boot", ready: false, seed: 0, day: 1, tod: 0.335, playTime: 0, animT: 0, coins: 0,
     inv: {}, hotbar: new Array(10).fill(null), sel: 0, edits: new Map(),
-    flags: { woodGathered: false, craftedBench: false, craftedCopperPick: false, heartTaken: false, bossDead: false },
-    stats: { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0 },
+    equip: { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null },
+    flags: Object.assign({}, DEFAULT_FLAGS),
+    stats: { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0 },
+    npc: null, houseT: 2.0, npcTalkT: 0, victoryPending: false, lastUnderworldToastDay: 0,
     boss: null, hitstop: 0, victoryShown: false, victorySaved: false, howReturn: null,
     lastScene: "", lightDirty: true, autoSaveT: 0, spawnT: 2.2, toastFlushT: 0, lightT: 0, titleT: 0, hintT: 14,
     respawnFade: 0, tutorialShown: {},
@@ -50,7 +58,7 @@
   const pendingToasts = {};
   let world = null, bg = null, P = null;
   const cam = { x: 0, y: 0, shake: 0, jx: 0, jy: 0 };
-  let enemies = [], drops = [], particles = [], numbers = [], projectiles = [], fireflies = [];
+  let enemies = [], drops = [], particles = [], numbers = [], projectiles = [], fireflies = [], npcs = [];
   const keys = {};
   const mouse = { sx: 0, sy: 0, wx: 0, wy: 0, lmb: false, rmb: false, touch: false };
   const stick = { active: false, id: null, x: 0, y: 0 };
@@ -118,6 +126,50 @@
   function selItem() { return ITEMS[selId()] || null; }
   function toolTier() { const it = selItem(); return it && it.tool ? it.tier : 0; }
   function toolPower() { const it = selItem(); return it && it.tool ? it.speed : 0.56; }
+  /* ---------------------------------------------------------------- equipment and derived stats */
+  function equipList() { return ["helm", "mail", "greaves", "acc1", "acc2", "acc3"]; }
+  function hasAcc(kind) { for (const s of ["acc1", "acc2", "acc3"]) { const it = ITEMS[S.equip[s]]; if (it && it.acc === kind) return true; } return false; }
+  function setCount(setKey) { let n = 0; for (const s of ["helm", "mail", "greaves"]) { const it = ITEMS[S.equip[s]]; if (it && it.set === setKey) n++; } return n; }
+  function activeSetBonus() { for (const k in SETS) if (setCount(k) === 3) return Object.assign({ key: k }, SETS[k]); return null; }
+  function maxHpOf() { const sb = activeSetBonus(); return (P ? P.maxHp : 100) + (sb && sb.hp ? sb.hp : 0); }
+  function maxManaOf() { const sb = activeSetBonus(); return (P ? P.maxMana : 20) + (sb && sb.mana ? sb.mana : 0); }
+  function defenseOf() { let d = 0; for (const s of equipList()) { const it = ITEMS[S.equip[s]]; if (it && it.def) d += it.def; } const sb = activeSetBonus(); if (sb && sb.def) d += sb.def; if (P && P.buffs && P.buffs.iron > 0) d += 8; return d; }
+  function speedMul() { let m = 1; if (hasAcc("boots")) m += 0.14; const sb = activeSetBonus(); if (sb && sb.speed) m += sb.speed; if (P && P.buffs && P.buffs.swift > 0) m += 0.25; return m; }
+  function critChance() { let c = 0.13; if (hasAcc("charm")) c += 0.08; const sb = activeSetBonus(); if (sb && sb.crit) c += sb.crit; return c; }
+  function damageMul() { const sb = activeSetBonus(); return 1 + (sb && sb.dmg ? sb.dmg : 0); }
+  function hasOwl() { return hasAcc("owl") || !!(P && P.buffs && P.buffs.owl > 0); }
+  function equipItem(id) {
+    const it = ITEMS[id]; if (!it || itemCount(id) <= 0) return false;
+    let slot = null;
+    if (it.armor) slot = it.slot;
+    else if (it.acc) slot = !S.equip.acc1 ? "acc1" : !S.equip.acc2 ? "acc2" : !S.equip.acc3 ? "acc3" : "acc1";
+    if (!slot) return false;
+    if (S.equip[slot]) addItem(S.equip[slot], 1, true);
+    consume(id, 1); S.equip[slot] = id;
+    if (P) { P.hp = Math.min(P.hp, maxHpOf()); P.mana = Math.min(P.mana, maxManaOf()); }
+    AU.sfx("equip"); savePending = true; renderHotbar();
+    if (S.mode === "inventory") renderInventory();
+    return true;
+  }
+  function unequipSlot(slot) {
+    const id = S.equip[slot]; if (!id) return false;
+    S.equip[slot] = null; addItem(id, 1, true);
+    if (P) { P.hp = Math.min(P.hp, maxHpOf()); P.mana = Math.min(P.mana, maxManaOf()); }
+    AU.sfx("equip"); savePending = true; renderHotbar();
+    if (S.mode === "inventory") renderInventory();
+    return true;
+  }
+  function stationName(k) { return k === "furnace" ? "Furnace" : k === "anvil" ? "Anvil" : k === "alchemy" ? "Alchemy Table" : k === "tinker" ? "Tinkerer's Bench" : k === "altar" ? "Blight Altar" : k; }
+  function hasNearbyStation(kind) {
+    if (!world || !P) return false;
+    const px = Math.floor(P.x / TILE), py = Math.floor((P.y - 8) / TILE);
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+      const id = HW.getTile(world, px + dx, py + dy), def = TILES[id]; if (!def) continue;
+      if (kind === "workbench" ? id === T.WORKBENCH : def.station === kind) return true;
+    }
+    return false;
+  }
+  function stationsNearby() { const out = []; if (hasNearbyStation("workbench")) out.push("workbench"); for (const k of ["furnace", "anvil", "alchemy", "tinker", "altar"]) if (hasNearbyStation(k)) out.push(k); if (hasNearbyFire()) out.push("fire"); return out; }
   function addToHotbar(id) {
     if (!id || ITEMS[id].currency) return;
     if (S.hotbar.indexOf(id) >= 0) return;
@@ -155,11 +207,16 @@
   }
   function renderQuests() {
     if (!D.questList) return;
-    let activeFound = false, html = "";
-    for (const q of QUESTS) {
-      const done = q.done(S.flags);
-      const active = !done && !activeFound; if (active) activeFound = true;
-      html += '<li class="' + (done ? "done" : active ? "active" : "") + '"><span class="tick">' + (done ? "✓" : "") + '</span><span><span class="qtxt">' + q.label + '</span><span class="qsub">' + (done ? "" : q.sub) + '</span></span></li>';
+    const pending = QUESTS.filter(function (q) { return !q.done(S.flags); });
+    let html = "";
+    if (pending.length) {
+      for (let i = 0; i < pending.length && i < 3; i++) {
+        const q = pending[i];
+        html += '<li class="' + (i === 0 ? "active" : "") + '"><span class="tick"></span><span><span class="qtxt">' + q.label + '</span><span class="qsub">' + q.sub + '</span></span></li>';
+      }
+      if (pending.length > 3) html += '<li class="more"><span class="tick">…</span><span><span class="qtxt">' + (pending.length - 3) + ' more goals ahead</span></span></li>';
+    } else {
+      html = '<li class="done"><span class="tick">✓</span><span><span class="qtxt">The grove is healed</span><span class="qsub">Keep exploring — hardmode is yours to tame.</span></span></li>';
     }
     D.questList.innerHTML = html;
     elText(D.questCount, questsDone() + "/" + QUESTS.length);
@@ -210,15 +267,22 @@
   function recipeCan(r, wbOk, fireOk) {
     if (r.wb && !wbOk) return false;
     if (r.fire && !fireOk) return false;
+    if (r.station && !hasNearbyStation(r.station)) return false;
     for (const k in r.req) if (itemCount(k) < r.req[k]) return false;
     return true;
+  }
+  function itemTag(it) {
+    if (it.tool) return "Tool"; if (it.kind === "bow") return "Bow"; if (it.kind === "staff") return "Magic";
+    if (it.weapon) return "Weapon"; if (it.armor) return "Armour"; if (it.acc) return "Trinket";
+    if (it.summon) return "Summon"; if (it.place != null) return "Block"; if (it.heal || it.manaRestore || it.buff || it.manaUp || it.lifeUp) return "Use"; return "Craft";
   }
   function renderInventory() {
     if (!D.invGrid) return;
     const wbOk = hasNearbyWorkbench();
     const fireOk = hasNearbyFire();
-    D.wbStatus.textContent = wbOk ? "Workbench nearby ✓" : "No workbench nearby";
-    D.wbStatus.className = "pill" + (wbOk ? " on" : "");
+    const sts = stationsNearby();
+    D.wbStatus.textContent = sts.length ? "Nearby: " + sts.map(function (k) { return k === "fire" ? "Campfire" : stationName(k); }).join(", ") : "No stations nearby";
+    D.wbStatus.className = "pill" + (sts.length ? " on" : "");
     D.invCoins.textContent = "◎ " + S.coins;
     // item cards
     let html = "", shown = 0;
@@ -227,21 +291,38 @@
       if (ITEMS[id].currency) continue;
       const cnt = itemCount(id); if (cnt <= 0) continue;
       const it = ITEMS[id];
-      const tag = it.tool ? "Tool" : it.weapon ? "Weapon" : it.place != null ? "Block" : it.heal ? "Use" : "Craft";
-      html += '<button class="invItem' + (curSel === id ? " sel" : "") + '" type="button" data-id="' + id + '">' +
+      const eq = !!(it.armor || it.acc);
+      html += '<div class="invItem' + (curSel === id ? " sel" : "") + '" role="button" tabindex="0" data-id="' + id + '">' +
         '<img src="' + HW.iconURL(id) + '" alt="">' +
         '<span class="invTxt"><span class="invName">' + it.name + '</span><span class="invSub">' + it.short + '</span></span>' +
-        '<span class="invCnt">×' + cnt + '</span><span class="tagTool">' + tag + '</span></button>';
+        '<span class="invCnt">×' + cnt + '</span><span class="tagTool">' + itemTag(it) + '</span>' +
+        (eq ? '<button class="equipBtn" type="button" data-equip="' + id + '">Equip</button>' : '') + '</div>';
       shown++;
     }
     D.invGrid.innerHTML = html;
     showScreen(D.invEmpty, shown === 0);
     const curName = curSel && ITEMS[curSel] ? ITEMS[curSel].name : "empty";
-    D.invSelNote.innerHTML = "Selected hotbar slot <b>" + (((S.sel + 1) % 10)) + "</b>: <b>" + curName + "</b>. Click an item to put it in that slot.";
-    // recipes
+    if (D.invSelNote) D.invSelNote.innerHTML = "Selected hotbar slot <b>" + (((S.sel + 1) % 10)) + "</b>: <b>" + curName + "</b>. Click an item to put it in that slot.";
+    // equipment panel
+    if (D.invEquip) {
+      const labels = { helm: "Helmet", mail: "Breastplate", greaves: "Greaves", acc1: "Trinket I", acc2: "Trinket II", acc3: "Trinket III" };
+      let eh = "";
+      for (const slot of equipList()) {
+        const id = S.equip[slot], it = id ? ITEMS[id] : null;
+        eh += '<button class="eqSlot' + (it ? " filled" : "") + '" type="button" data-slot="' + slot + '" title="' + (it ? it.name + " — click to remove" : labels[slot]) + '">' +
+          (it ? '<img src="' + HW.iconURL(id) + '" alt="">' : '') +
+          '<span class="eqTxt"><span>' + labels[slot] + '</span><b>' + (it ? it.name : "Empty") + '</b></span></button>';
+      }
+      D.invEquip.innerHTML = eh;
+      const sb = activeSetBonus();
+      D.equipSum.textContent = "Defense " + defenseOf() + (sb ? " · " + sb.name + " ✓" : "");
+      D.equipNote.innerHTML = sb ? "<b>" + sb.name + " active:</b> " + sb.bonus + "." : "Equip armour and trinkets. Wear all three pieces of a set for its bonus — " + Object.keys(SETS).map(function (k) { return SETS[k].name + ": " + SETS[k].bonus; }).join(" · ") + ".";
+    }
+    // recipes: craftable first
     let ch = "";
-    for (const r of RECIPES) {
-      const out = ITEMS[r.out];
+    const list = RECIPES.slice().sort(function (a, b) { const ca = recipeCan(a, wbOk, fireOk), cb = recipeCan(b, wbOk, fireOk); return (cb ? 1 : 0) - (ca ? 1 : 0); });
+    for (const r of list) {
+      const out = ITEMS[r.out]; if (!out) continue;
       let req = "";
       for (const k in r.req) {
         const have = itemCount(k), need = r.req[k];
@@ -249,6 +330,7 @@
       }
       if (r.wb) req += wbOk ? '<span class="ok">· Workbench ✓</span>' : '<span class="wb">· Needs a workbench nearby</span>';
       if (r.fire) req += fireOk ? '<span class="ok">· Campfire ✓</span>' : '<span class="wb">· Needs the campfire nearby</span>';
+      if (r.station) req += hasNearbyStation(r.station) ? '<span class="ok">· ' + stationName(r.station) + ' ✓</span>' : '<span class="wb">· Needs ' + stationName(r.station) + ' nearby</span>';
       const can = recipeCan(r, wbOk, fireOk);
       ch += '<div class="recipe' + (can ? " can" : "") + '">' +
         '<img src="' + HW.iconURL(r.out) + '" alt="">' +
@@ -256,7 +338,7 @@
         '<button class="craftBtn" type="button" data-id="' + r.id + '"' + (can ? "" : " disabled") + '>Craft</button></div>';
     }
     D.craftList.innerHTML = ch;
-    if (invHintTimer <= 0) D.craftHint.textContent = "Craft what you can. Workbench and campfire recipes need one within 5 tiles.";
+    if (invHintTimer <= 0) D.craftHint.textContent = "Craft what you can. Stations must stand within 6 tiles. Craftable recipes are listed first.";
   }
   function setInvHint(msg) {
     D.craftHint.textContent = msg; invHintTimer = 2.4;
@@ -269,6 +351,8 @@
       AU.sfx("deny");
       if (r.wb && !wbOk) setInvHint("Place a Workbench nearby first (2 planks to craft one).");
       else if (r.fire && !fireOk) setInvHint("Stand beside your campfire to cook this.");
+      else if (r.station && !hasNearbyStation(r.station)) setInvHint("Place a " + stationName(r.station) + " nearby and stand beside it.");
+      else setInvHint("You do not have the materials yet.");
       return false;
     }
     for (const k in r.req) consume(k, r.req[k]);
@@ -276,6 +360,7 @@
     addItem(r.out, r.n, true);
     if (rid === "workbench") setFlag("craftedBench");
     if (rid === "pick_copper") setFlag("craftedCopperPick");
+    if (r.out === "azure_bar" || r.out === "amber_bar" || r.out === "lumen_bar" || /^(azure|amber|lumen)_/.test(r.out)) setFlag("hardmodeGear");
     AU.sfx("craft");
     setInvHint("Crafted " + out.name + (r.n > 1 ? " ×" + r.n : "") + "!");
     showToast("Crafted " + out.name + (r.n > 1 ? " ×" + r.n : ""), "gold");
@@ -315,17 +400,18 @@
   function serializeSave() {
     const edits = [];
     S.edits.forEach((v, k) => { const p = k.split(","); edits.push([+p[0], +p[1], v]); });
-    const boss = S.boss && !S.boss.dead ? { hp: Math.max(1, Math.round(S.boss.hp)), awake: true } : null;
+    const boss = S.boss && !S.boss.dead && S.boss.variant === "warden" ? { kind: "warden", hp: Math.max(1, Math.round(S.boss.hp)) } : null;
     return {
-      v: 1, seed: S.seed, tod: S.tod, day: S.day, playTime: S.playTime, savedAt: Date.now(),
-      player: { x: Math.round(P.x * 10) / 10, y: Math.round(P.y * 10) / 10, hp: Math.max(1, Math.round(P.hp)) },
+      v: 2, seed: S.seed, tod: S.tod, day: S.day, playTime: S.playTime, savedAt: Date.now(),
+      player: { x: Math.round(P.x * 10) / 10, y: Math.round(P.y * 10) / 10, hp: Math.max(1, Math.round(P.hp)), maxHp: P.maxHp || 100, mana: Math.round(P.mana || 0), maxMana: P.maxMana || 20 },
       inv: Object.assign({}, S.inv), hotbar: S.hotbar.slice(), sel: S.sel, edits, coins: S.coins,
-      flags: Object.assign({}, S.flags), stats: Object.assign({}, S.stats), boss
+      equip: Object.assign({}, S.equip), flags: Object.assign({}, S.flags), stats: Object.assign({}, S.stats), boss,
+      npcs: npcs.map(function (n) { return { id: n.id, x: Math.round(n.x), y: Math.round(n.y), homeX: n.homeX, homeY: n.homeY }; })
     };
   }
   function loadSave() {
     const sv = loadJSON(SAVE_KEY);
-    if (!sv || sv.v !== 1 || typeof sv.seed !== "number" || !sv.player || !sv.inv || !Array.isArray(sv.hotbar) || !Array.isArray(sv.edits)) return null;
+    if (!sv || (sv.v !== 1 && sv.v !== 2) || typeof sv.seed !== "number" || !sv.player || !sv.inv || !Array.isArray(sv.hotbar) || !Array.isArray(sv.edits)) return null;
     return sv;
   }
   function saveRun(showFeedback) {
@@ -345,7 +431,7 @@
   }
 
   function syncHudVisibility() {
-    const inWorld = S.mode === "playing" || S.mode === "paused" || S.mode === "inventory" || S.mode === "victory" || S.mode === "dead";
+    const inWorld = S.mode === "playing" || S.mode === "paused" || S.mode === "inventory" || S.mode === "victory" || S.mode === "dead" || S.mode === "npc" || S.mode === "map";
     showScreen(D.hud, inWorld);
     showScreen(D.title, S.mode === "title");
     showScreen(D.touch, isTouch && S.mode === "playing");
@@ -392,8 +478,9 @@
   function newPlayer(x, y) {
     return {
       x: x, y: y, w: 10, h: 22, vx: 0, vy: 0, facing: 1, onGround: false, coyote: 0, jumpBuf: 0, cutJump: false,
-      hp: 100, maxHp: 100, iframes: 0, hurtT: 0, attackT: 0, attackCd: 0, swingAim: 0, swingDir: 1, attackSeq: 0,
-      walkT: 0, mining: false, stepT: 0, inWater: false, wasInWater: false, dead: false, airT: 0, squash: 0
+      hp: 100, maxHp: 100, mana: 20, maxMana: 20, buffs: {}, iframes: 0, hurtT: 0, attackT: 0, attackCd: 0, swingAim: 0, swingDir: 1, attackSeq: 0,
+      walkT: 0, mining: false, stepT: 0, inWater: false, wasInWater: false, inLava: false, dead: false, airT: 0, squash: 0,
+      airJumped: false, hookT: 0, hookX: 0, hookY: 0, regenT: 0, lavaT: 0
     };
   }
   function makeEnemy(type, x, y, opt) {
@@ -402,9 +489,18 @@
     if (type === "bramble") { e.w = 18; e.h = 14; e.hp = 28; e.maxHp = 28; }
     else if (type === "duskwing") { e.w = 18; e.h = 12; e.hp = 22; e.maxHp = 22; e.onGround = false; }
     else if (type === "husk") { e.w = 18; e.h = 26; e.hp = 52; e.maxHp = 52; }
+    else if (type === "walker") { e.w = 18; e.h = 26; e.hp = 58; e.maxHp = 58; }
+    else if (type === "skeleton") { e.w = 18; e.h = 26; e.hp = 46; e.maxHp = 46; }
+    else if (type === "hornet") { e.w = 18; e.h = 14; e.hp = 34; e.maxHp = 34; e.onGround = false; }
+    else if (type === "eater") { e.w = 20; e.h = 16; e.hp = 62; e.maxHp = 62; e.onGround = false; }
+    else if (type === "antlion") { e.w = 20; e.h = 18; e.hp = 60; e.maxHp = 60; }
+    else if (type === "imp") { e.w = 18; e.h = 16; e.hp = 56; e.maxHp = 56; e.onGround = false; }
+    else if (type === "burner") { e.w = 18; e.h = 20; e.hp = 72; e.maxHp = 72; e.onGround = false; }
+    else if (type === "wraith") { e.w = 18; e.h = 20; e.hp = 86; e.maxHp = 86; e.onGround = false; e.hard = true; }
     else if (type === "mossback") { e.w = 16; e.h = 12; e.hp = 9999; e.maxHp = 9999; e.invuln = true; }
     if (opt.hp) { e.hp = opt.hp; e.maxHp = opt.hp; }
     if (opt.dir) e.dir = opt.dir;
+    if (opt.hard) { e.hard = true; e.hp = Math.round(e.hp * 1.6 + 10); e.maxHp = e.hp; }
     e.facing = e.dir;
     return e;
   }
@@ -430,6 +526,283 @@
     }
     return null;
   }
+  /* ---------------------------------------------------------------- NPCs, houses, chests, interaction */
+  function npcDef(id) { return NPCS[id] || { id: id, name: id, role: "guide", color: "#8fd077" }; }
+  function worldNpcSpot(id) {
+    if (!world) return { x: 0, y: 0 };
+    const nearTx = clamp(Math.floor(world.spawn.x / TILE), 8, W - 9);
+    if (id === "wayfarer") {
+      for (const dx of [6, -6, 8, -8, 10, -10, 4, -4, 12, -12]) {
+        const sp = findGroundSpot(nearTx + dx, true);
+        if (sp) return sp;
+      }
+      return findGroundSpot(nearTx, true) || { x: world.spawn.x, y: world.spawn.y };
+    }
+    const taken = [];
+    for (const n of npcs) taken.push({ x: Math.floor((n.homeX == null ? n.x : n.homeX) / TILE), y: Math.floor((n.homeY == null ? n.y : n.homeY) / TILE) });
+    const house = HC.findHouseSpot(world, Math.floor((P ? P.x : world.spawn.x) / TILE), taken, 56);
+    return house || null;
+  }
+  function makeNpc(id, x, y, homeX, homeY) {
+    const def = npcDef(id);
+    return {
+      id: id, def: def, x: x, y: y, homeX: homeX == null ? x : homeX, homeY: homeY == null ? y : homeY,
+      vx: 0, vy: 0, w: 12, h: 28, facing: 1, onGround: false, dir: Math.random() < 0.5 ? -1 : 1,
+      walkT: 0, phase: rand(0, TAU), t: rand(0.8, 2.2), targetX: null
+    };
+  }
+  function npcLineFor(id) {
+    if (id === "wayfarer") return HC.guideLine(S.flags);
+    if (id === "merchant") return "Torches, arrows, planks — and a Gloom Lens for the night, if you're brave.";
+    if (id === "healer") return "Sit a moment. I'll mend what the grove has bruised.";
+    if (id === "tinkerer") return "Bars, bones and fiddly bits. Show me what you need.";
+    if (id === "wizard") return "Hardmode has loosened old seals. I sell what wakes them.";
+    return "The grove is kind to those who dig in.";
+  }
+  function npcNear(rad) {
+    if (!P) return null;
+    let best = null, bd = rad || 46;
+    for (const n of npcs) {
+      const d = Math.hypot(n.x - P.x, n.y - 14 - (P.y - 12));
+      if (d < bd) { bd = d; best = n; }
+    }
+    return best;
+  }
+  function updateNpcs(dt) {
+    for (const n of npcs) {
+      const pdx = P.x - n.x, pdy = (P.y - 12) - (n.y - 14), pd = Math.hypot(pdx, pdy);
+      n.phase = (n.phase || 0) + dt;
+      if (pd < 64 && !P.dead) {
+        // stop and look at the player
+        n.vx *= Math.exp(-9 * dt); n.facing = pdx >= 0 ? 1 : -1; n.targetX = null;
+      } else {
+        n.t -= dt;
+        if (n.t <= 0 || n.targetX == null) {
+          n.t = rand(1.6, 3.4);
+          n.targetX = clamp((n.homeX || n.x) + rand(-52, 52), 5 * TILE, (W - 5) * TILE);
+        }
+        const dToT = n.targetX - n.x;
+        if (Math.abs(dToT) > 6) { n.dir = dToT > 0 ? 1 : -1; n.vx = n.dir * 34; } else n.vx *= Math.exp(-8 * dt);
+        n.facing = n.dir;
+        // do not walk off ledges or into walls
+        if (n.onGround && Math.abs(n.vx) > 6) {
+          const ax = Math.floor((n.x + n.dir * 10) / TILE), feetTy = Math.floor((n.y + 3) / TILE), bodyTy = Math.floor((n.y - 10) / TILE);
+          const below = HW.getTile(world, ax, feetTy + 1), ahead = HW.getTile(world, ax, bodyTy);
+          const solidBelow = TILES[below] && TILES[below].solid;
+          const solidAhead = TILES[ahead] && TILES[ahead].solid;
+          if (!solidBelow || solidAhead || below === T.WATER || below === T.LAVA) { n.vx = 0; n.targetX = n.x; n.t = rand(0.7, 1.6); }
+        }
+      }
+      n.walkT = (n.walkT || 0) + dt * Math.abs(n.vx) * 0.16;
+      n.vy += GRAV * dt; if (n.vy > MAXFALL) n.vy = MAXFALL;
+      collideMove(n, dt, true);
+      // keep inside a sane distance of home (so they never fall into caves)
+      const away = n.x - n.homeX;
+      if (Math.abs(away) > 90 && n.homeX != null) { n.x -= Math.sign(away) * 2; }
+      if (n.y > H * TILE - 8) { n.x = n.homeX; n.y = n.homeY; n.vx = 0; n.vy = 0; }
+    }
+  }
+  function checkNpcHousing(dt) {
+    S.houseT = (S.houseT == null ? 1.6 : S.houseT) - dt;
+    if (S.houseT > 0) return;
+    S.houseT = 2.0;
+    if (!isPlaying() || P.dead || (S.boss && !S.boss.dead)) return;
+    for (const id in NPCS) {
+      if (id === "wayfarer") continue;
+      const def = NPCS[id];
+      if (!def.arrive || !def.arrive(S.flags)) continue;
+      if (npcs.some(function (n) { return n.id === id; })) continue;
+      const house = worldNpcSpot(id);
+      if (!house) continue;
+      const np = makeNpc(id, house.x, house.y, house.x, house.y);
+      npcs.push(np);
+      setFlag("npcMoved");
+      showToast(def.name + " moved into the grove!", "gold");
+      AU.sfx("npc");
+      burst(np.x, np.y - 16, 16, ["#ffe27a", "#9fe08a", "#fff3c4"], { speed: 80, up: 40, life: 0.7, size: 2.4, grav: -40, glow: true });
+      savePending = true;
+      break;
+    }
+  }
+  function renderNpcPanel() {
+    const n = S.npc; if (!n) return;
+    const def = npcDef(n.id);
+    const role = def.role === "healer" ? "HEALER" : def.role === "guide" ? "WAYFARER" : "TRADER";
+    elText(D.npcRole, role); elText(D.npcName, def.name || n.id); elText(D.npcLine, npcLineFor(n.id));
+    elText(D.npcCoins, "◎ " + S.coins);
+    if (D.npcPortrait) {
+      D.npcPortrait.textContent = n.id === "wayfarer" ? "❧" : n.id === "merchant" ? "⚖" : n.id === "healer" ? "✚" : n.id === "tinkerer" ? "⚙" : "✦";
+      D.npcPortrait.style.color = def.color || "#ffe27a";
+    }
+    let act = "";
+    if (n.id === "healer") {
+      const cost = def.healCost || 15, full = P.hp >= maxHpOf();
+      act = '<button class="btn" type="button" data-act="heal"' + (full || S.coins < cost ? " disabled" : "") + '>Heal to full · ◎ ' + cost + '</button>';
+    }
+    if (n.id === "wayfarer") {
+      const st = stationsNearby();
+      act = '<span class="tag" style="align-self:center">' + (st.length ? "Nearby: " + st.map(function (k) { return k === "fire" ? "Campfire" : stationName(k); }).join(", ") : "No crafting stations nearby") + '</span>';
+    }
+    D.npcActions.innerHTML = act;
+    const shop = (def.shop || []).filter(function (s) { return !s.when || s.when(S.flags); });
+    D.npcShop.innerHTML = shop.map(function (s) {
+      const it = ITEMS[s.id]; if (!it) return "";
+      const can = S.coins >= s.price;
+      return '<div class="shopItem' + (can ? "" : " poor") + '">' +
+        '<img src="' + HW.iconURL(s.id) + '" alt="">' +
+        '<span class="sTxt"><b>' + it.name + (s.n > 1 ? " ×" + s.n : "") + '</b><span>' + (it.short || "") + '</span></span>' +
+        '<button class="buyBtn" type="button" data-buy="' + s.id + '" data-n="' + s.n + '" data-price="' + s.price + '"' + (can ? "" : " disabled") + '>◎ ' + s.price + '</button></div>';
+    }).join("") || (n.id === "wayfarer" ? "" : '<p class="tag">Nothing for sale right now.</p>');
+  }
+  function openNpc(npc) {
+    if (!isPlaying() || !P || P.dead || !npc) return false;
+    S.npc = npc; S.mode = "npc";
+    keysDownClear(); mining.active = false; mouse.lmb = false; mouse.rmb = false;
+    AU.sfx("npc"); renderNpcPanel(); showScreen(D.npcPanel, true); showScreen(D.touch, false);
+    return true;
+  }
+  function closeNpc() {
+    if (S.mode !== "npc") return;
+    S.mode = "playing"; S.npc = null; showScreen(D.npcPanel, false);
+    lastT = performance.now(); syncHudVisibility(); saveRun(false);
+  }
+  function buyFromNpc(id, n, price) {
+    if (!S.npc || !ITEMS[id]) return false;
+    if (S.coins < price) { AU.sfx("deny"); showToast("Not enough coin", "bad"); return false; }
+    S.coins -= price; addItem(id, n || 1, false); AU.sfx("buy");
+    if (P) burst(P.x, P.y - 22, 10, ["#ffe27a", "#fff3c4", "#9fe08a"], { speed: 70, up: 40, life: 0.5, size: 2.2, grav: -40, glow: true });
+    renderNpcPanel(); renderHotbar(); savePending = true;
+    return true;
+  }
+  function npcHeal() {
+    const n = S.npc; if (!n) return false;
+    const cost = (NPCS[n.id] && NPCS[n.id].healCost) || 15;
+    if (P.hp >= maxHpOf()) { AU.sfx("deny"); showToast("You are already in good health"); return false; }
+    if (S.coins < cost) { AU.sfx("deny"); showToast("Not enough coin", "bad"); return false; }
+    S.coins -= cost; P.hp = maxHpOf(); AU.sfx("heal");
+    burst(P.x, P.y - 20, 16, ["#9fe38d", "#d6ffc2", "#ffe39a"], { speed: 80, up: 50, life: 0.7, size: 2.4, grav: -50, glow: true });
+    addNumber(P.x, P.y - 32, "Healed", "#9fe38d");
+    renderNpcPanel(); savePending = true;
+    return true;
+  }
+  function chestAtCursor() {
+    if (!P || !world) return null;
+    const c = cursorTile();
+    if (HW.getTile(world, c.tx, c.ty) === T.CHEST && inReach(c.tx, c.ty)) return { tx: c.tx, ty: c.ty };
+    const ptx = Math.floor(P.x / TILE), pty = Math.floor((P.y - 12) / TILE);
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const tx = ptx + dx, ty = pty + dy;
+      if (HW.getTile(world, tx, ty) === T.CHEST && Math.hypot(tx * TILE + 8 - P.x, ty * TILE + 8 - (P.y - 12)) < 44) return { tx: tx, ty: ty };
+    }
+    return null;
+  }
+  function openChest(tx, ty) {
+    if (!isPlaying() || P.dead) return false;
+    if (HW.getTile(world, tx, ty) !== T.CHEST) return false;
+    const key = tx + "," + ty;
+    const loot = (world.chests && world.chests[key]) || [];
+    setWorldTile(tx, ty, T.CHEST_OPEN, true);
+    if (world.chests) delete world.chests[key];
+    S.stats.chests = (S.stats.chests || 0) + 1;
+    AU.sfx("chest"); cam.shake = Math.max(cam.shake, 3);
+    burst(tx * TILE + 8, ty * TILE + 8, 16, ["#ffe27a", "#ffd05a", "#fff3c4", "#c99a58"], { speed: 120, life: 0.65, size: 2.6, grav: 200, glow: true });
+    const names = [];
+    for (const l of loot) {
+      if (!l || !ITEMS[l.id]) continue;
+      const n = l.n || 1;
+      if (ITEMS[l.id].currency) { S.coins += n; names.push(n + " coin"); }
+      else { addItem(l.id, n, true); names.push(ITEMS[l.id].name + (n > 1 ? " ×" + n : "")); }
+    }
+    if (names.length) showToast("Chest: " + names.join(", "), "gold");
+    else showToast("The chest is empty.");
+    renderHotbar(); computeLightNow(); savePending = true;
+    return true;
+  }
+  function currentInteraction() {
+    if (!isPlaying() || !P || P.dead) return null;
+    const n = npcNear(48); if (n) return { kind: "npc", npc: n };
+    const ch = chestAtCursor(); if (ch) return { kind: "chest", tx: ch.tx, ty: ch.ty };
+    if (nearHeart()) return { kind: (S.flags.hardmode || S.forceFinalBoss) ? "heart" : "heartDormant" };
+    if (nearCampfire() && !(S.boss && !S.boss.dead)) return { kind: "rest" };
+    const it = selItem(), id = selId();
+    if (it && itemCount(id) > 0 && (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp)) return { kind: "use" };
+    return null;
+  }
+
+  /* ---------------------------------------------------------------- world map */
+  function renderMap() {
+    const cv = D.mapCanvas; if (!cv || !world) return;
+    const c = cv.getContext("2d"); const MW = cv.width, MH = cv.height;
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = "#0b1116"; c.fillRect(0, 0, MW, MH);
+    const sxM = W / MW, syM = H / MH;
+    const px = Math.max(1, Math.ceil(sxM)), py = Math.max(1, Math.ceil(syM));
+    for (let my = 0; my < MH; my += py) {
+      const ty = Math.floor(my * syM);
+      for (let mx = 0; mx < MW; mx += px) {
+        const tx = Math.floor(mx * sxM);
+        const id = world.tiles[ty * W + tx];
+        let col = null;
+        if (id === T.AIR) { if (!world.skyOpen[ty * W + tx] && ty > 30) col = "#141d26"; else continue; }
+        else if (id === T.WATER) col = "#2b6f9a";
+        else if (id === T.LAVA) col = "#e05818";
+        else if (TILES[id] && TILES[id].solid) {
+          if (id === T.GRASS) col = "#4f9a54";
+          else if (id === T.JUNGLE_GRASS) col = "#3f8a48";
+          else if (id === T.GLIMMER_GRASS) col = "#c87ab0";
+          else if (id === T.BLIGHT) col = "#6a3e9c";
+          else if (id === T.DUNGEON_BRICK) col = "#6fb6d6";
+          else if (id === T.TEMPLE_BRICK) col = "#c8a23c";
+          else if (id === T.SNOW || id === T.ICE) col = "#cfdde8";
+          else if (id === T.SAND) col = "#c8ae72";
+          else if (id === T.DIRT) col = "#6a4a30";
+          else if (id === T.MUD) col = "#5a4030";
+          else if (id === T.ASH) col = "#55505a";
+          else if (id === T.HELLSTONE) col = "#ff7a2a";
+          else if (id === T.OBSIDIAN) col = "#2a2040";
+          else if (id === T.BLIGHTSTONE) col = "#4a3358";
+          else if (id === T.LEAF) col = "#2e7a44";
+          else if (id === T.EBON_LEAF) col = "#4a2f6a";
+          else if (id === T.CHEST) col = "#ffd05a";
+          else if (id === T.CHEST_OPEN) col = "#8a6a3a";
+          else if (id === T.LIFE_CRYSTAL) col = "#ff5a7a";
+          else if (id === T.BLIGHT_ORB) col = "#c07cff";
+          else if (id === T.COPPER) col = "#de8846";
+          else if (id === T.IRON) col = "#cbbaa5";
+          else if (id === T.GOLD) col = "#efbc2d";
+          else if (id === T.CRYSTAL) col = "#7ce0f7";
+          else if (id === T.DUSK_ORE) col = "#9a6be8";
+          else if (id === T.AZURE_ORE) col = "#4ab0e0";
+          else if (id === T.AMBER_ORE) col = "#ffb84a";
+          else if (id === T.LUMEN_ORE) col = "#fff08a";
+          else col = "#3c3c44";
+        }
+        else if (id === T.CHEST) col = "#ffd05a";
+        else if (id === T.HERB || id === T.SHROOM) col = "#3f8750";
+        else continue;
+        c.fillStyle = col; c.fillRect(mx, my, px, py);
+      }
+    }
+    // markers
+    for (const n of npcs) { c.fillStyle = "#8fd077"; c.fillRect(Math.round(n.x / TILE * sxM) - 1, Math.round(n.y / TILE * syM) - 2, 3, 3); }
+    for (const k in (world.chests || {})) { const p = k.split(","); c.fillStyle = "#ffe27a"; c.fillRect(Math.round((+p[0]) * sxM), Math.round((+p[1]) * syM), 2, 2); }
+    if (P) {
+      const mx = P.x / TILE * sxM, my = P.y / TILE * syM;
+      c.fillStyle = "#ffe27a"; c.fillRect(Math.round(mx) - 2, Math.round(my) - 3, 4, 4);
+      c.strokeStyle = "#1a1208"; c.lineWidth = 1; c.strokeRect(Math.round(mx) - 2.5, Math.round(my) - 3.5, 5, 5);
+    }
+  }
+  function openMap() {
+    if (!isPlaying() || !P || P.dead) return false;
+    S.mode = "map"; keysDownClear(); mining.active = false; mouse.lmb = false; mouse.rmb = false;
+    AU.sfx("click"); renderMap(); showScreen(D.mapPanel, true); showScreen(D.touch, false);
+    return true;
+  }
+  function closeMap() {
+    if (S.mode !== "map") return;
+    S.mode = "playing"; showScreen(D.mapPanel, false); lastT = performance.now(); syncHudVisibility(); AU.sfx("click");
+  }
+
   function spawnDrop(id, n, x, y, vx, vy) {
     if (!ITEMS[id]) return;
     if (drops.length > 150) drops.splice(0, drops.length - 140);
@@ -524,7 +897,7 @@
     if (P) ex.push({ tx: Math.floor(P.x / TILE), ty: Math.floor((P.y - 12) / TILE), kind: "warm", val: 0.52 });
     if (!S.flags.heartTaken || S.mode === "title") ex.push({ tx: Math.floor(world.heart.x / TILE), ty: Math.floor(world.heart.y / TILE), kind: "warm", val: 1.05 });
     if (!S.flags.bossDead || S.mode === "title") { const cf = campfirePos(); ex.push({ tx: Math.floor(cf.x / TILE), ty: Math.floor((cf.y - 8) / TILE), kind: "warm", val: 0.82 }); }
-    if (S.boss && !S.boss.dead) ex.push({ tx: Math.floor(S.boss.x / TILE), ty: Math.floor((S.boss.y - 48) / TILE), kind: "warm", val: 1.2 });
+    if (S.boss && !S.boss.dead) ex.push({ tx: Math.floor(S.boss.x / TILE), ty: Math.floor(((S.boss.kind === "golem" || S.boss.kind === "warden") ? S.boss.y - 48 : S.boss.y) / TILE), kind: "warm", val: 1.2 });
     return ex;
   }
   function computeLightNow() {
@@ -535,8 +908,8 @@
 
   /* ---------------------------------------------------------------- title / new / continue */
   function hideAllOverlays() {
-    for (const el of [D.how, D.pause, D.inv, D.dead, D.victory]) showScreen(el, false);
-    S.howReturn = null;
+    for (const el of [D.how, D.pause, D.inv, D.dead, D.victory, D.npcPanel, D.mapPanel]) showScreen(el, false);
+    S.howReturn = null; S.npc = null;
     if (D.hurtFlash) { hurtFlashV = 0; D.hurtFlash.style.opacity = "0"; }
   }
   function beginIntro(kind) {
@@ -546,7 +919,7 @@
     if (D.intro) {
       elText(D.introKicker, kind === "continue" ? "DAY " + S.day : "DAY 1");
       elText(D.introTitle, kind === "continue" ? "Back to the Grove" : "The Quiet Grove");
-      elText(D.introSub, kind === "continue" ? "The forest remembers you. Pick up where you left off." : "Chop wood, craft a pick, and follow the torch trail into the dark.");
+      elText(D.introSub, kind === "continue" ? "The forest remembers you. Pick up where you left off." : "The grove's song has gone quiet. Chop wood, build a home, gather allies — and face what wakes below.");
       D.intro.classList.remove("hidden");
     }
     showScreen(D.title, false); showScreen(D.boot, false); showScreen(D.hud, false); showScreen(D.touch, false);
@@ -585,12 +958,16 @@
     resetCombo(); hideBossCard(); if (D.intro) D.intro.classList.add("hidden");
     S.guide = null; S.guideT = 0; S.tutorial = {}; S.nightWarnedDay = 0;
     S.edits.clear(); S.seed = TITLE_SEED; S.day = 1; S.tod = 0.335; S.playTime = 0; S.coins = 0; S.sel = 0;
-    S.flags = { woodGathered: false, craftedBench: false, craftedCopperPick: false, heartTaken: false, bossDead: false };
-    S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0 };
+    S.flags = Object.assign({}, DEFAULT_FLAGS);
+    S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0 };
+    S.equip = { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null };
     S.inv = {}; S.hotbar = ["pick_worn", "torch", "apple", "salve", null, null, null, null, null, null];
+    document.body.classList.remove("hardmode");
     world = HW.generate(TITLE_SEED); world.lightCanvas = null; world.lightUpdated = false; world.lightDirty = true;
     bg = HArt.buildLayers(world.seed);
     P = newPlayer(world.spawn.x, world.spawn.y); P.onGround = true; P.inWater = false;
+    npcs = [];
+    { const wf = worldNpcSpot("wayfarer"); const np = makeNpc("wayfarer", wf.x, wf.y, wf.x, wf.y); npcs.push(np); }
     resetMining(); makeFireflies();
     // scenic preview mossbacks near camp
     for (const dx of [30, 54, -30]) {
@@ -614,13 +991,17 @@
     S.edits.clear();
     S.seed = (seed >>> 0) || (Math.floor(Math.random() * 0x7fffffff) + 1);
     S.day = 1; S.tod = 0.33; S.playTime = 0; S.coins = 6; S.sel = 0;
-    S.flags = { woodGathered: false, craftedBench: false, craftedCopperPick: false, heartTaken: false, bossDead: false };
-    S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0 };
-    S.inv = { pick_worn: 1, torch: 3, apple: 2, salve: 1 };
+    S.flags = Object.assign({}, DEFAULT_FLAGS);
+    S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0 };
+    S.equip = { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null };
+    S.inv = { pick_worn: 1, torch: 3, apple: 2, salve: 1, planks: 6 };
     S.hotbar = ["pick_worn", "torch", "apple", "salve", null, null, null, null, null, null];
+    document.body.classList.remove("hardmode");
     world = HW.generate(S.seed); world.lightCanvas = null; world.lightDirty = true; world.lightUpdated = false;
     bg = HArt.buildLayers(world.seed);
     P = newPlayer(world.spawn.x, world.spawn.y); P.onGround = true;
+    npcs = [];
+    { const wf = worldNpcSpot("wayfarer"); const np = makeNpc("wayfarer", wf.x, wf.y, wf.x, wf.y); npcs.push(np); }
     resetMining(); makeFireflies(); spawnInitialEntities();
     cam.x = P.x + 24; cam.y = P.y - 46; cam.shake = 0; cam.jx = 0; cam.jy = 0;
     S.autoSaveT = 0; S.spawnT = 2.4; S.hintT = 14; S.lightT = 0;
@@ -648,8 +1029,11 @@
     enemies = []; drops = []; particles = []; numbers = []; projectiles = []; pendingToastsClear();
     S.boss = null; S.hitstop = 0; S.victoryShown = false; S.victorySaved = false;
     S.seed = sv.seed >>> 0; S.day = sv.day || 1; S.tod = sv.tod == null ? 0.33 : sv.tod; S.playTime = sv.playTime || 0; S.coins = sv.coins || 0;
-    S.flags = Object.assign({ woodGathered: false, craftedBench: false, craftedCopperPick: false, heartTaken: false, bossDead: false }, sv.flags || {});
-    S.stats = Object.assign({ kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0 }, sv.stats || {});
+    S.flags = Object.assign({}, DEFAULT_FLAGS, sv.flags || {});
+    S.stats = Object.assign({ kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0 }, sv.stats || {});
+    S.equip = { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null };
+    if (sv.equip) for (const k of equipList()) { const id = sv.equip[k], it = id && ITEMS[id]; if (it && ((it.armor && it.slot === k) || (it.acc && k.indexOf("acc") === 0))) S.equip[k] = id; }
+    if (!S.flags.bossDead) S.flags.heartTaken = false;
     S.inv = {}; for (const k in sv.inv) if (ITEMS[k] && !ITEMS[k].currency && sv.inv[k] > 0) S.inv[k] = sv.inv[k] | 0;
     S.hotbar = new Array(10).fill(null); for (let i = 0; i < 10; i++) { const id = sv.hotbar[i]; if (id && ITEMS[id] && !ITEMS[id].currency) S.hotbar[i] = id; }
     S.sel = clamp(sv.sel | 0, 0, 9);
@@ -665,9 +1049,16 @@
     }
     let px = sv.player.x, py = sv.player.y;
     if (!isFinite(px) || !isFinite(py) || Math.abs(px) > W * TILE || py < 0 || py > H * TILE) { px = world.spawn.x; py = world.spawn.y; }
-    P = newPlayer(px, py); P.hp = clamp(sv.player.hp || 100, 1, 100); P.onGround = false;
+    P = newPlayer(px, py);
+    P.maxHp = clamp(sv.player.maxHp || 100, 100, 400); P.hp = clamp(sv.player.hp || 100, 1, maxHpOf());
+    P.maxMana = clamp(sv.player.maxMana || 20, 20, 300); P.mana = clamp(sv.player.mana == null ? P.maxMana : sv.player.mana, 0, maxManaOf());
+    P.onGround = false;
+    document.body.classList.toggle("hardmode", !!S.flags.hardmode);
+    npcs = [];
+    const wfSp = worldNpcSpot("wayfarer");
+    npcs.push(makeNpc("wayfarer", wfSp.x, wfSp.y, wfSp.x, wfSp.y));
+    if (Array.isArray(sv.npcs)) for (const sn of sv.npcs) { if (!NPCS[sn.id] || sn.id === "wayfarer") continue; const np = makeNpc(sn.id, sn.x, sn.y, sn.homeX, sn.homeY); npcs.push(np); }
     resetMining(); makeFireflies(); spawnInitialEntities();
-    if (S.flags.heartTaken && !S.flags.bossDead) spawnBoss(sv.boss && sv.boss.hp ? clamp(sv.boss.hp, 60, 480) : 480, true);
     cam.x = P.x; cam.y = P.y - 46; cam.shake = 0; cam.jx = 0; cam.jy = 0;
     S.autoSaveT = 0; S.spawnT = 2.2; S.lightT = 0;
     computeLightNow(); resetCombo(); hideBossCard();
@@ -751,6 +1142,7 @@
     if (o.x > maxX) { o.x = maxX; if (o.vx > 0) o.vx = 0; }
   }
   function inWaterAt(x, y) { return HW.getTile(world, Math.floor(x / TILE), Math.floor(y / TILE)) === T.WATER; }
+  function inLavaAt(x, y) { return HW.getTile(world, Math.floor(x / TILE), Math.floor(y / TILE)) === T.LAVA; }
 
   function updatePlayer(dt) {
     const left = !!(keys.KeyA || keys.ArrowLeft || (stick.active && stick.x < -0.3));
@@ -761,17 +1153,31 @@
     if (P.iframes > 0) P.iframes -= dt; if (P.hurtT > 0) P.hurtT -= dt;
     if (P.squash) { P.squash *= Math.exp(-10 * dt); if (Math.abs(P.squash) < 0.012) P.squash = 0; }
     if (P.attackCd > 0) P.attackCd -= dt; if (P.attackT > 0) P.attackT -= dt;
+    // buffs, mana regeneration and passive healing
+    for (const bk in P.buffs) { if (P.buffs[bk] > 0) { P.buffs[bk] -= dt; if (P.buffs[bk] <= 0) delete P.buffs[bk]; } }
+    const mmNow = maxManaOf(); if (P.mana < mmNow) P.mana = Math.min(mmNow, P.mana + dt * 2.6);
+    P.regenT = (P.regenT || 0) + dt;
+    if (P.regenT >= 1) {
+      P.regenT -= 1;
+      if (P.hp > 0 && P.hp < maxHpOf() && (hasAcc("regen") || (P.buffs && P.buffs.regen > 0))) P.hp = Math.min(maxHpOf(), P.hp + 1);
+    }
     if (jumpPressed) { P.jumpBuf = 0.13; jumpPressed = false; }
     if (P.onGround) P.coyote = 0.11; else if (P.coyote > 0) P.coyote -= dt;
-    // water state
+    // liquid state
     const wasW = P.inWater;
     P.inWater = inWaterAt(P.x, P.y - 9) || inWaterAt(P.x, P.y - 2);
+    P.inLava = !P.inWater && (inLavaAt(P.x, P.y - 9) || inLavaAt(P.x, P.y - 2));
     if (P.inWater && !wasW) {
       AU.sfx("splash"); burst(P.x, P.y - 6, 12, ["#bfefff", "#7ed6f2", "#e8fdff"], { speed: 130, up: 40, angle: -Math.PI / 2, spread: 1.1, life: 0.55, size: 2.4, grav: 260 });
       if (P.vy > 220) P.vy *= 0.5;
     }
+    if (P.inLava) {
+      if (P.iframes <= 0) hurtPlayer(14, P.x, 50);
+      if (Math.random() < dt * 14) burst(P.x + rand(-5, 5), P.y - 12, 1, ["#ffb23e", "#ff6a1c", "#ffe98a"], { speed: 40, up: 40, life: 0.4, size: 2.2, grav: -60, glow: true });
+      if (P.vy > 90) P.vy = 90;
+    }
     // horizontal steering
-    const speed = P.inWater ? 80 : MOVE;
+    const speed = (P.inWater ? 80 : P.inLava ? 46 : MOVE) * speedMul();
     const accel = P.inWater ? 700 : (P.onGround ? 1500 : 980);
     if (dir !== 0) {
       if (Math.abs(P.vx) <= speed || Math.sign(P.vx) !== dir) P.vx = clamp(P.vx + dir * accel * dt, -speed, speed);
@@ -788,6 +1194,9 @@
       } else if (P.onGround || P.coyote > 0) {
         P.vy = -JUMPV; P.onGround = false; P.coyote = 0; P.jumpBuf = 0; P.cutJump = false; P.squash = -0.55; AU.sfx("jump");
         burst(P.x, P.y, 5, ["#d9c7a2", "#b49f7c"], { speed: 42, angle: -Math.PI / 2, spread: 1.0, up: 0, life: 0.32, size: 2.0, grav: 160 });
+      } else if (hasAcc("cloud") && !P.airJumped) {
+        P.vy = -JUMPV * 0.96; P.airJumped = true; P.jumpBuf = 0; P.cutJump = false; P.squash = -0.5; AU.sfx("jump");
+        burst(P.x, P.y, 8, ["#cfefff", "#9ad8ff", "#ffffff"], { speed: 70, angle: Math.PI / 2, spread: 1.3, life: 0.42, size: 2.4, grav: 120, glow: true });
       } else P.jumpBuf -= dt;
     }
     if (P.inWater) {
@@ -798,9 +1207,16 @@
       if (!jumpHeld && P.vy < -130 && !P.cutJump) { P.vy *= 0.56; P.cutJump = true; }
       P.vy += GRAV * dt; if (P.vy > MAXFALL) P.vy = MAXFALL;
     }
+    if (P.hookT > 0) {
+      P.hookT -= dt;
+      const hx = P.hookX - P.x, hy = P.hookY - (P.y - 12), hd = Math.hypot(hx, hy) || 1;
+      if (hd > 20 && P.hookT > 0) { P.vx = (hx / hd) * 340; P.vy = (hy / hd) * 340 - 30; P.onGround = false; P.cutJump = true; }
+      else P.hookT = 0;
+    }
     const prevGround = P.onGround;
     collideMove(P, dt, true);
     if (P.onGround) P.cutJump = false;
+    if (P.onGround || P.inWater) P.airJumped = false;
     if (P.onGround && !prevGround && P.landV > 260) {
       P.squash = Math.min(1, P.landV / 520);
       AU.sfx("land"); burst(P.x, P.y, 6, ["#cdbb98", "#a8946f"], { speed: 55, angle: -Math.PI / 2, spread: 1.2, up: 0, life: 0.32, size: 2.1, grav: 160 });
@@ -831,7 +1247,7 @@
       if (e.dead || e.invuln || e.type === "mossback") continue;
       if (Math.hypot(wx - e.x, wy - (e.y - e.h / 2)) < rad + e.w * 0.6) return e;
     }
-    if (S.boss && !S.boss.dead && Math.hypot(wx - S.boss.x, wy - (S.boss.y - 44)) < rad + 34) return S.boss;
+    if (S.boss && !S.boss.dead) { const gy = (S.boss.kind === "golem" || S.boss.kind === "warden") ? S.boss.y - 44 : S.boss.y; if (Math.hypot(wx - S.boss.x, wy - gy) < rad + 34) return S.boss; }
     return null;
   }
   function dropLootForTile(id, x, y, def) {
@@ -847,14 +1263,22 @@
     if (id === T.AIR || def.hardness === Infinity || def.tier >= 90) return;
     const wx = tx * TILE + 8, wy = ty * TILE + 8;
     const cols = tileBurstColors(id);
-    if (id === T.LOG) {
+    if (id === T.CHEST) {
+      if (isPlaying()) openChest(tx, ty);
+      setWorldTile(tx, ty, T.AIR, true);
+      spawnDrop("chest_item", 1, wx, wy); spawnDrop("planks", 2, wx, wy);
+      burst(wx, wy, 12, cols, { speed: 115, life: 0.5, size: 2.6, grav: 360 });
+      AU.sfx("break_wood"); cam.shake = Math.max(cam.shake, 2);
+      return;
+    }
+    if (id === T.LOG || id === T.EBON_LOG || id === T.JUNGLE_LOG) {
       // fell the whole trunk above, pop the nearby leaves
       let topY = ty;
       for (let y = ty; y >= Math.max(1, ty - 11); y--) {
-        if (HW.getTile(world, tx, y) === T.LOG) { setWorldTile(tx, y, T.AIR, true); topY = y; spawnDrop("wood", 1, tx * TILE + 8, y * TILE + 8); }
+        const lid = HW.getTile(world, tx, y); if (lid === T.LOG || lid === T.EBON_LOG || lid === T.JUNGLE_LOG) { setWorldTile(tx, y, T.AIR, true); topY = y; spawnDrop("wood", 1, tx * TILE + 8, y * TILE + 8); }
       }
       for (let y = topY - 3; y <= topY + 2; y++) for (let x = tx - 3; x <= tx + 3; x++) {
-        if (HW.getTile(world, x, y) === T.LEAF) {
+        const lfid = HW.getTile(world, x, y); if (lfid === T.LEAF || lfid === T.EBON_LEAF) {
           if (Math.abs(x - tx) + Math.abs(y - topY) < 6 && Math.random() < 0.8) {
             setWorldTile(x, y, T.AIR, true);
             burst(x * TILE + 8, y * TILE + 8, 2, ["#3d9551", "#8cdc78", "#2b7443"], { speed: 55, life: 0.5, size: 2.1, grav: 150 });
@@ -885,6 +1309,11 @@
     if (id === T.BRICK) return ["#b46750", "#d88f71", "#6a3a30"];
     if (id === T.TORCH || id === T.LANTERN) return ["#ffcf5c", "#ff9d38", "#8b5c34"];
     if (id === T.WATER) return ["#8fdcf3", "#4aa7d8"];
+    if (id === T.BLIGHT || id === T.BLIGHTSTONE) return ["#523c62", "#8a4fd0", "#2a2033"];
+    if (id === T.CHEST || id === T.CHEST_OPEN) return ["#b9824a", "#e0b04a", "#5c3a1e"];
+    if (id === T.SNOW || id === T.ICE) return ["#eef7ff", "#b6cfe2", "#8ec8e6"];
+    if (id === T.ASH || id === T.HELLSTONE) return ["#625d5e", "#ff7a2a", "#353234"];
+    if (id === T.JUNGLE_GRASS || id === T.MUD) return ["#4f3a26", "#3f8a48", "#634a30"];
     return ["#7c848c", "#a9b1b8", "#4f565e"];
   }
   function mineParticleColor(id) {
@@ -932,7 +1361,7 @@
       if (denied) {
         if (mining.denyT <= 0 && needMsg) { showToast(needMsg, "bad"); mining.denyT = 1.4; AU.sfx("deny"); }
         S.deniedMsg = needMsg; S.denyTile = { tx: c.tx, ty: c.ty, t: 0.2 };
-      } else if (P.attackCd <= 0) doSwing();
+      } else if (P.attackCd <= 0) doPrimaryAction();
     }
   }
   function tileOverlapsPlayer(tx, ty) {
@@ -959,8 +1388,10 @@
     const solidAt = (tid) => TILES[tid] && TILES[tid].solid;
     if (def.needsSupport) {
       if (!(solidAt(up) || solidAt(dn) || solidAt(lf) || solidAt(rt))) { flashTileDeny(tx, ty, "Needs a wall or floor beside it"); return false; }
-    } else if (id === T.WORKBENCH) {
-      if (!solidAt(dn)) { flashTileDeny(tx, ty, "Workbench needs firm ground below"); return false; }
+    } else if (def.needsGround) {
+      if (!solidAt(dn)) { flashTileDeny(tx, ty, def.name + " needs firm ground below"); return false; }
+    } else if (id === T.DOOR || id === T.CHAIR) {
+      if (up === T.AIR && dn === T.AIR && lf === T.AIR && rt === T.AIR) { flashTileDeny(tx, ty, "Needs a neighbour"); return false; }
     } else {
       if (!(up || dn || lf || rt) || (!solidAt(dn) && !solidAt(lf) && !solidAt(rt) && !solidAt(up) && !(up || dn || lf || rt))) { flashTileDeny(tx, ty, "Needs a neighbour"); return false; }
       // at least one neighbour must be non-air; placing in mid-air far from blocks rejected
@@ -980,56 +1411,185 @@
     S.deniedMsg = msg; S.denyTile = { tx: tx, ty: ty, t: 0.3 };
     if (mining.denyT <= 0) { mining.denyT = 1.0; AU.sfx("deny"); showToast(msg, "bad"); }
   }
-  function useHealSelected() {
+  function denyMsg(msg) { if (mining.denyT <= 0) { showToast(msg, "bad"); mining.denyT = 1.1; AU.sfx("deny"); } return false; }
+  function useSelected() {
     const id = selId(), it = selItem();
-    if (!it || !it.heal || itemCount(id) <= 0) return false;
-    if (P.hp >= P.maxHp) { if (mining.denyT <= 0) { showToast("Already at full health", "bad"); mining.denyT = 1.1; AU.sfx("deny"); } return false; }
-    const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + it.heal); consume(id, 1);
-    AU.sfx("heal"); burst(P.x, P.y - 14, 14, ["#9fe38d", "#d6ffc2", "#ffe39a"], { speed: 70, up: 55, life: 0.7, size: 2.4, grav: -70, glow: true });
-    addNumber(P.x, P.y - 32, "+" + Math.round(P.hp - before), "#9fe38d");
+    if (!it || itemCount(id) <= 0) return false;
+    if (it.kind === "bow") return shootBow();
+    if (it.kind === "staff") return castStaff();
+    if (it.summon) return trySummon(it.summon);
+    if (it.manaRestore) {
+      const m = maxManaOf(); if (P.mana >= m) return denyMsg("Mana is already full");
+      P.mana = Math.min(m, P.mana + it.manaRestore); consume(id, 1); AU.sfx("magic");
+      burst(P.x, P.y - 14, 14, ["#7cc4ff", "#b6e0ff", "#ffffff"], { speed: 70, up: 55, life: 0.7, size: 2.4, grav: -70, glow: true });
+      addNumber(P.x, P.y - 32, "+" + it.manaRestore + " mana", "#9cd2ff");
+      if (isPlaying()) { renderHotbar(); showItemName(); }
+      savePending = true; return true;
+    }
+    if (it.lifeUp) {
+      consume(id, 1); P.maxHp = Math.min(400, P.maxHp + it.lifeUp); P.hp = Math.min(maxHpOf(), P.hp + it.lifeUp); AU.sfx("takeHeart");
+      burst(P.x, P.y - 14, 20, ["#ff8a8a", "#ffd0c8", "#ffe39a"], { speed: 90, up: 60, life: 0.9, size: 2.6, grav: -60, glow: true });
+      showToast("Maximum health raised to " + maxHpOf() + "!", "gold");
+      if (isPlaying()) { renderHotbar(); showItemName(); }
+      savePending = true; return true;
+    }
+    if (it.manaUp) {
+      consume(id, 1); P.maxMana = Math.min(300, P.maxMana + it.manaUp); P.mana = Math.min(maxManaOf(), P.mana + it.manaUp); AU.sfx("takeHeart");
+      burst(P.x, P.y - 14, 20, ["#7cc4ff", "#b6e0ff", "#ffffff"], { speed: 90, up: 60, life: 0.9, size: 2.6, grav: -60, glow: true });
+      showToast("Maximum mana raised to " + maxManaOf() + "!", "gold");
+      if (isPlaying()) { renderHotbar(); showItemName(); }
+      savePending = true; return true;
+    }
+    if (it.buff) {
+      consume(id, 1); P.buffs[it.buff.id] = Math.max(P.buffs[it.buff.id] || 0, it.buff.dur); AU.sfx("heal");
+      burst(P.x, P.y - 14, 14, ["#ffd978", "#9fe38d", "#c8b0ff"], { speed: 70, up: 55, life: 0.7, size: 2.4, grav: -70, glow: true });
+      showToast(it.name + " · " + it.short, "gold");
+      if (isPlaying()) { renderHotbar(); showItemName(); }
+      savePending = true; return true;
+    }
+    if (it.heal) {
+      const mhp = maxHpOf();
+      if (P.hp >= mhp) return denyMsg("Already at full health");
+      const before = P.hp; P.hp = Math.min(mhp, P.hp + it.heal); consume(id, 1);
+      AU.sfx("heal"); burst(P.x, P.y - 14, 14, ["#9fe38d", "#d6ffc2", "#ffe39a"], { speed: 70, up: 55, life: 0.7, size: 2.4, grav: -70, glow: true });
+      addNumber(P.x, P.y - 32, "+" + Math.round(P.hp - before), "#9fe38d");
+      if (isPlaying()) { renderHotbar(); showItemName(); }
+      savePending = true; return true;
+    }
+    return false;
+  }
+  function useHealSelected() { return useSelected(); }
+  function doPrimaryAction() {
+    const it = selItem();
+    if (it && it.kind === "bow" && itemCount(selId()) > 0) { shootBow(); return; }
+    if (it && it.kind === "staff" && itemCount(selId()) > 0) { castStaff(); return; }
+    doSwing();
+  }
+  function aimAngle() {
+    const cy = P.y - 12;
+    let aim = Math.atan2(mouse.wy - cy, mouse.wx - P.x);
+    if (!isFinite(aim) || Math.hypot(mouse.wx - P.x, mouse.wy - cy) < 12) aim = P.facing > 0 ? 0 : Math.PI;
+    return aim;
+  }
+  function shootBow() {
+    if (!isPlaying() || P.dead || P.attackCd > 0) return false;
+    const id = selId(), it = selItem(); if (!it || it.kind !== "bow") return false;
+    if (itemCount("arrow") <= 0) return denyMsg("Out of arrows — craft some at a Workbench");
+    consume("arrow", 1);
+    const aim = aimAngle(), cx = Math.cos(aim), cyy = Math.sin(aim);
+    P.facing = cx >= 0 ? 1 : -1; P.attackT = 0.24; P.attackCd = 0.44; P.swingAim = aim; P.swingDir = P.facing;
+    const dmg = Math.max(1, Math.round(it.weapon * damageMul()));
+    projectiles.push({ type: "arrow", friendly: true, x: P.x + cx * 12, y: P.y - 13 + cyy * 8, vx: cx * 520, vy: cyy * 520 - 26, dmg: dmg, life: 1.7, grav: 380, tip: it.c2, trail: it.c1 });
+    AU.sfx("bow"); S.hitstop = Math.max(S.hitstop, 0.012);
+    if (isPlaying()) showItemName();
+    return true;
+  }
+  function castStaff() {
+    if (!isPlaying() || P.dead || P.attackCd > 0) return false;
+    const id = selId(), it = selItem(); if (!it || it.kind !== "staff") return false;
+    const cost = it.mana || 6;
+    if (P.mana < cost) return denyMsg("Not enough mana — drink a Mana Tonic or wait");
+    P.mana -= cost;
+    const aim = aimAngle(), cx = Math.cos(aim), cyy = Math.sin(aim);
+    P.facing = cx >= 0 ? 1 : -1; P.attackT = 0.24; P.attackCd = 0.46; P.swingAim = aim; P.swingDir = P.facing;
+    const elem = it.elem || "ember";
+    const col = elem === "ember" ? "#ffb544" : elem === "frost" ? "#9ad8ff" : elem === "amber" ? "#ffd05a" : "#fff6c0";
+    const sp = elem === "amber" ? 380 : 520;
+    const dmg = Math.max(1, Math.round(it.weapon * damageMul()));
+    projectiles.push({ type: "bolt", friendly: true, x: P.x + cx * 14, y: P.y - 13 + cyy * 8, vx: cx * sp, vy: cyy * sp, dmg: dmg, life: 1.5, grav: 0, col: col, r: elem === "amber" ? 8 : 5.4, aoe: elem === "amber" ? 54 : 0, pierce: elem === "lumen" ? 2 : elem === "frost" ? 1 : 0, hitList: [] });
+    AU.sfx("magic"); burst(P.x + cx * 16, P.y - 13 + cyy * 10, 6, [col, "#ffffff"], { speed: 90, life: 0.3, size: 2.2, glow: true, angle: aim, spread: 0.7 });
+    if (isPlaying()) showItemName();
+    return true;
+  }
+  function fireHook() {
+    if (!isPlaying() || P.dead) return false;
+    if (!hasAcc("hook")) return denyMsg("Equip a Root Hook trinket first");
+    if (P.hookT > 0) return false;
+    const cy = P.y - 12, aim = aimAngle(), cx = Math.cos(aim), sy = Math.sin(aim);
+    const maxD = 11 * TILE; let hitX = 0, hitY = 0, found = false;
+    for (let d = 10; d <= maxD; d += 5) {
+      const x = P.x + cx * d, y = cy + sy * d, id = HW.getTile(world, Math.floor(x / TILE), Math.floor(y / TILE));
+      if (TILES[id] && TILES[id].solid && id !== T.THORN) { hitX = x - cx * 6; hitY = y - sy * 6; found = true; break; }
+    }
+    if (found) { P.hookX = hitX; P.hookY = hitY; P.hookT = 0.30; } else { P.hookX = P.x + cx * maxD; P.hookY = cy + sy * maxD; P.hookT = 0.18; }
+    P.facing = cx >= 0 ? 1 : -1; AU.sfx("bow"); return found;
+  }
+  function nearLava() {
+    if (!P || !world) return false;
+    const px = Math.floor(P.x / TILE), py = Math.floor((P.y - 8) / TILE);
+    for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) if (HW.getTile(world, px + dx, py + dy) === T.LAVA) return true;
+    return false;
+  }
+  function trySummon(kind) {
+    if (!isPlaying() || P.dead) return false;
+    if (S.boss && !S.boss.dead) return denyMsg("A boss is already awake");
+    const bossKey = kind === "ironworm" ? "ironcoil" : kind;
+    const def = BOSSES[bossKey]; if (!def) return false;
+    const region = HC.regionAt(world, P.x, P.y - 8);
+    const night = HArt.palette(S.tod).night > 0.3;
+    const hard = !!S.flags.hardmode;
+    if (kind === "matriarch") { if (!night) return denyMsg("The Gloom Lens is dormant by day — use it at night"); }
+    else if (kind === "blightcoil") { if (region !== "blight") return denyMsg("Take the Blight Lure into the Blight"); }
+    else if (kind === "maw") { if (!nearLava()) return denyMsg("Use the Guiding Effigy beside lava in the Underworld"); }
+    else if (kind === "twin") { if (!hard) return denyMsg("Only hardmode wakes the Twin Watchers"); if (!night) return denyMsg("Use the Twin Lens at night"); }
+    else if (kind === "prime") { if (!hard) return denyMsg("Only hardmode wakes the Prime Skull"); if (region !== "dungeon") return denyMsg("Use the Prime Idol inside the dungeon"); }
+    else if (kind === "ironworm") { if (!hard) return denyMsg("Only hardmode wakes Ironcoil"); if (region !== "blight") return denyMsg("Use the Iron Lure inside the Blight"); }
+    else if (kind === "golem") { if (!hard) return denyMsg("Only hardmode wakes the Colossus"); if (region !== "temple") return denyMsg("Use the Colossus Idol inside the jungle temple"); }
+    const selNow = selId();
+    if (selNow && ITEMS[selNow] && ITEMS[selNow].summon === kind && itemCount(selNow) > 0) consume(selNow, 1);
+    else { const other = Object.keys(ITEMS).find(function (k) { return ITEMS[k].summon === kind && itemCount(k) > 0; }); if (other) consume(other, 1); }
+    AU.sfx("summon"); cam.shake = Math.max(cam.shake, 8);
+    burst(P.x, P.y - 20, 22, ["#c08cff", "#ffd06a", "#ffffff"], { speed: 130, life: 0.7, size: 2.8, grav: -20, glow: true });
+    spawnBoss(bossKey, {});
     if (isPlaying()) { renderHotbar(); showItemName(); }
-    savePending = true;
     return true;
   }
   function onPrimaryDown() {
     if (!isPlaying()) return;
     AU.unlock();
     mouse.lmb = true;
-    const c = cursorTile(), idAt = HW.getTile(world, c.tx, c.ty);
-    // instant attack if clicking an enemy with a weapon or no mine target is handled by update; a quick response feels good
-    if (P.attackCd <= 0 && (selItem() && selItem().weapon || nearEnemyAt(mouse.wx, mouse.wy, 24))) {
-      if (!(selItem() && selItem().tool && inReach(c.tx, c.ty) && idAt !== T.AIR && !(selItem().weapon))) doSwing();
+    const c = cursorTile(), idAt = HW.getTile(world, c.tx, c.ty), it = selItem();
+    if (P.attackCd <= 0 && ((it && (it.weapon || it.kind)) || nearEnemyAt(mouse.wx, mouse.wy, 24))) {
+      if (!(it && it.tool && inReach(c.tx, c.ty) && idAt !== T.AIR && !(it.weapon))) doPrimaryAction();
     }
   }
   function onSecondaryDown() {
     if (!isPlaying()) return;
     AU.unlock();
     const it = selItem();
-    if (!it) return;
-    if (it.place != null) { const c = cursorTile(); attemptPlace(c.tx, c.ty); }
-    else if (it.heal) useHealSelected();
-    else if (nearHeart()) takeHeart();
+    if (it) {
+      if (it.place != null) { const c = cursorTile(); attemptPlace(c.tx, c.ty); return; }
+      if (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp) { useSelected(); return; }
+    }
+    const inter = currentInteraction();
+    if (inter) { if (inter.kind === "npc") openNpc(inter.npc); else if (inter.kind === "chest") openChest(inter.tx, inter.ty); else if (inter.kind === "heart") takeHeart(); }
   }
   function nearHeart() { return !S.flags.heartTaken && Math.hypot(P.x - world.heart.x, P.y - 12 - world.heart.y) < 46; }
   function takeHeart() {
-    if (S.flags.heartTaken || !isPlaying()) return false;
+    if (!isPlaying() || S.flags.heartTaken) return false;
+    if (!S.flags.hardmode && !S.forceFinalBoss) return denyMsg("The Rootheart sleeps. The grove must fall into hardmode first.");
+    if (S.boss && !S.boss.dead) return denyMsg("A boss is already awake");
     setFlag("heartTaken");
     AU.sfx("takeHeart"); cam.shake = Math.max(cam.shake, 9);
     burst(world.heart.x, world.heart.y, 26, ["#ffcb6b", "#ff8a6b", "#fff0b8", "#ff6f61"], { speed: 150, life: 0.9, size: 3.0, grav: -35, glow: true });
     showToast("The Sunken Rootheart wakes something below...", "bad");
     S.lightDirty = true;
-    spawnBoss(480, false);
+    spawnBoss("warden", {});
     savePending = true;
     return true;
   }
   function interactOrUse() {
     if (!isPlaying()) return;
-    if (nearHeart()) { takeHeart(); return; }
-    if (nearCampfire() && !(S.boss && !S.boss.dead)) { restAtCamp(); return; }
-    if (!useHealSelected()) {
-      // nothing to use — open bag for discoverability
-      openInventory();
+    const inter = currentInteraction();
+    if (inter) {
+      if (inter.kind === "npc") { openNpc(inter.npc); return; }
+      if (inter.kind === "chest") { openChest(inter.tx, inter.ty); return; }
+      if (inter.kind === "heart") { takeHeart(); return; }
+      if (inter.kind === "heartDormant") { denyMsg("The Rootheart sleeps. The grove must fall into hardmode first."); return; }
+      if (inter.kind === "rest") { restAtCamp(); return; }
+      if (inter.kind === "use") { useSelected(); return; }
     }
+    openInventory();
   }
   function restAtCamp() {
     if (!isPlaying() || P.dead) return false;
@@ -1059,8 +1619,11 @@
     if (!isPlaying() || P.dead || P.attackCd > 0) return;
     const it = selItem();
     let dmg = 5, reach = 37, arc = 1.32, heavy = false;
-    if (it && it.weapon) { dmg = it.weapon; reach = 40; arc = 1.34; }
+    if (it && it.kind === "bow") { dmg = it.weapon * 0.7; reach = 36; arc = 1.2; }
+    else if (it && it.kind === "staff") { dmg = it.weapon * 0.4; reach = 36; arc = 1.2; }
+    else if (it && it.weapon) { dmg = it.weapon; reach = 40; arc = 1.34; }
     else if (it && it.tool) { dmg = Math.round(it.dmg * 0.9); reach = 35; arc = 1.2; }
+    dmg *= damageMul();
     heavy = dmg >= 15;
     const cy = P.y - 12;
     let aim = Math.atan2(mouse.wy - cy, mouse.wx - P.x);
@@ -1076,18 +1639,25 @@
       const ex = e.x, ey = e.y - e.h * 0.5, dx = ex - P.x, dy = ey - cy;
       const dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       if (dist <= reach + e.w * 0.62 && Math.abs(angDiff(aim, ang)) <= arc / 2 + 0.28) {
-        const crit = Math.random() < 0.13;
+        const crit = Math.random() < critChance();
         const d = Math.max(1, Math.round(dmg * comboMul * (crit ? 1.5 : 1)));
         hitEnemy(i, e, d, crit, aim);
         hitAny = true;
       }
     }
     if (S.boss && !S.boss.dead) {
-      const B = S.boss, bx = B.x, by = B.y - 44, dx = bx - P.x, dy = by - cy;
-      const dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
-      if (dist <= reach + 36 && Math.abs(angDiff(aim, ang)) <= arc / 2 + 0.62) {
-        const crit = Math.random() < 0.13;
-        hitBoss(Math.max(1, Math.round(dmg * comboMul * (crit ? 1.5 : 1))), crit, aim);
+      const B = S.boss;
+      let pts;
+      if (B.kind === "worm") pts = B.segs || [];
+      else pts = [{ x: B.x, y: B.y - (B.kind === "eye" || B.kind === "skull" || B.kind === "maw" ? 0 : 48), r: B.kind === "eye" ? 30 : B.kind === "skull" ? 28 : B.kind === "maw" ? 42 : B.kind === "golem" ? 42 : 36 }];
+      let best = null, bd = 1e9;
+      for (const pt of pts) {
+        const dx = pt.x - P.x, dy = pt.y - cy, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+        if (dist <= reach + (pt.r || 24) && Math.abs(angDiff(aim, ang)) <= arc / 2 + 0.72 && dist < bd) { bd = dist; best = pt; }
+      }
+      if (best) {
+        const crit = Math.random() < critChance();
+        hitBoss(Math.max(1, Math.round(dmg * comboMul * (crit ? 1.5 : 1))), crit, aim, best);
         hitAny = true;
       }
     }
@@ -1107,7 +1677,7 @@
     if (e.dead || e.invuln) return;
     e.hp -= dmg; e.flash = 0.14; e.hitStun = Math.max(e.hitStun, 0.2);
     const dir = Math.sign(e.x - P.x) || (Math.cos(aim) >= 0 ? 1 : -1);
-    if (e.type === "duskwing") { e.vx = Math.cos(aim) * 170 + dir * 40; e.vy = Math.sin(aim) * 100 - 30; e.state = "hurt"; e.t = 0.25; }
+    if (e.type === "duskwing" || e.type === "hornet" || e.type === "imp" || e.type === "wraith") { e.vx = Math.cos(aim) * 170 + dir * 40; e.vy = Math.sin(aim) * 100 - 30; e.state = "hurt"; e.t = 0.25; }
     else { e.vx = dir * (crit ? 230 : 150); e.vy = -140; e.onGround = false; }
     addNumber(e.x, e.y - e.h - 6, dmg, crit ? "#ffe27a" : "#fff3d4", crit);
     burst(e.x, e.y - e.h * 0.55, crit ? 11 : 6, ["#fff3c4", "#ffd76a", "#a9e08c"], { speed: 130, life: 0.36, size: 2.4, grav: 220, angle: aim, spread: 1.2 });
@@ -1136,17 +1706,27 @@
       spawnDrop("coin", 2 + Math.floor(Math.random() * 3), x, y);
       cam.shake = Math.max(cam.shake, 5); S.hitstop = Math.max(S.hitstop, 0.07);
     } else {
-      burst(x, y, 12, ["#7fd079", "#c7a46a", "#fff3c4"], { speed: 100, life: 0.5, size: 2.4, grav: 240 });
+      burst(x, y, 16, ["#ffd76a", "#ff9c5c", "#f0e0c0", "#9a948a"], { speed: 140, life: 0.55, size: 2.6, grav: 300 });
+      const pools = { walker: ["gel", "herb", "apple"], skeleton: ["bone", "arrow", "coin"], hornet: ["honey", "herb", "coin"], eater: ["dusk_ore", "gel", "coin"], antlion: ["sand", "arrow", "coin"], imp: ["ash", "hellstone", "coin"], burner: ["ash", "hellstone", "iron"], wraith: ["crystal", "herb", "coin"] };
+      const pool = pools[e.type] || ["apple", "herb", "gel"];
+      if (e.type !== "mossback") {
+        spawnDrop("coin", 1 + Math.floor(Math.random() * (e.hard ? 3 : 2)), x, y);
+        for (let pi = 0; pi < pool.length; pi++) if (Math.random() < (pi === 0 ? 0.4 : 0.22)) spawnDrop(pool[pi], 1, x, y);
+      }
     }
     addNumber(x, y - 22, "+", "#9fe08a");
     AU.sfx("enemyDie");
   }
-  function hitBoss(dmg, crit, aim) {
+  function bossNameOf(B) { return (BOSSES[B.variant] && BOSSES[B.variant].name) || B.name || "THE WARDEN"; }
+  function hitBoss(dmg, crit, aim, pt) {
     const B = S.boss; if (!B || B.dead) return;
     if (B.state === "intro") dmg = Math.max(1, Math.round(dmg * 0.35));
     B.hp = Math.max(0, B.hp - dmg); B.flash = 0.16;
-    addNumber(B.x + rand(-10, 10), B.y - 86, dmg, crit ? "#ffe27a" : "#fff3d4", true);
-    burst(B.x, B.y - 50, crit ? 12 : 7, ["#ffd76a", "#ff9c38", "#fff3c4", "#8a5a32"], { speed: 135, life: 0.45, size: 2.6, grav: 220, angle: aim, spread: 1.3 });
+    if (pt) pt.flash = 0.16;
+    const ground = B.kind === "golem" || B.kind === "warden";
+    const hx = pt ? pt.x : B.x, hy = pt ? pt.y : (B.y - (ground ? 60 : 0));
+    addNumber(hx + rand(-10, 10), hy - 10, dmg, crit ? "#ffe27a" : "#fff3d4", true);
+    burst(hx, hy, crit ? 12 : 7, ["#ffd76a", "#ff9c38", "#fff3c4", "#8a5a32"], { speed: 135, life: 0.45, size: 2.6, grav: 220, angle: aim || 0, spread: 1.3 });
     AU.sfx(crit ? "crit" : "hit"); cam.shake = Math.max(cam.shake, crit ? 5 : 3); S.hitstop = Math.max(S.hitstop, 0.045);
     bumpCombo();
     if (!B.enraged && B.hp <= B.maxHp * 0.4 && B.hp > 0) triggerEnrage();
@@ -1156,25 +1736,59 @@
     const B = S.boss; if (!B || B.dead || B.enraged) return;
     B.enraged = true; D.bossBar.classList.add("enraged"); elText(D.bossPhase, "ENRAGED"); AU.enraged = true;
     AU.sfx("bossRoar"); cam.shake = Math.max(cam.shake, 12); S.hitstop = Math.max(S.hitstop, 0.09);
-    burst(B.x, B.y - 50, 26, ["#ff6a3c", "#ffb544", "#ffe39a"], { speed: 190, life: 0.7, size: 3.0, grav: -20, glow: true });
-    showToast("The Warden is enraged!", "bad");
+    const ground = B.kind === "golem" || B.kind === "warden";
+    burst(B.x, B.y - (ground ? 50 : 0), 26, ["#ff6a3c", "#ffb544", "#ffe39a"], { speed: 190, life: 0.7, size: 3.0, grav: -20, glow: true });
+    const nm = bossNameOf(B); const short = nm.replace(/^THE\s+/i, "");
+    showToast((short.charAt(0) + short.slice(1).toLowerCase()) + " is enraged!", "bad");
   }
   function killBoss() {
     const B = S.boss; if (!B || B.dead) return;
     B.hp = 0; B.dead = true; B.state = "dead"; B.vx = 0; B.t = 0;
     hideBossCard(); resetCombo();
-    setFlag("bossDead");
+    const def = BOSSES[B.variant] || BOSSES.warden;
+    const wasHard = !!S.flags.hardmode;
+    if (def.flag) setFlag(def.flag);
     projectiles = [];
     cam.shake = 18; S.hitstop = 0.2; AU.sfx("bossDie"); AU.enraged = false; AU.setScene("none");
-    for (let i = 0; i < 4; i++) burst(B.x + rand(-24, 24), B.y - rand(20, 86), 18, ["#ffd76a", "#ff9c38", "#4f8b58", "#fff3c4"], { speed: 200, life: 0.9, size: 3.2, grav: 160, glow: i % 2 === 0 });
-    for (let i = 0; i < 10; i++) spawnDrop(i % 3 === 0 ? "crystal" : "coin", 1, B.x + rand(-26, 26), B.y - rand(16, 60));
-    showToast("The Rootbound Warden falls. The grove wakes.", "gold");
+    const ground = B.kind === "golem" || B.kind === "warden";
+    const ex = B.x, ey = B.y - (ground ? 50 : 0);
+    for (let i = 0; i < 4; i++) burst(ex + rand(-24, 24), ey + rand(-20, 36), 18, ["#ffd76a", "#ff9c38", "#4f8b58", "#fff3c4"], { speed: 200, life: 0.9, size: 3.2, grav: 160, glow: i % 2 === 0 });
+    const dropN = B.variant === "warden" ? 10 : 6 + Math.floor((def.hp || 400) / 300);
+    for (let i = 0; i < dropN; i++) spawnDrop(i % 3 === 0 ? "crystal" : "coin", 1, ex + rand(-26, 26), ey + rand(0, 40));
+    if (B.variant === "maw") {
+      if (!wasHard) {
+        setFlag("hardmode");
+        HC.applyHardmode(world, function (tx, ty, id) { if (HW.inb(tx, ty)) setWorldTile(tx, ty, id, true); });
+        document.body.classList.add("hardmode");
+        AU.sfx("hardmode"); cam.shake = Math.max(cam.shake, 22);
+        showToast("The Hollow Maw falls. Hardmode begins — the grove changes!", "gold");
+        showToast("New ores wake in the deep: azure, amber and lumen.", "gold");
+        for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].type === "bramble" || enemies[i].type === "duskwing") enemies.splice(i, 1);
+        computeLightNow();
+      }
+      spawnDrop("hell_bar", 3, ex, ey); spawnDrop("acc_regen", 1, ex, ey);
+    } else if (def.flag === "bossDead") {
+      showToast("The Rootbound Warden falls. The grove wakes.", "gold");
+      S.victoryT = 0; S.victoryShown = false;
+      spawnDrop("lumen_bar", 4, ex, ey);
+    } else {
+      const nm = (def.name || "The boss").replace(/^THE\s+/i, "");
+      showToast(nm.charAt(0) + nm.slice(1).toLowerCase() + " falls!", "gold");
+      if (B.variant === "matriarch") spawnDrop("dusk_ore", 3, ex, ey);
+      else if (B.variant === "blightcoil") spawnDrop("dusk_bar", 3, ex, ey);
+      else if (B.variant === "guardian") { spawnDrop("bone", 4, ex, ey); spawnDrop("acc_hook", 1, ex, ey); }
+      else if (B.variant === "twin") spawnDrop("azure_bar", 3, ex, ey);
+      else if (B.variant === "prime") spawnDrop("amber_bar", 3, ex, ey);
+      else if (B.variant === "ironworm") spawnDrop("amber_bar", 2, ex, ey);
+      else if (B.variant === "golem") { spawnDrop("lumen_bar", 3, ex, ey); spawnDrop("acc_charm", 1, ex, ey); }
+      S.boss = B;
+    }
     D.bossBar.classList.add("hidden");
-    S.victoryT = 0; S.victoryShown = false;
+    S.lightDirty = true; savePending = true;
   }
   function hurtPlayer(dmg, sourceX, knock) {
     if (!isPlaying() || P.dead || P.iframes > 0 || S.god) return false;
-    dmg = Math.max(1, Math.round(dmg));
+    dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.66, defenseOf() * 0.021))));
     P.hp -= dmg; P.iframes = 0.9; P.hurtT = 0.28; hurtFlashV = 0.9; resetCombo();
     let dir = sourceX == null ? -P.facing : Math.sign(P.x - sourceX); if (!dir) dir = P.facing > 0 ? -1 : 1;
     P.vx = dir * (knock == null ? 155 : knock); P.vy = P.inWater ? -90 : -178;
@@ -1199,10 +1813,11 @@
     if (S.mode !== "dead") return;
     const lost = S.pendingCoinLoss || 0; S.coins = Math.max(0, S.coins - lost); S.pendingCoinLoss = 0;
     showScreen(D.dead, false);
-    P.dead = false; P.hp = P.maxHp; P.iframes = 1.6; P.hurtT = 0; P.vx = 0; P.vy = 0; P.x = world.spawn.x; P.y = world.spawn.y; P.inWater = false; P.onGround = true;
+    P.dead = false; P.hp = maxHpOf(); P.mana = maxManaOf(); P.iframes = 1.6; P.hurtT = 0; P.vx = 0; P.vy = 0; P.x = world.spawn.x; P.y = world.spawn.y; P.inWater = false; P.onGround = true; P.hookT = 0;
     projectiles = []; enemies = []; drops = [];
     spawnInitialEntities();
-    if (S.flags.heartTaken && !S.flags.bossDead) spawnBoss(480, true); else { S.boss = null; showScreen(D.bossBar, false); }
+    S.boss = null; S.victoryPending = false; if (!S.flags.bossDead) S.flags.heartTaken = false;
+    showScreen(D.bossBar, false);
     cam.x = P.x + 24; cam.y = P.y - 46; cam.shake = 0;
     S.mode = "playing"; S.hitstop = 0; S.autoSaveT = 0; hurtFlashV = 0; if (D.hurtFlash) D.hurtFlash.style.opacity = "0";
     resetCombo(); hideBossCard();
@@ -1255,6 +1870,95 @@
     if (e.dead) return false;
     return P.x + P.w / 2 > e.x - e.w * 0.42 && P.x - P.w / 2 < e.x + e.w * 0.42 && P.y > e.y - e.h - 2 && P.y - P.h < e.y - 2;
   }
+  const EXTRA_ENEMY_TYPES = ["walker", "skeleton", "hornet", "eater", "antlion", "imp", "burner", "wraith"];
+  function enemyShoot(e, angle, speed, opt) {
+    opt = opt || {};
+    projectiles.push({
+      type: opt.type || "shot", x: e.x + Math.cos(angle) * 12, y: (e.y - e.h * 0.6) + Math.sin(angle) * 8,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, r: opt.r || 4.6, dmg: opt.dmg || 9,
+      life: opt.life || 3.0, grav: opt.grav == null ? 0 : opt.grav, col: opt.col || "#e4dcc4"
+    });
+  }
+  function updateExtraEnemy(e, i, dt, dx, dy, dist, aggro) {
+    const flying = e.type === "hornet" || e.type === "eater" || e.type === "imp" || e.type === "burner" || e.type === "wraith";
+    if (flying) {
+      e.phase += dt; e.facing = dx >= 0 ? 1 : -1;
+      if (e.hitStun > 0) {
+        const nx = e.x + e.vx * dt, ny = e.y + e.vy * dt;
+        if (!tileAtPointSolid(nx, e.y)) e.x = nx; if (!tileAtPointSolid(e.x, ny)) e.y = ny;
+        e.vx *= Math.exp(-4 * dt); e.vy *= Math.exp(-4 * dt);
+        return;
+      }
+      e.attackCd = Math.max(0, e.attackCd - dt); e.t -= dt;
+      const hx = P.x + Math.sin(S.animT * 0.8 + e.phase) * 70, hy = P.y - 46 + Math.sin(S.animT * 1.3 + e.phase) * 34;
+      let wantX = hx, wantY = hy, sp = 74;
+      if (e.type === "hornet") { sp = 96; wantY = P.y - 34 + Math.sin(S.animT * 4 + e.phase) * 18; }
+      else if (e.type === "eater") { sp = 108; wantY = P.y - 30 + Math.sin(S.animT * 5 + e.phase) * 22; }
+      else if (e.type === "imp") { sp = 68; wantX = P.x + (e.x < P.x ? -150 : 150); wantY = P.y - 70 + Math.sin(S.animT * 2 + e.phase) * 20; }
+      else if (e.type === "burner") { sp = 56; wantX = P.x + (e.x < P.x ? -170 : 170); wantY = P.y - 84 + Math.sin(S.animT * 2 + e.phase) * 16; }
+      else if (e.type === "wraith") { sp = 112; wantY = P.y - 28 + Math.sin(S.animT * 3 + e.phase) * 20; }
+      if (aggro) {
+        const ddx = wantX - e.x, ddy = wantY - e.y, dd = Math.hypot(ddx, ddy) || 1;
+        e.vx += ((ddx / dd) * sp - e.vx) * Math.min(1, dt * 2.2);
+        e.vy += ((ddy / dd) * sp - e.vy) * Math.min(1, dt * 2.2);
+        if ((e.type === "imp" || e.type === "burner") && e.attackCd <= 0 && dist < 340) {
+          const n = e.type === "burner" ? 3 : 1, base = Math.atan2((P.y - 12) - (e.y - e.h * 0.6), P.x - e.x);
+          for (let k = 0; k < n; k++) enemyShoot(e, base + (k - (n - 1) / 2) * 0.2, e.type === "burner" ? 175 : 190, { dmg: e.type === "burner" ? 11 : 9, col: e.type === "burner" ? "#ffb544" : "#ff9a4a", grav: 0, type: "shot", r: 5 });
+          e.attackCd = e.type === "burner" ? 1.9 : 2.2; if (dist < 300) AU.sfx("bossSpit");
+        }
+      } else { e.vx = Math.cos(S.animT * 0.8 + e.phase) * 22; e.vy = Math.sin(S.animT * 1.3 + e.phase) * 16; }
+      const nx = e.x + e.vx * dt, ny = e.y + e.vy * dt;
+      if (tileAtPointSolid(nx, e.y)) e.vx *= -0.5; else e.x = nx;
+      if (tileAtPointSolid(e.x, ny)) e.vy *= -0.5; else e.y = ny;
+      if (isPlaying() && !P.dead && overlapsPlayer(e)) {
+        if (hurtPlayer(e.type === "imp" || e.type === "burner" ? 10 : 12, e.x, 150)) burst(e.x, e.y - 8, 6, ["#ffb544", "#fff3c4"], { speed: 90, life: 0.35, size: 2.2, grav: 140 });
+        if (e.type === "wraith" && Math.random() < 0.5) e.x += (Math.random() < 0.5 ? -1 : 1) * 70;
+      }
+      if (isPlaying() && dist > 720) enemies.splice(i, 1);
+      return;
+    }
+    // ground hunters: walker, skeleton and antlion
+    e.walkT = (e.walkT || 0) + dt * (Math.abs(e.vx) * 0.14 + 0.4);
+    e.attackCd = Math.max(0, e.attackCd - dt);
+    e.vy += GRAV * dt; if (e.vy > MAXFALL) e.vy = MAXFALL;
+    if (e.hitStun > 0) { collideMove(e, dt, true); return; }
+    e.t -= dt;
+    const spd = e.hard ? 1.3 : 1;
+    if (aggro) {
+      e.dir = dx >= 0 ? 1 : -1;
+      if (e.type === "skeleton") {
+        if (Math.abs(dx) < 120) e.vx = -e.dir * 52 * spd;
+        else if (Math.abs(dx) > 230) e.vx = e.dir * 52 * spd;
+        else e.vx *= Math.exp(-6 * dt);
+        if (e.attackCd <= 0 && Math.abs(dy) < 110 && Math.abs(dx) < 360) {
+          const base = Math.atan2((P.y - 12) - (e.y - 20), P.x - e.x);
+          enemyShoot(e, base, 205, { dmg: e.hard ? 12 : 9, col: "#e4dcc4", grav: 90, type: "shot", r: 4.4 });
+          e.attackCd = e.hard ? 1.5 : 1.9; if (dist < 320) AU.sfx("bow");
+        }
+      } else if (e.type === "antlion") {
+        if (Math.abs(dx) < 150) e.vx = -e.dir * 40; else if (Math.abs(dx) > 260) e.vx = e.dir * 46; else e.vx = e.dir * 16;
+        if (e.attackCd <= 0 && Math.abs(dy) < 130 && Math.abs(dx) < 380) {
+          const base = Math.atan2((P.y - 8) - (e.y - 16), P.x - e.x);
+          enemyShoot(e, base, 240, { dmg: 10, col: "#d8b46a", grav: 420, type: "rock", r: 6 });
+          e.attackCd = 2.1; if (dist < 330) AU.sfx("rock");
+        }
+      } else {
+        if (Math.abs(dx) > 4) e.vx = e.dir * 62 * spd; else e.vx *= Math.exp(-8 * dt);
+        if (e.onGround && Math.abs(dx) > 18) {
+          const ax = Math.floor((e.x + e.dir * 14) / TILE), ay = Math.floor((e.y - 4) / TILE), below = Math.floor((e.y + 4) / TILE);
+          if (HW.isSolid(world, ax, ay - 1) || !HW.isSolid(world, ax, below + 1)) { e.vy = -250; e.onGround = false; }
+        }
+      }
+    } else {
+      if (e.t <= 0) { if (Math.random() < 0.5) { e.dir = -e.dir; e.facing = e.dir; } e.vx = e.dir * 26; e.t = rand(1.6, 3.0); }
+    }
+    e.facing = e.dir;
+    collideMove(e, dt, true);
+    if (aggro && overlapsPlayer(e) && e.type !== "antlion") {
+      if (hurtPlayer(e.type === "walker" ? 11 : 8, e.x, 150)) burst(e.x, e.y - 16, 6, ["#a94a3a", "#e4dcc4"], { speed: 90, life: 0.35, size: 2.2, grav: 180 });
+    }
+    if (isPlaying() && dist > 900) enemies.splice(i, 1);
+  }
   function updateEnemies(dt) {
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
@@ -1304,6 +2008,7 @@
         if (isPlaying() && !P.dead && overlapsPlayer(e)) { if (hurtPlayer(8, e.x, 120)) burst(e.x, e.y, 6, ["#ff6fd8", "#3e2c68"], { speed: 90, life: 0.35, size: 2.0, grav: 140 }); }
         continue;
       }
+      if (EXTRA_ENEMY_TYPES.indexOf(e.type) >= 0) { updateExtraEnemy(e, i, dt, dx, dy, dist, isPlaying() && !P.dead && dist < 310 && Math.abs(dy) < 180); continue; }
       // ground enemies: bramble and husk
       e.walkT = (e.walkT || 0) + dt * Math.abs(e.vx) * 0.14;
       const aggro = isPlaying() && !P.dead && dist < 290 && Math.abs(dy) < 130;
@@ -1359,43 +2064,99 @@
   function showBossBar() {
     if (!S.boss) return; showScreen(D.bossBar, true);
     D.bossBar.classList.toggle("enraged", !!S.boss.enraged);
+    elText(D.bossName, bossNameOf(S.boss));
     elText(D.bossPhase, S.boss.enraged ? "ENRAGED" : "AWAKENED");
     D.bossFill.style.width = Math.max(0, S.boss.hp / S.boss.maxHp * 100).toFixed(1) + "%";
   }
-  function spawnBoss(hp, quiet) {
-    if (S.boss && !S.boss.dead) return S.boss;
-    const floorY = world.floorY * TILE;
-    const arenaL = (world.sx - 12) * TILE, arenaR = (world.sx + 12) * TILE;
-    let bx = clamp((world.sx + 5) * TILE + 8, arenaL + 44, arenaR - 44);
-    if (P && Math.abs(P.x - bx) < 62) bx = clamp((world.sx - 6) * TILE, arenaL + 44, arenaR - 44);
-    S.boss = { x: bx, y: floorY, w: 56, h: 92, hp: hp || 480, maxHp: 480, state: "intro", t: 0, facing: -1, flash: 0, enraged: false, attackIdx: 0, dead: false, arenaL: arenaL, arenaR: arenaR, floorY: floorY, vx: 0 };
-    if (!quiet) {
-      AU.sfx("bossRoar"); AU.sfx("bossCard"); showBossCard(); cam.shake = Math.max(cam.shake, 13); S.hitstop = Math.max(S.hitstop, 0.14);
-      burst(S.boss.x, floorY - 50, 24, ["#ffcf5c", "#ff8a3c", "#6a4a2f", "#9fe08a"], { speed: 170, life: 0.8, size: 3.0, grav: 120 });
+  function groundYAt(x, fromY) {
+    const tx = clamp(Math.floor(x / TILE), 6, W - 7);
+    let sy = fromY != null ? Math.floor(fromY / TILE) : Math.floor((P ? P.y : H * TILE - 200) / TILE) - 4;
+    sy = clamp(sy, 10, H - 6);
+    for (let dy = -10; dy <= 90; dy++) {
+      const ty = sy + dy; if (ty < 8 || ty >= H - 4) continue;
+      const id = HW.getTile(world, tx, ty), up = HW.getTile(world, tx, ty - 1);
+      if (TILES[id] && TILES[id].solid && id !== T.THORN && id !== T.TEMPLE_BRICK && up !== T.WATER && !(TILES[up] && TILES[up].solid)) return ty * TILE;
     }
-    if (S.boss.hp <= S.boss.maxHp * 0.4) { S.boss.enraged = true; AU.enraged = true; D.bossBar.classList.add("enraged"); }
-    else { D.bossBar.classList.remove("enraged"); AU.enraged = false; }
+    return null;
+  }
+  function spawnBoss(key, opts) {
+    if (S.boss && !S.boss.dead) return S.boss;
+    if (typeof key === "number") { const hpv = key; const q = opts; opts = { hp: hpv, quiet: q === true }; key = "warden"; }
+    if (typeof opts === "boolean") opts = { quiet: opts };
+    opts = opts || {};
+    const variant = BOSSES[key] ? key : "warden";
+    const def = BOSSES[variant];
+    const isFly = def.kind === "eye" || def.kind === "skull" || def.kind === "maw";
+    const px = P ? P.x : world.spawn.x, py = P ? P.y : world.spawn.y;
+    const side = P && P.facing > 0 ? 1 : -1;
+    let bx, by, floorY = null, arenaL, arenaR;
+    if (variant === "warden") {
+      floorY = world.floorY * TILE;
+      arenaL = (world.sx - 12) * TILE; arenaR = (world.sx + 12) * TILE;
+      bx = clamp((world.sx + 5) * TILE + 8, arenaL + 44, arenaR - 44);
+      if (P && Math.abs(P.x - bx) < 62) bx = clamp((world.sx - 6) * TILE, arenaL + 44, arenaR - 44);
+      by = floorY;
+    } else if (def.kind === "golem") {
+      bx = clamp(px + side * 230, 10 * TILE, (W - 10) * TILE);
+      floorY = groundYAt(bx, py) || py;
+      by = floorY;
+      arenaL = Math.max(8 * TILE, px - 22 * TILE); arenaR = Math.min((W - 8) * TILE, px + 22 * TILE);
+    } else if (def.kind === "worm") {
+      bx = clamp(px + side * 190, 10 * TILE, (W - 10) * TILE);
+      floorY = groundYAt(px, py) || py;
+      by = (groundYAt(bx, py) || floorY) - 30;
+      arenaL = Math.max(8 * TILE, px - 26 * TILE); arenaR = Math.min((W - 8) * TILE, px + 26 * TILE);
+    } else {
+      bx = clamp(px + side * (def.twin ? 120 : 190), 10 * TILE, (W - 10) * TILE);
+      by = clamp(py - 150, 50, H * TILE - 140);
+      floorY = groundYAt(bx, py) || py;
+      arenaL = Math.max(8 * TILE, px - 30 * TILE); arenaR = Math.min((W - 8) * TILE, px + 30 * TILE);
+    }
+    const hp = opts.hp || def.hp;
+    const B = {
+      variant: variant, kind: def.kind, name: def.name, x: bx, y: by,
+      w: def.kind === "maw" ? 74 : def.kind === "worm" ? 34 : def.kind === "eye" ? (def.twin ? 66 : 58) : def.kind === "skull" ? 58 : 72,
+      h: def.kind === "maw" ? 128 : def.kind === "worm" ? 28 : def.kind === "eye" ? 56 : def.kind === "skull" ? 58 : 92,
+      hp: hp, maxHp: hp, state: "intro", t: 0, facing: P && P.x < bx ? -1 : 1, flash: 0, enraged: false, attackIdx: 0, dead: false,
+      arenaL: arenaL, arenaR: arenaR, floorY: floorY || py, vx: 0, vy: 0, twin: !!def.twin, prime: !!def.prime, iron: !!def.iron,
+      lookX: 0, lookY: 0, cd: 0.6, dirX: 1, dirY: 1, phase: rand(0, TAU), segs: null, speed: def.speed || 1, dmg: def.dmg || 16, victory: false
+    };
+    B.victory = variant === "warden";
+    if (def.kind === "worm") {
+      B.segs = [];
+      const n = def.iron ? 16 : 12;
+      for (let i = 0; i < n; i++) B.segs.push({ x: bx, y: by + i * 22, r: i === 0 ? (def.iron ? 24 : 20) : 17 - Math.min(9, i * 0.5), flash: 0 });
+      B.h = 26;
+    }
+    S.boss = B;
+    elText(D.bossCardKicker, def.kicker || ""); elText(D.bossCardTitle, def.name || ""); elText(D.bossCardSub, def.sub || "");
+    if (!opts.quiet) {
+      AU.sfx("bossRoar"); AU.sfx("bossCard"); showBossCard(); cam.shake = Math.max(cam.shake, 13); S.hitstop = Math.max(S.hitstop, 0.14);
+      burst(B.x, B.y - (isFly ? 0 : 50), 24, ["#ffcf5c", "#ff8a3c", "#6a4a2f", "#9fe08a"], { speed: 170, life: 0.8, size: 3.0, grav: isFly ? -10 : 120 });
+    }
+    D.bossBar.classList.remove("enraged"); AU.enraged = false;
     showBossBar(); AU.setScene("boss"); S.lastScene = "boss"; S.lightDirty = true; world.lightUpdated = false;
     return S.boss;
   }
   function chooseBossAttack(B) {
-    const seq = [0, 1, 0, 3, 1, 0, 3, 1, 3];
+    const seq = B.kind === "golem" ? [0, 2, 1, 0, 3, 2, 1] : [0, 1, 0, 3, 1, 0, 3, 1, 3];
     let atk = seq[B.attackIdx % seq.length]; B.attackIdx++;
     if (atk === 3 && Math.abs(P.x - B.x) < 78) atk = 0;
-    B.state = atk === 0 ? "slamTele" : atk === 1 ? "spitTele" : "chargeTele";
+    B.state = atk === 0 ? "slamTele" : atk === 1 ? "spitTele" : atk === 2 ? "rockTele" : "chargeTele";
     B.t = 0; if (atk === 3) B.facing = P.x < B.x ? -1 : 1;
   }
   function doBossSlam(B) {
     cam.shake = Math.max(cam.shake, 12); AU.sfx("bossSlam"); S.hitstop = Math.max(S.hitstop, 0.04);
-    const fy = B.floorY;
+    const fy = B.y;
     burst(B.x - 18, fy - 4, 10, ["#cbb896", "#8e7b60", "#ffe0a0"], { speed: 130, life: 0.55, size: 2.8, grav: 280, angle: -Math.PI / 2, spread: 1.3 });
     burst(B.x + 18, fy - 4, 10, ["#cbb896", "#8e7b60", "#ffe0a0"], { speed: 130, life: 0.55, size: 2.8, grav: 280, angle: -Math.PI / 2, spread: 1.3 });
-    const sp = B.enraged ? 236 : 192;
-    projectiles.push({ type: "shock", x: B.x - 24, y: fy - 8, vx: -sp, vy: 0, r: 12, dmg: 18, life: 2.4, dir: -1 });
-    projectiles.push({ type: "shock", x: B.x + 24, y: fy - 8, vx: sp, vy: 0, r: 12, dmg: 18, life: 2.4, dir: 1 });
+    const sp = (B.enraged ? 236 : 192) * (B.speed || 1);
+    const dmg = Math.round((B.dmg || 18) * 0.85);
+    projectiles.push({ type: "shock", x: B.x - 24, y: fy - 8, vx: -sp, vy: 0, r: 12, dmg: dmg, life: 2.4, dir: -1 });
+    projectiles.push({ type: "shock", x: B.x + 24, y: fy - 8, vx: sp, vy: 0, r: 12, dmg: dmg, life: 2.4, dir: 1 });
     if (B.enraged) {
       const d = P.x < B.x ? -1 : 1;
-      projectiles.push({ type: "shock", x: B.x + d * 18, y: fy - 8, vx: d * sp * 0.8, vy: 0, r: 12, dmg: 16, life: 2.0, dir: d });
+      projectiles.push({ type: "shock", x: B.x + d * 18, y: fy - 8, vx: d * sp * 0.8, vy: 0, r: 12, dmg: Math.round(dmg * 0.85), life: 2.0, dir: d });
     }
   }
   function doBossSpit(B) {
@@ -1403,11 +2164,219 @@
     const n = B.enraged ? 7 : 5, T = 0.96;
     const dx = (P.x - B.x) * 0.95, dy = (P.y - 12) - (B.y - 58);
     const baseVx = clamp(dx / T, -330, 330), baseVy = clamp(dy / T - 0.5 * 620 * T, -530, -200);
+    const dmg = Math.round((B.dmg || 16) * 0.55);
     for (let i = 0; i < n; i++) {
       const k = i - (n - 1) / 2;
-      projectiles.push({ type: "seed", x: B.x + B.facing * 8, y: B.y - 58, vx: baseVx + k * 27 + rand(-12, 12), vy: baseVy + (i % 2 ? -24 : 14), r: 6, dmg: 10, life: 3.4, grav: 620, phase: rand(0, 6) });
+      projectiles.push({ type: "seed", x: B.x + B.facing * 8, y: B.y - 58, vx: baseVx + k * 27 + rand(-12, 12), vy: baseVy + (i % 2 ? -24 : 14), r: 6, dmg: dmg, life: 3.4, grav: 620, phase: rand(0, 6) });
     }
     burst(B.x + B.facing * 8, B.y - 58, 10, ["#ffda7c", "#e28b36", "#fff0b2"], { speed: 100, life: 0.4, size: 2.4, grav: 80, glow: true });
+  }
+  function doBossRocks(B) {
+    AU.sfx("bossSpit"); cam.shake = Math.max(cam.shake, 4);
+    const n = B.enraged ? 5 : 3;
+    for (let i = 0; i < n; i++) {
+      const tx = P.x + (i - (n - 1) / 2) * 58 + rand(-22, 22), ty = P.y - 8;
+      const sx0 = B.x + rand(-20, 20), sy0 = B.y - 104;
+      const Tf = clamp(0.95 + i * 0.07, 0.8, 1.4);
+      projectiles.push({ type: "rock", x: sx0, y: sy0, vx: clamp((tx - sx0) / Tf, -360, 360), vy: (ty - sy0) / Tf - 0.5 * 560 * Tf, r: 10, dmg: Math.round((B.dmg || 24) * 0.65), life: 3.2, grav: 560 });
+    }
+    burst(B.x, B.y - 104, 12, ["#8e8e76", "#5c5c4c", "#c8c0a0"], { speed: 120, life: 0.5, size: 2.6, grav: 260 });
+  }
+  function fireEyeVolley(B, n) {
+    AU.sfx("bossSpit"); cam.shake = Math.max(cam.shake, 5);
+    const base = Math.atan2((P.y - 12) - B.y, P.x - B.x);
+    const sm = (B.enraged ? 1.2 : 1) * (B.speed || 1);
+    for (let i = 0; i < n; i++) {
+      const a = base + (i - (n - 1) / 2) * (Math.PI * 2 / n) * 0.5 + rand(-0.06, 0.06);
+      projectiles.push({ type: "eye", x: B.x + Math.cos(a) * 20, y: B.y + Math.sin(a) * 20, vx: Math.cos(a) * 178 * sm, vy: Math.sin(a) * 178 * sm, r: 5, dmg: Math.round((B.dmg || 16) * 0.55), life: 3.4, grav: 0, col: B.twin ? "#ff5a3a" : "#ff5ad0" });
+    }
+    burst(B.x, B.y, 12, ["#ff7ad8", "#c08cff", "#fff"], { speed: 110, life: 0.45, size: 2.4, grav: 0, glow: true });
+  }
+  function updateEyeBoss(B, dt, alive, lx, ly, ll) {
+    const enr = B.enraged, sm = (enr ? 1.25 : 1) * (B.speed || 1);
+    const hoverY = (P ? P.y - 150 : B.y) + Math.sin(S.animT * 1.6 + B.phase) * 16;
+    switch (B.state) {
+      case "idle": {
+        const tx = clamp(P.x + Math.sin(S.animT * 0.9 + B.phase) * 120, B.arenaL, B.arenaR);
+        B.x += clamp(tx - B.x, -160 * sm * dt, 160 * sm * dt);
+        B.y += clamp(hoverY - B.y, -140 * sm * dt, 140 * sm * dt);
+        B.facing = P.x < B.x ? -1 : 1;
+        if (B.t > (enr ? 0.75 : 1.05) && alive) {
+          if ((B.attackIdx % 3) === 2) { B.state = "spitTele"; B.t = 0; }
+          else { B.state = "dashTele"; B.t = 0; B.aimX = lx / (ll || 1); B.aimY = ly / (ll || 1); AU.sfx("bossLunge"); }
+          B.attackIdx++;
+        }
+        break; }
+      case "spitTele": if (B.t > 0.45 / sm) { B.state = "recover"; B.t = 0; fireEyeVolley(B, enr ? 8 : 6); } break;
+      case "dashTele":
+        if (Math.random() < dt * 24) burst(B.x + rand(-20, 20), B.y + rand(-18, 18), 1, ["#ff7ad8", "#c08cff", "#fff"], { speed: 70, life: 0.4, size: 2.2, grav: 0, glow: true });
+        if (B.t > 0.5 / sm) { B.state = "dash"; B.t = 0; B.dvx = B.aimX * 380 * sm; B.dvy = B.aimY * 380 * sm; AU.sfx("swingHeavy"); }
+        break;
+      case "dash": {
+        B.x += B.dvx * dt; B.y += B.dvy * dt;
+        if (Math.random() < dt * 30) burst(B.x, B.y, 1, ["#ff7ad8", "#c08cff"], { speed: 40, life: 0.4, size: 2.4, grav: 0, glow: true });
+        const hitR = B.twin ? 48 : 34;
+        if (alive && Math.hypot(P.x - B.x, (P.y - 12) - B.y) < hitR) hurtPlayer(B.dmg, B.x, 230);
+        if (B.t > 0.62 || B.y < 20 || B.y > B.floorY - 24 || B.x < B.arenaL || B.x > B.arenaR) { B.state = "recover"; B.t = 0; }
+        break; }
+      case "recover": if (B.t > (enr ? 0.4 : 0.62)) { B.state = "idle"; B.t = 0; } break;
+      default: B.state = "idle"; B.t = 0;
+    }
+    B.x = clamp(B.x, B.arenaL, B.arenaR); B.y = clamp(B.y, 24, Math.max(70, B.floorY - 44));
+  }
+  function updateSkullBoss(B, dt, alive, lx, ly, ll) {
+    const enr = B.enraged, sm = (enr ? 1.25 : 1) * (B.speed || 1);
+    const shotCol = B.prime ? "#ffb544" : "#e4dcc4";
+    switch (B.state) {
+      case "idle": {
+        const tx = clamp(P.x + (P.x > B.x ? -1 : 1) * 150, B.arenaL, B.arenaR);
+        const ty = clamp(P.y - 120 + Math.sin(S.animT * 1.4 + B.phase) * 26, 40, Math.max(90, B.floorY - 70));
+        B.x += clamp(tx - B.x, -130 * sm * dt, 130 * sm * dt);
+        B.y += clamp(ty - B.y, -110 * sm * dt, 110 * sm * dt);
+        B.facing = P.x < B.x ? -1 : 1;
+        if (B.t > (enr ? 0.8 : 1.15) && alive) {
+          const roll = B.prime ? (B.attackIdx % 3) : (B.attackIdx % 2);
+          if (roll === 0) { B.state = "blink"; B.t = 0; AU.sfx("summon"); }
+          else if (roll === 1) { B.state = "volleyTele"; B.t = 0; }
+          else { B.state = "dashTele"; B.t = 0; B.aimX = lx / (ll || 1); B.aimY = ly / (ll || 1); AU.sfx("bossLunge"); }
+          B.attackIdx++;
+        }
+        break; }
+      case "blink": if (B.t > 0.34) {
+          B.x = clamp(P.x + (Math.random() < 0.5 ? -1 : 1) * rand(130, 190), B.arenaL, B.arenaR);
+          B.y = clamp(P.y - rand(95, 150), 40, Math.max(100, B.floorY - 60));
+          burst(B.x, B.y, 16, B.prime ? ["#aab6c4", "#ffb544", "#fff"] : ["#e4dcc4", "#7fe6ff", "#fff"], { speed: 120, life: 0.5, size: 2.4, grav: 0, glow: true });
+          B.state = "volley"; B.t = 0; AU.sfx("summon"); }
+        break;
+      case "volleyTele": if (B.t > 0.42 / sm) { B.state = "volley"; B.t = 0; B.cd = 0; } break;
+      case "volley": {
+        B.cd -= dt;
+        if (B.cd <= 0) {
+          const n = enr ? 5 : 3, base = Math.atan2(ly, lx);
+          for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.22; projectiles.push({ type: "shot", x: B.x + Math.cos(a) * 20, y: B.y + 14 + Math.sin(a) * 14, vx: Math.cos(a) * 210 * sm, vy: Math.sin(a) * 210 * sm, r: 5, dmg: Math.round((B.dmg || 20) * 0.55), life: 3.2, grav: 0, col: shotCol }); }
+          AU.sfx("bossSpit"); B.cd = 0.26;
+        }
+        if (B.t > 0.75) { B.state = "recover"; B.t = 0; }
+        break; }
+      case "dashTele": if (B.t > 0.5 / sm) { B.state = "dash"; B.t = 0; B.dvx = B.aimX * 400 * sm; B.dvy = B.aimY * 400 * sm; AU.sfx("swingHeavy"); } break;
+      case "dash":
+        B.x += B.dvx * dt; B.y += B.dvy * dt;
+        if (alive && Math.hypot(P.x - B.x, (P.y - 12) - (B.y + 4)) < 40) hurtPlayer(B.dmg, B.x, 240);
+        if (Math.random() < dt * 22) burst(B.x, B.y + 4, 1, ["#c8ccd4", "#fff"], { speed: 40, life: 0.35, size: 2.2, grav: 0 });
+        if (B.t > 0.62 || B.x <= B.arenaL || B.x >= B.arenaR || B.y < 30 || B.y > B.floorY - 44) { B.state = "recover"; B.t = 0; cam.shake = Math.max(cam.shake, 6); }
+        break;
+      case "recover": if (B.t > (enr ? 0.42 : 0.66)) { B.state = "idle"; B.t = 0; } break;
+      default: B.state = "idle"; B.t = 0;
+    }
+    B.x = clamp(B.x, B.arenaL, B.arenaR); B.y = clamp(B.y, 30, Math.max(90, B.floorY - 40));
+  }
+  function updateWormBoss(B, dt, alive, lx, ly, ll) {
+    const enr = B.enraged, sm = (enr ? 1.25 : 1) * (B.speed || 1);
+    const head = B.segs[0];
+    if (B.state === "spitTele") {
+      if (B.t > 0.45 / sm) {
+        B.state = "idle"; B.t = 0;
+        const base = Math.atan2(ly, lx), n = B.iron ? 5 : 3;
+        for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.26; projectiles.push({ type: "shot", x: head.x + Math.cos(a) * 22, y: head.y + Math.sin(a) * 22, vx: Math.cos(a) * 190 * sm, vy: Math.sin(a) * 190 * sm - 40, r: B.iron ? 5.4 : 4.6, dmg: Math.round((B.dmg || 18) * 0.5), life: 2.8, grav: 160, col: B.iron ? "#ffb544" : "#c08cff" }); }
+        AU.sfx("bossSpit");
+      }
+    } else {
+      if (B.state === "intro") { B.state = "idle"; B.t = 0; }
+      const sp = (enr ? 190 : 160) * sm;
+      const tx = clamp(P.x + Math.sin(S.animT * 1.1 + B.phase) * 90, B.arenaL + 40, B.arenaR - 40);
+      const gy = (groundYAt(tx, P.y) || B.floorY) - 26;
+      const dxh = tx - head.x, dyh = gy - head.y, dd = Math.hypot(dxh, dyh) || 1;
+      head.x += (dxh / dd) * Math.min(dd, sp * dt);
+      head.y += (dyh / dd) * Math.min(dd, sp * dt);
+      B.facing = lx >= 0 ? 1 : -1;
+      if (alive && Math.hypot(P.x - head.x, (P.y - 12) - head.y) < 30) hurtPlayer(B.dmg, head.x, 220);
+      if (B.t > (enr ? 0.9 : 1.2) && alive) { B.state = "spitTele"; B.t = 0; B.attackIdx++; }
+    }
+    for (let i = 1; i < B.segs.length; i++) {
+      const a = B.segs[i - 1], b = B.segs[i];
+      if (b.flash > 0) b.flash -= dt;
+      const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1;
+      const want = (a.r + b.r) * 1.12;
+      const k = clamp((d - want) / d, 0, 1);
+      const f = Math.min(1, dt * 14);
+      b.x += dx * k * f; b.y += dy * k * f;
+      if (alive && Math.hypot(P.x - b.x, (P.y - 12) - b.y) < b.r + 6) hurtPlayer(Math.round(B.dmg * 0.6), b.x, 200);
+    }
+    B.x = head.x; B.y = head.y;
+  }
+  function updateMawBoss(B, dt, alive, lx, ly, ll) {
+    const enr = B.enraged, sm = (enr ? 1.22 : 1) * (B.speed || 1);
+    const gy = B.floorY || (groundYAt(P.x, P.y) || P.y);
+    switch (B.state) {
+      case "idle": {
+        const tx = clamp(P.x + (P.x > B.x ? -1 : 1) * 170, B.arenaL + 60, B.arenaR - 60);
+        B.x += clamp(tx - B.x, -70 * sm * dt, 70 * sm * dt);
+        B.y += ((gy - 150) - B.y) * Math.min(1, dt * 2);
+        B.facing = P.x < B.x ? -1 : 1;
+        if (B.t > (enr ? 0.8 : 1.1) && alive) {
+          const roll = B.attackIdx % 3; B.attackIdx++;
+          if (roll === 0) { B.state = "spitTele"; B.t = 0; }
+          else if (roll === 1) { B.state = "roar"; B.t = 0; }
+          else { B.state = "dashTele"; B.t = 0; B.aimX = lx / (ll || 1); B.aimY = ly / (ll || 1); AU.sfx("bossLunge"); }
+        }
+        break; }
+      case "spitTele": if (B.t > 0.42 / sm) {
+          B.state = "recover"; B.t = 0;
+          const base = Math.atan2(ly, lx), n = enr ? 9 : 7;
+          for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.2; projectiles.push({ type: "shot", x: B.x + Math.cos(a) * 24, y: B.y + 8 + Math.sin(a) * 24, vx: Math.cos(a) * 200 * sm, vy: Math.sin(a) * 200 * sm, r: 5, dmg: Math.round((B.dmg || 24) * 0.5), life: 3.0, grav: 0, col: "#ff8a5a" }); }
+          AU.sfx("bossSpit");
+        } break;
+      case "roar": if (B.t > 0.55) {
+          B.state = "recover"; B.t = 0; cam.shake = Math.max(cam.shake, 12); AU.sfx("bossSlam");
+          const sp = enr ? 250 : 205;
+          projectiles.push({ type: "shock", x: B.x - 40, y: gy - 8, vx: -sp, vy: 0, r: 12, dmg: Math.round(B.dmg * 0.7), life: 2.8, dir: -1 });
+          projectiles.push({ type: "shock", x: B.x + 40, y: gy - 8, vx: sp, vy: 0, r: 12, dmg: Math.round(B.dmg * 0.7), life: 2.8, dir: 1 });
+          if (enr) for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * 0.34; projectiles.push({ type: "eye", x: B.x, y: B.y - 20, vx: Math.cos(a) * 180, vy: Math.sin(a) * 180 - 40, r: 5, dmg: Math.round(B.dmg * 0.45), life: 3.2, grav: 140, col: "#ff5a3a" }); }
+        } break;
+      case "dashTele": if (B.t > 0.55 / sm) { B.state = "dash"; B.t = 0; B.dvx = B.aimX * 340 * sm; B.dvy = B.aimY * 340 * sm; AU.sfx("bossLunge"); } break;
+      case "dash":
+        B.x += B.dvx * dt; B.y += B.dvy * dt;
+        if (alive && Math.hypot(P.x - B.x, (P.y - 12) - B.y) < 56) hurtPlayer(B.dmg, B.x, 260);
+        if (B.t > 0.6 || B.x < B.arenaL + 40 || B.x > B.arenaR - 40) { B.state = "recover"; B.t = 0; }
+        break;
+      case "recover": if (B.t > (enr ? 0.5 : 0.75)) { B.state = "idle"; B.t = 0; } break;
+      default: B.state = "idle"; B.t = 0;
+    }
+    B.x = clamp(B.x, B.arenaL + 40, B.arenaR - 40);
+    B.y = clamp(B.y, 60, Math.max(140, gy - 70));
+  }
+  function updateGroundBoss(B, dt, alive) {
+    B.facing = P.x < B.x ? -1 : 1;
+    const enr = B.enraged, sm = (enr ? 1.22 : 1) * (B.speed || 1);
+    switch (B.state) {
+      case "idle": B.vx = 0; if (B.t > (enr ? 0.54 : 0.86) / (B.speed || 1) && alive) chooseBossAttack(B); break;
+      case "slamTele": B.vx = 0; if (B.t > 0.7 / sm) { B.state = "slamHit"; B.t = 0; doBossSlam(B); } break;
+      case "slamHit": B.vx = 0; if (B.t > 0.26) { B.state = "recover"; B.t = 0; } break;
+      case "spitTele": B.vx = 0; if (B.t > 0.62 / sm) { B.state = "spit"; B.t = 0; doBossSpit(B); } break;
+      case "spit": if (B.t > 0.22) { B.state = "recover"; B.t = 0; } break;
+      case "rockTele": B.vx = 0; if (B.t > 0.6 / sm) { B.state = "recover"; B.t = 0; doBossRocks(B); } break;
+      case "chargeTele":
+        B.vx = -B.facing * 46;
+        if (Math.random() < dt * 22) burst(B.x + rand(-22, 22), B.y - 2, 1, ["#cbb896", "#8e7b60"], { speed: 40, up: 22, life: 0.45, size: 2.2, grav: 140 });
+        if (B.t > 0.6 / sm) { B.state = "charge"; B.t = 0; B.vx = B.facing * (enr ? 388 : 334); AU.sfx("swingHeavy"); }
+        break;
+      case "charge": {
+        B.x += B.vx * dt;
+        if (Math.random() < dt * 34) burst(B.x - B.facing * 22, B.y - 3, 2, ["#cbb896", "#8e7b60", "#e3d4b3"], { speed: 75, up: 24, angle: B.facing > 0 ? Math.PI : 0, spread: 0.5, life: 0.5, size: 2.6, grav: 180 });
+        if (alive && Math.abs(P.x - B.x) < B.w / 2 + P.w / 2 + 3 && P.y > B.y - 78 && P.y <= B.y + 2) hurtPlayer(B.dmg, B.x, 270);
+        if (B.x >= B.arenaR || B.x <= B.arenaL || B.t > 1.5) {
+          B.x = clamp(B.x, B.arenaL, B.arenaR); B.vx = 0; B.state = "stunned"; B.t = 0; cam.shake = Math.max(cam.shake, 10); AU.sfx("bossSlam"); S.hitstop = Math.max(S.hitstop, 0.05);
+          burst(B.x + (B.facing > 0 ? 26 : -26), B.y - 16, 22, ["#b9a68a", "#7c6a52", "#e2d2b4", "#ffbf5c"], { speed: 165, life: 0.65, size: 2.9, grav: 260 });
+        }
+        break; }
+      case "stunned": B.vx = 0; if (B.t > (enr ? 0.95 : 1.25)) { B.state = "idle"; B.t = 0; } break;
+      case "recover": B.vx = 0; if (B.t > (enr ? 0.33 : 0.47)) { B.state = "idle"; B.t = 0; } break;
+      default: B.state = "idle"; B.t = 0; break;
+    }
+    B.x = clamp(B.x, B.arenaL, B.arenaR);
+    if (alive && B.state !== "charge" && Math.abs(P.x - B.x) < B.w / 2 + P.w / 2 - 6 && P.y > B.y - 70) {
+      if (P.x < B.x) P.x = B.x - B.w / 2 - P.w / 2 + 6; else P.x = B.x + B.w / 2 + P.w / 2 - 6;
+    }
   }
   function updateBoss(dt) {
     const B = S.boss; if (!B) return;
@@ -1421,109 +2390,178 @@
       if (B.t > 0.95) { B.state = "idle"; B.t = 0; }
       return;
     }
-    B.facing = P.x < B.x ? -1 : 1;
-    const enr = B.enraged, sm = enr ? 1.22 : 1;
-    switch (B.state) {
-      case "idle": B.vx = 0; if (B.t > (enr ? 0.54 : 0.86) && alive) chooseBossAttack(B); break;
-      case "slamTele": B.vx = 0; if (B.t > 0.7 / sm) { B.state = "slamHit"; B.t = 0; doBossSlam(B); } break;
-      case "slamHit": B.vx = 0; if (B.t > 0.26) { B.state = "recover"; B.t = 0; } break;
-      case "spitTele": B.vx = 0; if (B.t > 0.62 / sm) { B.state = "spit"; B.t = 0; doBossSpit(B); } break;
-      case "spit": if (B.t > 0.22) { B.state = "recover"; B.t = 0; } break;
-      case "chargeTele":
-        B.vx = -B.facing * 46;
-        if (Math.random() < dt * 22) burst(B.x + rand(-22, 22), B.y - 2, 1, ["#cbb896", "#8e7b60"], { speed: 40, up: 22, life: 0.45, size: 2.2, grav: 140 });
-        if (B.t > 0.6 / sm) { B.state = "charge"; B.t = 0; B.vx = B.facing * (enr ? 388 : 334); AU.sfx("swingHeavy"); }
-        break;
-      case "charge": {
-        B.x += B.vx * dt;
-        if (Math.random() < dt * 34) burst(B.x - B.facing * 22, B.y - 3, 2, ["#cbb896", "#8e7b60", "#e3d4b3"], { speed: 75, up: 24, angle: B.facing > 0 ? Math.PI : 0, spread: 0.5, life: 0.5, size: 2.6, grav: 180 });
-        if (alive && Math.abs(P.x - B.x) < B.w / 2 + P.w / 2 + 3 && P.y > B.y - 78 && P.y <= B.y + 2) hurtPlayer(24, B.x, 270);
-        if (B.x >= B.arenaR || B.x <= B.arenaL || B.t > 1.5) {
-          B.x = clamp(B.x, B.arenaL, B.arenaR); B.vx = 0; B.state = "stunned"; B.t = 0; cam.shake = Math.max(cam.shake, 10); AU.sfx("bossSlam"); S.hitstop = Math.max(S.hitstop, 0.05);
-          burst(B.x + (B.facing > 0 ? 26 : -26), B.y - 16, 22, ["#b9a68a", "#7c6a52", "#e2d2b4", "#ffbf5c"], { speed: 165, life: 0.65, size: 2.9, grav: 260 });
-        }
-        break; }
-      case "stunned": B.vx = 0; if (B.t > (enr ? 0.95 : 1.25)) { B.state = "idle"; B.t = 0; } break;
-      case "recover": B.vx = 0; if (B.t > (enr ? 0.33 : 0.47)) { B.state = "idle"; B.t = 0; } break;
-      default: break;
-    }
-    B.x = clamp(B.x, B.arenaL, B.arenaR);
-    // keep the player from walking through the boss body (unless charging, which hurts instead)
-    if (alive && B.state !== "charge" && Math.abs(P.x - B.x) < B.w / 2 + P.w / 2 - 6 && P.y > B.y - 70) {
-      if (P.x < B.x) P.x = B.x - B.w / 2 - P.w / 2 + 6; else P.x = B.x + B.w / 2 + P.w / 2 - 6;
-    }
+    const lx = P.x - B.x, ly = (P.y - 12) - (B.kind === "golem" || B.kind === "warden" ? B.y - 50 : B.y), ll = Math.hypot(lx, ly) || 1;
+    B.lookX = lx / ll; B.lookY = ly / ll;
+    if (B.kind === "eye") updateEyeBoss(B, dt, alive, lx, ly, ll);
+    else if (B.kind === "skull") updateSkullBoss(B, dt, alive, lx, ly, ll);
+    else if (B.kind === "worm") updateWormBoss(B, dt, alive, lx, ly, ll);
+    else if (B.kind === "maw") updateMawBoss(B, dt, alive, lx, ly, ll);
+    else updateGroundBoss(B, dt, alive);
     D.bossFill.style.width = Math.max(0, B.hp / B.maxHp * 100).toFixed(1) + "%";
   }
   function updateProjectiles(dt) {
-    const B = S.boss, floorY = B ? B.floorY : world.floorY * TILE;
+    const B = S.boss;
     const cx = world.sx * TILE + 8, xlim = 19 * TILE;
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i]; p.life -= dt;
+      if (p.friendly) {
+        p.vy += (p.grav || 0) * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        let dead = p.life <= 0 || HW.isSolid(world, Math.floor(p.x / TILE), Math.floor(p.y / TILE));
+        if (!dead && p.type === "bolt" && Math.random() < dt * 40) burst(p.x, p.y, 1, [p.col || "#ffb544", "#ffffff"], { speed: 20, life: 0.28, size: 2.0, grav: 0, glow: true });
+        let doSplash = false;
+        if (!dead) {
+          for (let ei = enemies.length - 1; ei >= 0; ei--) {
+            const e = enemies[ei]; if (e.dead || e.invuln || e.type === "mossback") continue;
+            if (p.hitList && p.hitList.indexOf(e) >= 0) continue;
+            if (Math.hypot(p.x - e.x, p.y - (e.y - e.h * 0.5)) < 13 + e.w * 0.35) {
+              const crit = Math.random() < critChance();
+              const d = Math.max(1, Math.round(p.dmg * (crit ? 1.5 : 1)));
+              hitEnemy(ei, e, d, crit, Math.atan2(p.vy, p.vx));
+              if (p.hitList) p.hitList.push(e);
+              if (p.aoe) { doSplash = true; dead = true; break; }
+              if (p.pierce > 0) p.pierce--; else { dead = true; break; }
+            }
+          }
+        }
+        if (!dead && S.boss && !S.boss.dead) {
+          const Bb = S.boss;
+          let pts;
+          if (Bb.kind === "worm") pts = Bb.segs || [];
+          else pts = [{ x: Bb.x, y: Bb.y - (Bb.kind === "golem" || Bb.kind === "warden" ? 48 : 0), r: Bb.kind === "golem" || Bb.kind === "warden" ? 42 : Bb.kind === "maw" ? 42 : 30 }];
+          for (const pt of pts) {
+            if (p.hitList && p.hitList.indexOf(pt) >= 0) continue;
+            if (Math.hypot(p.x - pt.x, p.y - pt.y) < (pt.r || 24) + 4) {
+              const crit = Math.random() < critChance();
+              const d = Math.max(1, Math.round(p.dmg * (crit ? 1.5 : 1)));
+              hitBoss(d, crit, Math.atan2(p.vy, p.vx), pt);
+              if (p.hitList) p.hitList.push(pt);
+              if (p.aoe) { doSplash = true; dead = true; break; }
+              if (p.pierce > 0) p.pierce--; else { dead = true; break; }
+            }
+          }
+        }
+        if (dead) {
+          burst(p.x, p.y, p.aoe ? 18 : 6, p.aoe ? ["#ffd05a", "#ff9a4a", "#fff3c4"] : [p.col || "#ffd76a", "#fff3c4"], { speed: p.aoe ? 170 : 90, life: 0.4, size: 2.4, grav: 120, glow: true });
+          if (doSplash) {
+            for (let ei = enemies.length - 1; ei >= 0; ei--) { const e = enemies[ei]; if (!e.dead && !e.invuln && e.type !== "mossback" && !(p.hitList && p.hitList.indexOf(e) >= 0) && Math.hypot(p.x - e.x, p.y - (e.y - e.h / 2)) < 56) hitEnemy(ei, e, Math.round(p.dmg * 0.6), false, Math.atan2(e.y - p.y, e.x - p.x)); }
+            if (S.boss && !S.boss.dead && BbDist(S.boss, p) < 70 && !(p.hitList && p.hitList.indexOf(S.boss) >= 0)) { p.hitList = p.hitList || []; p.hitList.push(S.boss); hitBoss(Math.round(p.dmg * 0.6), false, 0); }
+          }
+          projectiles.splice(i, 1);
+        }
+        continue;
+      }
       if (p.type === "shock") {
         p.x += p.vx * dt;
-        if (Math.random() < dt * 26) burst(p.x + rand(-6, 6), floorY - 3, 1, ["#ffb544", "#ff8a2e", "#fff0b2"], { speed: 60, up: 46, life: 0.4, size: 2.2, grav: 240, glow: true });
-        if (isPlaying() && !P.dead && Math.abs(P.x - p.x) < 8 + P.w / 2 + 2 && P.y > floorY - 20) {
+        const gy = p.y + 8;
+        if (Math.random() < dt * 26) burst(p.x + rand(-6, 6), gy - 3, 1, ["#ffb544", "#ff8a2e", "#fff0b2"], { speed: 60, up: 46, life: 0.4, size: 2.2, grav: 240, glow: true });
+        if (isPlaying() && !P.dead && Math.abs(P.x - p.x) < 8 + P.w / 2 + 2 && P.y > gy - 24) {
           hurtPlayer(p.dmg, p.x, 185); burst(p.x, p.y, 8, ["#ffb544", "#ff8a2e"], { speed: 120, life: 0.4, size: 2.4, grav: 200 }); projectiles.splice(i, 1); continue;
         }
-        if (p.life <= 0 || Math.abs(p.x - cx) > xlim || HW.isSolid(world, Math.floor(p.x / TILE), Math.floor((p.y + 8) / TILE))) { projectiles.splice(i, 1); continue; }
+        const out = B ? Math.abs(p.x - B.x) > 900 : Math.abs(p.x - cx) > xlim;
+        if (p.life <= 0 || out || HW.isSolid(world, Math.floor(p.x / TILE), Math.floor((p.y + 8) / TILE))) { projectiles.splice(i, 1); continue; }
       } else {
-        p.vy += (p.grav || 620) * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-        if (isPlaying() && !P.dead && Math.hypot(p.x - P.x, p.y - (P.y - 11)) < 15) {
-          hurtPlayer(p.dmg, p.x, 130); burst(p.x, p.y, 9, ["#ffda7c", "#e28b36", "#fff0b2"], { speed: 110, life: 0.4, size: 2.4, grav: 200 }); projectiles.splice(i, 1); continue;
+        p.vy += (p.grav == null ? 620 : p.grav) * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (isPlaying() && !P.dead && Math.hypot(p.x - P.x, p.y - (P.y - 11)) < 15 + (p.r || 0) * 0.35) {
+          hurtPlayer(p.dmg, p.x, 130); burst(p.x, p.y, 9, p.col ? [p.col, "#fff3c4"] : ["#ffda7c", "#e28b36", "#fff0b2"], { speed: 110, life: 0.4, size: 2.4, grav: 200 }); projectiles.splice(i, 1); continue;
         }
-        if (p.life <= 0 || HW.isSolid(world, Math.floor(p.x / TILE), Math.floor(p.y / TILE)) || p.y > floorY + 18) {
-          burst(p.x, Math.min(p.y, floorY - 3), 8, ["#ffda7c", "#e28b36", "#fff0b2", "#6c8f5b"], { speed: 100, life: 0.45, size: 2.4, grav: 320 }); projectiles.splice(i, 1);
+        const out2 = B ? (p.x < B.arenaL - 240 || p.x > B.arenaR + 240) : Math.abs(p.x - cx) > xlim;
+        if (p.life <= 0 || HW.isSolid(world, Math.floor(p.x / TILE), Math.floor(p.y / TILE)) || p.y > (B ? B.floorY + 260 : world.floorY * TILE + 60) || p.y > H * TILE + 40 || out2) {
+          burst(p.x, p.y, 5, ["#ffda7c", "#e28b36", "#fff0b2"], { speed: 70, life: 0.3, size: 1.9, grav: 240 }); projectiles.splice(i, 1);
         }
       }
     }
   }
+  function BbDist(B, p) {
+    if (B.kind === "worm" && B.segs) { let best = 1e9; for (const s of B.segs) best = Math.min(best, Math.hypot(p.x - s.x, p.y - s.y) - s.r); return best; }
+    const gy = B.kind === "golem" || B.kind === "warden" ? B.y - 50 : B.y;
+    return Math.hypot(p.x - B.x, p.y - gy);
+  }
 
   /* ---------------------------------------------------------------- natural spawning */
+  function flyingType(type) { return type === "duskwing" || type === "hornet" || type === "eater" || type === "imp" || type === "burner" || type === "wraith"; }
+  function spawnFoe(type, x, y, hard, t) {
+    const e = makeEnemy(type, x, y);
+    if (hard && type !== "duskwing" && type !== "wraith") { e.hard = true; e.hp = Math.round(e.hp * 1.55 + 8); e.maxHp = e.hp; }
+    e.t = t == null ? rand(0.5, 1.8) : t;
+    enemies.push(e);
+    return e;
+  }
   function updateSpawning(dt) {
     S.spawnT -= dt; if (S.spawnT > 0) return; S.spawnT = rand(1.7, 2.9);
     if (S.boss || !isPlaying() || P.dead) return;
-    const pal = HArt.palette(S.tod), night = pal.night;
+    const pal = HArt.palette(S.tod), night = pal.night, hard = !!S.flags.hardmode;
     let hostile = 0; for (const e of enemies) if (e.type !== "mossback" && !e.dead) hostile++;
     const ptx = Math.floor(P.x / TILE), pty = Math.floor(P.y / TILE);
     const surfAt = world.surface[clamp(ptx, 4, W - 5)];
     const depth = pty - surfAt;
     const cave = depth > 8;
-    const cap = cave ? 7 : (night > 0.45 ? 8 : 5);
+    const pRegion = HC.regionAt(world, P.x, P.y - 8);
+    const cap = cave ? (hard ? 8 : 7) : (night > 0.45 ? (hard ? 9 : 8) : (hard ? 6 : 5));
     if (hostile >= cap) return;
-    for (let attempt = 0; attempt < 12; attempt++) {
+    const pickHard = function (base) {
+      if (hard && Math.random() < 0.34) { const pool = ["wraith", "skeleton", "walker", "hornet", "eater"]; return pool[(Math.random() * pool.length) | 0]; }
+      return base;
+    };
+    const regionType = function (reg, deep) {
+      const r = Math.random();
+      if (reg === "underworld") return r < 0.42 ? "imp" : r < 0.78 ? "burner" : "skeleton";
+      if (reg === "dungeon") return r < 0.6 ? "skeleton" : "wraith";
+      if (reg === "temple" || reg === "jungle") return r < 0.4 ? "hornet" : r < 0.7 ? "eater" : "antlion";
+      if (reg === "blight") return r < 0.48 ? "eater" : r < 0.74 ? "husk" : "duskwing";
+      if (reg === "snow") return r < 0.42 ? "walker" : r < 0.72 ? "duskwing" : "skeleton";
+      if (reg === "desert") return r < 0.44 ? "antlion" : r < 0.72 ? "walker" : "skeleton";
+      if (deep) return r < 0.32 ? "bramble" : r < 0.58 ? "duskwing" : r < 0.76 ? "husk" : r < 0.9 ? "skeleton" : "hornet";
+      return r < 0.5 ? "bramble" : r < 0.82 ? "duskwing" : "husk";
+    };
+    for (let attempt = 0; attempt < 14; attempt++) {
       const side = Math.random() < 0.5 ? -1 : 1;
       const tx = clamp(ptx + side * Math.floor(rand(13, 27)), 7, W - 8);
-      if (cave) {
+      if (pRegion === "underworld" || pRegion === "dungeon" || pRegion === "temple" || pRegion === "jungle" || cave) {
         const ty = clamp(pty + Math.floor(rand(-7, 7)), 12, H - 8);
         for (let ty2 = ty; ty2 < Math.min(H - 5, ty + 5); ty2++) {
           const id = HW.getTile(world, tx, ty2), above = HW.getTile(world, tx, ty2 - 1), below = HW.getTile(world, tx, ty2 + 1);
           if (id === T.AIR && above === T.AIR && TILES[below].solid && below !== T.THORN && !HW.isSolid(world, tx, ty2)) {
             const depthHere = ty2 - world.surface[tx];
-            if (depthHere < 10) break;
-            const roll = Math.random();
-            let type = roll < 0.42 ? "bramble" : roll < 0.74 ? "duskwing" : "husk";
-            if (depthHere > 24 && roll < 0.42) { type = roll < 0.24 ? "husk" : "duskwing"; if (roll >= 0.24) type = "duskwing"; }
-            const y = type === "duskwing" ? (ty2 - 2) * TILE + 8 : (ty2 + 1) * TILE;
-            if (type === "duskwing" && HW.isSolid(world, tx, ty2 - 3)) type = "bramble";
+            if (depthHere < 6 && pRegion === "meadow") break;
+            const reg = HC.regionAt(world, tx * TILE + 8, ty2 * TILE);
+            let type = pickHard(regionType(reg === pRegion ? reg : (reg || pRegion), depthHere > 24));
+            if (flyingType(type) && HW.isSolid(world, tx, ty2 - 3)) type = reg === "underworld" ? "imp" : "bramble";
+            if ((type === "bramble" || type === "walker" || type === "antlion" || type === "skeleton") && below === T.WATER) break;
             if (type === "bramble" && Math.abs(tx - world.caveX) < 4 && ty2 > world.yMouth + 12 && ty2 < world.yShrine) break;
             if (type === "husk" && depthHere < 16) type = "bramble";
-            if (type === "bramble" && below === T.WATER) break;
-            const e = makeEnemy(type, tx * TILE + 8, y); e.t = rand(0.6, 2.0);
-            enemies.push(e); return;
+            const y = flyingType(type) ? (ty2 - 2) * TILE + 8 : (ty2 + 1) * TILE;
+            spawnFoe(type, tx * TILE + 8, y, hard, rand(0.6, 2.0));
+            return;
           }
         }
       } else {
         const spot = findGroundSpot(tx, true);
         if (!spot) continue;
-        if (Math.abs(spot.x - world.spawn.x) < 150 && night < 0.45) continue;
-        if (spot.x < (world.lakeX - world.lakeR - 2) * TILE || spot.x > (world.lakeX + world.lakeR + 2) * TILE || Math.abs(tx - world.lakeX) > world.lakeR + 3) {
+        if (Math.abs(spot.x - world.spawn.x) < 150 && night < 0.45 && !hard) continue;
+        if (Math.abs(tx - world.lakeX) > world.lakeR + 3) {
           const below = HW.getTile(world, spot.tx, spot.ty);
           if (below === T.WATER) continue;
-          if (night > 0.42 && Math.random() < 0.34) {
-            const e = makeEnemy("duskwing", spot.x, spot.y - 3.2 * TILE); e.state = "idle"; e.t = rand(0.5, 1.6); enemies.push(e); return;
+          const reg = HC.regionAt(world, spot.x, spot.y - 8);
+          let type;
+          if (night > 0.42) {
+            const r = Math.random();
+            if (reg === "snow") type = r < 0.5 ? "walker" : r < 0.8 ? "skeleton" : "duskwing";
+            else if (reg === "desert") type = r < 0.45 ? "antlion" : r < 0.75 ? "skeleton" : "walker";
+            else if (reg === "blight") type = r < 0.5 ? "eater" : r < 0.8 ? "walker" : "duskwing";
+            else type = r < 0.34 ? "duskwing" : r < 0.78 ? "walker" : "skeleton";
+            type = pickHard(type);
+          } else {
+            let day = "bramble";
+            if (reg === "desert") day = Math.random() < 0.5 ? "antlion" : "walker";
+            else if (reg === "snow") day = Math.random() < 0.5 ? "walker" : "duskwing";
+            else if (reg === "blight") day = Math.random() < 0.55 ? "eater" : "walker";
+            else if (hard) day = Math.random() < 0.4 ? "skeleton" : Math.random() < 0.5 ? "walker" : "bramble";
+            type = pickHard(day);
           }
-          if (Math.abs(tx - world.caveX) < 5) continue;
-          const e = makeEnemy("bramble", spot.x, spot.y); e.t = rand(0.4, 1.4); enemies.push(e); return;
+          if (Math.abs(tx - world.caveX) < 5 && !hard) continue;
+          const y = flyingType(type) ? spot.y - 3.2 * TILE : spot.y;
+          spawnFoe(type, spot.x, y, hard, rand(0.4, 1.4));
+          return;
         }
       }
     }
@@ -1576,6 +2614,7 @@
     updatePlayer(dt);
     if (S.mode !== "playing") return;
     updateMining(dt);
+    updateNpcs(dt); checkNpcHousing(dt);
     updateDrops(dt); updateEnemies(dt); updateBoss(dt); updateProjectiles(dt); updateParticles(dt); updateSpawning(dt);
     updateCamera(dt, false);
     // first-time hints and night warning
@@ -1594,7 +2633,7 @@
       const sx2 = clamp(ptx + Math.floor(rand(-14, 14)), 5, W - 6);
       burst(sx2 * TILE + 8, (world.surface[sx2] - 0.1) * TILE, 1, ["#bfe4f4", "#e6f7ff"], { speed: 34, angle: -Math.PI / 2, spread: 1.1, up: 0, life: 0.26, size: 1.6, grav: 180 });
     }
-    if (S.boss && S.boss.dead && !S.victoryShown) { S.victoryT += dt; if (S.victoryT > 1.8) { showVictory(); return; } }
+    if (S.boss && S.boss.dead && !S.victoryShown && S.boss.victory) { S.victoryT += dt; if (S.victoryT > 1.8) { showVictory(); return; } }
     if (S.boss) D.bossFill.style.width = Math.max(0, S.boss.hp / S.boss.maxHp * 100).toFixed(1) + "%";
     if (invHintTimer > 0) invHintTimer -= dt;
     S.toastFlushT -= dt; if (S.toastFlushT <= 0) { S.toastFlushT = 0.36; flushPickups(); }
@@ -1621,6 +2660,8 @@
     const res = refreshBestOnVictory(); S.victorySaved = true;
     S.boss = null; showScreen(D.bossBar, false);
     D.vicStats.innerHTML = '<div><span>Time</span><b>' + fmtTime(S.playTime) + '</b></div><div><span>Days</span><b>' + S.day + '</b></div><div><span>Foes bested</span><b>' + S.stats.kills + '</b></div><div><span>Ore mined</span><b>' + S.stats.oreMined + '</b></div>';
+    const storyEl = document.getElementById("vicStory");
+    if (storyEl) storyEl.textContent = "You helped the Wayfarer wake the grove, housed its folk (" + Math.max(0, npcs.length - 1) + " neighbour" + (npcs.length === 2 ? "" : "s") + "), silenced the Hollow Maw, broke hardmode's three machines, toppled the Groveheart Colossus and laid the Rootbound Warden to rest. The grove breathes again — and the world is still yours to build in.";
     elText(D.vicBest, res.improved ? "New best grove time!" : "Best grove time: " + fmtTime(res.best.time));
     showScreen(D.victory, true); showScreen(D.touch, false); syncHudVisibility();
     AU.resume(); AU.setScene("victory"); S.lastScene = "victory";
@@ -1664,6 +2705,31 @@
     });
   }
   function ovalG(g, x, y, rx, ry, fill) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fillStyle = fill; g.fill(); }
+  function drawFoeSprite(g, e, t) {
+    switch (e.type) {
+      case "bramble": HArt.drawBramble(g, e, t); break;
+      case "husk": HArt.drawHusk(g, e, t); break;
+      case "duskwing": HArt.drawDuskwing(g, e, t); break;
+      case "mossback": HArt.drawMossback(g, e, t); break;
+      case "walker": HArt.drawWalker(g, e, t); break;
+      case "skeleton": HArt.drawSkeleton(g, e, t); break;
+      case "hornet": HArt.drawHornet(g, e, t); break;
+      case "eater": HArt.drawEater(g, e, t); break;
+      case "antlion": HArt.drawAntlion(g, e, t); break;
+      case "imp": HArt.drawImp(g, e, t); break;
+      case "burner": HArt.drawBurner(g, e, t); break;
+      case "wraith": HArt.drawWraith(g, e, t); break;
+      default: HArt.drawBramble(g, e, t); break;
+    }
+  }
+  function drawBossSprite(g, B, t) {
+    if (B.kind === "eye") HArt.drawEyeBoss(g, B, t);
+    else if (B.kind === "skull") HArt.drawSkullBoss(g, B, t);
+    else if (B.kind === "worm") { if (B.segs) for (let i = B.segs.length - 1; i >= 0; i--) HArt.drawWormSeg(g, B.segs[i], i, B, t); }
+    else if (B.kind === "maw") HArt.drawMawBoss(g, B, t);
+    else if (B.kind === "golem") HArt.drawGolemBoss(g, B, t);
+    else HArt.drawBoss(g, B, t);
+  }
 
   function drawWorldScene(c, titleMode) {
     const ecx = cam.x + cam.jx, ecy = cam.y + cam.jy;
@@ -1793,6 +2859,11 @@
         g.drawImage(HW.iconCanvas(d.id), -7, -14, 14, 14);
       });
     }
+    // neighbours (wayfarer, merchant, healer, tinkerer, wizard)
+    for (const n of npcs) {
+      if (Math.abs(n.x - (cam.x + cam.jx)) > VW / ZOOM + 60) continue;
+      withWorld(c, n.x, n.y, n.facing < 0, (g) => HArt.drawNpc(g, n, t));
+    }
     // enemies (dead ones shrink and fade out)
     for (const e of enemies) {
       if (e.dead) {
@@ -1800,30 +2871,27 @@
         if (k <= 0) continue;
         withWorld(c, e.x, e.y, (e.facing || 1) < 0, (g) => {
           g.globalAlpha = k; g.translate(0, -7 * (1 - k)); g.scale(1 + (1 - k) * 0.3, 1 - (1 - k) * 0.3);
-          if (e.type === "bramble") HArt.drawBramble(g, e, t);
-          else if (e.type === "husk") HArt.drawHusk(g, e, t);
-          else if (e.type === "duskwing") HArt.drawDuskwing(g, e, t);
-          else HArt.drawMossback(g, e, t);
+          drawFoeSprite(g, e, t);
         });
         continue;
       }
-      if (e.type === "duskwing") {
-        withWorld(c, e.x, e.y + Math.sin(t * 4.2 + e.phase) * 2.0, e.facing < 0, (g) => HArt.drawDuskwing(g, e, t));
+      if (e.type === "duskwing" || e.type === "hornet" || e.type === "eater" || e.type === "imp" || e.type === "burner" || e.type === "wraith") {
+        withWorld(c, e.x, e.y + Math.sin(t * 4.2 + e.phase) * 2.0, e.facing < 0, (g) => drawFoeSprite(g, e, t));
       } else {
         const flip = (e.facing || 1) < 0;
-        withWorld(c, e.x, e.y, flip, (g) => {
-          if (e.type === "bramble") HArt.drawBramble(g, e, t);
-          else if (e.type === "husk") HArt.drawHusk(g, e, t);
-          else HArt.drawMossback(g, e, t);
-        });
+        withWorld(c, e.x, e.y, flip, (g) => drawFoeSprite(g, e, t));
       }
     }
     // boss
-    if (S.boss) withWorld(c, S.boss.x, S.boss.y, S.boss.facing < 0, (g) => HArt.drawBoss(g, S.boss, t));
-    // projectiles
+    if (S.boss && (!S.boss.dead || S.boss.variant === "warden")) {
+      if (S.boss.kind === "worm") withWorld(c, S.boss.x, S.boss.y, 0, (g) => drawBossSprite(g, S.boss, t));
+      else withWorld(c, S.boss.x, S.boss.y, S.boss.facing < 0 && (S.boss.kind === "golem" || S.boss.kind === "warden"), (g) => drawBossSprite(g, S.boss, t));
+    }
+    // projectiles (shockwaves and seed pods keep their own art; the rest use the shared projectile art)
     for (const p of projectiles) {
       if (p.type === "shock") withWorld(c, p.x, p.y + 8, 0, (g) => HArt.drawShock(g, p, t));
-      else withWorld(c, p.x, p.y, 0, (g) => HArt.drawSeed(g, p, t));
+      else if (p.type === "seed") withWorld(c, p.x, p.y, 0, (g) => HArt.drawSeed(g, p, t));
+      else withWorld(c, 0, 0, 0, (g) => HArt.drawProjectile(g, p, t));
     }
     // player
     if (P && !P.dead && S.mode !== "dead") {
@@ -1917,10 +2985,16 @@
     // boss core
     if (S.boss && !S.boss.dead) {
       const B = S.boss, pulse = 0.3 + 0.1 * Math.sin(t * (B.enraged ? 8 : 4.2));
-      addGlow(c, sx(B.x), sy(B.y - 47), 78 * ZOOM, B.enraged ? "255,112,72" : "255,172,80", pulse);
+      const byy = B.kind === "golem" || B.kind === "warden" ? B.y - 47 : B.y;
+      addGlow(c, sx(B.x), sy(byy), (B.kind === "maw" ? 96 : 78) * ZOOM, B.enraged ? "255,112,72" : "255,172,80", pulse);
     }
-    // seed pods glow
-    for (const p of projectiles) if (p.type === "seed") addGlow(c, sx(p.x), sy(p.y), 20 * ZOOM, "255,186,86", 0.28);
+    // glowing projectiles
+    for (const p of projectiles) {
+      if (p.type === "seed") addGlow(c, sx(p.x), sy(p.y), 20 * ZOOM, "255,186,86", 0.28);
+      else if (p.type === "bolt") addGlow(c, sx(p.x), sy(p.y), 20 * ZOOM, p.col === "#9ad8ff" ? "154,216,255" : p.col === "#fff6c0" ? "255,246,192" : "255,181,68", 0.3);
+      else if (p.type === "eye") addGlow(c, sx(p.x), sy(p.y), 18 * ZOOM, "255,110,120", 0.28);
+      else if (p.type === "shot") addGlow(c, sx(p.x), sy(p.y), 14 * ZOOM, "255,170,90", 0.22);
+    }
     // player aura in dark caves (small warm touch so the hero stays readable)
     if (P && !titleMode && S.mode !== "title") {
       const ptx = Math.floor(P.x / TILE), pty = Math.floor((P.y - 10) / TILE);
@@ -2129,11 +3203,18 @@
   function depthRegion() {
     const tx = clamp(Math.floor(P.x / TILE), 0, W - 1), ty = Math.floor(P.y / TILE);
     const depth = ty - world.surface[tx];
-    if (P.inWater) return { depth: depth, label: "Swimming" };
-    if (depth > 4 || (P.y > (world.yShrine - 9) * TILE && Math.abs(P.x - world.heart.x) < 20 * TILE)) return { depth: Math.max(0, depth), label: "Underground · " + Math.max(0, depth) + " deep" };
-    if (Math.abs(tx - world.lakeX) < world.lakeR + 5) return { depth: depth, label: "Lakeshore" };
-    if (Math.abs(P.x - world.spawn.x) < 8 * TILE) return { depth: depth, label: "Camp" };
-    return { depth: depth, label: "Meadow" };
+    const reg = HC.regionAt(world, P.x, P.y - 8);
+    const label = HC.regionLabel(reg);
+    if (P.inWater) return { depth: depth, label: "Swimming · " + label };
+    if (reg === "underworld") return { depth: Math.max(0, depth), label: label + " · " + Math.max(0, depth) + " deep" };
+    if (reg === "dungeon" || reg === "temple") return { depth: Math.max(0, depth), label: label };
+    if (reg === "jungle") return { depth: Math.max(0, depth), label: label };
+    if (depth > 4 || (P.y > (world.yShrine - 9) * TILE && Math.abs(P.x - world.heart.x) < 20 * TILE)) {
+      if (reg === "blight") return { depth: Math.max(0, depth), label: label + " · " + Math.max(0, depth) + " deep" };
+      return { depth: Math.max(0, depth), label: "Underground · " + Math.max(0, depth) + " deep" };
+    }
+    if (Math.abs(P.x - world.spawn.x) < 5 * TILE && reg === "meadow") return { depth: depth, label: "Camp" };
+    return { depth: depth, label: label };
   }
   function updateHUDFast() {
     if (!P || !world) return;
@@ -2154,13 +3235,26 @@
     // underwater tint
     const under = isPlaying() && P.inWater;
     if (D.underwater) { const v = under ? "1" : "0"; if (D.underwater.style.opacity !== v) D.underwater.style.opacity = v; }
-    // prompt: heart or campfire rest
+    // prompt: heart, NPC, chest or campfire rest
     const showHeart = isPlaying() && !P.dead && nearHeart() && !(S.boss && !S.boss.dead);
-    const showFire = isPlaying() && !P.dead && !showHeart && nearCampfire() && !(S.boss && !S.boss.dead);
-    const showPrompt = showHeart || showFire;
+    const nearN = isPlaying() && !P.dead && !showHeart ? npcNear(48) : null;
+    const nearC = isPlaying() && !P.dead && !showHeart && !nearN ? chestAtCursor() : null;
+    const showFire = isPlaying() && !P.dead && !showHeart && !nearN && !nearC && nearCampfire() && !(S.boss && !S.boss.dead);
+    const showPrompt = showHeart || showFire || !!nearN || !!nearC;
     D.prompt.classList.toggle("hidden", !showPrompt);
     if (showHeart) elText(D.promptTxt, "Take the Sunken Rootheart");
+    else if (nearN) elText(D.promptTxt, "Talk to " + (npcDef(nearN.id).name || "neighbour"));
+    else if (nearC) elText(D.promptTxt, "Open chest");
     else if (showFire) elText(D.promptTxt, "Rest by the fire until dawn");
+    // mana bar and active buffs
+    if (D.manaFill) { const mm = maxManaOf(), wv = (clamp(P.mana / mm, 0, 1) * 100).toFixed(1) + "%"; if (D.manaFill.style.width !== wv) D.manaFill.style.width = wv; }
+    if (D.manaTxt) elText(D.manaTxt, Math.floor(P.mana) + "/" + Math.floor(maxManaOf()));
+    if (D.buffRow) {
+      let bh = "";
+      const bn = { iron: ["Ironskin", "def"], swift: ["Swiftness", "spd"], regen: ["Regen", "reg"], owl: ["Night Owl", "owl"] };
+      for (const bk in P.buffs) if (P.buffs[bk] > 0 && bn[bk]) bh += '<span class="buffChip ' + bn[bk][1] + '">' + bn[bk][0] + ' ' + Math.ceil(P.buffs[bk]) + 's</span>';
+      if (D.buffRow.__h !== bh) { D.buffRow.__h = bh; D.buffRow.innerHTML = bh; }
+    }
     // contextual tile tip
     let tip = "";
     if (isPlaying() && !isTouch && !P.dead) {
@@ -2193,6 +3287,8 @@
         return;
       }
       if (code === "Escape") {
+        if (S.mode === "npc") { e.preventDefault(); closeNpc(); return; }
+        if (S.mode === "map") { e.preventDefault(); closeMap(); return; }
         if (S.mode === "inventory") { e.preventDefault(); closeInventory(); return; }
         if (S.howReturn) { e.preventDefault(); closeHow(); return; }
         if (S.mode === "paused") { e.preventDefault(); resumeGame(); return; }
@@ -2200,6 +3296,8 @@
         return;
       }
       if (S.howReturn) { if (code === "Space" || code === "Enter") { e.preventDefault(); closeHow(); } return; }
+      if (S.mode === "npc") { if (code === "KeyE") { e.preventDefault(); closeNpc(); } return; }
+      if (S.mode === "map") { if (code === "KeyM") { e.preventDefault(); closeMap(); } return; }
       if (S.mode === "inventory") { if (code === "KeyE" || code === "Tab") { e.preventDefault(); closeInventory(); } return; }
       if (S.mode === "paused") { if (code === "KeyP") { e.preventDefault(); resumeGame(); } return; }
       if (S.mode === "dead") { if (code === "Enter" || code === "Space") { e.preventDefault(); respawn(); } return; }
@@ -2209,7 +3307,13 @@
       keys[code] = true;
       if (code === "Space" || code === "KeyW" || code === "ArrowUp") { if (!e.repeat) jumpPressed = true; }
       if (code === "Tab") { openInventory(); return; }
-      if (code === "KeyE") { if (nearHeart()) takeHeart(); else if (nearCampfire() && !(S.boss && !S.boss.dead)) restAtCamp(); else openInventory(); return; }
+      if (code === "KeyE") {
+        const inter = currentInteraction();
+        if (inter && inter.kind !== "use") { interactOrUse(); return; }
+        openInventory(); return;
+      }
+      if (code === "KeyM") { openMap(); return; }
+      if (code === "KeyF" || code === "KeyG") { fireHook(); return; }
       if (code === "KeyP") { pauseGame(); return; }
       if (code.indexOf("Digit") === 0) {
         const d = Number(code.slice(5)); if (d >= 1 && d <= 9) selectSlot(d - 1); else if (d === 0) selectSlot(9);
@@ -2327,11 +3431,17 @@
     D.pauseQuitBtn.addEventListener("click", () => { saveRun(false); AU.sfx("click"); quitToTitle(); });
     D.invClose.addEventListener("click", closeInventory);
     D.invGrid.addEventListener("click", (e) => {
+      const eqb = e.target.closest ? e.target.closest(".equipBtn") : null;
+      if (eqb) { const eid = eqb.getAttribute("data-equip"); if (eid && equipItem(eid)) { AU.sfx("equip"); } return; }
       const card = e.target.closest ? e.target.closest(".invItem") : null; if (!card) return;
       const id = card.getAttribute("data-id"); if (!id || itemCount(id) <= 0) return;
       const at = S.hotbar.indexOf(id);
       if (at >= 0) S.sel = at; else S.hotbar[S.sel] = id;
       AU.sfx("click"); renderHotbar(); renderInventory();
+    });
+    if (D.invEquip) D.invEquip.addEventListener("click", (e) => {
+      const b = e.target.closest ? e.target.closest(".eqSlot") : null; if (!b) return;
+      const slot = b.getAttribute("data-slot"); if (slot) { unequipSlot(slot); }
     });
     D.craftList.addEventListener("click", (e) => {
       const btn = e.target.closest ? e.target.closest(".craftBtn") : null; if (!btn) return;
@@ -2345,6 +3455,11 @@
     D.vicContinue.addEventListener("click", () => { AU.unlock(); AU.sfx("click"); keepExploring(); });
     D.vicNew.addEventListener("click", () => { AU.unlock(); AU.sfx("click"); startNewWorld(0); });
     D.vicTitle.addEventListener("click", () => { AU.sfx("click"); if (S.mode === "victory") { saveRun(false); quitToTitle(); } });
+    if (D.mapBtn) D.mapBtn.addEventListener("click", () => { if (S.mode === "playing") openMap(); });
+    if (D.npcClose) D.npcClose.addEventListener("click", () => { AU.sfx("click"); closeNpc(); });
+    if (D.mapClose) D.mapClose.addEventListener("click", () => { AU.sfx("click"); closeMap(); });
+    if (D.npcActions) D.npcActions.addEventListener("click", (e) => { const b = e.target.closest ? e.target.closest("[data-act]") : null; if (b && !b.disabled && b.getAttribute("data-act") === "heal") npcHeal(); });
+    if (D.npcShop) D.npcShop.addEventListener("click", (e) => { const b = e.target.closest ? e.target.closest("[data-buy]") : null; if (!b || b.disabled) return; buyFromNpc(b.getAttribute("data-buy"), Number(b.getAttribute("data-n")) || 1, Number(b.getAttribute("data-price")) || 0); });
     window.addEventListener("resize", resize);
     document.addEventListener("pointerdown", unlockAudio, { capture: true });
     window.addEventListener("keydown", unlockAudio, { capture: true });
@@ -2397,10 +3512,15 @@
           drops: drops.length, projectiles: projectiles.map((p) => ({ type: p.type, x: Math.round(p.x), y: Math.round(p.y) })),
           mining: { active: mining.active, progress: mining.progress, tx: mining.tx, ty: mining.ty },
           nearHeart: P ? nearHeart() : false, nearFire: P ? nearCampfire() : false, hasWorkbench: hasNearbyWorkbench(), combo: S.combo,
+          npcs: npcs.map(function (n) { return { id: n.id, x: Math.round(n.x), y: Math.round(n.y) }; }),
+          bossVariant: S.boss ? S.boss.variant : null, bossCardShown: D.bossCard ? !D.bossCard.classList.contains("hidden") : false,
+          hardmode: !!S.flags.hardmode, mana: P ? Math.round(P.mana) : 0, maxMana: P ? maxManaOf() : 0, defense: P ? defenseOf() : 0,
+          equip: Object.assign({}, S.equip), buffs: P ? Object.assign({}, P.buffs) : {}, chestsOpen: S.stats.chests || 0, npcOpen: S.npc ? S.npc.id : null,
+          projectilesHostile: projectiles.filter(function (p) { return !p.friendly; }).length, projectilesFriendly: projectiles.filter(function (p) { return !!p.friendly; }).length,
           camera: { x: Math.round(cam.x * 10) / 10, y: Math.round(cam.y * 10) / 10 }, screen: { w: VW, h: VH, dpr: DPR }
         };
       },
-      worldInfo() { return world ? { seed: world.seed, startX: world.startX, campY: world.campY, spawn: Object.assign({}, world.spawn), caveX: world.caveX, caveMouthY: world.caveMouthY, sx: world.sx, yShrine: world.yShrine, floorY: world.floorY, heart: Object.assign({}, world.heart), pedestal: Object.assign({}, world.pedestal), waterLevel: world.waterLevel, lakeX: world.lakeX, lakeR: world.lakeR } : null; },
+      worldInfo() { return world ? { seed: world.seed, startX: world.startX, campY: world.campY, spawn: Object.assign({}, world.spawn), caveX: world.caveX, caveMouthY: world.caveMouthY, sx: world.sx, yShrine: world.yShrine, floorY: world.floorY, heart: Object.assign({}, world.heart), pedestal: Object.assign({}, world.pedestal), waterLevel: world.waterLevel, lakeX: world.lakeX, lakeR: world.lakeR, regions: world.regions, hardmode: !!world.hardmode, chestCount: world.chests ? Object.keys(world.chests).length : 0 } : null; },
       player() { return P; },
       newWorld(seed) { AU.unlock(); return startNewWorld(seed || 0, true); },
       startNew(seed) { AU.unlock(); return startNewWorld(seed || 0, true); },
@@ -2461,6 +3581,22 @@
       resume() { resumeGame(); return S.mode; },
       setTime(tod) { S.tod = ((tod % 1) + 1) % 1; computeLightNow(); return S.tod; },
       setGod(on) { S.god = !!on; return S.god; },
+      fight(key, opts) { if (!P || !isPlaying()) return false; const bk = key === "ironworm" ? "ironcoil" : (key || "warden"); const b = spawnBoss(bk, Object.assign({ quiet: true }, opts || {})); return b ? b.variant : false; },
+      setHardmode() { if (!world) return false; setFlag("hardmode"); HC.applyHardmode(world, function (tx, ty, id) { if (HW.inb(tx, ty)) setWorldTile(tx, ty, id, true); }); document.body.classList.add("hardmode"); computeLightNow(); return true; },
+      npcList() { return npcs.map(function (n) { return { id: n.id, x: Math.round(n.x), y: Math.round(n.y), homeX: n.homeX, homeY: n.homeY }; }); },
+      npcOpen(id) { const n = npcs.find(function (x) { return x.id === id; }); return n ? openNpc(n) : false; },
+      npcClose() { closeNpc(); return S.mode; },
+      npcHeal() { return npcHeal(); },
+      buy(id, n, price) { return buyFromNpc(id, n || 1, price || 0); },
+      addNpc(id) { const sp = worldNpcSpot(id) || findGroundSpot(Math.floor(P.x / TILE) + 3, true); if (!sp) return false; const np = makeNpc(id, sp.x, sp.y, sp.x, sp.y); npcs.push(np); return true; },
+      lootChest(tx, ty) { return openChest(tx, ty); },
+      chestList() { return world && world.chests ? Object.keys(world.chests).map(function (k) { const p = k.split(","); return { tx: +p[0], ty: +p[1], loot: world.chests[k] }; }) : []; },
+      showMap() { return openMap(); },
+      hideMap() { closeMap(); return S.mode; },
+      regions() { return world ? world.regions : null; },
+      findHouse() { return world ? HC.findHouseSpot(world, Math.floor(P.x / TILE), [], 60) : null; },
+      guide() { return HC.guideLine(S.flags); },
+      bossIdle() { if (S.boss) { S.boss.state = "idle"; S.boss.t = 0; } return true; },
       save() { return saveRun(false); },
       readSave() { return loadSave(); },
       setTouchMode(m) { touchMode = m === "place" ? "place" : "mine"; updateTouchPlaceLabel(); return touchMode; },

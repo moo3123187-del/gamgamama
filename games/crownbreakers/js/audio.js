@@ -57,6 +57,27 @@
       drums: "k.hks.hhk.hks.hhk.hks.hhk.kks.hhk.hks.hhk.hks.hhk.hks.hhk.kks.hh"
     }
   };
+  /* New campaign tracks: compact generated melodies over hand-picked chords. */
+  function genTrack(bpm, root, chords, seed, drums, vol) {
+    var s = (seed >>> 0) || 1, r = function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    var sc = [0, 2, 4, 7, 9, 12, 14, 16, 19, 12, 7, 5], mel = [], bass = [];
+    for (var i = 0; i < 32; i++) {
+      mel.push(r() < 0.3 ? null : sc[Math.floor(r() * sc.length)]);
+      if (i % 2 === 0) bass.push(r() < 0.2 ? null : i % 8 === 0 ? 0 : i % 8 === 4 ? 7 : r() < 0.5 ? 12 : 0);
+      else bass.push(r() < 0.75 ? null : 7);
+    }
+    return { bpm: bpm, root: root, vol: vol || 0.15, chords: chords, melody: mel, bass: bass, drums: drums };
+  }
+  TRACKS.forest = genTrack(112, 64, [[0, 4, 7], [5, 9, 12], [7, 11, 14], [2, 5, 9]], 7, "k.h.s.h.k.h.s.h.k.k.s.h.k.h.s.h.");
+  TRACKS.swamp = genTrack(102, 56, [[0, 3, 7], [8, 12, 15], [5, 8, 12], [7, 10, 14]], 21, "k...h..hs...h...k...h..hs...h.h.");
+  TRACKS.dunes = genTrack(122, 58, [[0, 4, 7], [7, 11, 14], [8, 12, 15], [0, 4, 7]], 33, "k.h.s.h.k.h.s.hhk.h.s.h.k.k.s.h.");
+  TRACKS.frost = genTrack(96, 61, [[0, 3, 7], [5, 8, 12], [3, 7, 10], [10, 14, 17]], 44, "k.......h...s...k.......h...s.h.");
+  TRACKS.forge = genTrack(138, 48, [[0, 3, 7], [0, 3, 7], [8, 12, 15], [7, 10, 14]], 55, "k.hks.hhk.hks.hhk.hks.hhk.kks.hh");
+  TRACKS.sky = genTrack(124, 60, [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], 66, "k.h.s.h.k.h.s.hhk.h.s.h.k.h.s.hh");
+  TRACKS.spire = genTrack(110, 54, [[0, 3, 7], [8, 12, 15], [10, 14, 17], [7, 10, 14]], 77, "k.h.s.h.k.h.s.h.k.k.s.h.k.hks.hh");
+  TRACKS.arena = genTrack(140, 57, [[0, 4, 7], [7, 11, 14], [5, 9, 12], [0, 4, 7]], 88, "k.hks.hhk.hks.hhk.hks.hhk.kks.hh");
+  TRACKS.wizard = genTrack(150, 49, [[0, 3, 7], [8, 12, 15], [5, 8, 12], [7, 10, 14]], 99, "k.hks.hhk.hks.hhk.hks.hhk.kks.hhk.hks.hhk.hks.hhk.hks.hhk.kks.hh");
+  TRACKS.victory = genTrack(104, 65, [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], 111, "k...h...s...h...k...h...s.h.h...");
   function midi(n) { return 440 * Math.pow(2, (n - 69) / 12); }
   function ensure() {
     if (ctx || !AC) return !!ctx;
@@ -221,6 +242,21 @@
         case "potion": tone(300, t, 0.08, "sine", 0.13, 520, null); tone(520, t + 0.08, 0.1, "sine", 0.11, 760, null); tone(760, t + 0.16, 0.14, "triangle", 0.08, 980, null); noise(t + 0.02, 0.2, 0.05, "bandpass", 1500, 1.6, 2600); break;
         case "cheer": [523, 659, 784, 1046].forEach(function (f, i) { tone(f, t + i * 0.055, 0.2, "triangle", 0.08, null, 3400); }); break;
         case "skip": tone(480, t, 0.07, "triangle", 0.09, 720, 2600); break;
+        case "block": noise(t, 0.08, 0.2, "lowpass", 600, 0.8, 300); tone(180, t, 0.12, "square", 0.12, 120, 900); break;
+        case "parry": tone(880, t, 0.1, "triangle", 0.16, 1320, 5000); tone(1320, t + 0.05, 0.18, "triangle", 0.12, 1760, 5200); noise(t, 0.08, 0.14, "highpass", 3800, 1); break;
+        case "throw": noise(t, 0.2, 0.2, "bandpass", 800, 0.9, 2400); tone(240, t, 0.18, "sawtooth", 0.08, 480, 1400); break;
+        case "revive": [392, 523, 659, 784, 1046].forEach(function (f, i) { tone(f, t + i * 0.07, 0.26, "triangle", 0.12, null, 3400); }); noise(t, 0.5, 0.08, "bandpass", 2000, 1.2, 4200); break;
+        case "buy": tone(880, t, 0.06, "triangle", 0.12); tone(1174, t + 0.06, 0.1, "triangle", 0.12); tone(1568, t + 0.12, 0.16, "triangle", 0.1); break;
+        case "equip": tone(520, t, 0.08, "square", 0.07, 700, 2200); noise(t, 0.05, 0.08, "bandpass", 2000, 1.4); break;
+        case "fire": noise(t, 0.3, 0.2, "bandpass", 700, 0.7, 2400); tone(180, t, 0.25, "sawtooth", 0.1, 70, 900); break;
+        case "ice": tone(1560, t, 0.12, "triangle", 0.09, 2100, 6000); tone(2100, t + 0.06, 0.16, "sine", 0.07, 2600, 6000); noise(t, 0.14, 0.08, "highpass", 5000, 1.2); break;
+        case "zap": noise(t, 0.12, 0.2, "highpass", 3000, 0.8, 1400); tone(900, t, 0.1, "sawtooth", 0.09, 180, 3200); break;
+        case "poison": tone(300, t, 0.18, "sine", 0.11, 180, 900); noise(t, 0.22, 0.08, "bandpass", 900, 1.6, 380); break;
+        case "ult": tone(65, t, 0.9, "sawtooth", 0.22, 40, 500); noise(t, 0.9, 0.2, "lowpass", 1200, 0.7, 160); [262, 392, 523, 784].forEach(function (f, i) { tone(f, t + 0.1 + i * 0.09, 0.5, "triangle", 0.1, null, 3200); }); break;
+        case "pet": tone(1040, t, 0.07, "sine", 0.08, 1320, null); tone(1320, t + 0.06, 0.1, "sine", 0.07, 1560, null); break;
+        case "princess": [659, 784, 988, 1318].forEach(function (f, i) { tone(f, t + i * 0.1, 0.4, "triangle", 0.12, null, 3600); tone(f / 2, t + i * 0.1, 0.3, "sine", 0.08, null, 1200); }); break;
+        case "page": noise(t, 0.12, 0.1, "bandpass", 2600, 1.1, 1200); break;
+        case "spellcast": tone(340, t, 0.16, "triangle", 0.11, 680, 2600); noise(t, 0.2, 0.08, "bandpass", 1800, 1.2, 4000); break;
       }
     } catch (e) {}
   }

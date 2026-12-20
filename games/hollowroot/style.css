@@ -412,6 +412,63 @@ body.touch-on #combo{bottom:300px}
   #combo{bottom:196px}
   body.touch-on #combo{bottom:300px}
 }
+/* ---------------- Mana, buffs, equipment, shops and map ---------------- */
+#hearts{flex-wrap:wrap;max-width:282px}
+#manaRow{display:flex;align-items:center;gap:6px;padding:4px 9px 4px 7px;border-radius:99px;background:rgba(8,19,13,.72);border:1px solid rgba(124,180,255,.28);filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
+#manaRow .manaIcon{color:#9cd2ff;font-size:12px;line-height:1;text-shadow:0 0 8px rgba(124,180,255,.8)}
+.manaTrack{width:132px;height:8px;border-radius:99px;background:rgba(6,14,24,.85);overflow:hidden;border:1px solid rgba(124,180,255,.25)}
+#manaFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3a7ce0,#7cc4ff 60%,#d6f0ff);transition:width .14s linear}
+#manaTxt{font-size:10.5px;font-weight:800;color:#cfe6ff;min-width:20px;text-align:right}
+#buffRow{display:flex;gap:5px;flex-wrap:wrap;max-width:280px}
+.buffChip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.3px;background:rgba(20,36,26,.85);border:1px solid rgba(233,196,106,.35);color:#ffe9b0}
+.buffChip.def{border-color:rgba(196,210,220,.45);color:#e6eef4}
+.buffChip.spd{border-color:rgba(255,200,90,.5);color:#ffe6a0}
+.buffChip.reg{border-color:rgba(140,230,140,.45);color:#c8f6c0}
+.buffChip.owl{border-color:rgba(190,150,255,.45);color:#e0d0ff}
+.invItem{cursor:pointer}
+.invItem .equipBtn{margin-left:6px;padding:3px 8px;border-radius:7px;border:1px solid rgba(233,196,106,.45);background:rgba(60,48,22,.8);color:#ffe9ad;font-size:10px;font-weight:800;letter-spacing:.3px}
+.invItem .equipBtn:hover{background:rgba(96,76,34,.9)}
+.equipWrap{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.invEquip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.eqSlot{position:relative;display:flex;align-items:center;gap:7px;min-height:46px;padding:6px 8px;border-radius:10px;border:1.5px dashed rgba(207,228,199,.22);background:rgba(16,30,21,.66);text-align:left}
+.eqSlot.filled{border-style:solid;border-color:rgba(233,196,106,.4);background:rgba(36,48,30,.82)}
+.eqSlot:hover{border-color:rgba(233,196,106,.65)}
+.eqSlot img{width:26px;height:26px;image-rendering:pixelated;flex:0 0 auto}
+.eqSlot .eqTxt{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.eqSlot .eqTxt b{font-size:10.5px;font-weight:800;color:#f4eedb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eqSlot .eqTxt span{font-size:9px;color:#9fb5a1;letter-spacing:.4px;text-transform:uppercase;font-weight:800}
+.equipNote{margin-top:8px;font-size:11px;color:#9eb59f;line-height:1.45}
+.equipNote b{color:#ffe9ad}
+.npcPanel .npcHead{display:flex;gap:14px;align-items:flex-start;margin-bottom:10px}
+.npcPortrait{flex:0 0 auto;width:58px;height:58px;border-radius:16px;display:grid;place-items:center;font-size:30px;background:radial-gradient(circle at 35% 30%,#35583f,#12251a);border:1.5px solid rgba(233,196,106,.4);box-shadow:inset 0 0 18px rgba(0,0,0,.5)}
+.npcHead .tag{margin-bottom:4px}
+.npcHead h2{margin-bottom:4px}
+.npcHead .pill{margin-left:auto;flex:0 0 auto}
+.npcActions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.npcActions .btn{min-height:36px;padding:7px 14px;font-size:12.5px}
+.npcShop{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.shopItem{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:11px;background:rgba(17,32,22,.78);border:1px solid var(--line)}
+.shopItem img{width:30px;height:30px;image-rendering:pixelated;flex:0 0 auto}
+.shopItem .sTxt{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.shopItem .sTxt b{font-size:12px;color:#f4eedb}
+.shopItem .sTxt span{font-size:10px;color:#9fb5a1}
+.shopItem .buyBtn{margin-left:auto;flex:0 0 auto;padding:6px 10px;border-radius:9px;border:1px solid rgba(233,196,106,.45);background:linear-gradient(180deg,#ffe4a0,#e8b550);color:#2a1b08;font-size:11px;font-weight:800}
+.shopItem .buyBtn:disabled{filter:grayscale(.7) brightness(.7);cursor:not-allowed}
+.shopItem.poor{opacity:.72}
+.mapWrap{margin:4px 0 10px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#08120c;box-shadow:inset 0 0 30px rgba(0,0,0,.6)}
+#mapCanvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.mapLegend{display:flex;flex-wrap:wrap;gap:10px 14px;font-size:11px;color:#c8d8c6;margin-bottom:8px}
+.mapLegend span{display:inline-flex;align-items:center;gap:5px}
+.mapLegend i{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid rgba(0,0,0,.5)}
+body.hardmode #depthChip{border-color:rgba(200,140,255,.4);color:#e8d4ff}
+@media (max-width:760px){
+  #quests{width:min(62vw,250px)}
+  .invEquip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #manaRow{padding:3px 8px 3px 6px}
+  .manaTrack{width:100px}
+  #hearts{max-width:238px}
+  .heart{width:20px;height:19px}
+}
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s !important;transition-duration:.001s !important}
 }

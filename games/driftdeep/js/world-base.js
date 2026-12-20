@@ -106,13 +106,43 @@
   function mulc(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
 
   /* ------------------------------------------------------------- world layout */
-  DW.BOUND = 74;
+  DW.BOUND = 122;
   DW.POD = { x: 0, y: -1.45, z: 8 };
   DW.TRENCH = { x: 32, z: -62, rx: 26, rz: 31 };
   DW.KELP = { x: -27, z: -12, rx: 20, rz: 20 };
   DW.CARGO = { x: -42, z: -38 };
   DW.TRENCH_WRECK = { x: 34, z: -64 };
   DW.SPAWN = { x: 0.7, y: -4.2, z: 18.4, yaw: 0.06, pitch: 0.04 };
+  /* Named regions of the reef shelf. The first four are the home shelf;
+     the rest are the deeper and wider biomes that open the story. */
+  DW.REGIONS = [
+    { id: "shallows", name: "SUNLIT SHALLOWS", sub: "Warm water. Plenty of salvage in the coral.", x: 0, z: 14, rx: 27, rz: 25 },
+    { id: "kelp", name: "KELP WILDS", sub: "Green cover. Watch the gaps between the stems.", x: -27, z: -12, rx: 20, rz: 20 },
+    { id: "shelf", name: "WRECK SHELF", sub: "Old wreckage on the shelf. Salvage in sight.", x: -42, z: -38, rx: 17, rz: 16 },
+    { id: "trench", name: "THE TRENCH", sub: "Cold water. Something large is circling.", x: 32, z: -62, rx: 26, rz: 31 },
+    { id: "plateau", name: "CRIMSON PLATEAU", sub: "Red grass to the horizon. Copper glints between the blades.", x: 64, z: 8, rx: 30, rz: 28 },
+    { id: "mushroom", name: "MUSHROOM GROVES", sub: "Towering caps drift in the current.", x: -68, z: -60, rx: 28, rz: 26 },
+    { id: "jelly", name: "LANTERN RAVINE", sub: "Blue light pulses in the dark. Lumen pods grow on the walls.", x: -56, z: 52, rx: 26, rz: 28 },
+    { id: "bloodkelp", name: "BLOOD-KELP TRENCH", sub: "Crimson fronds hide something enormous.", x: 14, z: 82, rx: 30, rz: 28 },
+    { id: "dunes", name: "THE DUNES", sub: "Open sand. A roar rolls across the flats.", x: 88, z: 78, rx: 30, rz: 30 },
+    { id: "grandreef", name: "GRAND REEF", sub: "Deep shelves on the edge of the dark. Crystal grows here.", x: 78, z: -74, rx: 32, rz: 30 },
+    { id: "lostriver", name: "THE LOST RIVER", sub: "Green fog. Bones of something ancient.", x: -18, z: -104, rx: 36, rz: 26 },
+    { id: "lava", name: "EMBER HOLLOW", sub: "The water burns. Something glows below.", x: -74, z: -100, rx: 28, rz: 26 }
+  ];
+  function regionDist(r, x, z) { return Math.hypot((x - r.x) / r.rx, (z - r.z) / r.rz); }
+  function regDist(id, x, z) {
+    for (var i = 0; i < DW.REGIONS.length; i++) if (DW.REGIONS[i].id === id) return regionDist(DW.REGIONS[i], x, z);
+    return 99;
+  }
+  DW.regDist = regDist;
+  DW.regionAt = function (x, z) {
+    var best = null, bd = 1.05;
+    for (var i = 0; i < DW.REGIONS.length; i++) {
+      var r = DW.REGIONS[i], d = regionDist(r, x, z);
+      if (d < bd) { bd = d; best = r; }
+    }
+    return best;
+  };
 
   DW.STATIONS = {
     fab: { x: 1.85, y: DW.POD.y - 2.05, z: DW.POD.z + 2.35 },
@@ -135,22 +165,38 @@
     var td = trenchDist(x, z);
     h -= smoothstep(1.05, 0.05, td) * 20.5;
     h += smoothstep(1.3, 0.98, td) * (1 - smoothstep(0.98, 0.74, td)) * 1.5;
+    /* wider shelf biomes */
+    var pd = regDist("plateau", x, z);
+    h += smoothstep(1.2, 0.25, pd) * 2.1;
+    var md = regDist("mushroom", x, z);
+    h += smoothstep(1.15, 0.2, md) * 1.2 + smoothstep(0.75, 0.12, md) * 0.9 + Math.sin(x * 0.23 + z * 0.19) * smoothstep(1.05, 0.3, md) * 0.55;
+    var jd = regDist("jelly", x, z);
+    h -= smoothstep(1.05, 0.12, jd) * 12.5;
+    h += smoothstep(1.3, 0.98, jd) * (1 - smoothstep(0.98, 0.72, jd)) * 1.2;
+    var bd = regDist("bloodkelp", x, z);
+    h -= smoothstep(1.05, 0.08, bd) * 27;
+    h += smoothstep(1.3, 0.98, bd) * (1 - smoothstep(0.98, 0.72, bd)) * 1.6;
+    var dd = regDist("dunes", x, z);
+    h += smoothstep(1.2, 0.2, dd) * (2.0 + Math.sin(x * 0.085 + z * 0.06) * 1.5 + Math.sin(z * 0.12 - x * 0.05) * 0.8);
+    var gd = regDist("grandreef", x, z);
+    h -= smoothstep(1.08, 0.15, gd) * 10.5;
+    h += smoothstep(1.3, 0.98, gd) * (1 - smoothstep(0.98, 0.72, gd)) * 1.4;
+    var ld = regDist("lostriver", x, z);
+    h -= smoothstep(1.1, 0.12, ld) * 34;
+    h += smoothstep(1.32, 0.98, ld) * (1 - smoothstep(0.98, 0.7, ld)) * 2.2;
+    var vd = regDist("lava", x, z);
+    h -= smoothstep(1.08, 0.1, vd) * 44;
+    h += smoothstep(1.32, 0.98, vd) * (1 - smoothstep(0.98, 0.7, vd)) * 2.4;
     var edge = Math.max(Math.abs(x), Math.abs(z));
-    h += smoothstep(65, 82, edge) * 11;
+    h += smoothstep(106, 128, edge) * 14;
     return h;
   }
   DW.floorY = floorY;
 
   DW.zoneAt = function (x, y, z) {
-    if (trenchDist(x, z) < 1.0 || y < -22) {
-      return { id: "trench", name: "THE TRENCH", sub: "Cold water. Something large is circling." };
-    }
-    if (cargoDist(x, z) < 1.0) {
-      return { id: "shelf", name: "WRECK SHELF", sub: "Old wreckage on the shelf. Salvage in sight." };
-    }
-    if (kelpDist(x, z) < 1.0) {
-      return { id: "kelp", name: "KELP WILDS", sub: "Green cover. Watch the gaps between the stems." };
-    }
+    var r = DW.regionAt(x, z);
+    if (r) return { id: r.id, name: r.name, sub: r.sub };
+    if (y < -24) return { id: "deep", name: "THE OPEN DEEP", sub: "Cold, dark water between the biomes. Watch your air." };
     return { id: "shallows", name: "SUNLIT SHALLOWS", sub: "Warm water. Plenty of salvage in the coral." };
   };
 
@@ -158,7 +204,15 @@
     { x: 3.4, z: 2.2 },
     { x: -25.5, z: -15.5 },
     { x: -46.6, z: -35.6 },
-    { x: 29.6, z: -56.6 }
+    { x: 29.6, z: -56.6 },
+    { x: 60, z: 4 },
+    { x: -64, z: -56 },
+    { x: -52, z: 50 },
+    { x: 10, z: 84 },
+    { x: 84, z: 72 },
+    { x: 74, z: -70 },
+    { x: -14, z: -100 },
+    { x: -68, z: -94 }
   ];
   DW.VENTS = ventRaw.map(function (v) {
     var fy = floorY(v.x, v.z);

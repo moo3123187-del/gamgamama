@@ -875,5 +875,320 @@
     ctx.restore();
   }
 
-  window.HArt = { palette, buildLayers, drawBackground, drawPlayer, drawBramble, drawMossback, drawDuskwing, drawHusk, drawBoss, drawPedestal, drawRootheart, drawTent, drawSignpost, drawCampfire, drawShock, drawSeed };
+  /* ---------------- NPCs ---------------- */
+  function drawNpc(ctx, n, animT) {
+    const id = n.id, t = (n.walkT || 0), moving = Math.abs(n.vx) > 6;
+    const bob = moving ? -Math.abs(Math.sin(t)) * 1.1 : Math.sin(animT * 2 + (n.phase || 0)) * 0.45;
+    shadow(ctx, 8, 2.2, 0.3);
+    ctx.save();
+    const legSw = moving ? Math.sin(t) * 2.2 : 0;
+    // legs
+    ctx.fillStyle = id === "wizard" ? "#3a2c6a" : id === "healer" ? "#d8d0c0" : id === "merchant" ? "#5a3a22" : "#3a4a2c";
+    rr(ctx, -4 + legSw, -9 + bob, 3.4, 9 - Math.max(0, legSw), 1.2); rr(ctx, 1 - legSw, -9 + bob, 3.4, 9 - Math.max(0, -legSw), 1.2);
+    ctx.fillStyle = "#22160e"; rr(ctx, -4.4 + legSw, -2 + bob, 4.2, 2.2, 1); rr(ctx, 0.8 - legSw, -2 + bob, 4.2, 2.2, 1);
+    // body
+    const body = id === "wayfarer" ? "#2e6b47" : id === "merchant" ? "#a35a2c" : id === "healer" ? "#e8e2d2" : id === "tinkerer" ? "#b5662c" : "#5a3a9a";
+    const trim = id === "wayfarer" ? "#8bd07a" : id === "merchant" ? "#e9c46a" : id === "healer" ? "#5aa27a" : id === "tinkerer" ? "#3a3f45" : "#ffd06a";
+    rr(ctx, -6.4, -20 + bob, 12.8, 12, 3.4, body, "rgba(12,10,8,.55)", 1.1);
+    ctx.fillStyle = "rgba(255,255,255,.12)"; rr(ctx, -5, -19 + bob, 3.6, 9, 1.4);
+    ctx.fillStyle = trim; ctx.fillRect(-6.2, -11.4 + bob, 12.4, 2);
+    if (id === "merchant") { rr(ctx, -11, -19 + bob, 5.6, 11, 2, "#7c5630", "#3d2917", 1); ctx.fillStyle = "#e9c46a"; ctx.fillRect(-10, -16 + bob, 3.6, 4); }
+    if (id === "tinkerer") { ctx.fillStyle = "#3a3f45"; rr(ctx, -7, -14 + bob, 14, 5, 1.4); ctx.fillStyle = "#ffd06a"; ctx.fillRect(-2, -12.6 + bob, 4, 2); }
+    // head
+    const skin = id === "wizard" ? "#d8c0a0" : "#f0c898";
+    rr(ctx, -5.6, -30 + bob, 11.2, 10.4, 4.2, skin, "rgba(12,10,8,.5)", 1);
+    ctx.fillStyle = "#1a1410"; rr(ctx, 0.6, -26 + bob, 1.8, 2.4, 0.8); rr(ctx, 3.8, -26 + bob, 1.6, 2.4, 0.8);
+    ctx.fillStyle = "rgba(210,120,90,.35)"; ctx.fillRect(4.6, -22 + bob, 2.4, 1.4);
+    if (id === "wayfarer") { poly(ctx, [[-7, -28 + bob], [-10.6, -25 + bob], [-6.6, -23 + bob]], body); rr(ctx, -7, -35 + bob, 14, 8, 4, "#28603f", "rgba(12,10,8,.5)", 1); ctx.fillStyle = trim; ctx.fillRect(-4, -33.4 + bob, 8, 1.6); ctx.fillStyle = "#6ac16f"; ctx.fillRect(-1.2, -37.6 + bob, 1.6, 3); oval(ctx, -2.8, -38 + bob, 2.2, 1.2, "#7fd079"); oval(ctx, 0.8, -38.6 + bob, 2.2, 1.2, "#96e089"); }
+    else if (id === "merchant") { rr(ctx, -8, -34 + bob, 16, 5.6, 2.2, "#7a4a24", "rgba(12,10,8,.5)", 1); ctx.fillStyle = "#c98a4a"; rr(ctx, -3.6, -39 + bob, 7.2, 6, 2.6); ctx.fillStyle = "#f0c860"; ctx.fillRect(-1, -34, 2, 2); }
+    else if (id === "healer") { rr(ctx, -7.4, -32 + bob, 14.8, 5, 2.4, "#f4f0e6", "rgba(12,10,8,.4)", 1); ctx.fillStyle = "#d85a6a"; ctx.fillRect(2.6, -31 + bob, 2, 5); } // nurse-ish ribbon
+    else if (id === "tinkerer") { rr(ctx, -6.6, -33 + bob, 13.2, 4.6, 2, "#5a4632", "rgba(12,10,8,.5)", 1); ctx.fillStyle = "#9ad8ff"; oval(ctx, 1.6, -27.4 + bob, 2.6, 2.2, "#bfe8ff"); oval(ctx, 1.6, -27.4 + bob, 1.2, 1, "#3a3f45"); }
+    else if (id === "wizard") { poly(ctx, [[-8, -30 + bob], [-1, -46 + bob], [7, -30 + bob]], "#4a2f88", "rgba(12,10,8,.5)", 1); poly(ctx, [[-9.4, -29 + bob], [8.4, -29 + bob], [7.4, -26.4 + bob], [-8.4, -26.4 + bob]], "#5f3ea8"); ctx.fillStyle = "#e6e0d0"; poly(ctx, [[0, -24 + bob], [5.4, -20 + bob], [4.2, -13 + bob], [0.6, -11 + bob], [-2, -18 + bob]], "#ece6d6"); ctx.fillStyle = "#ffd06a"; ctx.fillRect(-0.6, -38 + bob, 2.4, 2.4); }
+    // tool
+    if (id === "wayfarer") { ctx.strokeStyle = "#7a5a2c"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(7, -22 + bob); ctx.lineTo(11, 0 + bob * 0.2); ctx.stroke(); oval(ctx, 7, -24 + bob, 2.8, 3.4, "#ffe39a"); }
+    if (id === "wizard") { ctx.strokeStyle = "#6a4a2c"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(7, -22 + bob); ctx.lineTo(11, 0); ctx.stroke(); oval(ctx, 8.6, -26 + bob + Math.sin(animT * 3) * 1, 3.4, 3.4, "#b48cff"); oval(ctx, 8.2, -27 + bob, 1.3, 1.3, "#f0e0ff"); }
+    ctx.restore();
+  }
+
+  /* ---------------- extra enemies (all drawn facing right, feet at 0,0 unless flying) ---------------- */
+  function drawWalker(ctx, e, animT) {
+    const step = Math.sin(e.walkT || animT * 3), bob = -Math.abs(step) * 1.2;
+    shadow(ctx, 9, 2.4, 0.32);
+    ctx.fillStyle = "#3a4a34"; rr(ctx, -4 + step * 2, -12, 4.6, 12, 1.4); rr(ctx, 0.4 - step * 2, -12, 4.6, 12, 1.4);
+    rr(ctx, -7, -27 + bob, 14, 16, 4, "#4d6a46", "#1c2a1a", 1.2);
+    ctx.fillStyle = "#6a8a5a"; ctx.fillRect(-5, -25 + bob, 4, 8); ctx.fillStyle = "#33482f"; ctx.fillRect(2, -22 + bob, 3, 7);
+    rr(ctx, -5.6, -36 + bob, 12, 10, 3.8, "#7a9a6a", "#1c2a1a", 1.1);
+    ctx.fillStyle = "#1c2a1a"; rr(ctx, 0, -33 + bob, 2.6, 3, 0.8); rr(ctx, 4, -33 + bob, 2.4, 3, 0.8);
+    ctx.save(); ctx.shadowColor = "#ffd06a"; ctx.shadowBlur = 6; ctx.fillStyle = e.hard ? "#ff5a4a" : "#ffe28a"; ctx.fillRect(0.8, -32.4 + bob, 1.4, 1.6); ctx.fillRect(4.6, -32.4 + bob, 1.4, 1.6); ctx.restore();
+    ctx.fillStyle = "#2a3a26"; ctx.fillRect(-6, -27 + bob, 4, 9);
+    if (e.flash > 0) rr(ctx, -8, -37 + bob, 16, 37, 5, "rgba(255,255,255,.4)");
+  }
+  function drawSkeleton(ctx, e, animT) {
+    const step = Math.sin(e.walkT || animT * 3) * 1.8, bob = -Math.abs(step) * 0.8;
+    shadow(ctx, 8, 2.2, 0.3);
+    const bone = e.prime ? "#aab6c4" : "#e4dcc4", dark = e.prime ? "#4a5666" : "#9a9078", glow = e.prime ? "#ffb544" : (e.hard ? "#ff6a4a" : "#7fe6ff");
+    ctx.fillStyle = dark; rr(ctx, -3.6 + step, -12, 3.2, 12, 1); rr(ctx, 0.6 - step, -12, 3.2, 12, 1);
+    ctx.fillStyle = bone; rr(ctx, -4.6, -25 + bob, 9.2, 3, 1); rr(ctx, -4, -20 + bob, 8, 2.4, 1); rr(ctx, -3.4, -15 + bob, 6.8, 2.4, 1);
+    ctx.fillStyle = dark; ctx.fillRect(-0.8, -23 + bob, 1.8, 9);
+    rr(ctx, -5, -35 + bob, 11, 9.6, 3.6, bone, "#4e4638", 1);
+    ctx.fillStyle = "#1a1410"; rr(ctx, 0, -32 + bob, 2.6, 3, 0.8); rr(ctx, 4, -32 + bob, 2.2, 3, 0.8);
+    ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = e.prime ? 9 : 5; ctx.fillStyle = glow; ctx.fillRect(0.8, -31.4 + bob, 1.2, 1.4); ctx.fillRect(4.4, -31.4 + bob, 1.2, 1.4); ctx.restore();
+    ctx.fillStyle = "#2a241c"; ctx.fillRect(1.4, -27.4 + bob, 4.4, 1.2);
+    if (e.prime) { ctx.fillStyle = "#3a4658"; rr(ctx, -6, -38 + bob, 13, 4, 1.6); ctx.fillStyle = "#ffb544"; ctx.fillRect(-1, -37 + bob, 3, 2); ctx.fillRect(5, -37 + bob, 3, 2); }
+    // bow arm
+    ctx.strokeStyle = e.prime ? "#8a96a6" : "#b08a56"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(9, -20 + bob, 8, -1.1, 1.1); ctx.stroke();
+    ctx.strokeStyle = "#e8e0c8"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(12.6, -26.6 + bob); ctx.lineTo(12.6, -13.4 + bob); ctx.stroke();
+    if (e.flash > 0) rr(ctx, -7, -38 + bob, 17, 38, 4, "rgba(255,255,255,.4)");
+  }
+  function drawHornet(ctx, e, animT) {
+    const flap = Math.sin(animT * 42 + (e.phase || 0));
+    ctx.save(); ctx.translate(0, Math.sin(animT * 5 + (e.phase || 0)) * 1.8);
+    oval(ctx, -10, -4, 8, 4.6, "rgba(210,240,255,.55)"); oval(ctx, -8, -8, 6, 3.4, "rgba(230,248,255,.4)");
+    oval(ctx, 0, 0, 11, 7.6, e.hard ? "#c8622a" : "#e8b23a", "#4a3210", 1.2);
+    ctx.fillStyle = "#3a2a12"; for (let i = -1; i <= 1; i++) ctx.fillRect(i * 4 - 0.8, -6.6, 1.8, 13.2);
+    ctx.fillStyle = "#ffe28a"; oval(ctx, 9, -1, 5.2, 5, "#4a3a1c", "#241a0c", 1);
+    ctx.fillStyle = "#ff5a4a"; rr(ctx, 9, -3.4, 2.4, 2.6, 0.8); rr(ctx, 11.6, -0.4, 2, 2.2, 0.8);
+    poly(ctx, [[-10, 0], [-19, 3.4], [-10, 4]], "#4a3a1c"); ctx.save(); ctx.shadowColor = "#ffb544"; ctx.shadowBlur = 5; ctx.fillStyle = "#ffe28a"; poly(ctx, [[-10, 2], [-17, 8], [-8, 5]], "#ffe28a"); ctx.restore();
+    ctx.fillStyle = "rgba(230,248,255,.5)"; oval(ctx, -3, -9 - flap * 1.2, 5.4, 2.2 + Math.abs(flap)); oval(ctx, 2, -8 - flap, 5, 2 + Math.abs(flap));
+    if (e.flash > 0) oval(ctx, 0, 0, 13, 9, "rgba(255,255,255,.45)");
+    ctx.restore();
+  }
+  function drawEater(ctx, e, animT) {
+    const wob = Math.sin(animT * 7 + (e.phase || 0)) * 1.6, step = Math.sin(e.walkT || animT * 4);
+    shadow(ctx, 12, 2.6, 0.3);
+    oval(ctx, -2, -7 + wob * 0.3, 12, 7.4, e.hard ? "#7a3a9a" : "#4c3470", "#1a1028", 1.3);
+    ctx.fillStyle = "#6a4a98"; oval(ctx, -5, -10, 7, 3.4, "#6a4a98");
+    for (let i = 0; i < 4; i++) { const sx = -11 + i * 6; poly(ctx, [[sx, -12], [sx + 3, -19 - (i % 2) * 2], [sx + 5, -11]], "#2a1a40"); }
+    oval(ctx, 9, -8 + wob * 0.4, 7.4, 6, e.hard ? "#8a48ac" : "#5c4088", "#1a1028", 1.2);
+    ctx.save(); ctx.shadowColor = "#ff7ad8"; ctx.shadowBlur = 6; ctx.fillStyle = "#ff9ae6"; rr(ctx, 11, -11 + wob * 0.4, 2.4, 2.6, 0.8); rr(ctx, 14.4, -8 + wob * 0.4, 2, 2.2, 0.8); ctx.restore();
+    ctx.fillStyle = "#e6d8ff"; for (let i = 0; i < 3; i++) ctx.fillRect(10 + i * 2.4, -4 + wob * 0.4 + step * 0.4, 1.4, 1.8);
+    if (e.flash > 0) oval(ctx, 0, -8, 16, 10, "rgba(255,255,255,.4)");
+  }
+  function drawAntlion(ctx, e, animT) {
+    const wob = Math.sin(animT * 4 + (e.phase || 0)) * 1.2;
+    shadow(ctx, 12, 2.6, 0.32);
+    oval(ctx, -2, -8, 12, 6.6, "#c8a25a", "#4a3518", 1.2);
+    ctx.fillStyle = "#a07a3a"; for (let i = -1; i <= 1; i++) ctx.fillRect(i * 5 - 1, -13, 2.4, 11);
+    oval(ctx, 9, -10 + wob * 0.4, 6.6, 6, "#d8b46a", "#4a3518", 1.2);
+    poly(ctx, [[13, -12], [21, -9 + wob], [13, -6]], "#5a3e1c"); poly(ctx, [[12, -7], [19, -2], [11, -4]], "#8a6a36");
+    ctx.save(); ctx.shadowColor = "#ffd06a"; ctx.shadowBlur = 5; ctx.fillStyle = "#ffe28a"; rr(ctx, 10, -12 + wob * 0.4, 2.2, 2.2, 0.8); ctx.restore();
+    for (let i = 0; i < 3; i++) { ctx.strokeStyle = "#6a4a20"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-9 + i * 5, -3); ctx.lineTo(-11 + i * 5, 0); ctx.stroke(); }
+    if (e.flash > 0) oval(ctx, 0, -8, 16, 9, "rgba(255,255,255,.4)");
+  }
+  function drawImp(ctx, e, animT) {
+    const flap = Math.sin(animT * 24 + (e.phase || 0));
+    ctx.save(); ctx.translate(0, Math.sin(animT * 4 + (e.phase || 0)) * 2);
+    poly(ctx, [[-5, -3], [-15, -11 - flap * 3], [-10, 0], [-15, 5 - flap * 2]], "#7a2c1c", "#2c100a", 1);
+    oval(ctx, 0, -3, 8.6, 8, "#b5442a", "#2c100a", 1.2);
+    oval(ctx, 1, -12, 6.6, 6, "#c8522e", "#2c100a", 1.2);
+    poly(ctx, [[-3, -16], [-6, -24], [-1, -18]], "#3a1c14"); poly(ctx, [[4, -16], [8, -23], [6, -16]], "#3a1c14");
+    ctx.save(); ctx.shadowColor = "#ffd06a"; ctx.shadowBlur = 7; ctx.fillStyle = "#ffe28a"; rr(ctx, 0, -13.4, 2.2, 2.2, 0.8); rr(ctx, 4.2, -13.4, 2.2, 2.2, 0.8); ctx.restore();
+    oval(ctx, 6, -4, 3.4, 3, "#ffb544"); oval(ctx, 7, -5, 1.6, 1.6, "#fff3c4");
+    if (e.flash > 0) oval(ctx, 0, -8, 12, 12, "rgba(255,255,255,.4)");
+    ctx.restore();
+  }
+  function drawBurner(ctx, e, animT) {
+    const step = Math.sin(e.walkT || animT * 3), bob = -Math.abs(step) * 1.2;
+    shadow(ctx, 11, 2.8, 0.34);
+    ctx.fillStyle = "#3a2018"; rr(ctx, -6 + step * 2, -14, 5.4, 14, 1.6); rr(ctx, 0.8 - step * 2, -14, 5.4, 14, 1.6);
+    rr(ctx, -9, -31 + bob, 18, 18, 5, "#4a2620", "#1a0c0a", 1.3);
+    ctx.fillStyle = "#6e3a2a"; ctx.fillRect(-7, -29 + bob, 5, 11); ctx.fillStyle = "#ff7a2a"; ctx.fillRect(-2, -25 + bob, 4, 6); ctx.fillStyle = "#ffd05a"; ctx.fillRect(-1, -23 + bob, 2, 3);
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = "rgba(255,122,42," + (0.5 + 0.3 * Math.sin(animT * 8 + i)) + ")"; poly(ctx, [[-6 + i * 5, -31 + bob], [-4 + i * 5, -39 + bob - (i % 2) * 3], [-2 + i * 5, -31 + bob]], "#ff7a2a"); }
+    rr(ctx, -6.4, -42 + bob, 13, 11, 4, "#542a22", "#1a0c0a", 1.2);
+    ctx.save(); ctx.shadowColor = "#ff7a2a"; ctx.shadowBlur = 8; ctx.fillStyle = "#ffb544"; rr(ctx, -1, -38 + bob, 3, 2.6, 0.8); rr(ctx, 3.6, -38 + bob, 3, 2.6, 0.8); ctx.restore();
+    ctx.fillStyle = "#ffd05a"; for (let i = 0; i < 4; i++) ctx.fillRect(-4 + i * 2.6, -34 + bob, 1.6, 1.8);
+    if (e.flash > 0) rr(ctx, -9, -42 + bob, 18, 42, 5, "rgba(255,255,255,.4)");
+  }
+  function drawWraith(ctx, e, animT) {
+    const bob = Math.sin(animT * 3 + (e.phase || 0)) * 2.4;
+    ctx.save(); ctx.translate(0, bob); ctx.globalAlpha = 0.86;
+    poly(ctx, [[-11, -8], [-15, 6], [-6, 2], [-2, 9], [3, 2], [11, 7], [10, -9], [4, -20], [-4, -20]], "#1c3a4a", "#8fe6ff", 1);
+    oval(ctx, 0, -16, 7.4, 7, "#2c5a70", "#8fe6ff", 1);
+    ctx.save(); ctx.shadowColor = "#8fe6ff"; ctx.shadowBlur = 8; ctx.fillStyle = "#b6f6ff"; rr(ctx, -4, -18, 2.4, 2.8, 0.8); rr(ctx, 1.4, -18, 2.4, 2.8, 0.8); ctx.restore();
+    oval(ctx, -9, -14, 4.6, 2.4, "#7a5aa8"); oval(ctx, 9, -13, 4.6, 2.4, "#7a5aa8");
+    if (e.flash > 0) oval(ctx, 0, -10, 15, 14, "rgba(255,255,255,.4)");
+    ctx.restore();
+  }
+
+  /* ---------------- extra bosses ---------------- */
+  function eyeBall(ctx, x, y, rx, ry, B, animT, tintA, tintB) {
+    const tele = B.state === "dashTele", dash = B.state === "dash";
+    oval(ctx, x, y, rx, ry, tintA, "#2a1630", 2);
+    ctx.fillStyle = "rgba(255,255,255,.2)"; oval(ctx, x - rx * 0.3, y - ry * 0.36, rx * 0.4, ry * 0.3, "rgba(255,255,255,.28)");
+    // veins
+    ctx.strokeStyle = "rgba(150,40,110,.5)"; ctx.lineWidth = 1.2;
+    for (let i = 0; i < 5; i++) { const a = i * 1.26 + 0.4; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * rx * 0.95, y + Math.sin(a) * ry * 0.9); ctx.lineTo(x + Math.cos(a + 0.3) * rx * 0.55, y + Math.sin(a + 0.3) * ry * 0.5); ctx.stroke(); }
+    const lx = (B.lookX || 0), ly = (B.lookY || 0);
+    const ix = x + lx * rx * 0.3, iy = y + ly * ry * 0.3;
+    ctx.save(); ctx.shadowColor = "#ff6fd8"; ctx.shadowBlur = 12;
+    oval(ctx, ix, iy, rx * 0.46, ry * 0.5, tintB, "#3a1640", 1.6);
+    ctx.restore();
+    oval(ctx, ix, iy, rx * 0.2, ry * 0.3, "#1a0c1e"); oval(ctx, ix - rx * 0.08, iy - ry * 0.1, rx * 0.07, ry * 0.09, "#ffffff");
+    if (tele || dash) { ctx.strokeStyle = "rgba(255,120,220,.75)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, rx + 3 + Math.sin(animT * 20) * 1.5, 0, TAU); ctx.stroke(); }
+  }
+  function drawEyeBoss(ctx, B, animT) {
+    const enr = B.enraged, twin = !!B.twin;
+    const flap = Math.sin(animT * 5);
+    ctx.save();
+    // trailing tendrils
+    const n = twin ? 3 : 6;
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI + (i - (n - 1) / 2) * 0.32 + Math.sin(animT * 3 + i) * 0.12;
+      const len = (twin ? 15 : 24) + (i % 2) * 7;
+      ctx.strokeStyle = enr ? "#7a2c52" : "#3e2c68"; ctx.lineWidth = 4.2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(Math.cos(a) * len * 0.6, Math.sin(a) * len * 0.6 + flap * 3, Math.cos(a) * len, Math.sin(a) * len + Math.sin(animT * 4 + i) * 4); ctx.stroke();
+    }
+    if (twin) {
+      eyeBall(ctx, -26, -6 + Math.sin(animT * 3.2) * 4, 19, 18, B, animT, enr ? "#f0d8e8" : "#f4ecff", enr ? "#ff3a5a" : "#ff5ad0");
+      eyeBall(ctx, 26, 8 + Math.sin(animT * 3.2 + 1.6) * 4, 19, 18, B, animT, enr ? "#f0d8e8" : "#f4ecff", enr ? "#ff7a2a" : "#b06cff");
+    } else {
+      eyeBall(ctx, 0, 0, 34, 33, B, animT, enr ? "#ffe0e8" : "#f6eeff", enr ? "#ff3a5a" : "#ff5ad0");
+    }
+    if (B.flash > 0) { ctx.fillStyle = "rgba(255,255,255,.4)"; ctx.beginPath(); ctx.arc(0, 0, twin ? 44 : 34, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  }
+  function drawWormSeg(ctx, seg, i, B, animT) {
+    const iron = !!B.iron, r = seg.r || 14;
+    const base = iron ? "#5a6270" : "#4c3470", lite = iron ? "#a8b4c4" : "#7a56b0", dark = iron ? "#2c3440" : "#22143a";
+    ctx.save(); ctx.translate(seg.x - (B.x || 0), seg.y - (B.y || 0));
+    oval(ctx, 0, 0, r, r, base, dark, 2);
+    oval(ctx, -r * 0.25, -r * 0.3, r * 0.42, r * 0.32, lite);
+    if (iron) { for (let k = 0; k < 5; k++) { const a = k * 1.26; oval(ctx, Math.cos(a) * r * 0.72, Math.sin(a) * r * 0.72, 2.2, 2.2, k % 2 ? "#ffb544" : "#3a424c"); } }
+    else if (i % 2 === 0) { ctx.save(); ctx.shadowColor = "#c08cff"; ctx.shadowBlur = 5; oval(ctx, r * 0.2, -r * 0.1, 2.4, 2.4, "#d8a8ff"); ctx.restore(); }
+    if (i === 0) {
+      // head: mandibles and eyes
+      const f = B.facing || 1;
+      poly(ctx, [[r * 0.7 * f, -r * 0.5], [r * 1.5 * f, -r * 0.9], [r * 1.1 * f, -r * 0.1]], dark);
+      poly(ctx, [[r * 0.7 * f, r * 0.5], [r * 1.5 * f, r * 0.9], [r * 1.1 * f, r * 0.1]], dark);
+      ctx.save(); ctx.shadowColor = iron ? "#ffb544" : "#ff7ad8"; ctx.shadowBlur = 8; oval(ctx, r * 0.35 * f, -r * 0.3, 3, 3.4, iron ? "#ffb544" : "#ff9ae6"); oval(ctx, r * 0.35 * f, r * 0.3, 3, 3.4, iron ? "#ffb544" : "#ff9ae6"); ctx.restore();
+    }
+    if (seg.flash > 0) oval(ctx, 0, 0, r, r, "rgba(255,255,255,.4)");
+    ctx.restore();
+  }
+  function drawSkullBoss(ctx, B, animT) {
+    const enr = B.enraged, prime = !!B.prime;
+    const bone = prime ? "#8c98aa" : "#e4dcc4", dark = prime ? "#3c4858" : "#8c8268", glow = prime ? "#ffb544" : (enr ? "#ff5a4a" : "#7fe6ff");
+    const bob = Math.sin(animT * 2.2) * 3;
+    ctx.save(); ctx.translate(0, bob);
+    // horns
+    poly(ctx, [[-22, -20], [-44, -42], [-30, -14]], prime ? "#56647a" : dark, "#1a1610", 1.6);
+    poly(ctx, [[22, -20], [44, -42], [30, -14]], prime ? "#56647a" : dark, "#1a1610", 1.6);
+    // cranium
+    rr(ctx, -30, -32, 60, 44, 22, bone, "#1e1a14", 2.4);
+    ctx.fillStyle = "rgba(255,255,255,.25)"; rr(ctx, -22, -28, 20, 9, 4.5, "rgba(255,255,255,.25)");
+    if (prime) { ctx.fillStyle = "#4a5666"; rr(ctx, -32, -12, 64, 8, 4, "#4a5666"); ctx.fillStyle = "#ffb544"; for (let i = -2; i <= 2; i++) oval(ctx, i * 12, -8, 2.6, 2.6, "#ffb544"); }
+    // eye sockets
+    oval(ctx, -13, -10, 11, 12, "#140f0c"); oval(ctx, 13, -10, 11, 12, "#140f0c");
+    ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 14; ctx.fillStyle = glow;
+    oval(ctx, -11, -9, 5.4, 6, glow); oval(ctx, 13, -9, 5.4, 6, glow);
+    ctx.restore();
+    oval(ctx, -12, -10, 2.2, 3, "#1a1410"); oval(ctx, 12, -10, 2.2, 3, "#1a1410");
+    // nose & jaw teeth
+    poly(ctx, [[0, -2], [-6, 8], [6, 8]], "#14100c");
+    rr(ctx, -22, 12, 44, 12, 5, bone, "#1e1a14", 2);
+    ctx.fillStyle = "#2a231c"; ctx.fillRect(-17, 14, 34, 2);
+    for (let i = 0; i < 7; i++) { ctx.fillStyle = bone; rr(ctx, -19 + i * 5.6, 16, 4, 8 - (i % 2) * 2, 1.4); }
+    // cracks
+    ctx.strokeStyle = "rgba(40,30,20,.6)"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(20, -26); ctx.lineTo(14, -18); ctx.lineTo(19, -12); ctx.moveTo(-24, -18); ctx.lineTo(-18, -14); ctx.stroke();
+    if (enr || B.state === "tele") { ctx.fillStyle = "rgba(255,140,90,.7)"; for (let i = 0; i < 4; i++) { const a = animT * 5 + i * 1.57; ctx.fillRect(Math.cos(a) * 36, Math.sin(a) * 24 + 6, 2.4, 2.4); } }
+    if (B.flash > 0) rr(ctx, -30, -32, 60, 58, 22, "rgba(255,255,255,.35)");
+    ctx.restore();
+  }
+  function drawMawBoss(ctx, B, animT) {
+    const enr = B.enraged, t = animT;
+    const wob = Math.sin(t * 3.4) * 3;
+    ctx.save();
+    // back mass: a wall of flesh
+    for (let i = 0; i < 7; i++) {
+      const oy = -86 + i * 28 + Math.sin(t * 2 + i) * 3;
+      const ox = (i % 2 ? 1 : -1) * (8 + Math.sin(t * 1.7 + i * 1.3) * 5);
+      oval(ctx, ox, oy, 30, 24, i % 2 ? "#5a1c24" : "#6e2228", "#220a0e", 2.4);
+      oval(ctx, ox - 6, oy - 6, 12, 7, "rgba(255,120,110,.18)");
+    }
+    // eyes scattered
+    const eyes = [[-12, -62], [14, -34], [-16, -8], [12, 20], [-8, 46], [18, 64]];
+    for (let i = 0; i < eyes.length; i++) {
+      const ex = eyes[i][0], ey = eyes[i][1] + Math.sin(t * 3 + i) * 2;
+      oval(ctx, ex, ey, 8.5, 8, "#f4e0c8", "#3a1414", 1.6);
+      ctx.save(); ctx.shadowColor = enr ? "#ff5a3a" : "#ffd06a"; ctx.shadowBlur = 8; oval(ctx, ex + (B.lookX || 0) * 2.6, ey + (B.lookY || 0) * 2.6, 4, 4.6, enr ? "#ff3a2a" : "#d8a02a"); ctx.restore();
+      oval(ctx, ex + (B.lookX || 0) * 2.6, ey + (B.lookY || 0) * 2.6, 1.7, 2.2, "#1a0c0c");
+    }
+    // gaping jaw in the middle
+    const jaw = 10 + Math.sin(t * 4) * 4 + (B.state === "roar" ? 10 : 0);
+    oval(ctx, 0, 8, 20, 16 + jaw, "#1c0608", "#3a1014", 2);
+    ctx.fillStyle = "#f0e2c0";
+    for (let i = 0; i < 6; i++) { poly(ctx, [[-16 + i * 6, 8 - 14 - jaw * 0.3], [-13 + i * 6, 4 - jaw * 0.6], [-10 + i * 6, 8 - 14 - jaw * 0.3]], "#f0e2c0"); poly(ctx, [[-16 + i * 6, 8 + 14 + jaw * 0.3], [-13 + i * 6, 8 + 10 + jaw * 0.6], [-10 + i * 6, 8 + 14 + jaw * 0.3]], "#e0d0aa"); }
+    // grasping hands
+    for (let s = -1; s <= 1; s += 2) {
+      const hy = -20 + (s > 0 ? 30 : 0) + Math.sin(t * 3 + s) * 4;
+      oval(ctx, s * 34, hy, 12, 9, "#5a1c24", "#220a0e", 2);
+      for (let k = 0; k < 3; k++) poly(ctx, [[s * 40, hy - 4 + k * 4], [s * 52, hy - 8 + k * 7 + Math.sin(t * 5 + k) * 2], [s * 42, hy + k * 2]], "#7a2a30", "#220a0e", 1.2);
+    }
+    if (B.flash > 0) { ctx.fillStyle = "rgba(255,255,255,.3)"; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(Math.sin(i * 2) * 12, -70 + i * 34, 28, 0, TAU); ctx.fill(); } }
+    ctx.restore();
+  }
+  function drawGolemBoss(ctx, B, animT) {
+    const enr = B.enraged, t = animT, bob = Math.sin(t * 1.8) * 1.6;
+    const stone = "#6a6a58", stoneD = "#3c3c32", stoneL = "#8e8e76", moss = "#5c8a4a", mossL = "#86c46a", core = enr ? "#ff6a3a" : "#ffc44a";
+    shadow(ctx, 42, 6.5, 0.4);
+    ctx.save(); ctx.translate(0, bob * 0.3);
+    // legs
+    rr(ctx, -26, -34, 20, 34, 7, stoneD, "#1c1c16", 2); rr(ctx, 6, -34, 20, 34, 7, stoneD, "#1c1c16", 2);
+    ctx.fillStyle = stone; rr(ctx, -23, -28, 8, 18, 3); rr(ctx, 9, -28, 8, 18, 3);
+    rr(ctx, -30, -6, 28, 8, 4, "#2c2c24"); rr(ctx, 2, -6, 28, 8, 4, "#2c2c24");
+    // body
+    rr(ctx, -36, -88 + bob, 72, 58, 16, stone, "#1c1c16", 2.6);
+    ctx.fillStyle = stoneL; rr(ctx, -30, -84 + bob, 22, 40, 8, stoneL);
+    ctx.fillStyle = stoneD; rr(ctx, 14, -80 + bob, 18, 44, 8, stoneD);
+    // moss drape
+    oval(ctx, -22, -84 + bob, 18, 7, moss); oval(ctx, 16, -80 + bob, 14, 5, moss); oval(ctx, -34, -74 + bob, 5, 12, moss); oval(ctx, -28, -86 + bob, 10, 3.6, mossL);
+    // carved face on torso
+    oval(ctx, 2, -62 + bob, 22, 20, "#2a2a22", "#14140e", 2.4);
+    ctx.save(); ctx.shadowColor = core; ctx.shadowBlur = 16; oval(ctx, 2, -62 + bob, 11, 11, core); oval(ctx, 0, -64 + bob, 4, 4.4, "#fff3c4"); ctx.restore();
+    ctx.strokeStyle = core; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(2, -52 + bob); ctx.lineTo(2, -46 + bob); ctx.moveTo(-14, -68 + bob); ctx.lineTo(-22, -72 + bob); ctx.moveTo(18, -68 + bob); ctx.lineTo(26, -72 + bob); ctx.stroke();
+    // head
+    rr(ctx, -18, -110 + bob, 36, 26, 10, stone, "#1c1c16", 2.4);
+    ctx.fillStyle = stoneL; rr(ctx, -13, -107 + bob, 12, 7, 3, stoneL);
+    ctx.save(); ctx.shadowColor = core; ctx.shadowBlur = 10; ctx.fillStyle = core; rr(ctx, -8, -100 + bob, 7, 4.6, 2); rr(ctx, 3, -100 + bob, 7, 4.6, 2); ctx.restore();
+    ctx.fillStyle = "#22221c"; rr(ctx, -7, -91 + bob, 14, 3.4, 1.4);
+    oval(ctx, 0, -113 + bob, 14, 4.6, moss); oval(ctx, -6, -115 + bob, 6, 2.4, mossL);
+    // arms (raise when slamming)
+    const raise = B.state === "slamTele" ? -1.6 : B.state === "slamHit" ? 0.4 : Math.sin(t * 1.5) * 0.12;
+    for (let s = -1; s <= 1; s += 2) {
+      ctx.save(); ctx.translate(s * 36, -78 + bob); ctx.rotate(raise * (s > 0 ? -1 : -1) * -1 * -0.6 + Math.sin(t * 1.4 + s) * 0.1);
+      rr(ctx, s > 0 ? 0 : -20, -10, 22, 42, 9, stone, "#1c1c16", 2.2);
+      ctx.fillStyle = stoneL; ctx.fillRect(s > 0 ? 3 : -16, -6, 8, 22);
+      rr(ctx, s > 0 ? -2 : -34, 28, 36, 30, 11, stoneD, "#1c1c16", 2.4);
+      ctx.fillStyle = stone; rr(ctx, s > 0 ? 2 : -30, 32, 20, 12, 5);
+      ctx.fillStyle = core; rr(ctx, s > 0 ? 12 : -22, 44, 12, 5, 2);
+      oval(ctx, s > 0 ? 6 : -26, 54, 14, 4.6, moss);
+      ctx.restore();
+    }
+    if (B.flash > 0) { ctx.fillStyle = "rgba(255,255,255,.22)"; rr(ctx, -36, -110 + bob, 72, 82, 16, "rgba(255,255,255,.22)"); }
+    ctx.restore();
+  }
+  function drawProjectile(ctx, p, animT) {
+    const x = p.x, y = p.y;
+    ctx.save(); ctx.translate(x, y);
+    if (p.type === "arrow") {
+      const a = Math.atan2(p.vy, p.vx); ctx.rotate(a);
+      ctx.fillStyle = p.trail || "#d8b46a"; ctx.fillRect(-10, -1, 16, 2); poly(ctx, [[6, -2.6], [12, 0], [6, 2.6]], p.tip || "#f4ecd8");
+      ctx.fillStyle = "#f4ecd8"; poly(ctx, [[-10, 0], [-14, -3], [-9, -1]], "#f4ecd8"); poly(ctx, [[-10, 0], [-14, 3], [-9, 1]], "#f4ecd8");
+    } else if (p.type === "bolt") {
+      const col = p.col || "#ffb544"; ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 10; oval(ctx, 0, 0, 5.4, 4.2, col); oval(ctx, 0, 0, 2.4, 2, "#ffffff"); ctx.restore();
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-p.vx * 0.035, -p.vy * 0.035); ctx.lineTo(0, 0); ctx.stroke();
+    } else if (p.type === "shot") {
+      ctx.save(); ctx.shadowColor = p.col || "#ff9a4a"; ctx.shadowBlur = 6;
+      oval(ctx, 0, 0, p.r || 4, p.r || 4, p.col || "#e8d8b0", "#2a2018", 1); ctx.restore();
+    } else if (p.type === "eye") {
+      oval(ctx, 0, 0, 5.4, 5, "#f0e0d0", "#3a1414", 1.2); oval(ctx, 0, 0, 2.6, 2.8, p.col || "#ff5a3a"); oval(ctx, 0, 0, 1, 1.4, "#1a0c0c");
+    } else if (p.type === "rock") {
+      oval(ctx, 0, 0, p.r || 8, (p.r || 8) * 0.86, "#6a6a58", "#2a2a20", 1.6); oval(ctx, -2, -2, 3, 2, "#8e8e76");
+    } else if (p.type === "star") {
+      ctx.save(); ctx.shadowColor = "#7ab6ff"; ctx.shadowBlur = 8; oval(ctx, 0, 0, 4, 4, "#bfe0ff"); ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  window.HArt = { palette, buildLayers, drawBackground, drawPlayer, drawBramble, drawMossback, drawDuskwing, drawHusk, drawBoss, drawPedestal, drawRootheart, drawTent, drawSignpost, drawCampfire, drawShock, drawSeed, drawNpc, drawWalker, drawSkeleton, drawHornet, drawEater, drawAntlion, drawImp, drawBurner, drawWraith, drawEyeBoss, drawWormSeg, drawSkullBoss, drawMawBoss, drawGolemBoss, drawProjectile };
 })();

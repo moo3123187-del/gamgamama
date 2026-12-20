@@ -1,14 +1,19 @@
 /* Hollowroot — world data, procedural generation, pixel atlas, icons, lighting. */
 (function () {
   "use strict";
-  const W = 360, H = 140, TILE = 16;
+  const W = 440, H = 170, TILE = 16;
 
   const T = {
     AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, LOG: 5, LEAF: 6, WATER: 7, PLANK: 8,
     WORKBENCH: 9, TORCH: 10, COPPER: 11, IRON: 12, GOLD: 13, CRYSTAL: 14, BRICK: 15,
-    LANTERN: 16, THORN: 17, HERB: 18, SHROOM: 19, MOSS: 20
+    LANTERN: 16, THORN: 17, HERB: 18, SHROOM: 19, MOSS: 20,
+    BLIGHT: 21, EBON_LOG: 22, EBON_LEAF: 23, BLIGHT_ORB: 24, DUSK_ORE: 25, ASH: 26, HELLSTONE: 27, OBSIDIAN: 28,
+    CHEST: 29, FURNACE: 30, ANVIL: 31, ALCHEMY: 32, LIFE_CRYSTAL: 33, JUNGLE_GRASS: 34, JUNGLE_LOG: 35, MUD: 36,
+    HIVE: 37, TEMPLE_BRICK: 38, DUNGEON_BRICK: 39, SNOW: 40, ICE: 41, CACTUS: 42, LAVA: 43, HELLFORGE: 44,
+    GLIMMER_GRASS: 45, ALTAR: 46, TABLE: 47, CHAIR: 48, DOOR: 49, TINKER: 50, CHEST_OPEN: 51,
+    AZURE_ORE: 52, AMBER_ORE: 53, LUMEN_ORE: 54, CRYSTAL_BRICK: 55
   };
-  const NUM_TILES = 21;
+  const NUM_TILES = 56;
 
   /* tile definitions:
      solid: blocks player; opaque: blocks light; tier: pickaxe tier needed (0 = any tool/hand);
@@ -34,7 +39,42 @@
     { name: "Thornwall", solid: true, opaque: true, tier: 99, hardness: Infinity, drops: [], sound: "stone" },
     { name: "Glowherb", solid: false, opaque: false, tier: 0, hardness: 0.08, drops: [{ id: "herb", min: 1, max: 1 }], sound: "plant" },
     { name: "Glowcap", solid: false, opaque: false, tier: 0, hardness: 0.1, drops: [{ id: "gel", min: 1, max: 1, chance: 0.65 }, { id: "herb", min: 1, max: 1, chance: 0.35 }], sound: "plant", light: ["cool", 0.55] },
-    { name: "Mossy Stone", solid: true, opaque: true, tier: 1, hardness: 0.66, drops: [{ id: "stone", min: 1, max: 1 }], sound: "stone" }
+    { name: "Mossy Stone", solid: true, opaque: true, tier: 1, hardness: 0.66, drops: [{ id: "stone", min: 1, max: 1 }], sound: "stone" },
+    { name: "Blightstone", solid: true, opaque: true, tier: 1, hardness: 0.68, drops: [{ id: "blightstone", min: 1, max: 1 }], sound: "stone" },
+    { name: "Ebon Wood", solid: true, opaque: true, tier: 0, hardness: 0.48, drops: [{ id: "wood", min: 1, max: 1 }], sound: "wood", tree: true },
+    { name: "Ebon Leaves", solid: false, opaque: false, tier: 0, hardness: 0.13, drops: [{ id: "wood", min: 1, max: 1, chance: 0.22 }, { id: "herb", min: 1, max: 1, chance: 0.08 }], sound: "plant" },
+    { name: "Blight Orb", solid: false, opaque: false, tier: 0, hardness: 0.5, drops: [], sound: "stone", light: ["cool", 1.05], orb: true },
+    { name: "Dusk Ore", solid: true, opaque: true, tier: 2, hardness: 1.0, drops: [{ id: "dusk_ore", min: 1, max: 1 }], sound: "stone" },
+    { name: "Ash", solid: true, opaque: true, tier: 0, hardness: 0.28, drops: [{ id: "ash", min: 1, max: 1 }], sound: "dirt" },
+    { name: "Hellstone", solid: true, opaque: true, tier: 3, hardness: 1.3, drops: [{ id: "hellstone", min: 1, max: 1 }], sound: "stone", light: ["warm", 0.55] },
+    { name: "Obsidian", solid: true, opaque: true, tier: 99, hardness: Infinity, drops: [], sound: "stone" },
+    { name: "Chest", solid: true, opaque: false, tier: 0, hardness: 0.42, drops: [], sound: "wood", light: ["warm", 0.32], chest: true },
+    { name: "Furnace", solid: true, opaque: false, tier: 0, hardness: 0.5, drops: [{ id: "furnace", min: 1, max: 1 }], sound: "stone", light: ["warm", 0.7], station: "furnace" },
+    { name: "Anvil", solid: true, opaque: false, tier: 0, hardness: 0.5, drops: [{ id: "anvil", min: 1, max: 1 }], sound: "stone", station: "anvil" },
+    { name: "Alchemy Table", solid: true, opaque: false, tier: 0, hardness: 0.45, drops: [{ id: "alchemy", min: 1, max: 1 }], sound: "wood", light: ["cool", 0.45], station: "alchemy" },
+    { name: "Life Crystal", solid: false, opaque: false, tier: 0, hardness: 0.2, drops: [{ id: "life_crystal", min: 1, max: 1 }], sound: "plant", light: ["warm", 0.85] },
+    { name: "Jungle Grass", solid: true, opaque: true, tier: 0, hardness: 0.32, drops: [{ id: "dirt", min: 1, max: 1 }], sound: "dirt" },
+    { name: "Jungle Log", solid: true, opaque: true, tier: 0, hardness: 0.5, drops: [{ id: "wood", min: 1, max: 1 }], sound: "wood", tree: true },
+    { name: "Mud", solid: true, opaque: true, tier: 0, hardness: 0.3, drops: [{ id: "dirt", min: 1, max: 1 }], sound: "dirt" },
+    { name: "Hive", solid: true, opaque: true, tier: 1, hardness: 0.8, drops: [{ id: "honey", min: 1, max: 1 }], sound: "wood", light: ["warm", 0.35] },
+    { name: "Temple Brick", solid: true, opaque: true, tier: 99, hardness: Infinity, drops: [], sound: "stone" },
+    { name: "Dungeon Brick", solid: true, opaque: true, tier: 3, hardness: 1.0, drops: [{ id: "dungeon_brick", min: 1, max: 1 }], sound: "stone" },
+    { name: "Snow", solid: true, opaque: true, tier: 0, hardness: 0.26, drops: [{ id: "snow", min: 1, max: 1 }], sound: "dirt" },
+    { name: "Ice", solid: true, opaque: true, tier: 1, hardness: 0.5, drops: [{ id: "ice", min: 1, max: 1 }], sound: "stone" },
+    { name: "Cactus", solid: true, opaque: false, tier: 0, hardness: 0.35, drops: [{ id: "cactus", min: 1, max: 1 }], sound: "plant" },
+    { name: "Lava", solid: false, opaque: false, tier: 0, hardness: 0, drops: [], sound: "dirt", liquid: true, lava: true, light: ["warm", 1.6] },
+    { name: "Hellforge", solid: true, opaque: false, tier: 0, hardness: 0.5, drops: [], sound: "stone", light: ["warm", 0.9], station: "furnace" },
+    { name: "Glimmer Grass", solid: true, opaque: true, tier: 0, hardness: 0.34, drops: [{ id: "dirt", min: 1, max: 1 }], sound: "dirt", herbChance: 0.06 },
+    { name: "Blight Altar", solid: true, opaque: false, tier: 99, hardness: Infinity, drops: [], sound: "stone", light: ["cool", 0.8], station: "altar" },
+    { name: "Table", solid: true, opaque: false, tier: 0, hardness: 0.3, drops: [{ id: "table", min: 1, max: 1 }], sound: "wood" },
+    { name: "Chair", solid: false, opaque: false, tier: 0, hardness: 0.25, drops: [{ id: "chair", min: 1, max: 1 }], sound: "wood" },
+    { name: "Door", solid: false, opaque: false, tier: 0, hardness: 0.3, drops: [{ id: "door", min: 1, max: 1 }], sound: "wood" },
+    { name: "Tinkerer's Bench", solid: true, opaque: false, tier: 0, hardness: 0.45, drops: [{ id: "tinkerer", min: 1, max: 1 }], sound: "wood", station: "tinker" },
+    { name: "Open Chest", solid: true, opaque: false, tier: 0, hardness: 0.42, drops: [], sound: "wood" },
+    { name: "Azure Ore", solid: true, opaque: true, tier: 4, hardness: 1.2, drops: [{ id: "azure_ore", min: 1, max: 1 }], sound: "stone", light: ["cool", 0.45] },
+    { name: "Amber Ore", solid: true, opaque: true, tier: 5, hardness: 1.3, drops: [{ id: "amber_ore", min: 1, max: 1 }], sound: "stone", light: ["warm", 0.4] },
+    { name: "Lumen Ore", solid: true, opaque: true, tier: 5, hardness: 1.4, drops: [{ id: "lumen_ore", min: 1, max: 1 }], sound: "stone", light: ["cool", 0.7] },
+    { name: "Crystal Brick", solid: true, opaque: true, tier: 0, hardness: 0.6, drops: [{ id: "crystal_brick", min: 1, max: 1 }], sound: "stone" }
   ];
 
   const ITEMS = {
@@ -123,6 +163,8 @@
      ============================================================ */
   const ATLAS_COLS = 4, ATLAS_ROWS = NUM_TILES;
   let atlasCanvas = null, atlasCtx = null, crackCanvas = null, backwallCanvas = null;
+  const extraTileArt = {};
+  function registerTileArt(map) { if (map) for (const k in map) extraTileArt[k] = map[k]; }
 
   function px(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
   function speckle(c, rng, n, cols, x0, y0, w, h, minS, maxS) {
@@ -360,6 +402,11 @@
         R(11, 11, 2, 5, "#b7d6cb"); R(9, 9, 6, 2, "#7676dc"); R(10, 8, 4, 1, "#aaa8ff"); R(11, 9, 1, 1, "#f0eaff");
         R(2, 12, 2, 2, "#4d8f91"); R(3, 13, 2, 1, "#5fb8ae");
         if (v % 2) { P(5, 4, "#ffffff"); P(12, 8, "#e6e2ff"); }
+        break;
+      }
+      default: {
+        const fn = extraTileArt[id];
+        if (fn) fn(c, id, rng, { R, P });
         break;
       }
     }
@@ -851,6 +898,12 @@
       if (get(x, y) === T.AIR && get(x, y + 1) !== T.AIR && get(x, y + 1) !== T.WATER) set(x, y, T.SHROOM);
     }
 
+    // extended content biomes (content.js)
+    const extra = {};
+    if (window.HContent && window.HContent.postGenerate) {
+      window.HContent.postGenerate({ tiles, set, get, surface, rng, seed, startX, caveX, lakeX, lakeR, yMouth, yShrine, sx, floorY, waterLevel, W, H }, extra);
+    }
+
     // 7. thorn walls & unbreakable bottom
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < 4; x++) { set(x, y, T.THORN); set(W - 1 - x, y, T.THORN); }
@@ -879,7 +932,7 @@
         if (id === T.AIR) skyOpen[y * W + x] = 1;
       }
     }
-    return {
+    const world = {
       seed, W, H, TILE, tiles, surface: surfFinal, rawSurface: surface, skyOpen, startX, caveX, caveMouthY: yMouth, yShrine, sx, floorY,
       waterLevel, lakeX, lakeR, campY, spawn: { x: startX * TILE + 8, y: campY * TILE - 0.5 },
       heart: { x: sx * TILE + 8, y: (yShrine + 3.4) * TILE },
@@ -889,6 +942,8 @@
       lightCanvas: null, lightImg: null, lightCtx: null, warmth: null,
       updatedAt: 0
     };
+    if (window.HContent && window.HContent.extendWorld) window.HContent.extendWorld(world, extra);
+    return world;
   }
 
   /* ============================================================
@@ -1012,7 +1067,7 @@
 
   window.HW = {
     W, H, TILE, T, TILES, ITEMS, RECIPES, QUESTS, NUM_TILES, ATLAS_COLS, ATLAS_ROWS,
-    generate, computeLight, getTile, isSolid, clamp, lerp, smooth, mulberry32, hash2, vnoise, fbm, idx, inb,
+    generate, computeLight, getTile, isSolid, clamp, lerp, smooth, mulberry32, hash2, vnoise, fbm, idx, inb, registerTileArt,
     get atlas() { ensureAtlas(); return atlasCanvas; },
     get cracks() { ensureAtlas(); return crackCanvas; },
     get backwall() { ensureAtlas(); return backwallCanvas; },

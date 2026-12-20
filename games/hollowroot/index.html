@@ -10,7 +10,7 @@
 <meta name="description" content="Hollowroot — an original pixel-art sandbox adventure. Explore a living grove, mine and build, craft gear, delve into torch-lit caves and face the Rootbound Warden.">
 <title>Hollowroot</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1a13'/%3E%3Cpath d='M32 54V26' stroke='%23e9c46a' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M32 32C20 32 14 24 14 14c11 0 18 7 18 18z' fill='%235fbf6b'/%3E%3Cpath d='M32 38c12 0 18-8 18-18-11 0-18 7-18 18z' fill='%238bd267'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <canvas id="game" aria-label="Hollowroot pixel world"></canvas>
@@ -21,6 +21,8 @@
 <div id="hud" class="hidden">
   <div id="hudLeft">
     <div id="hearts" aria-label="Health"></div>
+    <div id="manaRow" aria-label="Mana"><span class="manaIcon">✦</span><div class="manaTrack"><i id="manaFill"></i></div><span id="manaTxt">20</span></div>
+    <div id="buffRow" aria-label="Active effects"></div>
     <div class="hudChips">
       <div class="chip" id="clockChip"><span class="chipIcon" id="clockIcon">☀</span><span id="clockTxt">Day 1 · 08:00</span></div>
       <div class="chip" id="depthChip"><span class="chipIcon" aria-hidden="true">▾</span><span id="depthTxt">Meadow</span></div>
@@ -30,6 +32,7 @@
   <div id="hudRight">
     <div class="hudBtns">
       <button id="muteBtn" class="iconBtn" type="button" title="Sound" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9c1.4 1.6 1.4 4.4 0 6M19 6.5c3 3.2 3 7.8 0 11"/></svg></button>
+      <button id="mapBtn" class="iconBtn" type="button" title="World map (M)" aria-label="Open world map"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button>
       <button id="bagBtn" class="iconBtn" type="button" title="Inventory &amp; crafting (E / Tab)" aria-label="Open inventory and crafting"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8V6a4 4 0 0 1 8 0v2"/><rect x="4" y="8" width="16" height="13" rx="4"/><path d="M8 13h8v4H8zM4 12h16"/></svg></button>
       <button id="pauseBtn" class="iconBtn" type="button" title="Pause (Esc)" aria-label="Pause game"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="5" y="5" width="5" height="14" rx="1.6"/><rect x="14" y="5" width="5" height="14" rx="1.6"/></svg></button>
     </div>
@@ -40,7 +43,7 @@
   </div>
 
   <div id="bossBar" class="hidden" aria-live="polite">
-    <div class="bossName"><span>THE ROOTBOUND WARDEN</span><em id="bossPhase">AWAKENED</em></div>
+    <div class="bossName"><span id="bossName">THE ROOTBOUND WARDEN</span><em id="bossPhase">AWAKENED</em></div>
     <div class="bossTrack"><i id="bossFill"></i></div>
   </div>
 
@@ -53,7 +56,7 @@
     <div id="itemName"></div>
     <div id="hotbar" role="toolbar" aria-label="Hotbar"></div>
   </div>
-  <div id="hintBar">A/D move · Space jump · LMB mine / swing<br>RMB place / use · E bag · Esc pause</div>
+  <div id="hintBar">A/D move · Space jump · LMB mine / swing<br>RMB place / use / cast · E bag · F hook · M map · Esc pause</div>
 </div>
 
 <!-- ======================= TOUCH ======================= -->
@@ -105,15 +108,17 @@
     <div class="howGrid">
       <div class="howCard">
         <h3><span>01</span> Gather &amp; craft</h3>
-        <p>Chop trees with your <b>Worn Pickaxe</b> (hold <b>LMB</b> on a trunk) and break tall herbs. Press <b>E</b> or <b>Tab</b> for your bag and recipes.</p>
-        <p>Wood becomes <b>Planks</b>. Place a <b>Workbench</b>, stand near it, then forge a <b>Copper Pickaxe</b>. A Copper Pickaxe mines iron; an Iron Pickaxe mines gold and deep crystal.</p>
-        <p><b>Torches</b> keep caves readable. Bramblelings drop gel; herbs and gel make <b>Healing Salve</b>.</p>
+        <p>Chop trees with your <b>Worn Pickaxe</b> (hold <b>LMB</b> on a trunk) and gather herbs. Press <b>Tab</b> for your bag, recipes and equipment. Press <b>E</b> to talk to people, open chests and read doors.</p>
+        <p>Wood becomes <b>Planks</b>. Place a <b>Workbench</b>, stand near it, then forge a <b>Copper Pickaxe</b>. Better picks open iron, gold, dusk and hardmode ores. Smoke <b>Furnaces</b>, <b>Anvils</b>, <b>Alchemy Tables</b> and <b>Tinkerer's Benches</b> unlock new recipes.</p>
+        <p><b>Torches</b> keep caves readable. Gel and herbs make <b>Healing Salve</b>. Bows use <b>Arrows</b>; staffs and some weapons spend <b>Mana</b> (the blue bar). Drink brews for buffs.</p>
+        <p>Find <b>Life Crystals</b> and fallen <b>Mana Stars</b> underground or at night to raise your maximums.</p>
       </div>
       <div class="howCard">
         <h3><span>02</span> Fight &amp; delve</h3>
-        <p>Use a sword to swing a wide arc toward your cursor. Pickaxes hit softer, fists hit softest. Jump over shockwaves and side-step flying seed pods.</p>
-        <p>Follow the old torch trail down the winding cave near your camp. At the bottom sleeps the <b>Sunken Rootheart</b>. Lifting it wakes <b>The Rootbound Warden</b>.</p>
-        <p>Duskwings haunt dark tunnels. Husks telegraph a lunge — back off, then punish. You respawn at camp and keep your things.</p>
+        <p>Swing swords with <b>LMB</b>; fire bows and staffs with <b>RMB</b> (or Use on touch). Wear armour and trinkets from the Equipment panel. <b>F</b> fires an equipped <b>Root Hook</b> toward a solid tile.</p>
+        <p>Build a house — roof, door, table, chair and torch — and neighbours move in. They sell gear, brew healing, and the <b>Wayfarer</b> always tells you the next step.</p>
+        <p>The road runs: <b>Duskwing Matriarch</b> (Gloom Lens at night) → <b>Blightcoil</b> (break three Blight Orbs in the eastern Blight) → <b>Hollow Guardian</b> (the old dungeon's vault) → <b>Hollow Maw</b> (a Guiding Effigy beside underworld lava). Beating the Maw starts <b>Hardmode</b>: new ores, new foes, three nightmares, the jungle temple's <b>Colossus</b>, and at last the <b>Rootbound Warden</b> beneath the shrine.</p>
+        <p>You respawn at camp and keep your things. Every goal is listed in the top-right journal.</p>
       </div>
       <div class="howCard">
         <h3><span>03</span> Controls</h3>
@@ -122,16 +127,18 @@
           <li><kbd>Space</kbd>/<kbd>W</kbd><span>Jump · swim up</span></li>
           <li><kbd>Mouse</kbd><span>Aim cursor &amp; target tiles</span></li>
           <li><kbd>LMB</kbd><span>Hold to mine · swing weapon</span></li>
-          <li><kbd>RMB</kbd><span>Place selected block</span></li>
+          <li><kbd>RMB</kbd><span>Place block · use · cast · summon</span></li>
+          <li><kbd>F</kbd>/<kbd>G</kbd><span>Fire the Root Hook (when equipped)</span></li>
+          <li><kbd>M</kbd><span>World map</span></li>
           <li><kbd>1</kbd>–<kbd>0</kbd> / wheel<span>Choose hotbar slot</span></li>
-          <li><kbd>E</kbd>/<kbd>Tab</kbd><span>Bag &amp; crafting (pauses)</span></li>
-          <li><kbd>E</kbd> near heart<span>Take the Rootheart</span></li>
+          <li><kbd>E</kbd>/<kbd>Tab</kbd><span>Bag, crafting &amp; equipment (pauses)</span></li>
+          <li><kbd>E</kbd> near someone<span>Talk · open chests · rest · summon</span></li>
           <li><kbd>Esc</kbd>/<kbd>P</kbd><span>Pause menu</span></li>
         </ul>
         <p class="small">On touch: use the left stick, the four action buttons, and tap tiles to mine or place (toggle <b>PLACE</b>).</p>
       </div>
     </div>
-    <div class="howFoot"><span>Tip: The cave trail begins just east of your camp, marked by a worn signpost and warm torches.</span><button id="howClose2" class="btn primary" type="button">Back to the grove</button></div>
+    <div class="howFoot"><span>Tip: The torch trail east of camp leads to the old shrine and a broken shaft down to the Underworld. The Blight lies further east, past the lake.</span><button id="howClose2" class="btn primary" type="button">Back to the grove</button></div>
   </div>
 </section>
 
@@ -170,7 +177,12 @@
         <div class="colHead"><h3>Items</h3><span>Click an item to set it in your selected hotbar slot</span></div>
         <div id="invGrid" class="invGrid"></div>
         <div id="invEmpty" class="invEmpty hidden">Your pack is empty. Go and gather something!</div>
-        <div class="invSelNote" id="invSelNote"></div>
+        <div id="invSelNote"></div>
+        <div class="equipWrap">
+          <div class="colHead"><h3>Equipment</h3><span id="equipSum">Defense 0</span></div>
+          <div id="invEquip" class="invEquip"></div>
+          <div class="equipNote" id="equipNote">Equip armour and trinkets. Wear a full armour set for its bonus.</div>
+        </div>
       </div>
       <div class="invCol craftCol">
         <div class="colHead"><h3>Recipes</h3><span id="craftHint">Craft what you can. Workbench recipes need one within 5 tiles.</span></div>
@@ -178,6 +190,39 @@
       </div>
     </div>
     <div class="invFoot"><span>Tip: Crafted tools and blocks jump into your first free hotbar slot.</span><span><kbd>E</kbd> / <kbd>Esc</kbd> close</span></div>
+  </div>
+</section>
+
+<!-- ======================= NPC TALK / SHOP ======================= -->
+<section id="npcPanel" class="screen hidden" aria-label="Talk and shop">
+  <div class="panel wide npcPanel">
+    <button class="closeX" id="npcClose" type="button" aria-label="Close">✕</button>
+    <div class="npcHead">
+      <div class="npcPortrait" id="npcPortrait" aria-hidden="true">☺</div>
+      <div>
+        <p class="kicker" id="npcRole">NEIGHBOUR</p>
+        <h2 id="npcName">The Wayfarer</h2>
+        <p class="tag" id="npcLine"></p>
+      </div>
+      <span class="pill gold" id="npcCoins">◎ 0</span>
+    </div>
+    <div id="npcActions" class="npcActions"></div>
+    <div id="npcShop" class="npcShop"></div>
+    <div class="invFoot"><span>Press <kbd>E</kbd> or <kbd>Esc</kbd> to step away.</span><span>Gold is earned by besting foes and opening chests.</span></div>
+  </div>
+</section>
+
+<!-- ======================= MAP ======================= -->
+<section id="mapPanel" class="screen hidden" aria-label="World map">
+  <div class="panel wide mapPanel">
+    <button class="closeX" id="mapClose" type="button" aria-label="Close map">✕</button>
+    <p class="kicker">GROVE ATLAS</p>
+    <h2>The world so far</h2>
+    <div class="mapWrap"><canvas id="mapCanvas" width="440" height="170"></canvas></div>
+    <div class="mapLegend">
+      <span><i style="background:#ffe27a"></i>You</span><span><i style="background:#8fd077"></i>Neighbours</span><span><i style="background:#9a6be8"></i>The Blight</span><span><i style="background:#e86a2a"></i>Underworld</span><span><i style="background:#6fb6d6"></i>Dungeon</span><span><i style="background:#c8a23c"></i>Temple</span><span><i style="background:#ffd05a"></i>Chests</span>
+    </div>
+    <div class="invFoot"><span>Shafts, caves, the Blight, the dungeon, the sunken jungle temple and the Underworld are all drawn here.</span><span><kbd>M</kbd> / <kbd>Esc</kbd> close</span></div>
   </div>
 </section>
 
@@ -199,7 +244,7 @@
     <div class="victoryLeaves" aria-hidden="true">✦ ❧ ✦</div>
     <p class="kicker">THE HEART RETURNS</p>
     <h2>The grove breathes again</h2>
-    <p class="tag">The Rootbound Warden settles into sleep, its roots flowering gold. Light runs down every vine, and somewhere above, the old forest begins to sing.</p>
+    <p class="tag" id="vicStory">The Rootbound Warden settles into sleep, its roots flowering gold. Hardmode's long night breaks, light runs down every vine, and somewhere above the old forest begins to sing.</p>
     <div id="vicStats" class="stats4"></div>
     <p class="bestLine" id="vicBest"></p>
     <div class="btnRow">
@@ -222,15 +267,16 @@
   <div class="introSkip">Click or press <kbd>Space</kbd> to skip</div>
 </div>
 <div id="bossCard" class="hidden" aria-hidden="true">
-  <p class="kicker">THE HEART WAKES</p>
-  <h2>THE ROOTBOUND WARDEN</h2>
-  <p>Keeper of the Sunken Root</p>
+  <p class="kicker" id="bossCardKicker">THE HEART WAKES</p>
+  <h2 id="bossCardTitle">THE ROOTBOUND WARDEN</h2>
+  <p id="bossCardSub">Keeper of the Sunken Root</p>
 </div>
 <div id="boot" class="screen"><div class="bootBox"><div class="bootSprout">❧</div><h1>HOLLOWROOT</h1><p id="bootTxt">Waking the grove…</p></div></div>
 
-<script src="js/audio.js?v=2"></script>
-<script src="js/world.js?v=2"></script>
-<script src="js/art.js?v=2"></script>
-<script src="js/game.js?v=2"></script>
+<script src="js/audio.js?v=4"></script>
+<script src="js/world.js?v=4"></script>
+<script src="js/content.js?v=2"></script>
+<script src="js/art.js?v=4"></script>
+<script src="js/game.js?v=4"></script>
 </body>
 </html>

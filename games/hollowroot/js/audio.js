@@ -278,6 +278,62 @@
         this._tone(t, 330, 220, 0.5, "sine", 0.07, b, 0.06);
         this._tone(t + 0.2, 247, 165, 0.6, "triangle", 0.06, b, 0.06);
         break;
+      case "bow":
+        this._tone(t, 420, 180, 0.13, "triangle", 0.11, b);
+        this._noise(t, 0.1, 0.08, 1900, 600, "bandpass", 1.4, b);
+        break;
+      case "magic":
+        this._tone(t, 640, 1180, 0.2, "sine", 0.09, b, 0.01);
+        this._tone(t + 0.03, 960, 1560, 0.18, "triangle", 0.05, b, 0.012);
+        break;
+      case "magicHit":
+        this._tone(t, 880, 220, 0.16, "sine", 0.12, b);
+        this._noise(t, 0.14, 0.1, 2400, 500, "bandpass", 1.0, b);
+        break;
+      case "summon":
+        this._tone(t, 110, 55, 0.9, "sawtooth", 0.14, b, 0.08);
+        this._tone(t + 0.12, 220, 440, 0.6, "triangle", 0.07, b, 0.06);
+        this._noise(t, 0.8, 0.1, 300, 1800, "bandpass", 0.9, b);
+        break;
+      case "npc":
+        this._tone(t, 520, 520, 0.08, "triangle", 0.09, b);
+        this._tone(t + 0.09, 660, 660, 0.12, "triangle", 0.08, b);
+        break;
+      case "buy":
+        this._tone(t, 980, 1320, 0.08, "triangle", 0.1, b);
+        this._tone(t + 0.06, 1320, 1760, 0.14, "sine", 0.07, b);
+        break;
+      case "equip":
+        this._tone(t, 320, 420, 0.08, "triangle", 0.11, b);
+        this._noise(t, 0.07, 0.07, 1400, 600, "bandpass", 1.2, b);
+        break;
+      case "hardmode":
+        this._tone(t, 73, 36, 2.2, "sawtooth", 0.2, b, 0.15);
+        this._tone(t + 0.1, 146, 73, 1.6, "square", 0.08, b, 0.1);
+        this._noise(t, 1.8, 0.18, 240, 70, "lowpass", 0.8, b);
+        this._tone(t + 0.9, 330, 660, 1.1, "sine", 0.08, b, 0.06);
+        break;
+      case "orb":
+        this._tone(t, 760, 300, 0.3, "sawtooth", 0.1, b);
+        this._noise(t, 0.25, 0.12, 1800, 400, "bandpass", 0.8, b);
+        break;
+      case "chest":
+        this._tone(t, 260, 190, 0.12, "triangle", 0.12, b);
+        this._noise(t, 0.1, 0.08, 700, 300, "lowpass", 0.8, b);
+        this._tone(t + 0.1, 660, 880, 0.14, "triangle", 0.07, b);
+        break;
+      case "laser":
+        this._tone(t, 1400, 240, 0.34, "sawtooth", 0.1, b);
+        this._noise(t, 0.3, 0.08, 3000, 600, "bandpass", 1.4, b);
+        break;
+      case "bossLunge":
+        this._noise(t, 0.3, 0.16, 400, 1600, "bandpass", 0.8, b);
+        this._tone(t, 180, 420, 0.28, "sawtooth", 0.08, b);
+        break;
+      case "rock":
+        this._noise(t, 0.22, 0.16, 500, 140, "lowpass", 0.8, b);
+        this._tone(t, 120, 60, 0.16, "sine", 0.14, b);
+        break;
       default: this._tone(t, 440, 440, 0.06, "triangle", 0.08, b);
     }
   };

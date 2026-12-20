@@ -11,9 +11,27 @@ Canyon Flip, Deepstone, Skyward Ascent, Neon Ridge, Stonewatch, Tidelock Forge, 
 Hollowroot, Driftdeep, Ironwake, Crownbreakers and Starlift Program — were written for this site.
 They use no third-party art and use no commercial game assets. Seven of the 3D games use the local
 three.js engine (MIT). Blockreach, Hollowroot, Driftdeep, Ironwake, Crownbreakers and Starlift
-Program are six original games in the sandbox, survival, shooter, brawler and space-simulation
-genres. Each has synthesized Web Audio sound, pause and how-to-play screens, touch controls and a
-local progress save (localStorage).
+Program are six original games in the Minecraft-style sandbox, Terraria-style adventure,
+Subnautica-style ocean survival, DOOM-style shooter, Castle Crashers-style brawler and
+Kerbal-style space-simulation genres. They follow the structure, progression and story arc of
+those genres with original names, art, code and synthesized Web Audio sound. Each has pause and
+how-to-play screens, touch controls and a local progress save (localStorage).
+
+- **Blockreach**: Survival and Creative modes, health, hunger, armour, XP, farming, smelting,
+  chests, 17 mob types, 20 advancements, the Emberdepths and Pale Void dimensions and a dragon boss.
+- **Hollowroot**: ten regions, five NPCs with housing and shops, mana, armour sets, trinkets, a
+  grappling hook, nine bosses, a Hardmode world conversion and a quest journal.
+- **Driftdeep**: a seven-stage radio story, ten depth biomes, hunger and thirst, 19 recipes,
+  buildable habitat modules, two vehicles, leviathan predators, infection, a cure and an escape
+  rocket ending.
+- **Ironwake**: three episodes of five sectors, five difficulty levels, nine weapons, 14 enemy
+  types including three bosses, keycards, secret rooms, an automap, intermission stats and an ending.
+- **Crownbreakers**: a twelve-stage kingdom map, eight knights with four elements and four spells
+  each, XP and stat points, shops with weapons, shields and pets, twelve bosses, an arena and a
+  multi-phase wizard finale.
+- **Starlift Program**: Career, Science and Sandbox modes, five worlds, 38 rocket parts, delta-v
+  and TWR staging, a tech tree, nine experiments, story and side contracts, crew, training, EVA,
+  flags, docking, maneuver nodes, time warp, quicksave and an epilogue.
 
 All 29 games written for the site load `games/lib/arcade-kit.js`. It adds a gear panel with master
 volume, calm motion mode, FPS chip, how-to-play, fullscreen and save reset, and it mirrors every

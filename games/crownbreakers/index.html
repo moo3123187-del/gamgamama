@@ -7,10 +7,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1a1220">
-<meta name="description" content="Crownbreakers — an original storybook beat 'em up. Pick a knight, brawl through four hand-painted stages, topple four bosses and rebuild your camp.">
+<meta name="description" content="Crownbreakers — an original storybook beat 'em up. Pick one of eight knights, brawl through twelve hand-painted stages, rescue four princesses, level up, shop for gear and topple Lord Maledict in the Rotten Spire.">
 <title>Crownbreakers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231a1220'/%3E%3Cpath d='M18 66l8-34 16 16 8-24 8 24 16-16 8 34z' fill='%23f6c453' stroke='%232b1a12' stroke-width='5' stroke-linejoin='round'/%3E%3Crect x='18' y='66' width='64' height='12' rx='4' fill='%23f6c453' stroke='%232b1a12' stroke-width='5'/%3E%3Ccircle cx='50' cy='72' r='4' fill='%23d6453d'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body data-screen="title">
 <div id="app">
@@ -44,7 +44,7 @@
       <div class="boss-track"><i id="bossFill"></i></div>
     </div>
     <div id="goPrompt" class="go-prompt hidden"><span>AREA CLEAR</span><b>GO</b><i>→</i></div>
-    <div id="hintBar" class="hint-bar">WASD move · J light · K heavy · L magic · Space jump · Shift dodge · E interact · Esc pause</div>
+    <div id="hintBar" class="hint-bar">WASD move · J light · K heavy · L bolt · U burst · I ult · B block · E grab · Space jump · Shift dodge · Esc pause</div>
   </div>
 
   <div id="banner" class="banner" aria-live="polite"><b id="bannerTitle"></b><span id="bannerSub"></span></div>
@@ -57,6 +57,7 @@
       <h2 class="intro-title" id="introTitle">Thornwood Trail</h2>
       <p class="intro-zone" id="introZone">The Old Road</p>
       <p class="intro-goal" id="introGoal">Push down the old road</p>
+      <p class="intro-story hidden" id="introStory"></p>
     </div>
     <p class="intro-skip">Click or press Space to skip</p>
   </div>
@@ -78,9 +79,12 @@
     <div class="touch-buttons">
       <button id="tDodge" class="tbtn small" type="button">DODGE</button>
       <button id="tJump" class="tbtn small" type="button">JUMP</button>
-      <button id="tMagic" class="tbtn magic" type="button">MAGIC</button>
+      <button id="tMagic" class="tbtn magic" type="button">BOLT</button>
       <button id="tHeavy" class="tbtn heavy" type="button">HEAVY</button>
       <button id="tLight" class="tbtn light" type="button">LIGHT</button>
+      <button id="tBlock" class="tbtn small block" type="button">BLOCK</button>
+      <button id="tBurst" class="tbtn small burst" type="button">BURST</button>
+      <button id="tUlt" class="tbtn small ult" type="button">ULT</button>
     </div>
   </div>
 
@@ -92,14 +96,16 @@
     <div class="title-panel">
       <p class="kicker">A STORYBOOK BRAWLER</p>
       <h1 class="logo"><span class="logo-top">CROWN</span><span class="logo-bottom">BREAKERS</span></h1>
-      <p class="tagline">Four brave knights. Four rotten rulers.<br>One very long road to the throne.</p>
+      <p class="tagline">Four brave knights. Twelve rotten champions.<br>One stolen crystal. One very long road to the Rotten Spire.</p>
       <div class="title-btns">
         <button id="startBtn" class="btn primary big" type="button">Start Adventure <span>→</span></button>
         <button id="continueBtn" class="btn ghost hidden" type="button">Continue</button>
+        <button id="arenaBtn" class="btn ghost" type="button">Trial Arena</button>
         <button id="howBtn" class="btn ghost" type="button">How to Play</button>
+        <button id="optBtn" class="btn ghost" type="button">Options</button>
       </div>
       <p class="title-best" id="titleBest">No tale written yet. Pick a knight and make some trouble.</p>
-      <div class="title-feats"><span>◆ 4 knights</span><span>◆ 4 stages</span><span>◆ 4 bosses</span><span>◆ camp upgrades</span></div>
+      <div class="title-feats" id="titleFeats"><span>◆ 8 knights</span><span>◆ 12 stages</span><span>◆ 12 bosses</span><span>◆ pets, shops &amp; arena</span></div>
     </div>
     <p class="title-foot">Original game · art, sound and code made in your browser · progress saves locally</p>
   </section>
@@ -111,13 +117,14 @@
         <p class="kicker">CHOOSE YOUR CHAMPION</p>
         <h2>Who takes the road?</h2>
       </div>
-      <p class="select-sub">Each knight has a different reach, rhythm and special move. You can replay any stage from the camp.</p>
+      <p class="select-sub">Four starter knights and four to unlock. Each carries one element and four spells: bolt, burst, jump magic and an ultimate.</p>
     </div>
     <div id="knightCards" class="knight-cards"></div>
     <div class="select-foot">
       <button id="selectBack" class="btn ghost" type="button">← Back</button>
       <p id="selectHint" class="select-hint">Pick a knight to see their style.</p>
       <button id="allyToggle" class="btn ghost ally-toggle" type="button" aria-pressed="true">Ally bot: On</button>
+      <button id="diffToggle" class="btn ghost ally-toggle" type="button">Mode: Adventure</button>
       <button id="confirmKnight" class="btn primary big" type="button">Take Up Arms →</button>
     </div>
   </section>
@@ -127,7 +134,8 @@
     <div class="map-head">
       <div>
         <p class="kicker">CAMP &amp; ROAD</p>
-        <h2>The Road to the Ashen Keep</h2>
+        <h2>The Road to the Rotten Spire</h2>
+        <p class="map-sub" id="mapSub"></p>
       </div>
       <div class="map-head-right">
         <div class="map-gold"><span class="coin-ico">●</span><b id="mapGold">0</b><span>gold</span></div>
@@ -178,9 +186,14 @@
           </div>
           <div class="camp-knight" id="campKnight"><canvas id="campPortrait" width="96" height="96" aria-hidden="true"></canvas><div><b id="campKnightName">Bramble</b><span id="campKnightTitle">The Briar Blade</span></div></div>
         </div>
+        <div class="camp-actions">
+          <button id="heroBtn" class="btn small camp-btn" type="button">Hero</button>
+          <button id="shopBtn" class="btn small camp-btn" type="button">Shop</button>
+        </div>
+        <p class="camp-section">Camp training</p>
         <div id="upgradeList" class="upgrade-list"></div>
         <button id="toBattleBtn" class="btn primary big battle-btn" type="button">To Battle →</button>
-        <p class="camp-note">Gold is kept between runs. Upgrades apply to every knight.</p>
+        <p class="camp-note">Gold, levels, gear and companions are saved between runs. Spend gold at shops or on camp training.</p>
       </aside>
     </div>
   </section>
@@ -202,34 +215,41 @@
             <li><kbd>W A S D</kbd> / <kbd>Arrows</kbd><span>Move along the lane</span></li>
             <li><kbd>J</kbd> / <kbd>Z</kbd> / <kbd>Left click</kbd><span>Light attack — tap three times for a combo</span></li>
             <li><kbd>K</kbd> / <kbd>X</kbd> / <kbd>Right click</kbd><span>Heavy attack — breaks guards and launches</span></li>
-            <li><kbd>L</kbd> / <kbd>C</kbd><span>Magic special — spends mana</span></li>
-            <li><kbd>Space</kbd><span>Jump</span></li>
+            <li><kbd>L</kbd> / <kbd>C</kbd><span>Magic bolt — your element's ranged spell</span></li>
+            <li><kbd>U</kbd> / <kbd>V</kbd><span>Magic burst — an elemental ring around you</span></li>
+            <li><kbd>I</kbd><span>Ultimate — the big spell (costs a lot of mana)</span></li>
+            <li><kbd>Magic in the air</kbd><span>Jump spell — different for every element</span></li>
+            <li><kbd>Space</kbd><span>Jump — attack in the air for a jump attack</span></li>
+            <li><kbd>B</kbd><span>Hold to block. A very early block parries!</span></li>
+            <li><kbd>E</kbd><span>Grab a stunned or downed foe and throw them</span></li>
             <li><kbd>Shift</kbd> / <kbd>Q</kbd><span>Dodge roll — briefly invulnerable</span></li>
-            <li><kbd>E</kbd><span>Confirm / interact</span></li>
             <li><kbd>Esc</kbd> / <kbd>P</kbd><span>Pause</span></li>
           </ul>
-          <p class="how-note">On a phone or tablet: use the stick and the LIGHT, HEAVY, MAGIC, DODGE and JUMP buttons.</p>
+          <p class="how-note">On a phone or tablet: use the stick and the LIGHT, HEAVY, BOLT, BURST, ULT, BLOCK, DODGE and JUMP buttons.</p>
         </div>
         <div class="how-col">
           <h3>Fight well</h3>
           <ul class="tips">
             <li><b>Finish the combo.</b> The third light hit launches enemies and hits harder than the first two.</li>
-            <li><b>Watch the wind-up.</b> Every enemy and boss flashes or crouches before it strikes. Roll through big hits with <kbd>Shift</kbd>.</li>
-            <li><b>Break the shield.</b> Bulwarks shrug off light attacks from the front. Use a heavy attack or magic, then punish.</li>
-            <li><b>Keep the combo alive.</b> Hits within two seconds build your combo, score and rank.</li>
-            <li><b>Smash props.</b> Crates, barrels and bushes hide food, mana and extra gold.</li>
-            <li><b>Spend gold at camp.</b> Damage, Vitality, Focus and Fortune make every knight stronger.</li>
+            <li><b>Use all four spells.</b> Bolt is cheap and ranged. Burst is a ring around you. While airborne, your magic becomes a jump spell. The ultimate costs a lot of mana but can turn a whole fight.</li>
+            <li><b>Block and parry.</b> Hold <kbd>B</kbd> with a shield to soak damage. Raise it just before a hit lands to parry and stun every foe nearby.</li>
+            <li><b>Throw the dizzied.</b> Launched or stunned enemies lie on the ground. Press <kbd>E</kbd> beside them to grab and hurl them into their friends.</li>
+            <li><b>Level up and spend points.</b> Every level gives a stat point for Strength, Magic, Defence or Agility. Open Hero on the map or from the results screen.</li>
+            <li><b>Shop between stages.</b> Visit the $ kiosks on the map for weapons, shields, animal companions and revive feathers.</li>
+            <li><b>Keep the combo alive.</b> Hits within two seconds build your combo, score and rank. Smash crates and bushes for food, mana and gold.</li>
           </ul>
         </div>
         <div class="how-col">
-          <h3>The road</h3>
+          <h3>The tale</h3>
           <ul class="tips">
-            <li><b>Thornwood Trail</b> — the Gilded Taxman and his tollgate.</li>
-            <li><b>Moonshade Bridge</b> — the Mirewitch and her lantern-lit crossing.</li>
-            <li><b>Siege Courtyard</b> — the Boar Baron and his battering crew.</li>
-            <li><b>Throne of Ashes</b> — the Ashen Regent and the stolen crown.</li>
+            <li><b>The story.</b> Lord Maledict, the royal birthday entertainer, steals the Sun Crystal and whisks away four princesses. Four knights set out across twelve lands to rescue them.</li>
+            <li><b>Twelve stages, twelve champions.</b> From the Gilded Taxman and the Grumbling Treant to the Storm Griffin and Lord Maledict himself in the Rotten Spire.</li>
+            <li><b>Rescue the princesses.</b> Poppy, Rosalind, Isolde and Celeste are held by champions in stages 3, 6, 9 and 11.</li>
+            <li><b>Unlock knights.</b> Clear stages and the Trial Arena to unlock Turnip, Grum, Morrow and the Risen King Marrow.</li>
+            <li><b>Trial Arena.</b> Endless waves from the title screen or the map's arena node. Beat wave 10 to unlock Morrow.</li>
+            <li><b>Never fight alone.</b> Toggle the AI ally in the knight select screen. Once per stage, your ally can run over and revive you. A Revive Feather or Phoenix Chick picks you back up automatically.</li>
           </ul>
-          <p class="how-note">Clear a zone to drop its rune barrier, then walk right. Defeat the boss to finish the stage. Your progress saves in this browser.</p>
+          <p class="how-note">Clear a zone to drop its rune barrier, then walk right. Defeat the boss to finish the stage. Your progress saves in this browser. Higher difficulty (Insane) gives foes more bite and pays more gold and XP.</p>
         </div>
       </div>
     </div>
@@ -253,7 +273,7 @@
   <!-- ============ RESULTS ============ -->
   <section id="results" class="screen overlay-screen result-screen hidden">
     <div class="result-panel">
-      <p class="kicker">STAGE CLEAR</p>
+      <p class="kicker" id="resKicker">STAGE CLEAR</p>
       <h2 id="resTitle">Thornwood Trail</h2>
       <div class="result-rank-row">
         <div class="rank-badge" id="resRank">S</div>
@@ -266,7 +286,10 @@
         <div><span>Gold earned</span><b id="resGold">0</b></div>
         <div><span>Score</span><b id="resScore">0</b></div>
       </div>
+      <div class="result-xp"><span>Experience</span><div class="result-xp-bar"><i id="resXpFill"></i></div><b id="resXp">+0 XP</b></div>
+      <p class="result-new hidden" id="resNew"></p>
       <div class="result-btns">
+        <button id="resLevelBtn" class="btn ghost hidden" type="button">Hero · Spend Points</button>
         <button id="resNextBtn" class="btn primary big" type="button">Continue Journey →</button>
         <button id="resReplayBtn" class="btn ghost" type="button">Replay Stage</button>
       </div>
@@ -290,8 +313,8 @@
   <section id="victory" class="screen overlay-screen victory-screen hidden">
     <div class="victory-panel">
       <p class="kicker">THE CROWN IS BROKEN</p>
-      <h2>The Ashen Regent falls.</h2>
-      <p class="victory-text">The throne room goes quiet. Somewhere below, four small knights are already arguing about who gets the last slice of pie.</p>
+      <h2>Lord Maledict falls.</h2>
+      <p class="victory-text">The Sun Crystal floats home to Castle Evercrown, and four princesses hug four very muddy knights. The bards will sing about this for at least a week.</p>
       <div class="victory-stats" id="vicStats"></div>
       <div class="victory-btns">
         <button id="vicCampBtn" class="btn primary big" type="button">Return to Camp</button>
@@ -299,10 +322,102 @@
       </div>
     </div>
   </section>
+
+  <!-- ============ INTRO / ENDING CUTSCENE ============ -->
+  <section id="cutscene" class="screen overlay-screen cut-screen hidden">
+    <div class="cut-panel">
+      <div class="cut-top"><span id="cutStep">1 / 4</span><button id="cutSkip" class="btn ghost small" type="button">Skip ✕</button></div>
+      <canvas id="cutCanvas" width="960" height="540" class="cut-canvas" aria-label="Story scene"></canvas>
+      <div class="cut-copy">
+        <p class="kicker" id="cutKicker">ONCE UPON A TIME</p>
+        <h2 id="cutTitle">A Grand Celebration</h2>
+        <p class="cut-text" id="cutText"></p>
+      </div>
+      <div class="cut-foot"><button id="cutNext" class="btn primary big" type="button">Next →</button></div>
+    </div>
+  </section>
+
+  <!-- ============ STORY CARD (princess rescue) ============ -->
+  <section id="storyCard" class="screen overlay-screen story-screen hidden">
+    <div class="story-panel">
+      <p class="kicker" id="storyKicker">PRINCESS RESCUED</p>
+      <div class="story-body">
+        <canvas id="storyCanvas" width="340" height="220" class="story-canvas" aria-label="Story artwork"></canvas>
+        <div class="story-copy">
+          <h2 id="storyTitle">Princess Poppy</h2>
+          <p class="story-tag" id="storyTag">The Giggling Princess</p>
+          <p class="story-text" id="storyText"></p>
+        </div>
+      </div>
+      <div class="story-foot"><button id="storyNext" class="btn primary big" type="button">Continue Journey →</button></div>
+    </div>
+  </section>
+
+  <!-- ============ HERO SHEET ============ -->
+  <section id="hero" class="screen overlay-screen hero-screen hidden">
+    <div class="hero-panel">
+      <div class="hero-head">
+        <div>
+          <p class="kicker">THE HERO SHEET</p>
+          <h2>Level up your knights</h2>
+        </div>
+        <button id="heroClose" class="btn ghost small hero-close" type="button">Close ✕</button>
+      </div>
+      <div id="heroTabs" class="hero-tabs"></div>
+      <div class="hero-grid">
+        <div class="hero-left">
+          <div class="hero-id"><canvas id="heroPortrait" width="140" height="140" class="hero-portrait" aria-hidden="true"></canvas>
+            <div><h3 id="heroName">Cinder</h3><p id="heroTitle" class="hero-title">The Ember Duelist · Fire knight</p><p id="heroLevel" class="hero-level">Lv 1</p></div>
+          </div>
+          <div class="hero-xp"><div class="hero-xp-bar"><i id="heroXpFill"></i></div><span id="heroXpText">0 / 0 XP</span></div>
+          <p id="heroPoints" class="hero-points">No stat points to spend</p>
+          <h4>Spend points</h4>
+          <div id="heroStats" class="hero-stats"></div>
+        </div>
+        <div class="hero-right">
+          <h4>Combat sheet</h4>
+          <div id="heroSum" class="hero-sum"></div>
+          <h4>Equipment</h4>
+          <div id="heroGear" class="hero-gear"></div>
+        </div>
+      </div>
+      <p class="hero-note">Tap + to spend a point. Weapons, shields and companions are bought at the shops on the map.</p>
+    </div>
+  </section>
+
+  <!-- ============ SHOP ============ -->
+  <section id="shop" class="screen overlay-screen shop-screen hidden">
+    <div class="shop-panel">
+      <div class="shop-head">
+        <div>
+          <p class="kicker">WAYSIDE SHOP</p>
+          <h2>Weapons, wards &amp; companions</h2>
+          <p class="shop-sub" id="shopSub"></p>
+        </div>
+        <div class="shop-head-right"><div class="map-gold"><span class="coin-ico">●</span><b id="shopGold">0</b><span>gold</span></div><button id="shopClose" class="btn ghost small shop-close" type="button">Back ✕</button></div>
+      </div>
+      <div id="shopTabs" class="shop-tabs"></div>
+      <div id="shopList" class="shop-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ OPTIONS ============ -->
+  <section id="options" class="screen overlay-screen opt-screen hidden">
+    <div class="opt-panel">
+      <div class="opt-head"><div><p class="kicker">OPTIONS</p><h2>How shall we play?</h2></div><button id="optClose" class="btn ghost small opt-close" type="button">Close ✕</button></div>
+      <div class="opt-rows">
+        <button id="optShake" class="btn opt-row" type="button">Screen shake: On</button>
+        <button id="optInsane" class="btn opt-row" type="button">Difficulty: Adventure</button>
+        <button id="optSound" class="btn opt-row" type="button">Sound: On</button>
+      </div>
+      <p class="opt-note">Insane mode makes every foe tougher and hits harder, but gold and experience grow by half again. You can also change this on the knight select screen.</p>
+    </div>
+  </section>
 </div>
 
-<script src="js/audio.js?v=2"></script>
-<script src="js/art.js?v=2"></script>
-<script src="js/game.js?v=2"></script>
+<script src="js/audio.js?v=3"></script>
+<script src="js/content.js?v=1"></script>
+<script src="js/art.js?v=3"></script>
+<script src="js/game.js?v=3"></script>
 </body>
 </html>

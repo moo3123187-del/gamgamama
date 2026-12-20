@@ -12,7 +12,8 @@
     title: { bpm: 86, bass: [0, -1, -1, -1, 0, -1, -1, -1, 3, -1, -1, -1, 2, -1, -1, -1], kick: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], snare: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], hat: [0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0], lead: [1, -1, -1, -1, -1, -1, -1, -1, 4, -1, -1, -1, -1, -1, -1, -1], root: 41.2, scale: [0, 3, 5, 7, 10, 12, 15, 17, 19, 22], heavy: false, mood: 0.5 },
     level1: { bpm: 126, bass: [0, -1, 0, 0, -1, 0, 0, 3, 0, -1, 0, 0, -1, 5, 3, 5], kick: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], hat: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1], lead: [0, -1, -1, 3, -1, -1, 5, -1, -1, 7, -1, -1, 5, -1, 3, -1], root: 49.0, scale: [0, 1, 3, 5, 7, 8, 10, 12, 13, 15], heavy: false, mood: 0.7 },
     level2: { bpm: 132, bass: [0, 0, -1, 0, 0, 2, -1, 0, 0, 0, -1, 0, 3, 2, -1, 5], kick: [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1], hat: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], lead: [-1, -1, 7, -1, 8, -1, -1, 5, -1, -1, 7, -1, 10, -1, 8, 7], root: 36.7, scale: [0, 2, 3, 5, 7, 9, 10, 12, 14, 15], heavy: false, mood: 0.6 },
-    boss: { bpm: 148, bass: [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 3, 3, 0, 0, 5, 4], kick: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1], snare: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0], hat: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], lead: [0, -1, 3, -1, 4, -1, 3, -1, 0, -1, 5, 4, 3, -1, 4, -1], root: 38.9, scale: [0, 1, 3, 5, 6, 8, 10, 12, 13, 15], heavy: true, mood: 1.0 }
+    boss: { bpm: 148, bass: [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 3, 3, 0, 0, 5, 4], kick: [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1], snare: [0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0], hat: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], lead: [0, -1, 3, -1, 4, -1, 3, -1, 0, -1, 5, 4, 3, -1, 4, -1], root: 38.9, scale: [0, 1, 3, 5, 6, 8, 10, 12, 13, 15], heavy: true, mood: 1.0 },
+    ep3: { bpm: 142, bass: [0, 0, 3, 0, 0, 0, 5, 0, 0, 0, 3, 0, 6, 5, 3, 2], kick: [1, 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0], snare: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], hat: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], lead: [0, -1, 4, -1, 7, -1, 6, -1, 5, -1, 4, -1, 3, 4, 5, -1], root: 34.65, scale: [0, 1, 2, 4, 5, 7, 8, 10, 12, 13], heavy: true, mood: 0.95 }
   };
 
   function readMute() { try { muted = localStorage.getItem("ug.mute") === "true"; } catch (e) {} }
@@ -160,6 +161,9 @@
       } else if (playing === "level2") {
         osc("triangle", lf, lf, t, 0.24, 0.09, mg, { type: "lowpass", f0: 2400, f1: 900, q: 2 });
         osc("square", lf * 0.5, lf * 0.5, t, 0.22, 0.045, mg, { type: "lowpass", f0: 1400, q: 1 });
+      } else if (playing === "ep3") {
+        osc("sawtooth", lf, lf, t, 0.18, 0.065, mg, { type: "lowpass", f0: 2900, f1: 1100, q: 2.4 });
+        osc("square", lf * 1.5, lf * 1.5, t + 0.05, 0.12, 0.03, mg, { type: "bandpass", f0: 1900, q: 2.2 });
       } else {
         osc("sawtooth", lf, lf, t, playing === "boss" ? 0.2 : 0.16, playing === "boss" ? 0.075 : 0.06, mg, { type: "lowpass", f0: playing === "boss" ? 3300 : 2300, f1: 1200, q: 2.5 });
       }
@@ -266,7 +270,51 @@
       osc("sawtooth", 90, 28, t, 0.5, 0.22, sfxGain, { type: "lowpass", f0: 800, f1: 120, q: 1.2 });
       noise(t + 0.06, 0.5, 0.2, sfxGain, "bandpass", 900, 200, 0.8);
     },
-    secret: function (t) { [523, 659, 784, 1046].forEach(function (f, i) { osc("triangle", f, f, t + i * 0.07, 0.2, 0.1); }); }
+    secret: function (t) { [523, 659, 784, 1046].forEach(function (f, i) { osc("triangle", f, f, t + i * 0.07, 0.2, 0.1); }); },
+    gauntlet: function (t) { noise(t, 0.09, 0.16, sfxGain, "bandpass", 900, 320, 1.4); osc("sine", 150, 60, t, 0.12, 0.18); },
+    gauntletHit: function (t) { noise(t, 0.12, 0.3, sfxGain, "lowpass", 1300, 260, 1.1); osc("square", 130, 50, t, 0.13, 0.22); },
+    ripper: function (t) { noise(t, 0.085, 0.13, sfxGain, "bandpass", 1500 + Math.random() * 500, 700, 2.2); osc("sawtooth", 74 + Math.random() * 14, 92, t, 0.09, 0.1, sfxGain, { type: "lowpass", f0: 820, q: 2 }); },
+    ripperHit: function (t) { noise(t, 0.12, 0.3, sfxGain, "bandpass", 1100, 300, 1.2); osc("sawtooth", 170, 64, t, 0.14, 0.18, sfxGain, { type: "lowpass", f0: 900, q: 1.4 }); },
+    twin: function (t) {
+      noise(t, 0.3, 0.56, sfxGain, "lowpass", 3600, 240, 0.9);
+      osc("square", 170, 44, t, 0.24, 0.34); osc("sine", 86, 34, t, 0.3, 0.36);
+      noise(t + 0.05, 0.16, 0.24, sfxGain, "lowpass", 2200, 500, 0.9);
+      noise(t + 0.46, 0.06, 0.18, sfxGain, "bandpass", 1400, 800, 2.4);
+    },
+    rocketFire: function (t) { noise(t, 0.4, 0.3, sfxGain, "bandpass", 1300, 280, 1.1); osc("sawtooth", 260, 70, t, 0.38, 0.2, sfxGain, { type: "lowpass", f0: 1400, f1: 300, q: 1.4 }); },
+    rocketBoom: function (t) {
+      noise(t, 0.8, 0.58, sfxGain, "lowpass", 2400, 64, 0.8); osc("sine", 112, 22, t, 0.7, 0.52);
+      osc("sawtooth", 84, 26, t, 0.5, 0.22, sfxGain, { type: "lowpass", f0: 900, f1: 110, q: 1.2 }); noise(t + 0.05, 0.5, 0.2, sfxGain, "bandpass", 1000, 220, 0.8);
+    },
+    plasmaFire: function (t) { osc("sawtooth", 940, 300, t, 0.13, 0.13, sfxGain, { type: "bandpass", f0: 1700, f1: 800, q: 3 }); noise(t, 0.07, 0.11, sfxGain, "highpass", 2400, 4200, 1); },
+    plasmaHit: function (t) { noise(t, 0.1, 0.2, sfxGain, "bandpass", 2100, 700, 2); osc("triangle", 520, 180, t, 0.1, 0.13); },
+    sunfireFire: function (t) { osc("sawtooth", 120, 880, t, 0.42, 0.22, sfxGain, { type: "bandpass", f0: 600, f1: 2800, q: 2.4 }); noise(t, 0.5, 0.24, sfxGain, "bandpass", 400, 2600, 1.6); osc("sine", 60, 30, t + 0.4, 0.4, 0.4); },
+    bfgBoom: function (t) {
+      noise(t, 1.1, 0.6, sfxGain, "lowpass", 2800, 54, 0.8); osc("sine", 96, 20, t, 0.9, 0.56);
+      osc("sawtooth", 700, 60, t, 0.6, 0.22, sfxGain, { type: "lowpass", f0: 2400, f1: 200, q: 1.6 });
+      [523, 784, 1046, 1568].forEach(function (f, i) { osc("triangle", f, f * 0.5, t + i * 0.05, 0.5, 0.09); });
+    },
+    enemyShot: function (t) { noise(t, 0.07, 0.2, sfxGain, "bandpass", 1200, 520, 1.1); osc("square", 300, 110, t, 0.07, 0.1); },
+    enemyShotgun: function (t) { noise(t, 0.2, 0.34, sfxGain, "lowpass", 2400, 280, 0.9); osc("square", 170, 52, t, 0.16, 0.2); },
+    impCast: function (t) { osc("sawtooth", 420, 180, t, 0.24, 0.12, sfxGain, { type: "bandpass", f0: 1000, f1: 480, q: 2.4 }); noise(t, 0.18, 0.09, sfxGain, "bandpass", 1400, 600, 2); },
+    knightCast: function (t) { osc("sawtooth", 180, 86, t, 0.5, 0.18, sfxGain, { type: "lowpass", f0: 700, f1: 300, q: 1.8 }); noise(t, 0.36, 0.14, sfxGain, "bandpass", 560, 240, 1.4); },
+    gazerCast: function (t) { osc("triangle", 660, 1320, t, 0.26, 0.09, sfxGain, { type: "bandpass", f0: 1300, f1: 2300, q: 2.2 }); osc("sine", 880, 330, t + 0.08, 0.24, 0.07); },
+    mortarFire: function (t) { noise(t, 0.24, 0.28, sfxGain, "lowpass", 1200, 240, 0.9); osc("sine", 130, 48, t, 0.3, 0.3); },
+    skullChatter: function (t) { for (var i = 0; i < 4; i++) osc("square", 900 + i * 60, 620, t + i * 0.045, 0.035, 0.06, sfxGain, { type: "highpass", f0: 700, q: 1 }); },
+    houndGrowl: function (t) { osc("sawtooth", 96, 62, t, 0.42, 0.16, sfxGain, { type: "lowpass", f0: 460, f1: 220, q: 2 }); noise(t, 0.36, 0.11, sfxGain, "bandpass", 320, 160, 1.6); },
+    gunnerSpin: function (t) { noise(t, 0.5, 0.1, sfxGain, "bandpass", 480, 2400, 2); osc("sawtooth", 84, 230, t, 0.5, 0.07); },
+    doorOpen: function (t) { noise(t, 0.32, 0.2, sfxGain, "bandpass", 420, 170, 1.2); osc("sine", 92, 48, t, 0.36, 0.22); osc("square", 180, 240, t + 0.24, 0.08, 0.06); },
+    doorLocked: function (t) { osc("square", 150, 120, t, 0.09, 0.1); osc("square", 120, 96, t + 0.11, 0.12, 0.09); noise(t, 0.05, 0.08, sfxGain, "bandpass", 900, 500, 2); },
+    keyPickup: function (t) { [660, 880, 1320].forEach(function (f, i) { osc("triangle", f, f, t + i * 0.07, 0.16, 0.12); }); },
+    weaponPickup: function (t) { noise(t, 0.06, 0.18, sfxGain, "bandpass", 1700, 800, 2.2); osc("square", 240, 200, t + 0.03, 0.06, 0.08); osc("sawtooth", 330, 660, t + 0.1, 0.2, 0.09, sfxGain, { type: "lowpass", f0: 1800, q: 1.4 }); },
+    powerup: function (t) { osc("sawtooth", 220, 880, t, 0.4, 0.14, sfxGain, { type: "bandpass", f0: 800, f1: 2400, q: 2 }); osc("triangle", 440, 1320, t + 0.1, 0.4, 0.1); },
+    supercharge: function (t) { [392, 523, 659, 1046].forEach(function (f, i) { osc("sine", f, f, t + i * 0.06, 0.3, 0.13); }); noise(t, 0.4, 0.07, sfxGain, "highpass", 3800, 6200, 0.8); },
+    armorHit: function (t) { noise(t, 0.06, 0.14, sfxGain, "bandpass", 2400, 1400, 2.6); osc("triangle", 640, 420, t, 0.08, 0.07); },
+    invuln: function (t) { osc("square", 330, 660, t, 0.3, 0.08, sfxGain, { type: "bandpass", f0: 1500, q: 2 }); osc("sine", 990, 990, t + 0.05, 0.4, 0.08); },
+    hazmat: function (t) { noise(t, 0.28, 0.12, sfxGain, "bandpass", 900, 1700, 1.8); osc("triangle", 280, 380, t, 0.3, 0.1); },
+    berserk: function (t) { osc("sawtooth", 110, 320, t, 0.34, 0.2, sfxGain, { type: "lowpass", f0: 900, f1: 1800, q: 2 }); noise(t, 0.3, 0.14, sfxGain, "bandpass", 700, 1300, 1.4); },
+    mapToggle: function (t) { osc("square", 520, 620, t, 0.04, 0.06); },
+    storyAdvance: function (t) { osc("sawtooth", 98, 74, t, 0.5, 0.1, sfxGain, { type: "lowpass", f0: 500, q: 1.4 }); noise(t, 0.45, 0.07, sfxGain, "bandpass", 360, 180, 1.1); }
   };
   A.sfx = function (name) {
     if (!ctx || ctx.state !== "running" || muted || !active) return;

@@ -353,6 +353,54 @@
     },
     splash: function () {
       noise({ freq: 900, to: 380, filter: "lowpass", dur: 0.6, vol: 0.12, attack: 0.02 });
+    },
+    radio: function () {
+      noise({ freq: 1900, to: 1200, filter: "bandpass", q: 1.6, dur: 0.14, vol: 0.07, allowPaused: true });
+      tone({ freq: 880, type: "triangle", dur: 0.1, vol: 0.08, allowPaused: true });
+      tone({ freq: 1320, type: "sine", dur: 0.14, vol: 0.07, delay: 0.09, allowPaused: true });
+    },
+    radioOff: function () {
+      noise({ freq: 1200, to: 600, filter: "bandpass", q: 1.4, dur: 0.12, vol: 0.05, allowPaused: true });
+      tone({ freq: 520, to: 380, type: "sine", dur: 0.1, vol: 0.05, allowPaused: true });
+    },
+    eat: function () {
+      noise({ freq: 620, to: 320, filter: "bandpass", dur: 0.16, vol: 0.09 });
+      tone({ freq: 240, to: 320, type: "triangle", dur: 0.12, vol: 0.07, delay: 0.14 });
+    },
+    drink: function () {
+      [0, 0.09, 0.18].forEach(function (d, i) { tone({ freq: 380 + i * 90, to: 620 + i * 80, type: "sine", dur: 0.1, vol: 0.07, delay: d }); });
+    },
+    heal: function () {
+      [392, 523, 659, 784].forEach(function (f, i) { tone({ freq: f, type: "sine", dur: 0.32, vol: 0.085, delay: i * 0.09 }); });
+    },
+    unlock: function () {
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone({ freq: f, type: "triangle", dur: 0.34, vol: 0.1, delay: i * 0.1 }); });
+      noise({ freq: 2200, to: 5200, filter: "bandpass", dur: 0.36, vol: 0.035, delay: 0.1 });
+    },
+    build: function () {
+      [0, 0.1, 0.2].forEach(function (d, i) { tone({ freq: 180 + i * 40, to: 300 + i * 50, type: "square", dur: 0.09, vol: 0.06, lp: 900, delay: d }); });
+      noise({ freq: 1500, to: 2600, filter: "bandpass", dur: 0.32, vol: 0.05, delay: 0.06 });
+    },
+    vehicle: function () {
+      tone({ freq: 110, to: 220, type: "sawtooth", dur: 0.4, vol: 0.09, lp: 700 });
+      noise({ freq: 300, to: 900, filter: "lowpass", dur: 0.4, vol: 0.07, delay: 0.05 });
+    },
+    alarm: function () {
+      [0, 0.26, 0.52].forEach(function (d) { tone({ freq: 520, to: 860, type: "sawtooth", dur: 0.2, vol: 0.09, lp: 2200, delay: d, allowPaused: true }); });
+    },
+    roar: function () {
+      tone({ freq: 64, to: 38, type: "sawtooth", dur: 1.1, vol: 0.22, lp: 240 });
+      tone({ freq: 96, to: 52, type: "sawtooth", dur: 1.0, vol: 0.12, lp: 320, delay: 0.08 });
+      noise({ freq: 260, to: 90, filter: "lowpass", dur: 1.2, vol: 0.2 });
+    },
+    launch: function () {
+      noise({ freq: 180, to: 900, filter: "lowpass", dur: 4.6, vol: 0.26, attack: 0.5 });
+      tone({ freq: 46, to: 90, type: "sawtooth", dur: 4.4, vol: 0.14, lp: 300, attack: 0.4 });
+      noise({ freq: 1400, to: 3400, filter: "bandpass", dur: 2.4, vol: 0.06, delay: 0.8, attack: 0.5 });
+    },
+    cure: function () {
+      [262, 330, 392, 523, 659, 784].forEach(function (f, i) { tone({ freq: f, type: "sine", dur: 0.7, vol: 0.09, delay: i * 0.11, attack: 0.04 }); });
+      noise({ freq: 4200, to: 1800, filter: "bandpass", dur: 1.0, vol: 0.03, delay: 0.2, attack: 0.3 });
     }
   };
 

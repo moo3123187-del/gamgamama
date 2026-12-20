@@ -25,20 +25,20 @@
   L.build = function (index, scene) {
     var def = L.defs[index];
     var cols = def.cols, rows = def.rows, pal = def.palette;
-    var grid = new Uint8Array(cols * rows);
-    var floorTag = { A: 1, B: 2, H: 3 };
-    function carve(rc) {
-      var tag = floorTag[rc.floor || "A"] || 1;
-      for (var r = rc.z0; r <= rc.z1; r++) for (var c = rc.x0; c <= rc.x1; c++) {
-        if (c >= 0 && r >= 0 && c < cols && r < rows) grid[r * cols + c] = tag;
-      }
+    var grid = new Uint8Array(def.grid);
+    /* Door cells: keycard doors block until opened with the right card; secret
+       doors look like wall panels and slide open when used. */
+    var doorList = [], doorAt = {};
+    (def.doors || []).forEach(function (dd) {
+      var d = { c: dd.c, r: dd.r, key: dd.key, secret: !!dd.secret, open: false, openT: 0, panel: null, strips: [] };
+      doorList.push(d); doorAt[dd.c + "," + dd.r] = d;
+    });
+    function rawFloor(c, r) { return c >= 0 && r >= 0 && c < cols && r < rows && grid[r * cols + c] !== 0; }
+    function isFloorCell(c, r) {
+      if (!rawFloor(c, r)) return false;
+      var d = doorAt[c + "," + r];
+      return !d || d.open;
     }
-    def.rooms.forEach(carve);
-    def.corridors.forEach(carve);
-    (def.extras || []).forEach(carve);
-    (def.solids || []).forEach(function (s) { if (s[0] >= 0 && s[1] >= 0 && s[0] < cols && s[1] < rows) grid[s[1] * cols + s[0]] = 0; });
-
-    function isFloorCell(c, r) { return c >= 0 && r >= 0 && c < cols && r < rows && grid[r * cols + c] !== 0; }
     function cellCenter(c, r) { return { x: (c + 0.5 - cols / 2) * CELL, z: (r + 0.5 - rows / 2) * CELL }; }
     function edgeToWorld(px, pz) { return { x: (px - cols / 2) * CELL, z: (pz - rows / 2) * CELL }; }
 
@@ -62,25 +62,25 @@
       var wb = B(pal.wall), tb = B(pal.trim);
       var vTop = WALL_H / 3.0, vTrim = 0.34;
       // North wall (neighbour row r-1)
-      if (!isFloorCell(c, r - 1)) {
+      if (!rawFloor(c, r - 1)) {
         var n = [0, 0, 1];
         addQuad(wb, [[x0, 0, z0], [x1, 0, z0], [x1, WALL_H, z0], [x0, WALL_H, z0]], n, [[0, 0], [1, 0], [1, vTop], [0, vTop]]);
         addQuad(tb, off([[x0, 0, z0], [x1, 0, z0], [x1, 0.95, z0], [x0, 0.95, z0]], 0, 0, 1, 0.03), n, [[0, 0], [1, 0], [1, vTrim], [0, vTrim]]);
       }
       // South wall (neighbour row r+1)
-      if (!isFloorCell(c, r + 1)) {
+      if (!rawFloor(c, r + 1)) {
         var n2 = [0, 0, -1];
         addQuad(wb, [[x1, 0, z1], [x0, 0, z1], [x0, WALL_H, z1], [x1, WALL_H, z1]], n2, [[0, 0], [1, 0], [1, vTop], [0, vTop]]);
         addQuad(tb, off([[x1, 0, z1], [x0, 0, z1], [x0, 0.95, z1], [x1, 0.95, z1]], 0, 0, -1, 0.03), n2, [[0, 0], [1, 0], [1, vTrim], [0, vTrim]]);
       }
       // West wall (neighbour col c-1)
-      if (!isFloorCell(c - 1, r)) {
+      if (!rawFloor(c - 1, r)) {
         var n3 = [1, 0, 0];
         addQuad(wb, [[x0, 0, z1], [x0, 0, z0], [x0, WALL_H, z0], [x0, WALL_H, z1]], n3, [[0, 0], [1, 0], [1, vTop], [0, vTop]]);
         addQuad(tb, off([[x0, 0, z1], [x0, 0, z0], [x0, 0.95, z0], [x0, 0.95, z1]], 1, 0, 0, 0.03), n3, [[0, 0], [1, 0], [1, vTrim], [0, vTrim]]);
       }
       // East wall (neighbour col c+1)
-      if (!isFloorCell(c + 1, r)) {
+      if (!rawFloor(c + 1, r)) {
         var n4 = [-1, 0, 0];
         addQuad(wb, [[x1, 0, z0], [x1, 0, z1], [x1, WALL_H, z1], [x1, WALL_H, z0]], n4, [[0, 0], [1, 0], [1, vTop], [0, vTop]]);
         addQuad(tb, off([[x1, 0, z0], [x1, 0, z1], [x1, 0.95, z1], [x1, 0.95, z0]], -1, 0, 0, 0.03), n4, [[0, 0], [1, 0], [1, vTrim], [0, vTrim]]);
@@ -95,6 +95,66 @@
       g.computeBoundingSphere();
       var mesh = new THREE.Mesh(g, T.mat(key));
       mesh.name = "batch-" + key; group.add(mesh);
+    }
+
+    /* ---------- keycard & secret doors ---------- */
+    var ownedDoorMats = [];
+    var doorDarkMat = T.mat("bossIron"), doorTrimMat = T.mat("brass");
+    var KEY_HEX = { blue: 0x49a8ff, yellow: 0xffd044, red: 0xff4a32 };
+    doorList.forEach(function (d) {
+      var ctr = cellCenter(d.c, d.r); d.x = ctr.x; d.z = ctr.z;
+      var horiz = rawFloor(d.c - 1, d.r) && rawFloor(d.c + 1, d.r);
+      var alongX = !horiz; // corridor runs along Z → doorway spans X
+      var g = new THREE.Group(); g.position.set(ctr.x, 0, ctr.z); group.add(g);
+      var span = CELL - 0.32;
+      [-1, 1].forEach(function (s) {
+        var post = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.32 : 0.44, WALL_H, alongX ? 0.44 : 0.32), doorDarkMat);
+        post.position.set(alongX ? s * (CELL / 2 - 0.17) : 0, WALL_H / 2, alongX ? 0 : s * (CELL / 2 - 0.17));
+        g.add(post);
+        var cap = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.4 : 0.52, 0.34, alongX ? 0.52 : 0.4), doorTrimMat);
+        cap.position.copy(post.position); cap.position.y = 1.05; g.add(cap);
+      });
+      var lintel = new THREE.Mesh(new THREE.BoxGeometry(alongX ? span + 0.42 : 0.48, 0.5, alongX ? 0.48 : span + 0.42), doorTrimMat);
+      lintel.position.y = 4.6; g.add(lintel);
+      var lintel2 = new THREE.Mesh(new THREE.BoxGeometry(alongX ? span + 0.3 : 0.4, 0.2, alongX ? 0.4 : span + 0.3), doorDarkMat);
+      lintel2.position.y = 4.25; g.add(lintel2);
+      var panel = new THREE.Group(); g.add(panel);
+      var pmat = d.secret ? T.mat(pal.wall) : doorDarkMat;
+      var body = new THREE.Mesh(new THREE.BoxGeometry(alongX ? span : 0.32, 4.28, alongX ? 0.32 : span), pmat);
+      body.position.y = 2.14; panel.add(body);
+      if (d.secret) {
+        // hidden panel: same stone as the walls, with a faint seam and rivet line
+        var seam = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.045 : 0.35, 4.2, alongX ? 0.35 : 0.045), doorDarkMat);
+        seam.position.set(alongX ? span / 2 - 0.05 : 0, 2.1, alongX ? 0 : span / 2 - 0.05); panel.add(seam);
+        var seam2 = new THREE.Mesh(new THREE.BoxGeometry(alongX ? span * 0.8 : 0.35, 0.05, alongX ? 0.35 : span * 0.8), doorTrimMat);
+        seam2.position.y = 1.18; panel.add(seam2);
+      } else {
+        var col = KEY_HEX[d.key] || 0xffffff;
+        var sm = T.std({ color: col, emissive: col, emissiveIntensity: 2.2, roughness: 0.35, metalness: 0.2 });
+        sm.userData = { owned: true }; ownedDoorMats.push(sm);
+        var plate = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.8 : 0.38, 0.98, alongX ? 0.38 : 0.8), doorTrimMat);
+        plate.position.y = 2.72; g.add(plate);
+        var glow = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.54 : 0.43, 0.62, alongX ? 0.43 : 0.54), sm);
+        glow.position.y = 2.72; g.add(glow);
+        var bar = new THREE.Mesh(new THREE.BoxGeometry(alongX ? span * 0.86 : 0.36, 0.11, alongX ? 0.36 : span * 0.86), sm);
+        bar.position.y = 3.68; g.add(bar);
+        d.glow = glow; d.bar = bar;
+      }
+      d.panel = panel; d.openT = 0;
+    });
+    function openDoor(d) { if (d.open) return false; d.open = true; return true; }
+    function tryOpenAt(x, z, keys, radius) {
+      var res = { openedKeys: [], secret: false, locked: null };
+      var r2 = (radius == null ? 2.42 : radius); r2 *= r2;
+      for (var i = 0; i < doorList.length; i++) {
+        var d = doorList[i]; if (d.open) continue;
+        var dx = x - d.x, dz = z - d.z;
+        if (dx * dx + dz * dz > r2) continue;
+        if (d.secret) { if (openDoor(d)) res.secret = true; }
+        else if (keys && keys[d.key]) { if (openDoor(d)) res.openedKeys.push(d.key); }
+        else if (!res.locked) res.locked = d.key;
+      }
+      return res;
     }
 
     /* ---------- lighting ---------- */
@@ -341,11 +401,18 @@
     setPortal(false);
 
     /* ---------- return API ---------- */
+    var secretAreas = def.secretAreas || [];
     var level = {
       index: index, def: def, name: def.name, tag: def.tag, objective: def.objective, theme: def.theme,
       cols: cols, rows: rows, grid: grid, group: group, blockers: blockers, lights: lights, pools: pools, barrels: levelBarrels, portal: { group: pg, setOpen: setPortal },
       exitOpen: false, time: 0,
-      isFloorCell: isFloorCell, cellCenter: cellCenter, edgeToWorld: edgeToWorld,
+      isFloorCell: isFloorCell, isRawFloorCell: rawFloor, cellCenter: cellCenter, edgeToWorld: edgeToWorld,
+      doors: doorList, secretsTotal: def.secretsTotal || 0, keyList: (def.keyList || []).slice(), secretAreas: secretAreas,
+      doorAtCell: function (c, r) { return doorAt[c + "," + r] || null; },
+      tryOpenAt: tryOpenAt,
+      openAllDoors: function () { for (var di = 0; di < doorList.length; di++) openDoor(doorList[di]); },
+      isHazardAt: function (x, z) { var cc = Math.floor(x / CELL + cols / 2), rr = Math.floor(z / CELL + rows / 2); return cc >= 0 && rr >= 0 && cc < cols && rr < rows && grid[rr * cols + cc] === 3; },
+      hazardName: def.hazardName || "toxic",
       worldToCell: function (x, z) { return { c: Math.floor(x / CELL + cols / 2), r: Math.floor(z / CELL + rows / 2) }; },
       cellAt: function (x, z) { var cc = Math.floor(x / CELL + cols / 2), rr = Math.floor(z / CELL + rows / 2); return { c: cc, r: rr, tag: isFloorCell(cc, rr) ? grid[rr * cols + cc] : 0 }; },
       isSolid: function (x, z) { var cc = Math.floor(x / CELL + cols / 2), rr = Math.floor(z / CELL + rows / 2); return !isFloorCell(cc, rr); },
@@ -359,6 +426,7 @@
           if (o.material && o.material.userData && o.material.userData.owned) { if (o.material.map && o.material.userData.disposeMap) o.material.map.dispose(); o.material.dispose(); }
         });
         for (var i = 0; i < ownedMats.length; i++) if (!ownedMats[i].disposed) { ownedMats[i].dispose(); ownedMats[i].disposed = true; }
+        for (var di = 0; di < ownedDoorMats.length; di++) if (!ownedDoorMats[di].disposed) { ownedDoorMats[di].dispose(); ownedDoorMats[di].disposed = true; }
       }
     };
     scene.add(group); setPortal(false);
@@ -375,6 +443,15 @@
     if (toxic) { toxic.offset.x = (t * 0.04) % 1; toxic.offset.y = (t * 0.022) % 1; }
     if (energy) { energy.offset.x = (t * 0.16) % 1; energy.offset.y = (t * 0.11) % 1; }
     if (rune) { rune.offset.y = (-t * 0.06) % 1; }
+    for (var di = 0; di < level.doors.length; di++) {
+      var d = level.doors[di];
+      if (!d.open) continue;
+      if (d.openT < 1) {
+        d.openT = Math.min(1, d.openT + dt * 2.9);
+        var e = d.openT * d.openT * (3 - 2 * d.openT);
+        d.panel.position.y = e * 4.3;
+      }
+    }
     for (var i = 0; i < level.lights.length; i++) {
       var l = level.lights[i], fl = 1 + l.flicker * (Math.sin(t * 9.1 + l.phase) * 0.55 + Math.sin(t * 21.7 + l.phase * 2.1) * 0.3 + Math.sin(t * 3.3 + l.phase) * 0.15);
       l.light.intensity = l.base * fl;

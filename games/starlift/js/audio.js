@@ -94,6 +94,12 @@
       else if (name === "liftoff") { noiseBurst(t, 2.1, 0.28, 105, 0.4); note(58, t, 1.5, "sawtooth", 0.13); note(116, t + 0.08, 1.1, "triangle", 0.06); note(233, t + 0.16, 0.9, "sine", 0.04); }
       else if (name === "chime") { note(784, t, 0.16, "sine", 0.06); note(1047, t + 0.09, 0.3, "sine", 0.05); note(1319, t + 0.18, 0.36, "triangle", 0.035); }
       else if (name === "whoosh") { noiseBurst(t, 0.55, 0.14, 520, 0.5); note(220, t, 0.4, "sine", 0.04); note(330, t + 0.18, 0.5, "triangle", 0.035); }
+      else if (name === "evo") { noiseBurst(t, 0.5, 0.12, 1200, 0.6); note(330, t, 0.25, "sine", 0.05); note(495, t + 0.12, 0.3, "sine", 0.04); }
+      else if (name === "flag") { note(392, t, 0.12, "triangle", 0.08); note(523, t + 0.08, 0.12, "triangle", 0.08); note(659, t + 0.16, 0.32, "triangle", 0.09); noiseBurst(t, 0.22, 0.08, 300, 0.6); }
+      else if (name === "dock") { note(196, t, 0.2, "square", 0.06); noiseBurst(t + 0.18, 0.25, 0.2, 180, 0.8); note(523, t + 0.3, 0.16, "triangle", 0.07); note(659, t + 0.42, 0.3, "triangle", 0.07); }
+      else if (name === "science") { note(880, t, 0.09, "sine", 0.07); note(1175, t + 0.09, 0.12, "sine", 0.06); note(1568, t + 0.2, 0.22, "triangle", 0.04); }
+      else if (name === "transmit") { note(1047, t, 0.06, "sine", 0.06); note(1319, t + 0.08, 0.06, "sine", 0.06); note(1047, t + 0.16, 0.06, "sine", 0.06); note(1568, t + 0.24, 0.26, "triangle", 0.05); }
+      else if (name === "thud") { noiseBurst(t, 0.35, 0.28, 80, 0.5); note(52, t, 0.3, "sawtooth", 0.12); }
     } catch (e) {}
   }
 

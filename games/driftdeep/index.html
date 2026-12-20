@@ -9,9 +9,9 @@
 <meta name="theme-color" content="#041d30">
 <meta name="color-scheme" content="dark">
 <title>Driftdeep</title>
-<meta name="description" content="Driftdeep — an original first-person underwater survival game. Explore a living reef, gather salvage, craft dive gear, scan the wildlife and recover two energy cells to call rescue from the drowned shelf.">
+<meta name="description" content="Driftdeep — an original first-person underwater survival game. Explore twelve reef biomes, gather resources, scan wildlife, build a habitat, pilot submersibles and uncover a Precursor vault, a cure and an escape rocket.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23051d30'/%3E%3Cpath d='M7 42c9-11 17-11 25 0s16 11 25 0v14H7z' fill='%230c607f'/%3E%3Cpath d='M7 42c9-11 17-11 25 0s16 11 25 0' fill='none' stroke='%2378edff' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='25' r='11' fill='none' stroke='%23ffbe6b' stroke-width='4'/%3E%3Ccircle cx='32' cy='25' r='3.5' fill='%23ffe2ad'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="mode-loading">
 <div id="app">
@@ -22,6 +22,7 @@
     <div id="o2Vignette"></div>
     <div id="boostFx"></div>
     <div id="dmgFlash"></div>
+    <div id="infectFx"></div>
   </div>
 
   <!-- ===================================================== HUD -->
@@ -29,12 +30,8 @@
     <div class="hud-tl">
       <div class="brand-chip"><span class="brand-orb"></span><span>DRIFT<b>DEEP</b></span><em>DIVE 07</em></div>
       <div class="objective-card glass">
-        <div class="obj-head"><span class="eyebrow">RESCUE PLAN</span><span id="scanMini" class="scan-mini">SCANS 0/5</span></div>
-        <ol id="objSteps" class="obj-steps">
-          <li id="stepCells" class="active"><i class="step-dot"></i><span class="step-txt">Recover Energy Cells</span><b id="stepCellsN">0/2</b></li>
-          <li id="stepCraft"><i class="step-dot"></i><span class="step-txt">Craft Beacon Battery</span><b id="stepCraftN">—</b></li>
-          <li id="stepInstall"><i class="step-dot"></i><span class="step-txt">Install at lifepod antenna</span><b id="stepInstallN">—</b></li>
-        </ol>
+        <div class="obj-head"><span class="eyebrow" id="objTitle">STORY · CALL FOR RESCUE</span><span id="scanMini" class="scan-mini">SCANS 0/7</span></div>
+        <ol id="objSteps" class="obj-steps"></ol>
         <div class="obj-foot"><span id="objectiveNow">Find the two Energy Cells.</span></div>
       </div>
     </div>
@@ -56,6 +53,10 @@
         <div class="res-chip" data-res="quartz" title="Quartz"><svg viewBox="0 0 24 24"><path d="M12 2.5l6.8 6.2-3 12.8h-7.6l-3-12.8L12 2.5z"/><path d="M5.2 8.7h13.6M12 2.5v19"/></svg><b id="resQuartz">0</b></div>
         <div class="res-chip" data-res="kelp" title="Kelp Fiber"><svg viewBox="0 0 24 24"><path d="M12 21c0-6-5-7-4.5-13M12 21c0-5 4.5-6.2 4-11M12 21c0-3 .8-5.2 0-8"/><path d="M7.5 8C5 7 4.5 4.8 5.2 3.2 7.6 3.8 8.6 6 7.5 8zM16 10c2.4-.7 3.2-2.7 2.8-4.3-2.3.2-3.8 2.1-2.8 4.3z"/></svg><b id="resKelp">0</b></div>
         <div class="res-chip" data-res="bio" title="Bio-Gel"><svg viewBox="0 0 24 24"><path d="M12 2.8c3.4 4.4 6 7.6 6 11a6 6 0 01-12 0c0-3.4 2.6-6.6 6-11z"/><path d="M9.2 14.2c.2 1.8 1.4 2.8 3 2.9"/></svg><b id="resBio">0</b></div>
+        <div class="res-chip" data-res="copper" title="Copper"><svg viewBox="0 0 24 24"><circle cx="9" cy="10" r="4.2"/><circle cx="15.5" cy="14" r="3.4"/><circle cx="7.5" cy="17" r="2.4"/></svg><b id="resCopper">0</b></div>
+        <div class="res-chip" data-res="lumen" title="Lumen Pod"><svg viewBox="0 0 24 24"><path d="M12 21V9M12 13c-3 0-5-2-5-4.5 3 0 5 1.6 5 4.5zM12 10c3 0 5-1.6 5-4-3 0-5 1.4-5 4z"/><circle cx="12" cy="6.4" r="3.2"/></svg><b id="resLumen">0</b></div>
+        <div class="res-chip" data-res="salt" title="Salt"><svg viewBox="0 0 24 24"><path d="M5 16l3.5-6 4 2 2.5-5 4 8-2.5 4h-8z"/></svg><b id="resSalt">0</b></div>
+        <div class="res-chip" data-res="crystal" title="Deep Crystal"><svg viewBox="0 0 24 24"><path d="M12 2.4L5 9l2.6 10.6h8.8L19 9l-7-6.6z"/><path d="M5 9h14M12 2.4V19.6"/></svg><b id="resCrystal">0</b></div>
       </div>
       <div class="top-btns">
         <button id="logBtn" class="hud-btn glass" type="button" title="Field log (Tab)" aria-label="Open field log"><svg viewBox="0 0 24 24"><path d="M5 4.5h11.5A2.5 2.5 0 0119 7v12.5H7.5A2.5 2.5 0 015 17V4.5z"/><path d="M5 17a2.5 2.5 0 012.5-2.5H19M8.5 8h7M8.5 11h5"/></svg><span>LOG</span></button>
@@ -69,7 +70,14 @@
 
     <div class="hud-bl glass vitals">
       <div class="bar-row"><span class="v-ic" title="Health"><svg viewBox="0 0 24 24"><path d="M12 20s-7.2-4.4-7.2-9.7A4.1 4.1 0 0112 7.7a4.1 4.1 0 017.2 2.6C19.2 15.6 12 20 12 20z"/></svg></span><div class="bar hp"><i id="hpFill"></i></div><b id="hpTxt">100</b></div>
+      <div class="bar-row"><span class="v-ic" title="Hunger"><svg viewBox="0 0 24 24"><path d="M7 3v8a2.5 2.5 0 005 0V3M9.5 3v18M16 3c-1.6 1.6-2 4.2-2 7h2.6V21M16 3h1.4v18"/></svg></span><div class="bar hu"><i id="huFill"></i></div><b id="huTxt">100</b></div>
+      <div class="bar-row"><span class="v-ic" title="Thirst"><svg viewBox="0 0 24 24"><path d="M12 3c3.6 4.6 6 7.8 6 11.2A6 6 0 016 14.2C6 10.8 8.4 7.6 12 3z"/></svg></span><div class="bar th"><i id="thFill"></i></div><b id="thTxt">100</b></div>
       <div class="bar-row"><span class="v-ic" title="Boost stamina"><svg viewBox="0 0 24 24"><path d="M13 2.8L5.2 13.4h5.6l-.8 7.8 7.8-10.6h-5.6l.8-7.8z"/></svg></span><div class="bar st"><i id="stFill"></i></div><b id="stTxt">100</b></div>
+      <div class="use-row">
+        <button id="chipFood" class="use-chip" type="button" title="Eat a Ration Pack (Z)"><span>Z</span>FOOD <b id="chipFoodN">1</b></button>
+        <button id="chipWater" class="use-chip" type="button" title="Drink Filtered Water (X)"><span>X</span>WATER <b id="chipWaterN">1</b></button>
+        <button id="chipMed" class="use-chip" type="button" title="Use a Med Kit (H)"><span>H</span>MED <b id="chipMedN">0</b></button>
+      </div>
     </div>
 
     <div class="hud-bc">
@@ -107,7 +115,26 @@
     <div id="popupFeed" aria-live="polite"></div>
     <div id="toasts" class="toasts" aria-live="polite"></div>
     <div id="banner" class="banner" aria-live="polite"><span id="bannerKicker">NOW ENTERING</span><b id="bannerTitle"></b><em id="bannerSub"></em></div>
-    <div id="hintBar" class="hint-bar glass">WASD swim <i>·</i> Mouse look <i>·</i> Space / C rise &amp; dive <i>·</i> Shift boost <i>·</i> E use <i>·</i> J slash <i>·</i> Hold K scan <i>·</i> Q stun <i>·</i> F lamp <i>·</i> Tab log</div>
+    <div id="radioBox" class="radio-box hidden" role="status" aria-live="polite">
+      <div class="radio-top"><span class="radio-ic"></span><span id="radioSpeaker">EMERGENCY BAND</span><button id="radioNext" type="button">NEXT ▸</button></div>
+      <b id="radioTitle"></b>
+      <p id="radioText"></p>
+    </div>
+
+    <div id="vehCard" class="veh-card glass hidden">
+      <div class="veh-head"><span>PILOTING</span><b id="vehName">SKIFF SUBMERSIBLE</b></div>
+      <div class="veh-hull"><i id="vehHullFill"></i></div>
+      <div class="veh-foot"><span>HULL</span><span id="vehPower">POWER 100%</span></div>
+      <p class="veh-hint">E to leave · Space rise · C dive</p>
+    </div>
+
+    <div id="buildPanel" class="build-panel glass hidden">
+      <div class="bp-head"><b>BUILD MODE</b><span>1–4 choose · Q/R cycle · E place · B exit</span></div>
+      <div id="buildList" class="build-list"></div>
+      <p id="buildHint" class="build-hint"></p>
+    </div>
+
+    <div id="hintBar" class="hint-bar glass">WASD swim <i>·</i> Space / C rise &amp; dive <i>·</i> Shift boost <i>·</i> E use <i>·</i> J slash <i>·</i> Hold K scan <i>·</i> Q stun <i>·</i> F lamp <i>·</i> B build <i>·</i> Z/X/H food/water/heal <i>·</i> Tab log</div>
   </div>
 
   <!-- ===================================================== touch controls -->
@@ -121,6 +148,7 @@
       <button id="tLamp" class="tbtn small" type="button" aria-label="Toggle flashlight">LAMP</button>
       <button id="tBoost" class="tbtn small" type="button" aria-label="Boost">BOOST</button>
       <button id="tStun" class="tbtn small" type="button" aria-label="Stun lance">STUN</button>
+      <button id="tBuild" class="tbtn small" type="button" aria-label="Toggle build mode">BUILD</button>
       <button id="tScan" class="tbtn" type="button" aria-label="Hold to scan">SCAN</button>
       <button id="tUse" class="tbtn use" type="button" aria-label="Interact">USE</button>
       <button id="tSlash" class="tbtn big" type="button" aria-label="Slash">SLASH</button>
@@ -137,7 +165,7 @@
     <div class="intro-card">
       <p class="intro-kicker">DAY 01 <i></i> KESTREL REEF</p>
       <h2 class="intro-title">Lifepod <b>07</b></h2>
-      <p class="intro-sub">The ship is gone. The tide is calm. Go down — and bring back a way home.</p>
+      <p class="intro-sub">The survey ship Vantage broke apart above the reef. Go down, stay alive — and find a way off this planet.</p>
     </div>
     <div class="intro-skip">Click or press any key to skip</div>
   </div>
@@ -182,39 +210,44 @@
       <h2 id="howTitle">How to get off the reef</h2>
       <div class="how-grid">
         <div>
-          <h3><i>01</i> The rescue</h3>
-          <p>Your survey ship broke apart in a storm. You surfaced beside <b>Lifepod 07</b> on Kestrel Reef. Its long-range beacon is dead and the antenna has no battery.</p>
+          <h3><i>01</i> The story</h3>
+          <p>Your survey ship <b>Vantage</b> broke apart above Kestrel Reef. You wake in <b>Lifepod 07</b>. Light its beacon for rescue — then find out why the sky fires back, and how to get off this planet.</p>
           <ul class="tick-list">
-            <li><b>Recover two Energy Cells</b> — one in the cargo wreck on the shelf to the west, one in the trench wreck to the north.</li>
-            <li><b>Gather salvage</b> — Scrap, Quartz, Kelp Fiber and Bio-Gel glow softly on the reef. Swim close and press <kbd>E</kbd>.</li>
-            <li><b>Craft a Beacon Battery</b> at the lifepod's fabricator console, then install it at the antenna console and hold your position.</li>
+            <li><b>Call for rescue.</b> Recover two Energy Cells (cargo wreck to the west, trench wreck to the north), craft the Beacon Battery and install it at the antenna.</li>
+            <li><b>Signals.</b> Build the Long-Range Radio, then read the three survivor camps marked on your compass: Camp Alpha (Crimson Plateau), Camp Beta (Mushroom Groves) and Camp Gamma (Grand Reef). They unlock the Habitat Builder, Skiff and Rig blueprints.</li>
+            <li><b>The Wardens.</b> Follow the signal to the Precursor Vault in the Lost River (craft the Reinforced Suit first). Read its terminal.</li>
+            <li><b>The cure.</b> Find the Bloom in Ember Hollow, craft a Panacea, then fabricate the four Escape Rocket parts and launch from the pad east of the lifepod.</li>
           </ul>
         </div>
         <div>
           <h3><i>02</i> Controls</h3>
           <ul class="key-list">
-            <li><span class="keys"><kbd>W A S D</kbd></span><span>Swim in the direction you look</span></li>
-            <li><span class="keys"><kbd>Mouse</kbd></span><span>Look around — click to capture, or drag. Arrow keys also turn.</span></li>
-            <li><span class="keys"><kbd>Space</kbd><kbd>C</kbd></span><span>Rise / dive</span></li>
+            <li><span class="keys"><kbd>W A S D</kbd></span><span>Swim where you look</span></li>
+            <li><span class="keys"><kbd>Mouse</kbd></span><span>Look around — click to capture, or drag. Arrows also turn.</span></li>
+            <li><span class="keys"><kbd>Space</kbd><kbd>C</kbd></span><span>Rise / dive (also drives vehicles)</span></li>
             <li><span class="keys"><kbd>Shift</kbd></span><span>Boost (uses stamina)</span></li>
-            <li><span class="keys"><kbd>E</kbd></span><span>Collect, use fabricator, take cells</span></li>
+            <li><span class="keys"><kbd>E</kbd></span><span>Collect, scan sites, pilot vehicles, use stations</span></li>
             <li><span class="keys"><kbd>J</kbd><kbd>LMB</kbd></span><span>Slash with your dive knife</span></li>
-            <li><span class="keys"><kbd>K</kbd><kbd>RMB</kbd></span><span>Hold on a creature to scan it</span></li>
-            <li><span class="keys"><kbd>Q</kbd></span><span>Stun burst (after crafting the Stun Lance)</span></li>
+            <li><span class="keys"><kbd>K</kbd><kbd>RMB</kbd></span><span>Hold on a creature or plant to scan it</span></li>
+            <li><span class="keys"><kbd>Q</kbd></span><span>Stun burst (with the Stun Lance)</span></li>
             <li><span class="keys"><kbd>F</kbd></span><span>Flashlight</span></li>
-            <li><span class="keys"><kbd>Tab</kbd></span><span>Field log &amp; dossiers</span></li>
-            <li><span class="keys"><kbd>Esc</kbd><kbd>P</kbd></span><span>Pause, settings &amp; save</span></li>
+            <li><span class="keys"><kbd>B</kbd></span><span>Build mode (with the Habitat Builder): 1–4 choose, E place</span></li>
+            <li><span class="keys"><kbd>Z</kbd><kbd>X</kbd><kbd>H</kbd></span><span>Eat / drink / use a Med Kit</span></li>
+            <li><span class="keys"><kbd>Tab</kbd></span><span>Field log: dossiers, story, radio logs and blueprints</span></li>
+            <li><span class="keys"><kbd>Esc</kbd><kbd>P</kbd></span><span>Pause, settings and save</span></li>
           </ul>
         </div>
         <div>
           <h3><i>03</i> Stay alive</h3>
           <ul class="tip-list">
-            <li><b>Air.</b> Your tank holds 60 seconds. Refill at the surface, beside the lifepod, or at the bubble vents marked by rising bubbles. Craft the High-Capacity Tank for 110 seconds.</li>
-            <li><b>Duskjaws.</b> These long eels circle before they lunge. Slash them with <kbd>J</kbd>, or use the Stun Lance with <kbd>Q</kbd>. Scanning a Duskjaw lowers its bite from 15 to 11.</li>
-            <li><b>Scans.</b> Five species live on the reef. Aim at one and hold <kbd>K</kbd>; a complete dossier is saved to your field log.</li>
-            <li><b>Saving.</b> Progress saves in this browser automatically. Pause to save and quit, or choose <b>Continue dive</b> from the title.</li>
+            <li><b>Bars.</b> Watch health, food, water and oxygen. Craft Ration Packs, Filtered Water and Med Kits at any fabricator. Z eats, X drinks, H heals — or tap the chips beside the bars.</li>
+            <li><b>Air.</b> The tank holds 60 seconds (160 with the High-Capacity Tank; the Rebreather halves use below 20 m). Refill at the surface, the lifepod, bubble vents, or inside a vehicle.</li>
+            <li><b>Depth.</b> Below 38 m the pressure hurts unless you wear the Reinforced Suit. Lumen Pods grow in the Lantern Ravine and Mushroom Groves; Copper is on the Crimson Plateau; Salt is in the Dunes and Blood-Kelp Trench; Deep Crystal is in the Grand Reef, Lost River and Ember Hollow.</li>
+            <li><b>Predators.</b> Duskjaws and Cinder Stalkers circle before they lunge; Marrow Leviathans own the deep trenches. Slash with J, stun with Q, use cover, or let a vehicle hull take the hit. Scans lower their bite.</li>
+            <li><b>Base and vehicles.</b> Print Habitat Rooms (respawn point), Fabricator Bays, Aqua Gardens (free food) and Med Stations. Craft the Skiff for fast travel or the Rig Exosuit to ignore depth and bites.</li>
+            <li><b>Saving.</b> Progress saves in this browser automatically. Pause to save and quit, or choose Continue dive from the title.</li>
           </ul>
-          <p class="small-note">On a phone or tablet: use the left stick to swim, drag anywhere to look, and the on-screen buttons to rise, dive, use, slash, scan, stun, boost and toggle the lamp.</p>
+          <p class="small-note">On a phone or tablet: use the left stick to swim, drag anywhere to look, and the on-screen buttons to rise, dive, use, slash, scan, stun, build, boost and toggle the lamp.</p>
         </div>
       </div>
       <div class="panel-actions"><button id="howClose" class="btn primary" type="button">Back to the dive</button></div>
@@ -271,12 +304,19 @@
       <button id="logCloseX" class="close-x" type="button" aria-label="Close field log">✕</button>
       <div class="log-head">
         <div><p class="kicker">FIELD LOG · KESTREL REEF</p><h2 id="logTitle">What lives down here</h2></div>
-        <div class="log-score"><b id="logScanCount">0 / 5</b><span>dossiers logged</span></div>
+        <div class="log-score"><b id="logScanCount">0 / 7</b><span>dossiers logged</span></div>
+      </div>
+      <div class="log-tabs" id="logTabs" role="tablist">
+        <button type="button" data-logtab="life" class="on">Life on the reef</button>
+        <button type="button" data-logtab="story">Story &amp; radio</button>
+        <button type="button" data-logtab="bp">Blueprints</button>
       </div>
       <div id="logScans" class="log-grid"></div>
+      <div id="logStory" class="log-story hidden"></div>
+      <div id="logBp" class="log-bp hidden"></div>
       <div class="log-bottom">
         <div class="log-notes"><h3>Dive notes</h3><ul id="logNotes"></ul></div>
-        <div class="log-legend"><h3>Reading the water</h3><p><b>Ambient species</b> are harmless and curious. <b>Duskjaws</b> circle, then lunge in a straight line — break the line or slash to repel them.</p><p><b>Scans</b> fill while you keep a creature near the centre of your view. Let go and the scan fades.</p></div>
+        <div class="log-legend"><h3>Reading the water</h3><p><b>Ambient species</b> are harmless and curious. <b>Duskjaws</b>, <b>Cinder Stalkers</b> and <b>Marrow Leviathans</b> circle, then lunge — break the line, use cover, or hit them with steel.</p><p><b>Scans</b> fill while you keep a creature near the centre of your view. Let go and the scan fades.</p></div>
       </div>
       <div class="panel-actions"><button id="logClose" class="btn primary" type="button">Back to the dive</button></div>
     </div>
@@ -285,16 +325,17 @@
   <!-- ===================================================== victory -->
   <section id="victory" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="vicTitle">
     <div class="panel victory-panel">
-      <p class="kicker">RESCUE SIGNAL LOCKED</p>
+      <p class="kicker">ESCAPE LAUNCHED</p>
       <h2 id="vicTitle">The sky answers.</h2>
-      <p class="tag" id="vicTag">Your beacon cuts through the static. A carrier turns toward Kestrel Reef. You have time for one last look at the reef.</p>
+      <p class="tag" id="vicTag">The Escape Rocket climbs out of the quarantine field and the stars come out. You found the cure. You got out.</p>
       <div class="stats-grid">
         <div><span>Dive time</span><b id="vicTime">0:00</b></div>
-        <div><span>Dossiers</span><b id="vicScans">0 / 5</b></div>
-        <div><span>Gear built</span><b id="vicGear">0 / 4</b></div>
-        <div><span>Cells secured</span><b id="vicCells">2 / 2</b></div>
+        <div><span>Dossiers</span><b id="vicScans">0 / 7</b></div>
+        <div><span>Blueprints</span><b id="vicGear">0 / 4</b></div>
+        <div><span>Rocket parts</span><b id="vicCells">4 / 4</b></div>
       </div>
       <p class="best-line" id="vicBest"></p>
+      <p class="credits-line">Driftdeep — an original survival game. Every model, shader, sound and line of code is built in your browser.</p>
       <div class="btn-row">
         <button id="againBtn" class="btn primary" type="button">Dive again</button>
         <button id="titleBtn" class="btn ghost" type="button">Back to title</button>
@@ -304,11 +345,12 @@
 </div>
 
 <script src="../assets/three.min.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/world-base.js"></script>
-<script src="js/world-sites.js"></script>
-<script src="js/world-decor.js"></script>
-<script src="js/creatures.js"></script>
-<script src="js/game.js"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/world-base.js?v=2"></script>
+<script src="js/world-sites.js?v=2"></script>
+<script src="js/world-decor.js?v=2"></script>
+<script src="js/creatures.js?v=2"></script>
+<script src="js/expansion.js?v=1"></script>
+<script src="js/game.js?v=3"></script>
 </body>
 </html>

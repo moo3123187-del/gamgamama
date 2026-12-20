@@ -165,6 +165,32 @@
       case "death": this.tone(220, 0.5, "sawtooth", 0.09, t, 110); this.tone(164.8, 0.8, "triangle", 0.075, t + 0.3, 82); break;
       case "respawn": [392, 523.25, 659.25].forEach(function (f, i) { this.tone(f, 0.25, "triangle", 0.065, t + i * 0.08); }, this); break;
       case "warn": this.tone(330, 0.15, "square", 0.035, t); this.tone(330, 0.15, "square", 0.035, t + 0.18); break;
+      case "eat": this.noise(0.07, 0.09, "bandpass", 900, 1.1, t); this.noise(0.07, 0.08, "bandpass", 700, 1.1, t + 0.11); this.tone(150, 0.06, "sine", 0.05, t + 0.2, 100); break;
+      case "explode":
+        this.noise(0.85, 0.42, "lowpass", 260, 0.7, t); this.tone(78, 0.7, "sawtooth", 0.24, t, 34); this.noise(0.3, 0.2, "highpass", 1400, 0.6, t); break;
+      case "bow": this.tone(640, 0.13, "triangle", 0.07, t, 210); this.noise(0.07, 0.06, "highpass", 1800, 0.7, t); break;
+      case "fireball": this.noise(0.32, 0.11, "bandpass", 520, 1.3, t); this.tone(230, 0.3, "sawtooth", 0.065, t, 88); break;
+      case "fuse": this.noise(0.85, 0.085, "highpass", 2100, 0.8, t); this.tone(1250, 0.8, "sawtooth", 0.022, t, 1900); break;
+      case "portal": this.pad(146.8, 1.8, 0.06, t, 520); this.tone(293.7, 0.9, "sine", 0.05, t, 587.3); this.noise(0.6, 0.05, "bandpass", 420, 2.2, t); break;
+      case "portal_enter": this.tone(220, 0.5, "sine", 0.085, t, 880); this.noise(0.5, 0.09, "bandpass", 700, 1.6, t); this.tone(440, 0.4, "triangle", 0.05, t + 0.1, 1320); break;
+      case "dragon_roar": this.tone(96, 1.3, "sawtooth", 0.17, t, 46); this.tone(142, 1.1, "square", 0.06, t + 0.05, 70); this.noise(0.9, 0.13, "lowpass", 340, 0.9, t); break;
+      case "dragon_hurt": this.tone(190, 0.42, "sawtooth", 0.16, t, 62); this.noise(0.25, 0.12, "bandpass", 480, 1.2, t); break;
+      case "dragon_die":
+        this.tone(210, 1.9, "sawtooth", 0.2, t, 38); this.tone(140, 1.6, "square", 0.08, t + 0.1, 45); this.noise(1.5, 0.2, "lowpass", 300, 0.8, t);
+        this.noise(1.0, 0.3, "lowpass", 180, 0.7, t + 1.1); this.tone(60, 1.2, "sine", 0.2, t + 1.1, 28); break;
+      case "teleport": this.tone(980, 0.16, "sine", 0.075, t, 230); this.tone(740, 0.14, "triangle", 0.05, t + 0.07, 180); break;
+      case "levelup": [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { this.tone(f, 0.2, "triangle", 0.075, t + i * 0.07); }, this); break;
+      case "adv": [659.25, 880, 1318.5].forEach(function (f, i) { this.tone(f, 0.26, "sine", 0.065, t + i * 0.085); }, this); break;
+      case "chest": this.tone(170, 0.14, "square", 0.045, t, 120); this.noise(0.12, 0.07, "bandpass", 520, 1.6, t); break;
+      case "bed": this.pad(261.6, 1.4, 0.04, t, 600); this.tone(392, 0.5, "sine", 0.045, t, 329.6); break;
+      case "sheep": this.tone(540, 0.32, "triangle", 0.06, t, 460); this.tone(500, 0.28, "triangle", 0.045, t + 0.24, 430); break;
+      case "pig": this.tone(310, 0.1, "square", 0.04, t, 240); this.tone(290, 0.11, "square", 0.04, t + 0.12, 220); break;
+      case "cow": this.tone(180, 0.5, "sawtooth", 0.055, t, 118); break;
+      case "chicken": this.tone(1420, 0.07, "square", 0.03, t, 980); this.tone(1320, 0.07, "square", 0.03, t + 0.1, 900); this.tone(1500, 0.08, "square", 0.028, t + 0.2, 1050); break;
+      case "burn": this.noise(0.2, 0.08, "bandpass", 1400, 0.9, t); this.tone(120, 0.16, "sawtooth", 0.04, t, 70); break;
+      case "smelt": this.noise(0.22, 0.07, "lowpass", 640, 0.9, t); this.tone(180, 0.18, "triangle", 0.04, t, 240); break;
+      case "crystal": this.tone(1760, 0.22, "sine", 0.07, t, 2637); this.tone(2093, 0.3, "triangle", 0.05, t + 0.05, 3136); this.noise(0.2, 0.06, "highpass", 3000, 0.6, t); break;
+      case "win": [392, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, i) { this.tone(f, 0.5, "triangle", 0.085, t + i * 0.13); }, this); break;
       default: break;
     }
   };

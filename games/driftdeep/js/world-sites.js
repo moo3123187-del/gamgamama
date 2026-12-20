@@ -302,14 +302,28 @@
     ["kelp", 3.4, 8.2], ["kelp", -3.8, 14.2], ["kelp", -9.5, -8.5], ["kelp", -23, -7.5],
     ["kelp", -30, -18], ["kelp", -36, -30], ["kelp", 18, -34.5], ["kelp", 28, -59.5],
     ["bio", 6.6, 9.6], ["bio", -6.8, 9.2], ["bio", -7.8, -5.5], ["bio", -26.5, -15],
-    ["bio", -41, -36.5], ["bio", 20, -40.5], ["bio", 31.5, -60.5]
+    ["bio", -41, -36.5], ["bio", 20, -40.5], ["bio", 31.5, -60.5],
+    /* wider shelf: one new ore per biome plus a short starter trail */
+    ["copper", -14, 4.5], ["copper", -17, -2.8], ["copper", 42, 2], ["copper", 56, 10], ["copper", 68, -2], ["copper", 72, 16], ["copper", 60, 22],
+    ["lumen", -44, 44], ["lumen", -52, 54], ["lumen", -62, 48], ["lumen", -58, 62], ["lumen", -68, 56], ["lumen", -72, -50], ["lumen", -62, -66], ["lumen", -76, -64],
+    ["salt", 68, 62], ["salt", 82, 70], ["salt", 94, 82], ["salt", 76, 88], ["salt", 98, 70], ["salt", 86, 58],
+    ["salt", 8, 74], ["salt", 20, 88], ["salt", -2, 88],
+    ["crystal", 62, -64], ["crystal", 74, -76], ["crystal", 86, -70], ["crystal", 80, -86], ["crystal", 92, -80],
+    ["crystal", -8, -96], ["crystal", -20, -108], ["crystal", -30, -98], ["crystal", 4, -108],
+    ["crystal", -68, -94], ["crystal", -80, -102], ["crystal", -64, -108], ["crystal", 27, -74], ["crystal", 40, -70]
   ];
+  DW.RES_ALL = ["scrap", "quartz", "kelp", "bio", "copper", "lumen", "salt", "crystal"];
   var NODE_META = {
     scrap: { label: "Scrap", off: 0.85, scale: 1.0, halo: 0xffc46b, haloScale: 1.45, color: 0xffc46b },
     quartz: { label: "Quartz", off: 0.95, scale: 1.06, halo: 0x62eaff, haloScale: 1.55, color: 0x62eaff },
     kelp: { label: "Kelp Fiber", off: 2.1, scale: 1.0, halo: 0xa8ff6b, haloScale: 1.35, color: 0xa8ff6b },
-    bio: { label: "Bio-Gel", off: 1.0, scale: 1.0, halo: 0x4dffd0, haloScale: 1.45, color: 0x4dffd0 }
+    bio: { label: "Bio-Gel", off: 1.0, scale: 1.0, halo: 0x4dffd0, haloScale: 1.45, color: 0x4dffd0 },
+    copper: { label: "Copper", off: 0.8, scale: 1.0, halo: 0xff8f5a, haloScale: 1.4, color: 0xff8f5a },
+    lumen: { label: "Lumen Pod", off: 0.9, scale: 1.05, halo: 0xb48cff, haloScale: 1.55, color: 0xb48cff },
+    salt: { label: "Salt", off: 0.55, scale: 0.95, halo: 0xfff2c4, haloScale: 1.3, color: 0xfff2c4 },
+    crystal: { label: "Deep Crystal", off: 0.85, scale: 1.08, halo: 0x8ffcff, haloScale: 1.6, color: 0x8ffcff }
   };
+  DW.NODE_META = NODE_META;
 
   DW.nodeDefs = function () {
     var counters = {};
@@ -374,6 +388,61 @@
       var tie = G.xformGeo(G.torusGeo(0.26, 0.055, L ? 10 : 14, L ? 4 : 6, function (ri) { return ri % 3 === 0 ? gold : lin(0x9c6b3a); }, "y"), [0, -0.58, 0], [0, 0, 0], [1, 1, 1]);
       return G.mergeAll([gb3.geo(), tie]);
     }
+    if (res === "copper") {
+      /* copper: rusty nodules clustered around a dark rock */
+      var gbC = new G.GeoBuilder();
+      var cop = lin(0xd9763c), copHi = lin(0xffc07a), copDk = lin(0x6e3a20), rockC = lin(0x4c5a66);
+      gbC.addBlob(0, -0.5, 0, 0.5, 0.3, 0.46, rockC, lin(0x222e3a), L ? 5 : 7, L ? 3 : 4);
+      var lumps = [[-0.26, -0.15, 0.1, 0.24], [0.2, -0.08, 0.18, 0.22], [0.06, 0.18, -0.12, 0.2], [-0.12, 0.1, -0.26, 0.16], [0.28, 0.14, -0.14, 0.14]];
+      for (var ci = 0; ci < lumps.length; ci++) {
+        var q = lumps[ci];
+        gbC.addBlob(q[0], q[1], q[2], q[3], q[3] * 0.82, q[3] * 0.9, copHi, cop, L ? 5 : 7, L ? 3 : 4);
+        gbC.addBlob(q[0] - q[3] * 0.3, q[1] - q[3] * 0.35, q[2] + q[3] * 0.2, q[3] * 0.5, q[3] * 0.4, q[3] * 0.5, cop, copDk, L ? 4 : 6, L ? 2 : 3);
+      }
+      return gbC.geo();
+    }
+    if (res === "lumen") {
+      /* lumen pod: violet glow bulbs on a pale stalk */
+      var gbL = new G.GeoBuilder();
+      var stL = lin(0x4a3d78), midL = lin(0xb48cff), tipL = lin(0xf4e6ff), coreL = lin(0xffe8a8);
+      gbL.addTube([[0, -0.9, 0], [0.04, -0.3, 0.03], [-0.03, 0.15, -0.02], [0.02, 0.5, 0.02]], [0.12, 0.1, 0.085, 0.05], L ? 4 : 6, stL, midL, tipL, false);
+      gbL.addBlob(0.02, 0.52, 0.02, 0.3, 0.36, 0.3, tipL, midL, L ? 6 : 8, L ? 3 : 5);
+      gbL.addBlob(-0.24, 0.1, 0.1, 0.19, 0.22, 0.19, midL, stL, L ? 5 : 7, L ? 2 : 4);
+      gbL.addBlob(0.22, 0.02, -0.12, 0.17, 0.2, 0.17, midL, stL, L ? 5 : 7, L ? 2 : 4);
+      gbL.addBlob(0.02, 0.56, 0.14, 0.12, 0.14, 0.12, coreL, tipL, L ? 4 : 6, L ? 2 : 3);
+      gbL.addBlob(0, -0.82, 0, 0.42, 0.18, 0.38, lin(0x3a3060), lin(0x1c1838), L ? 5 : 7, L ? 3 : 4);
+      return gbL.geo();
+    }
+    if (res === "salt") {
+      /* salt: low white crystal crust */
+      var gbS = new G.GeoBuilder();
+      var sDk = lin(0xa8a08a), sMid = lin(0xf2ecd8), sTip = lin(0xffffff);
+      var cubes = [[0, -0.22, 0, 0.3], [-0.28, -0.34, 0.14, 0.19], [0.26, -0.36, 0.1, 0.17], [0.08, -0.38, -0.24, 0.16], [-0.12, -0.4, -0.2, 0.12]];
+      for (var si = 0; si < cubes.length; si++) {
+        var cq = cubes[si];
+        gbS.addBlob(cq[0], cq[1], cq[2], cq[3], cq[3] * 1.1, cq[3] * 0.9, sTip, sMid, L ? 4 : 6, L ? 3 : 4);
+        gbS.addBlob(cq[0], cq[1] - cq[3] * 0.5, cq[2], cq[3] * 0.95, cq[3] * 0.5, cq[3] * 0.88, sMid, sDk, L ? 4 : 6, L ? 2 : 3);
+      }
+      return gbS.geo();
+    }
+    if (res === "crystal") {
+      /* deep crystal: tall cyan shards with a hot core */
+      var gbK = new G.GeoBuilder();
+      var kDk = lin(0x165e7a), kMid = lin(0x55e6ff), kTip = lin(0xf2ffff), kCore = lin(0xffffff);
+      var sidesK = L ? 4 : 6;
+      function shardK(bx, by, bz, tx, ty, tz, r) {
+        var pts = [[bx, by, bz], [bx + (tx - bx) * 0.4, by + (ty - by) * 0.4, bz + (tz - bz) * 0.4], [bx + (tx - bx) * 0.8, by + (ty - by) * 0.8, bz + (tz - bz) * 0.8], [tx, ty, tz]];
+        gbK.addTube(pts, [r * 0.8, r, r * 0.68, r * 0.1], sidesK, kDk, kMid, kTip, true);
+      }
+      shardK(0, -0.75, 0, 0.04, 0.92, 0.02, 0.22);
+      shardK(-0.12, -0.7, 0.08, -0.5, 0.4, 0.2, 0.16);
+      shardK(0.1, -0.7, -0.08, 0.52, 0.34, -0.26, 0.15);
+      shardK(0.04, -0.72, 0.08, 0.14, 0.56, 0.5, 0.13);
+      shardK(-0.06, -0.72, -0.04, -0.26, 0.44, -0.44, 0.12);
+      gbK.addBlob(0, -0.74, 0, 0.56, 0.24, 0.5, lin(0x3f586c), lin(0x1a2c3c), L ? 5 : 7, L ? 3 : 4);
+      gbK.addBlob(0.02, 0.3, 0.02, 0.1, 0.16, 0.1, kCore, kMid, L ? 4 : 6, L ? 2 : 3);
+      return gbK.geo();
+    }
     /* bio gel */
     var gb4 = new G.GeoBuilder();
     var stalkC = lin(0x164a52), midT = lin(0x24c8b6), tipT = lin(0xbcfff2), goldT = lin(0xffd477);
@@ -393,17 +462,23 @@
 
   DW.buildNodes = function (scene, env) {
     var list = DW.nodeDefs();
-    var groups = { scrap: [], quartz: [], kelp: [], bio: [] };
+    var RESLIST = DW.RES_ALL;
+    var groups = {};
+    RESLIST.forEach(function (k) { groups[k] = []; });
     list.forEach(function (n) { groups[n.res].push(n); });
     var materials = {
       scrap: DW.smat({ vertexColors: true, roughness: 0.42, metalness: 0.62, side: T.DoubleSide }),
       quartz: DW.smat({ vertexColors: true, roughness: 0.2, metalness: 0.08, side: T.DoubleSide, emissive: new T.Color(0x1b93b3), emissiveIntensity: 0.75 }),
       kelp: DW.smat({ vertexColors: true, roughness: 0.72, metalness: 0.0, side: T.DoubleSide, emissive: new T.Color(0x123c18), emissiveIntensity: 0.75 }),
-      bio: DW.smat({ vertexColors: true, roughness: 0.28, metalness: 0.02, side: T.DoubleSide, emissive: new T.Color(0x17c7b2), emissiveIntensity: 0.9 })
+      bio: DW.smat({ vertexColors: true, roughness: 0.28, metalness: 0.02, side: T.DoubleSide, emissive: new T.Color(0x17c7b2), emissiveIntensity: 0.9 }),
+      copper: DW.smat({ vertexColors: true, roughness: 0.38, metalness: 0.55, side: T.DoubleSide, emissive: new T.Color(0x431a0a), emissiveIntensity: 0.7 }),
+      lumen: DW.smat({ vertexColors: true, roughness: 0.3, metalness: 0.02, side: T.DoubleSide, emissive: new T.Color(0x3b1e7a), emissiveIntensity: 0.95 }),
+      salt: DW.smat({ vertexColors: true, roughness: 0.5, metalness: 0.02, side: T.DoubleSide, emissive: new T.Color(0x46402c), emissiveIntensity: 0.6 }),
+      crystal: DW.smat({ vertexColors: true, roughness: 0.16, metalness: 0.1, side: T.DoubleSide, emissive: new T.Color(0x1a9fc4), emissiveIntensity: 0.95 })
     };
     var haloGeo = new T.IcosahedronGeometry(1, 1);
     var batches = {};
-    [ "scrap", "quartz", "kelp", "bio" ].forEach(function (res) {
+    RESLIST.forEach(function (res) {
       var arr = groups[res], meta = NODE_META[res];
       var mesh = new T.InstancedMesh(nodeGeometry(res), materials[res], arr.length);
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -424,7 +499,7 @@
       var cut2 = (cam && scene.fog) ? Math.pow(Math.max(20, scene.fog.far - 12), 2) : 1e12;
       var cx = cam ? cam.position.x : 0, cy = cam ? cam.position.y : 0, cz = cam ? cam.position.z : 0;
       if (cam) cam.getWorldDirection(cullFwd);
-      ["scrap", "quartz", "kelp", "bio"].forEach(function (res) {
+      RESLIST.forEach(function (res) {
         var b = batches[res], meta = NODE_META[res], k = 0;
         for (var i = 0; i < b.arr.length; i++) {
           var n = b.arr[i];

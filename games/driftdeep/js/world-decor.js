@@ -19,7 +19,17 @@
     c = mixc(c, lin(0x9b8870), cd * 0.6);
     var td = 1 - smoothstep(0.5, 1.02, Math.hypot((x - DW.TRENCH.x) / DW.TRENCH.rx, (z - DW.TRENCH.z) / DW.TRENCH.rz));
     c = mixc(c, lin(0x3a4a64), td * 0.85);
-    var rim = smoothstep(66, 82, Math.max(Math.abs(x), Math.abs(z)));
+    /* wider shelf biomes: each region gets its own seabed colour */
+    var R = DW.regDist;
+    c = mixc(c, lin(0xa8523a), (1 - smoothstep(0.68, 1.14, R("plateau", x, z))) * 0.72);
+    c = mixc(c, lin(0x6a5b8f), (1 - smoothstep(0.66, 1.12, R("mushroom", x, z))) * 0.62);
+    c = mixc(c, lin(0x284c7c), (1 - smoothstep(0.62, 1.1, R("jelly", x, z))) * 0.76);
+    c = mixc(c, lin(0x5e2c44), (1 - smoothstep(0.62, 1.08, R("bloodkelp", x, z))) * 0.8);
+    c = mixc(c, lin(0xdcc68e), (1 - smoothstep(0.68, 1.14, R("dunes", x, z))) * 0.66);
+    c = mixc(c, lin(0x3a6378), (1 - smoothstep(0.62, 1.1, R("grandreef", x, z))) * 0.74);
+    c = mixc(c, lin(0x3e6c5a), (1 - smoothstep(0.62, 1.1, R("lostriver", x, z))) * 0.8);
+    c = mixc(c, lin(0x4c2a20), (1 - smoothstep(0.62, 1.1, R("lava", x, z))) * 0.86);
+    var rim = smoothstep(106, 128, Math.max(Math.abs(x), Math.abs(z)));
     c = mixc(c, lin(0x556879), rim * 0.85);
     var reef = 1 - smoothstep(0.3, 1.2, Math.hypot((x + 7) / 11, (z - 1) / 8));
     c = mixc(c, rock, reef * 0.35);
@@ -28,7 +38,7 @@
   }
 
   function buildTerrain(scene, env) {
-    var N = DW.LOW_SPEC ? 30 : 112, SIZE = 170, half = SIZE / 2;
+    var N = DW.LOW_SPEC ? 36 : 148, SIZE = 260, half = SIZE / 2;
     var pos = new Float32Array((N + 1) * (N + 1) * 3), col = new Float32Array((N + 1) * (N + 1) * 3), uv = new Float32Array((N + 1) * (N + 1) * 2);
     var idx = [];
     var i, j, p = 0;
@@ -59,9 +69,9 @@
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
 
-    var grain = DW.TEX.grain(); grain.repeat.set(28, 28);
+    var grain = DW.TEX.grain(); grain.repeat.set(42, 42);
     var ctex = env.causticTex.clone(); ctex.needsUpdate = true;
-    ctex.wrapS = ctex.wrapT = T.RepeatWrapping; ctex.repeat.set(14, 14);
+    ctex.wrapS = ctex.wrapT = T.RepeatWrapping; ctex.repeat.set(21, 21);
     var mat = DW.smat({
       map: grain, vertexColors: true, roughness: 0.94, metalness: 0.02,
       emissiveMap: ctex, emissive: new T.Color(0x36c4d8), emissiveIntensity: 0.62

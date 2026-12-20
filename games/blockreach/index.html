@@ -11,7 +11,7 @@
 <title>Blockreach</title>
 <meta name="description" content="Blockreach — an original first-person voxel sandbox. Mine, build, craft and survive the night in a living block island.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b1511'/%3E%3Cpath d='M14 50 50 28l36 22v26L50 98 14 76z' fill='%2384502f'/%3E%3Cpath d='M14 50 50 28l36 22L50 72z' fill='%237dbb49'/%3E%3Cpath d='M50 72v26L14 76V50z' fill='%2363422a'/%3E%3Cpath d='M50 72 86 50v26L50 98z' fill='%23523520'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -28,25 +28,36 @@
         <span class="dayBadge" id="dayBadge">DAY 1</span>
         <span class="clock" id="clockTime">08:00</span>
         <span class="phase" id="phaseTxt">MORNING</span>
+        <span class="modeChip" id="modeChip">SURVIVAL</span>
       </div>
       <div id="guide">
-        <div class="guideHead"><span>TRAIL NOTES</span><b id="guideCount">0/4</b></div>
+        <div class="guideHead"><span>TRAIL NOTES</span><b id="guideCount">0/6</b></div>
         <ul id="guideList">
           <li data-step="wood"><i></i><span>Punch a tree for logs</span></li>
-          <li data-step="bench"><i></i><span>Make a workbench &amp; wooden pick</span></li>
-          <li data-step="torch"><i></i><span>Craft and place a torch</span></li>
-          <li data-step="night"><i></i><span>Survive until morning</span></li>
+          <li data-step="bench"><i></i><span>Make a workbench &amp; pickaxe</span></li>
+          <li data-step="iron"><i></i><span>Smelt an iron ingot</span></li>
+          <li data-step="ember"><i></i><span>Light a Voidstone portal with a Sparkstone</span></li>
+          <li data-step="void"><i></i><span>Open the Pale Shrine and step into the Pale Void</span></li>
+          <li data-step="dragon"><i></i><span>Break the crystals and defeat the Pale Wyrm</span></li>
         </ul>
       </div>
     </div>
 
     <div id="hudTR">
-      <div id="hearts" aria-label="Health"></div>
       <div class="hudButtons">
         <button id="muteBtn" class="roundBtn" type="button" title="Sound" aria-label="Mute sound">♪</button>
         <button id="pauseBtn" class="roundBtn" type="button" title="Pause (P)" aria-label="Pause">II</button>
       </div>
+      <div id="vitals">
+        <div id="armor" class="statRow" aria-label="Armor"></div>
+        <div class="statPair">
+          <div id="hearts" aria-label="Health"></div>
+          <div id="hunger" aria-label="Hunger"></div>
+        </div>
+        <div id="breath" class="statRow" aria-label="Breath"></div>
+      </div>
     </div>
+    <div id="bossBar" class="hidden" aria-live="polite"><span id="bossName">THE PALE WYRM</span><div class="bossTrack"><i id="bossFill"></i></div></div>
 
     <div id="crosshair" aria-hidden="true"><i></i></div>
     <div id="breakRing" aria-hidden="true"><i id="breakFill"></i></div>
@@ -57,6 +68,7 @@
     <div id="hintBar">WASD move · Space jump · Shift sprint · LMB mine · RMB place · E pack · 1–9 slots · P pause</div>
     <div id="hotbarWrap">
       <div id="itemName"></div>
+      <div id="xpBar" aria-label="Experience"><div class="xpTrack"><i id="xpFill"></i></div><b id="xpLevel">0</b></div>
       <div id="hotbar" role="toolbar" aria-label="Hotbar"></div>
     </div>
   </div>
@@ -68,6 +80,7 @@
       <button id="tMine" class="tBtn mine" type="button" aria-label="Mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 20 14 10.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M7.8 5.6c4-2.2 9.4-1.3 12.6 2.5-3.1-1.1-6.2-1.1-8.9.2-1.5.7-2.8 1.8-3.7 3.1z" fill="currentColor"/></svg></button>
       <button id="tPlace" class="tBtn place" type="button" aria-label="Place block"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8v8l-9 5-9-5V8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M3.4 8 12 13l8.6-5M12 13v7.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       <button id="tJump" class="tBtn jump" type="button" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 4.5 14H9v6.5h6V14h4.5z" fill="currentColor"/></svg></button>
+      <button id="tFly" class="tBtn tiny" type="button" aria-label="Fly" style="display:none">FLY</button>
       <button id="tInv" class="tBtn tiny" type="button" aria-label="Pack"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
     </div>
   </div>
@@ -82,7 +95,7 @@
     <div class="titleContent">
       <p class="kicker"><span></span> AN ORIGINAL VOXEL SANDBOX</p>
       <h1 class="logo" aria-label="Blockreach"><span class="logoBlock">BLOCK</span><span class="logoReach">REACH</span></h1>
-      <p class="tagline">Break the crust. Raise a world.<br><b>Stay alive until dawn.</b></p>
+      <p class="tagline">Break the crust. Raise a world.<br><b>Outlast the dark. Slay the Pale Wyrm.</b></p>
       <div class="titleBtns">
         <button id="btnNew" class="btn primary" type="button"><span class="btnIcon">✦</span><span>New World</span></button>
         <button id="btnContinue" class="btn cream hidden" type="button"><span class="btnIcon">▸</span><span id="btnContinueTxt">Continue</span></button>
@@ -90,13 +103,65 @@
       </div>
       <p id="titleSaveLine" class="titleSaveLine"></p>
       <div class="titleChips">
-        <span><i class="chipDot green"></i>Living island</span>
-        <span><i class="chipDot amber"></i>Day &amp; night</span>
-        <span><i class="chipDot cyan"></i>Build anything</span>
+        <span><i class="chipDot green"></i>Survival &amp; Creative</span>
+        <span><i class="chipDot amber"></i>Three realms</span>
+        <span><i class="chipDot cyan"></i>Pale Wyrm boss</span>
       </div>
       <p class="titleSeed" id="titleSeed"></p>
     </div>
     <div class="titleFoot">Original game · textures, models &amp; sound made in code · Progress saves in this browser</div>
+  </section>
+
+  <!-- ======================= new world setup ======================= -->
+  <section id="newScreen" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="newTitle">
+    <div class="panel newPanel">
+      <div class="panelHead">
+        <div><p class="kicker">NEW WORLD</p><h2 id="newTitle">Shape a fresh world</h2></div>
+        <button id="newClose" class="closeBtn" type="button" aria-label="Close">✕</button>
+      </div>
+      <p class="panelTag">Pick a mode and an optional seed. The old save is replaced when the new world starts.</p>
+      <div class="modePick" role="group" aria-label="Game mode">
+        <button id="modeSurvival" class="modeCard on" type="button"><b>Survival</b><span>Health, hunger, crafting, night mobs, portals and the dragon.</span></button>
+        <button id="modeCreative" class="modeCard" type="button"><b>Creative</b><span>Fly, break instantly and build from the full item palette. No damage.</span></button>
+      </div>
+      <label class="seedLabel" for="seedInput">World seed <small>optional — leave blank for a random island</small></label>
+      <input id="seedInput" class="seedInput" type="text" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="e.g. 48213">
+      <div class="btnCol">
+        <button id="newStart" class="btn primary" type="button">Create World</button>
+        <button id="newCancel" class="btn glass" type="button">Back</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= advancements ======================= -->
+  <section id="advScreen" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="advTitle">
+    <div class="panel advPanel">
+      <div class="panelHead">
+        <div><p class="kicker">ADVANCEMENTS</p><h2 id="advTitle">Milestones <span id="advCount" class="advCount">0/0</span></h2></div>
+        <button id="advClose" class="closeBtn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="advList" class="advList"></div>
+      <div class="panelFoot"><button id="advDone" class="btn primary" type="button">Back</button></div>
+    </div>
+  </section>
+
+  <!-- ======================= victory ======================= -->
+  <section id="winScreen" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <div class="panel winPanel">
+      <p class="kicker">THE PALE VOID IS QUIET</p>
+      <h2 id="winTitle">You beat Blockreach.</h2>
+      <p class="panelTag">The Pale Wyrm is dust, the crystals are dark and the exit portal hums open. The island you shaped is still yours to keep building.</p>
+      <div class="winStats">
+        <div><span>Days</span><b id="winDays">1</b></div>
+        <div><span>Blocks mined</span><b id="winMined">0</b></div>
+        <div><span>Mobs defeated</span><b id="winKills">0</b></div>
+        <div><span>Advancements</span><b id="winAdv">0</b></div>
+      </div>
+      <div class="btnCol">
+        <button id="winKeep" class="btn primary" type="button">Keep Exploring</button>
+        <button id="winTitle" class="btn glass" type="button">Save &amp; Quit to Title</button>
+      </div>
+    </div>
   </section>
 
   <!-- ======================= how to play ======================= -->
@@ -111,41 +176,42 @@
           <h3>Controls</h3>
           <ul class="keyList">
             <li><kbd>W A S D</kbd><span>Move</span></li>
-            <li><kbd>Mouse</kbd><span>Look (click world to capture)</span></li>
-            <li><kbd>Space</kbd><span>Jump / swim up</span></li>
-            <li><kbd>Shift</kbd><span>Sprint</span></li>
+            <li><kbd>Mouse</kbd><span>Look (click the world to capture)</span></li>
+            <li><kbd>Space</kbd><span>Jump / swim up / fly up (creative)</span></li>
+            <li><kbd>Shift</kbd><span>Sprint · fly down in creative</span></li>
+            <li><kbd>Space ×2</kbd><span>Toggle flying in Creative mode</span></li>
             <li><kbd>LMB</kbd><span>Hold to mine · click a creature to strike</span></li>
-            <li><kbd>RMB</kbd><span>Place held block</span></li>
+            <li><kbd>RMB</kbd><span>Place, eat, use beds, chests, altars, hoes and seeds</span></li>
             <li><kbd>F</kbd><span>Swing at a creature in front of you</span></li>
-            <li><kbd>E</kbd> / <kbd>Tab</kbd><span>Pack &amp; crafting</span></li>
+            <li><kbd>E</kbd> / <kbd>Tab</kbd><span>Pack, crafting, armour, smelting and chests</span></li>
             <li><kbd>1–9</kbd> / <kbd>Wheel</kbd><span>Choose hotbar slot</span></li>
-            <li><kbd>Arrow keys</kbd><span>Turn and look without the mouse</span></li>
             <li><kbd>P</kbd> / <kbd>Esc</kbd><span>Pause</span></li>
           </ul>
-          <p class="smallNote">On a touch screen: left stick moves, drag the world to look, and the buttons mine, place, jump and open your pack.</p>
+          <p class="smallNote">Touch screens: the left stick moves, drag the world to look, and the round buttons mine, place, jump, open your pack or toggle flight in Creative mode.</p>
         </div>
         <div class="howCol">
-          <h3>Your first day</h3>
+          <h3>The road to the Pale Wyrm</h3>
           <ol class="stepsList">
-            <li><b>Punch trees.</b> Hold your mining button on a trunk to collect logs. Leaves sometimes drop apples.</li>
-            <li><b>Craft.</b> Open your pack. Turn logs into planks and sticks, make a workbench, then craft a wooden pickaxe.</li>
-            <li><b>Place the workbench</b> on the ground and keep it nearby to unlock stone tools and a sword.</li>
-            <li><b>Find stone and coal.</b> A rocky outcrop sits east of the trailhead, and a cave mouth opens in the hillside behind it.</li>
-            <li><b>Light the dark.</b> One stick and one coal make four torches. Place them on the ground — the night is much safer in the light.</li>
-            <li><b>Turn stone into iron.</b> Eight cobblestone make a furnace. Roast apples, or craft an iron pickaxe and iron sword at a workbench with iron nuggets from the cave.</li>
-            <li><b>Survive.</b> Gloamlings hop and Husks walk when the sun goes down. Strike them with your tool or sword, or stand your ground until sunrise.</li>
+            <li><b>Survive day one.</b> Punch trees for logs, make planks, sticks, a workbench and a pickaxe. Keep your hunger above nine with apples, roasted apples, bread and cooked meat.</li>
+            <li><b>Go mining.</b> Coal, iron, gold and diamonds sit deeper down. The lit chamber at the end of the hillside cave holds early ore. Smelt raw ore in a furnace.</li>
+            <li><b>Build a Voidstone portal.</b> Frame a 4-wide, 5-tall doorway of Voidstone (corners included, 2×3 empty inside). Craft a Sparkstone from iron and coal, then right-click the frame. Stand in the glow to enter the Emberdepths.</li>
+            <li><b>Brave the Emberdepths.</b> Lava lakes, a ceiling of emberstone, Cinderwraiths and a fortress bridge. Mine Ember Quartz, pick Emberbloom and take an Ember Core from a Cinderwraith.</li>
+            <li><b>Open the Pale Shrine.</b> The shrine sits south-west of the trailhead, with four glowing pillars. Craft a Void Eye (diamond, Ember Quartz, Ember Core) and right-click the altar.</li>
+            <li><b>Enter the Pale Void.</b> Break the five crystals on the voidstone pillars, then strike down the Pale Wyrm. Its exit portal opens when it falls and the victory screen appears.</li>
           </ol>
         </div>
         <div class="howCol">
           <h3>Field notes</h3>
           <ul class="tipsList">
-            <li><b>Tools matter.</b> Stone and coal need a pickaxe. Iron needs a stone pickaxe. Bedrock cannot be broken.</li>
-            <li><b>Water is friendly.</b> Swim with Space. Your breath is fine, so cross the pond for the far shore.</li>
-            <li><b>Heal up.</b> Hold an apple and right-click to eat it: it restores two hearts. Health also creeps back when nothing has hurt you for a while.</li>
-            <li><b>Caves hold iron.</b> The hillside cave is lit at its far end and has richer ore in its walls.</li>
-            <li><b>Your world is yours.</b> Every block you break or place, your pack, position and clock save automatically. Use Continue at the title to pick the world back up.</li>
+            <li><b>Hearts and hunger.</b> Hunger drains as you move and sprint. Eat with right-click. With a full belly (18+) health returns slowly; an empty belly starves you.</li>
+            <li><b>Armour and tools.</b> Wear armour from your pack (click it) to cut damage; each hit costs a little durability. Tools also wear out — gold is fast but fragile, diamond lasts.</li>
+            <li><b>Beds and chests.</b> Right-click a bed to set your spawn point, or sleep through the night when it is dark. Chests store stacks; right-click a chest to open it.</li>
+            <li><b>Mobs.</b> Husks, Rattlers, Boomers, Skitters and Gloamlings roam the dark. Undead burn in daylight. Boomers swell before they explode. Voidstalkers teleport.</li>
+            <li><b>Farming.</b> Break grass for seeds, till dirt with a hoe and plant seeds on farmland. Wheat grows into ripe wheat for bread.</li>
+            <li><b>Creative mode.</b> On the New World screen (or from Pause) switch to Creative to fly, break instantly and pick every block from the Creative tab of your pack.</li>
+            <li><b>Your world saves itself.</b> Every dimension, block change, chest, your pack, armour and advancements are stored in this browser. Use Continue at the title.</li>
           </ul>
-          <p class="smallNote">New World makes a fresh island from a new seed. Your current world is replaced when you start it.</p>
+          <p class="smallNote">The Pale Shrine is at roughly X 24, Z 70 on every seed.</p>
         </div>
       </div>
       <div class="panelFoot"><button id="howDone" class="btn primary" type="button">Back to it</button></div>
@@ -166,6 +232,8 @@
       <div class="btnCol">
         <button id="resumeBtn" class="btn primary" type="button">Resume</button>
         <button id="pauseHowBtn" class="btn glass" type="button">How to Play</button>
+        <button id="pauseAdvBtn" class="btn glass" type="button">Advancements</button>
+        <button id="pauseModeBtn" class="btn glass" type="button">Game Mode: Survival</button>
         <button id="qualityBtn" class="btn glass" type="button">Quality: High</button>
         <button id="newFromPause" class="btn glass" type="button">New World</button>
         <button id="quitBtn" class="btn glass" type="button">Save &amp; Quit to Title</button>
@@ -184,25 +252,33 @@
       </div>
       <div class="invGrid">
         <div class="invLeft">
-          <div class="sectionLabel"><span>PACK</span><small>Click an item to put it in the highlighted hotbar slot</small></div>
+          <div class="sectionLabel"><span>ARMOR</span><small id="armorHint">Click armour in your pack to wear it</small></div>
+          <div id="armorRow" class="armorRow"></div>
+          <div class="sectionLabel"><span>PACK</span><small>Click an item to put it in the highlighted hotbar slot · armour is worn on click</small></div>
           <div id="packGrid" class="packGrid"></div>
           <p id="packEmpty" class="packEmpty hidden">Your pack is empty. Hold LMB on a tree trunk to gather logs.</p>
+          <div id="chestPanel" class="chestPanel hidden">
+            <div class="sectionLabel"><span>CHEST</span><small>Click a stack to take it back</small></div>
+            <div id="chestGrid" class="packGrid"></div>
+          </div>
         </div>
         <div class="invRight">
-          <div class="sectionLabel"><span>CRAFTING</span><small>Click a recipe to craft it · workbench and furnace must be nearby</small></div>
+          <div id="craftTabs" class="craftTabs"></div>
+          <div id="smeltStatus" class="smeltStatus"></div>
           <div id="craftList" class="craftList"></div>
+          <div id="creativeGrid" class="packGrid creativeGrid hidden"></div>
         </div>
       </div>
-      <p class="invFoot"><kbd>E</kbd> / <kbd>Tab</kbd> / <kbd>Esc</kbd> close · click a hotbar slot to choose where new items go · everything you own is listed on the left.</p>
+      <p class="invFoot" id="invFoot"><kbd>E</kbd> / <kbd>Tab</kbd> / <kbd>Esc</kbd> close · workbench and furnace must be within five blocks · smelting needs a furnace and fuel (coal, charcoal, planks, logs or sticks).</p>
     </div>
   </section>
 
   <!-- ======================= death ======================= -->
   <section id="deadScreen" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="deadTitle">
     <div class="panel deadPanel">
-      <p class="kicker red">THE NIGHT TOOK YOU</p>
+      <p class="kicker red" id="deadKicker">THE NIGHT TOOK YOU</p>
       <h2 id="deadTitle">You wake at the trailhead.</h2>
-      <p class="panelTag">Your pack is intact. The island has moved on to morning.</p>
+      <p class="panelTag" id="deadTag">Your pack is intact. The island has moved on to morning.</p>
       <div class="pauseStats">
         <div><span>Survived</span><b id="deadDays">1 day</b></div>
         <div><span>Mined</span><b id="deadMined">0</b></div>
@@ -227,6 +303,8 @@
     <p class="introSkip" id="introSkip">Click or press Space to skip</p>
   </div>
 
+  <div id="toastWrap" aria-live="polite"></div>
+
   <div id="loader" aria-live="polite">
     <div class="loaderBox">
       <div class="loaderCube"><i></i><i></i><i></i></div>
@@ -236,8 +314,8 @@
 </div>
 
 <script src="../assets/three.min.js"></script>
-<script src="js/audio.js?v=2"></script>
-<script src="js/world.js?v=2"></script>
-<script src="js/game.js?v=2"></script>
+<script src="js/audio.js?v=3"></script>
+<script src="js/world.js?v=3"></script>
+<script src="js/game.js?v=3"></script>
 </body>
 </html>

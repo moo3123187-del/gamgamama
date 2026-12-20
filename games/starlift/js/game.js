@@ -56,70 +56,7 @@
   var W = 0, H = 0, VW = 0, VH = 0, DPR = 1;
   var uidCounter = 100;
 
-  /* ------------------------------------------------------------ persistence */
-  function loadSave() {
-    try {
-      var raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return null;
-      var s = JSON.parse(raw);
-      if (!s || s.v !== 1 || !s.design || !Array.isArray(s.design.stack)) return null;
-      return s;
-    } catch (e) { return null; }
-  }
-  function saveGame() {
-    if (state.screen === "title" || state.screen === "loading") return;
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        v: 1, funds: state.funds, completed: state.completed.slice(), unlocked: state.unlocked.slice(),
-        design: D.cloneDesign(state.design), sandbox: !!state.sandbox, tutorialSeen: !!state.tutorialSeen,
-        stats: state.stats, rocketName: state.rocketName
-      }));
-      state.hasSave = true;
-    } catch (e) {}
-  }
-  function applySave(s) {
-    state.funds = typeof s.funds === "number" ? s.funds : C.START_FUNDS;
-    state.completed = Array.isArray(s.completed) ? s.completed.slice() : [];
-    state.unlocked = Array.isArray(s.unlocked) ? s.unlocked.slice() : D.BASE_UNLOCKED.slice();
-    state.design = D.cloneDesign(s.design);
-    state.sandbox = !!s.sandbox;
-    state.tutorialSeen = !!s.tutorialSeen;
-    state.stats = Object.assign({ flights: 0, landings: 0, maxAlt: 0, bestOrbit: 0, crashes: 0 }, s.stats || {});
-    state.rocketName = s.rocketName || "CUSTOM";
-    state.undoStack = [];
-  }
-
-  /* ------------------------------------------------------------ overlays and screens */
-  function hideOverlays() {
-    ["how", "pause", "contracts", "results", "victory"].forEach(function (id) { hide(id); });
-  }
-  function openOverlay(name) {
-    if (name === "how") state.howReturn = (state.overlay && state.overlay !== "how") ? state.overlay : null;
-    state.overlay = name;
-    hideOverlays();
-    if (name === "contracts") renderContracts();
-    if (name === "pause") {
-      $("pauseSub").textContent = state.screen === "vab" ? "The hangar waits. Your design is saved." : "Take a breath. Your rocket is frozen exactly where you left it.";
-      $("pauseRevertBtn").textContent = state.screen === "vab" ? "Back to Hangar" : "Revert to Hangar";
-      $("pauseRevertBtn").classList.toggle("hidden", state.screen === "vab");
-    }
-    show(name);
-    A.setThrust(0, false);
-    if (name === "pause" || name === "contracts" || name === "results" || name === "victory") A.suspend();
-  }
-  function closeOverlay() {
-    if (!state.overlay) return;
-    var was = state.overlay;
-    if (was === "how" && state.howReturn) { var back = state.howReturn; state.howReturn = null; openOverlay(back); return; }
-    state.overlay = null;
-    hideOverlays();
-    A.resume();
-    if (state.screen === "flight" && sim) {
-      A.setScene(state.flightScene);
-      if (was === "pause" || was === "contracts" || was === "how") A.setThrust(sim.throttle, sim.active && sim.engineInfo().thrust > 0);
-    } else if (state.screen === "vab") A.setScene("vab");
-    else if (state.screen === "title") A.setScene("title");
-  }
+  /* ------------------------------------------------------------ toasts and banners */
   function toast(msg, kind) {
     var box = $("toasts");
     var el = document.createElement("div");
@@ -143,57 +80,6 @@
     document.body.classList.add("mode-" + m);
   }
 
-  /* ------------------------------------------------------------ title */
-  function refreshTitle() {
-    var s = loadSave();
-    state.hasSave = !!s;
-    var cont = $("titleContinueBtn");
-    if (s) {
-      cont.classList.remove("hidden");
-      cont.textContent = "Continue · " + fmtNum(s.funds) + " funds · " + (s.completed || []).length + "/5";
-      $("titleSaveLine").textContent = "Career on file: " + fmtNum(s.funds) + " funds · " + (s.completed || []).length + " of 5 contracts · " + ((s.stats && s.stats.flights) || 0) + " flights.";
-    } else {
-      cont.classList.add("hidden");
-      $("titleSaveLine").textContent = "No career on file yet. Start with the Kestrel I on the pad.";
-    }
-    A.updateButtons();
-  }
-  function enterTitle() {
-    state.screen = "title"; state.overlay = null; state.mapView = false; sim = null; particles = [];
-    careerIntro = null; launchCine.active = false; setCineHud(false);
-    hideOverlays(); hide("vab"); hide("hud"); show("title");
-    setBodyMode("title"); refreshTitle(); A.setThrust(0, false); A.setScene("title");
-  }
-  function newCareer() {
-    state.funds = C.START_FUNDS; state.completed = []; state.unlocked = D.BASE_UNLOCKED.slice();
-    state.design = D.starterDesign(); state.sandbox = false; state.undoStack = []; state.rocketName = "KESTREL I";
-    state.stats = { flights: 0, landings: 0, maxAlt: 0, bestOrbit: 0, crashes: 0 };
-    state.victory = false; state.lastCompleted = [];
-    enterVAB(); saveGame();
-    toast("New career started. Kestrel I is ready on the pad.", "good");
-  }
-  function startSandbox() {
-    state.funds = 999999; state.completed = []; state.unlocked = D.PART_ORDER.slice();
-    state.design = D.starterDesign(); state.sandbox = true; state.undoStack = []; state.rocketName = "KESTREL I";
-    state.stats = { flights: 0, landings: 0, maxAlt: 0, bestOrbit: 0, crashes: 0 };
-    state.victory = false; state.lastCompleted = [];
-    enterVAB(); saveGame();
-    toast("Sandbox open. Every part is unlocked and launches are free.", "good");
-  }
-  function continueGame() {
-    var s = loadSave();
-    if (!s) { newCareer(); return; }
-    applySave(s);
-    state.victory = false; state.lastCompleted = [];
-    enterVAB();
-    toast("Career loaded. " + fmtNum(state.funds) + " funds available.", "good");
-  }
-  /* Buttons on the title play a short launch-complex intro first. The debug API
-     (window.__starlift.newCareer etc.) still jumps straight to the hangar so
-     automated tests skip the cinematic. */
-  function newCareerWithIntro() { playCareerIntro("career", function () { newCareer(); }); }
-  function startSandboxWithIntro() { playCareerIntro("sandbox", function () { startSandbox(); }); }
-  function continueGameWithIntro() { playCareerIntro("resume", function () { continueGame(); }); }
 
   /* ------------------------------------------------------------ VAB logic */
   /* Hand-drawn part icons (inline SVG) for the catalogue and stage list. */
@@ -211,10 +97,6 @@
     clamp: '<rect x="4" y="9" width="16" height="6" rx="1.6" fill="#2b3448"/><rect x="4" y="10.6" width="16" height="2.8" fill="#ffb454"/><circle cx="7" cy="12" r="1" fill="#151b2c"/><circle cx="12" cy="12" r="1" fill="#151b2c"/><circle cx="17" cy="12" r="1" fill="#151b2c"/><rect x="4.6" y="7.4" width="2.4" height="2" rx=".6" fill="#ff6b4a"/><rect x="17" y="7.4" width="2.4" height="2" rx=".6" fill="#ff6b4a"/>',
     fin: '<path d="M10 2.6l1.8 6.4V18l-6 4 1.4-6.8z" fill="#ff8a4c"/><path d="M14 3l-1.4 6.4V18l5 4-1-6.8z" fill="#e8572f"/><path d="M10.4 6.6L6 16.6" stroke="#ffd0b0" stroke-opacity=".55" stroke-width="1"/>'
   };
-  function partIcon(id, size) {
-    var s = size || 22;
-    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" aria-hidden="true" focusable="false" style="display:block">' + (PART_ICONS[id] || '<circle cx="12" cy="12" r="6" fill="#9aa9c7"/>') + '</svg>';
-  }
   function snapshot() { return D.cloneDesign(state.design); }
   function pushUndo() { state.undoStack.push(snapshot()); if (state.undoStack.length > 30) state.undoStack.shift(); }
   function nextUid() { return "p" + (++uidCounter); }
@@ -222,26 +104,6 @@
     var p = PARTS[partId]; if (!p || !p.unlock) return "";
     for (var i = 0; i < D.CONTRACTS.length; i++) if (D.CONTRACTS[i].id === p.unlock) return D.CONTRACTS[i].name;
     return p.unlock;
-  }
-  function addPart(id, silent) {
-    var p = PARTS[id]; if (!p) return false;
-    vabBump = 0.3;
-    if (!state.sandbox && !D.isUnlocked(id, state.unlocked)) {
-      toast("Locked. Complete “" + unlockName(id) + "” to unlock the " + p.name + ".", "warn");
-      A.sfx("deny"); return false;
-    }
-    pushUndo();
-    if (p.radial) {
-      state.design.radials.push({ uid: nextUid(), id: id, anchor: Math.max(0, state.design.stack.length - 1) });
-    } else if (id === "chute") {
-      state.design.stack.unshift({ uid: nextUid(), id: id });
-    } else {
-      state.design.stack.push({ uid: nextUid(), id: id });
-    }
-    if (!silent) A.sfx("add");
-    refreshVAB();
-    vabBump = 0.3;
-    return true;
   }
   function removePart(uid) {
     var i, found = false;
@@ -252,10 +114,6 @@
     for (i = 0; i < state.design.radials.length; i++) state.design.radials[i].anchor = Math.min(state.design.radials[i].anchor, Math.max(0, state.design.stack.length - 1));
     A.sfx("remove"); refreshVAB(); return true;
   }
-  function undoPart() {
-    if (!state.undoStack.length) { toast("Nothing to undo.", "warn"); return; }
-    state.design = state.undoStack.pop(); A.sfx("remove"); refreshVAB();
-  }
   function clearRocket() {
     if (!state.design.stack.length && !state.design.radials.length) return;
     pushUndo(); state.design = { stack: [], radials: [] }; A.sfx("remove"); refreshVAB();
@@ -263,133 +121,8 @@
   function loadStarter() {
     pushUndo(); state.design = D.starterDesign(); state.rocketName = "KESTREL I"; A.sfx("add"); refreshVAB();
   }
-  function buildPalette() {
-    var box = $("vabPalette"); box.innerHTML = "";
-    D.PART_ORDER.forEach(function (id) {
-      var p = PARTS[id], locked = !state.sandbox && !D.isUnlocked(id, state.unlocked);
-      var btn = document.createElement("button");
-      btn.type = "button"; btn.className = "part-card" + (locked ? " locked" : ""); btn.setAttribute("data-part", id);
-      btn.setAttribute("aria-label", (locked ? "Locked: " : "Add ") + p.name);
-      var stat = p.kind;
-      if (p.thrust) stat += " · " + p.thrust + " kN";
-      if (p.fuel) stat += " · " + p.fuel + " t fuel";
-      if (p.crew) stat += " · crew " + p.crew;
-      if (locked) stat = "Unlock: " + unlockName(id);
-      btn.innerHTML = '<span class="part-ic">' + partIcon(id, 26) + '</span><span class="part-info"><b>' + esc(p.name) + '</b><small>' + esc(stat) + '</small></span><span class="part-cost">' + (locked ? "LOCK" : (state.sandbox ? "FREE" : "$" + fmtNum(p.cost))) + '</span>';
-      btn.addEventListener("click", function () { A.init(); addPart(id); });
-      box.appendChild(btn);
-    });
-  }
-  function refreshVAB() {
-    if (state.screen !== "vab") return;
-    var st = D.designStats(state.design, state.unlocked, state.sandbox);
-    setText("vabFunds", fmtNum(state.funds));
-    setText("vabModePill", state.sandbox ? "SANDBOX" : "CAREER");
-    setText("statDv", Math.round(st.dv) + " m/s");
-    setText("statTwr", st.twr.toFixed(2));
-    setText("statMass", st.totalMass.toFixed(1) + " t");
-    setText("statCost", state.sandbox ? "FREE" : fmtNum(st.cost));
-    setText("vabStageCount", st.stages.length + (st.stages.length === 1 ? " stage" : " stages"));
-    var warn = $("vabWarn");
-    if (st.errors.length) { warn.classList.remove("hidden", "ok"); warn.textContent = st.errors[0]; }
-    else if (!state.sandbox && state.funds < st.cost) { warn.classList.remove("hidden", "ok"); warn.textContent = "Not enough funds. You need " + fmtNum(st.cost - state.funds) + " more."; }
-    else { warn.classList.remove("hidden"); warn.classList.add("ok"); warn.textContent = "Flight ready · " + Math.round(st.dv) + " m/s of Δv in the tanks."; }
-    // stack list
-    var list = $("vabStack"); list.innerHTML = "";
-    if (!state.design.stack.length && !state.design.radials.length) {
-      list.innerHTML = '<div class="stack-empty">No parts yet. Pick a command pod, a tank and an engine.</div>';
-    } else {
-      state.design.stack.forEach(function (q, idx) {
-        var p = PARTS[q.id]; if (!p) return;
-        var row = document.createElement("div"); row.className = "stack-item" + (q.id === "clamp" ? " clamp" : "");
-        row.innerHTML = '<span class="si-ic">' + partIcon(q.id, 16) + '</span><span class="si-name">' + esc(p.name) + '</span><span class="si-tag">' + (idx === 0 ? "TOP" : p.kind.toUpperCase()) + '</span><button class="si-x" type="button" aria-label="Remove ' + esc(p.name) + '">✕</button>';
-        row.querySelector(".si-x").addEventListener("click", function () { pushUndo(); removePart(q.uid); });
-        list.appendChild(row);
-      });
-      state.design.radials.forEach(function (q) {
-        var p = PARTS[q.id]; if (!p) return;
-        var row = document.createElement("div"); row.className = "stack-item radial";
-        row.innerHTML = '<span class="si-ic">' + partIcon(q.id, 16) + '</span><span class="si-name">' + esc(p.name) + '</span><span class="si-tag">SIDE</span><button class="si-x" type="button" aria-label="Remove ' + esc(p.name) + '">✕</button>';
-        row.querySelector(".si-x").addEventListener("click", function () { pushUndo(); removePart(q.uid); });
-        list.appendChild(row);
-      });
-    }
-    var canLaunch = st.valid && (state.sandbox || state.funds >= st.cost);
-    $("vabLaunchBtn").disabled = !canLaunch;
-    var note = $("vabLaunchNote");
-    if (!st.valid) note.textContent = st.errors[0];
-    else if (!state.sandbox && state.funds < st.cost) note.textContent = "Need " + fmtNum(st.cost - state.funds) + " more funds. Try Load Starter.";
-    else note.textContent = state.sandbox ? "Sandbox launch · no cost." : "Launch costs " + fmtNum(st.cost) + " funds. Rewards pay on completion.";
-    // rocket name
-    var nm = "CUSTOM STACK";
-    if (state.design.stack.length === 4 && state.design.stack[0].id === "chute" && state.design.stack[1].id === "pod" && state.design.stack[2].id === "sparrow" && state.design.stack[3].id === "pip" && !state.design.radials.length) nm = "KESTREL I";
-    else if (state.design.stack.length >= 7 && state.design.stack.some(function (q) { return q.id === "clamp"; })) nm = "KESTREL II";
-    setText("vabRocketName", nm);
-    setText("vabRocketSub", st.crew > 0 ? (st.crew + " crew · " + st.stages.length + " stage" + (st.stages.length > 1 ? "s" : "")) : (st.hasPod ? "Uncrewed probe" : "No command core"));
-    // palette lock state may change after contracts
-    var cards = document.querySelectorAll("#vabPalette .part-card");
-    for (var i = 0; i < cards.length; i++) {
-      var id = cards[i].getAttribute("data-part"), locked = !state.sandbox && !D.isUnlocked(id, state.unlocked);
-      cards[i].classList.toggle("locked", locked);
-      var costEl = cards[i].querySelector(".part-cost");
-      if (costEl) costEl.textContent = locked ? "LOCK" : (state.sandbox ? "FREE" : "$" + fmtNum(PARTS[id].cost));
-      var info = cards[i].querySelector(".part-info small");
-      if (info) {
-        var p = PARTS[id], stat = p.kind;
-        if (p.thrust) stat += " · " + p.thrust + " kN";
-        if (p.fuel) stat += " · " + p.fuel + " t fuel";
-        if (p.crew) stat += " · crew " + p.crew;
-        info.textContent = locked ? "Unlock: " + unlockName(id) : stat;
-      }
-    }
-  }
-  function enterVAB() {
-    state.screen = "vab"; state.overlay = null; state.mapView = false; sim = null;
-    launchCine.active = false; setCineHud(false); vabBump = 0.3;
-    hideOverlays(); hide("title"); hide("hud"); show("vab");
-    var vs = $("vab"); if (vs) { vs.classList.remove("enter"); void vs.offsetWidth; vs.classList.add("enter"); }
-    setBodyMode("vab"); buildPalette(); refreshVAB(); A.setThrust(0, false); A.setScene("vab");
-    setTimeout(resize, 0);
-  }
-  function launch() {
-    if (state.screen !== "vab") return false;
-    var st = D.designStats(state.design, state.unlocked, state.sandbox);
-    if (!st.valid) { toast(st.errors[0], "bad"); A.sfx("deny"); return false; }
-    if (!state.sandbox && state.funds < st.cost) { toast("Not enough funds for this rocket.", "bad"); A.sfx("deny"); return false; }
-    if (!state.sandbox) state.funds -= st.cost;
-    sim = new P.SLSim(state.design);
-    sim.active = true; sim.throttle = 1; sim.sasOn = true; sim.autoStage = true; sim.airborne = false;
-    state.stats.flights++;
-    state.lastCompleted = []; state.victory = false; state.resultType = null; state.resultData = null;
-    particles = []; milestones = {}; flagT = 0;
-    launchCine = { t: 0, dur: 2.9, active: true, skipped: false };
-    state.screen = "flight"; state.overlay = null; state.mapView = false; state.flightScene = "flight";
-    hideOverlays(); hide("vab"); hide("title"); show("hud");
-    setBodyMode("flight"); resize(); updateTouchUI(); setCineHud(true);
-    $("toasts").innerHTML = "";
-    A.init(); A.setScene("flight"); A.sfx("ignition");
-    refreshHUD();
-    saveGame();
-    return true;
-  }
   function skipLaunchCine() { if (launchCine.active) launchCine.t = launchCine.dur; }
   function setCineHud(on) { var hud = $("hud"); if (hud) hud.classList.toggle("cine", !!on); }
-  function backToVab() {
-    if (sim) {
-      if (sim.result === "recovered" || sim.result === "cinder_landed") state.stats.landings++;
-      if (sim.result === "crashed") state.stats.crashes++;
-      state.stats.maxAlt = Math.max(state.stats.maxAlt, sim.maxAlt || 0);
-    }
-    if (!state.sandbox && state.funds < C.MIN_FUNDS) {
-      state.funds = C.MIN_FUNDS;
-      toast("Agency grant: funds topped up to " + fmtNum(C.MIN_FUNDS) + ".", "good");
-    }
-    sim = null; particles = []; state.overlay = null; state.mapView = false; state.resultType = null;
-    launchCine.active = false; setCineHud(false);
-    hideOverlays(); hide("hud"); show("vab");
-    state.screen = "vab"; setBodyMode("vab"); vabBump = 0.25; buildPalette(); refreshVAB(); A.setThrust(0, false); A.setScene("vab");
-    saveGame(); resize();
-  }
 
   /* ------------------------------------------------------------ canvas sizing */
   function resize() {
@@ -417,12 +150,6 @@
   for (var ci = 0; ci < 9; ci++) clouds.push({ x: rnd(), y: 0.18 + rnd() * 0.42, s: 0.6 + rnd() * 1.2, sp: 0.004 + rnd() * 0.008 });
 
   /* ------------------------------------------------------------ rocket vector art */
-  function partWidth(id) {
-    if (id === "pod") return 1.7; if (id === "probe") return 1.1; if (id === "dove") return 1.5;
-    if (id === "sparrow") return 1.8; if (id === "albatross") return 2.1; if (id === "pip") return 1.3;
-    if (id === "skipper") return 1.8; if (id === "heron") return 1.6; if (id === "chute") return 0.95;
-    if (id === "clamp") return 2.0; return 1.6;
-  }
   function roundRect(c, x, y, w, h, r) {
     r = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
     c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -503,7 +230,7 @@
     function cream(x0, x1) { return metal(x0, x1, [[0, "#fff9ec"], [0.26, "#f7f2e4"], [0.6, "#e3ddce"], [0.84, "#bcb5a4"], [1, "#8f897a"]]); }
     function steel(x0, x1) { return metal(x0, x1, [[0, "#c6d2e6"], [0.3, "#e8eff9"], [0.56, "#98a5bd"], [0.82, "#5b6780"], [1, "#343d54"]]); }
     function dark(x0, x1) { return metal(x0, x1, [[0, "#4a5670"], [0.4, "#2b3448"], [1, "#121828"]]); }
-    var stripeCol = { dove: "#2fd0e0", sparrow: "#ffb454", albatross: "#ff6b4a" };
+    var stripeCol = { finch: "#8fe9f5", dove: "#2fd0e0", sparrow: "#ffb454", albatross: "#ff6b4a", pelican: "#ffb454", aurora: "#c9d6e8" };
     c.save();
     c.lineJoin = "round"; c.lineCap = "round";
 
@@ -532,8 +259,10 @@
           c.beginPath(); c.arc(coreW / 2 + pxPerM * 0.16, ay - fh * 0.42, Math.max(0.8, pxPerM * 0.06), 0, 6.283); c.fill();
           c.restore();
         }
-      } else if (r.id === "alder") {
-        var bw = 1.05 * pxPerM, bh = 3.4 * pxPerM;
+      } else if (r.id === "legs" || r.id === "rcs" || r.id === "solar") {
+        drawExtraRadial(c, r.id, pxPerM, ay, coreW, lw);
+      } else if (r.id === "alder" || r.id === "birch") {
+        var bw = (r.id === "birch" ? 1.22 : 1.05) * pxPerM, bh = (r.id === "birch" ? 4.2 : 3.4) * pxPerM;
         for (var sd = -1; sd <= 1; sd += 2) {
           c.save();
           c.translate(sd * (coreW / 2 + bw / 2 + pxPerM * 0.16), ay);
@@ -627,7 +356,7 @@
         c.fillStyle = "#e6edf8"; c.beginPath(); c.ellipse(-hw * 0.35, yt - pxPerM * 0.46, pxPerM * 0.3, pxPerM * 0.14, -0.5, 0, 6.283); c.fill();
         c.strokeStyle = "#e6edf8"; c.beginPath(); c.moveTo(0, yt); c.lineTo(0, yt - pxPerM * 0.68); c.stroke();
         c.fillStyle = "#ff6b4a"; c.beginPath(); c.arc(0, yt - pxPerM * 0.74, Math.max(1.3, pxPerM * 0.13), 0, 6.283); c.fill();
-      } else if (q.id === "dove" || q.id === "sparrow" || q.id === "albatross") {
+      } else if (q.id === "dove" || q.id === "sparrow" || q.id === "albatross" || q.id === "finch" || q.id === "pelican" || q.id === "aurora") {
         var stripe = stripeCol[q.id] || "#ffb454";
         c.fillStyle = cream(-hw, hw);
         roundRect(c, -hw, yt, w, hh, pxPerM * 0.24); c.fill(); c.stroke();
@@ -641,7 +370,8 @@
         c.fillStyle = stripe; c.fillRect(-hw, yt + hh * 0.16, w, hh * 0.105);
         c.fillStyle = "rgba(255,255,255,.3)"; c.fillRect(-hw, yt + hh * 0.16, w, hh * 0.025);
         c.fillStyle = "rgba(30,36,56,.35)"; c.fillRect(-hw, yt + hh * 0.25, w, hh * 0.015);
-        if (q.id === "albatross") { c.fillStyle = stripe; c.fillRect(-hw, yt + hh * 0.8, w, hh * 0.06); }
+        if (q.id === "albatross" || q.id === "pelican" || q.id === "aurora") { c.fillStyle = stripe; c.fillRect(-hw, yt + hh * 0.8, w, hh * 0.06); }
+        if (q.id === "pelican" || q.id === "aurora") { c.fillStyle = "#1c2742"; c.fillRect(-hw, yt + hh * 0.52, w, hh * 0.045); }
         c.fillStyle = "#1c2742"; c.fillRect(-hw, yt + hh * 0.885, w, hh * 0.05);
         c.restore();
         /* highlight strip */
@@ -653,15 +383,15 @@
         if (hh > pxPerM * 1.6) {
           c.save(); c.translate(0, yt + hh * 0.6);
           c.fillStyle = "rgba(28,39,66,.72)"; c.font = "800 " + Math.max(6, pxPerM * 0.4) + "px ui-monospace,monospace"; c.textAlign = "center";
-          c.fillText(q.id === "albatross" ? "T400" : (q.id === "sparrow" ? "T200" : "T100"), 0, 0);
-          c.fillStyle = "rgba(28,39,66,.45)"; c.font = "700 " + Math.max(5, pxPerM * 0.26) + "px ui-monospace,monospace"; c.fillText(q.id === "albatross" ? "LOX · RP1" : "KEROLOX", 0, pxPerM * 0.42);
+          c.fillText(q.id === "aurora" ? "T1600" : (q.id === "pelican" ? "T800" : (q.id === "albatross" ? "T400" : (q.id === "finch" ? "T50" : (q.id === "sparrow" ? "T200" : "T100")))), 0, 0);
+          c.fillStyle = "rgba(28,39,66,.45)"; c.font = "700 " + Math.max(5, pxPerM * 0.26) + "px ui-monospace,monospace"; c.fillText(q.id === "albatross" || q.id === "pelican" || q.id === "aurora" ? "LOX · RP1" : "KEROLOX", 0, pxPerM * 0.42);
           c.restore();
         }
         /* weld ribs near ends */
         c.strokeStyle = "rgba(30,36,56,.35)"; c.lineWidth = Math.max(1, pxPerM * 0.045);
         for (var wb = 0; wb < 2; wb++) { var wyy = wb ? yt + hh * 0.84 : yt + hh * 0.1; c.beginPath(); c.moveTo(-hw + lw, wyy); c.lineTo(hw - lw, wyy); c.stroke(); }
-      } else if (q.id === "pip" || q.id === "skipper" || q.id === "heron") {
-        var bell = q.id === "skipper" ? 1.3 : (q.id === "heron" ? 1.42 : 1.08);
+      } else if (q.id === "pip" || q.id === "skipper" || q.id === "heron" || q.id === "tern" || q.id === "gale" || q.id === "osprey") {
+        var bell = q.id === "skipper" ? 1.3 : (q.id === "heron" ? 1.42 : (q.id === "osprey" ? 1.52 : (q.id === "gale" ? 1.2 : (q.id === "tern" ? 1.16 : 1.08))));
         /* powerhead / mount ring */
         c.fillStyle = dark(-hw * 0.42, hw * 0.42); roundRect(c, -hw * 0.36, yt, hw * 0.72, hh * 0.24, pxPerM * 0.08); c.fill(); c.stroke();
         c.fillStyle = "#ffb454"; c.fillRect(-hw * 0.28, yt + hh * 0.1, hw * 0.56, hh * 0.06);
@@ -708,7 +438,7 @@
         c.fillStyle = "#ff6b4a"; c.fillRect(-hw * 0.86, yb - hh * 0.34, w * 0.72, hh * 0.1);
         c.fillStyle = "#1c2742"; c.fillRect(-hw * 0.86, yb - hh * 0.2, w * 0.5, hh * 0.07);
         c.fillStyle = "#5fe3f0"; c.beginPath(); c.arc(hw * 0.56, yt + hh * 0.1, Math.max(1.3, pxPerM * 0.1), 0, 6.283); c.fill();
-      } else if (q.id === "clamp") {
+      } else if (q.id === "clamp" || q.id === "separator") {
         c.fillStyle = dark(-hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.1); c.fill(); c.stroke();
         c.fillStyle = metal(-hw, hw, [[0, "#ffd694"], [0.4, "#ffb454"], [1, "#b45d24"]]); c.fillRect(-hw + lw, yt + hh * 0.3, w - lw * 2, hh * 0.42);
         c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(-hw + lw, yt + hh * 0.3, w - lw * 2, hh * 0.08);
@@ -716,6 +446,8 @@
         for (var bx = -hw * 0.8; bx <= hw * 0.8; bx += w * 0.2) { c.beginPath(); c.arc(bx, yt + hh * 0.51, Math.max(1, pxPerM * 0.075), 0, 6.283); c.fill(); }
         /* pyrotechnic bolts */
         c.fillStyle = "#ff6b4a"; c.fillRect(-hw * 0.94, yt + hh * 0.06, w * 0.1, hh * 0.14); c.fillRect(hw * 0.84, yt + hh * 0.06, w * 0.1, hh * 0.14);
+      } else {
+        drawExtraPart(c, q.id, pp, w, hh, yt, yb, hw, pxPerM, lw);
       }
       c.restore();
     }
@@ -1156,109 +888,28 @@
   function showCineCard(kind, title, sub, foot, ms) {
     var el = $("cineCard"); if (!el) return;
     var flag = '<div class="cc-flag" aria-hidden="true"><svg viewBox="0 0 120 150" width="96" height="120"><rect x="56" y="10" width="6" height="132" rx="3" fill="#dfe7f5"/><circle cx="59" cy="9" r="5" fill="#ffb454"/><path class="cc-cloth" d="M62 22 C78 14 92 30 112 22 L112 58 C92 66 78 50 62 58 Z" fill="#ffb454"/><path class="cc-cloth" d="M62 22 C78 14 92 30 112 22 L112 34 C92 42 78 26 62 34 Z" fill="#ff6b4a"/><circle cx="90" cy="40" r="7" fill="#1c2742"/><circle cx="90" cy="40" r="3" fill="#5fe3f0"/></svg></div>';
+    var eyebrow = kind === "cinder" ? "MOON LANDING · CINDER" : (kind === "crash" ? "FLIGHT ANOMALY" : (kind === "story" ? "PROGRAMME BRIEFING · YEAR ONE" : "CONTRACT COMPLETE · VSA"));
     el.className = "cine-card " + kind;
     el.innerHTML = '<div class="cc-bar top"></div><div class="cc-bar bot"></div>' + (kind === "cinder" ? flag : "") +
-      '<div class="cc-body"><span class="cc-eyebrow">' + esc(kind === "cinder" ? "MOON LANDING · CINDER" : (kind === "crash" ? "FLIGHT ANOMALY" : "CONTRACT COMPLETE · VSA")) + '</span>' +
+      '<div class="cc-body"><span class="cc-eyebrow">' + esc(eyebrow) + '</span>' +
       '<b class="cc-title">' + esc(title) + '</b><span class="cc-sub">' + esc(sub || "") + '</span>' +
-      (foot ? '<span class="cc-foot">' + esc(foot) + "</span>" : "") + '</div>';
+      (foot ? '<span class="cc-foot">' + esc(foot) + "</span>" : "") +
+      '<div class="cc-dismiss">Click or press Space to continue</div></div>';
     void el.offsetWidth;
     el.classList.add("show");
     if (cineCardLast) clearTimeout(cineCardLast);
-    cineCardLast = setTimeout(function () { el.classList.remove("show"); }, ms || 3000);
+    cineCardLast = setTimeout(hideCineCard, ms || 3000);
+  }
+  function hideCineCard() {
+    var el = $("cineCard"); if (!el) return false;
+    var was = el.classList.contains("show");
+    if (cineCardLast) { clearTimeout(cineCardLast); cineCardLast = null; }
+    el.classList.remove("show");
+    return was;
   }
   var cineCardLast = null;
 
-  /* ------------------------------------------------------------ contracts */
-  function activeContractIndex() {
-    for (var i = 0; i < D.CONTRACTS.length; i++) if (state.completed.indexOf(D.CONTRACTS[i].id) === -1) return i;
-    return -1;
-  }
-  function checkContracts(landedEvent, dt) {
-    var newly = [];
-    if (!sim) return newly;
-    var guard = 0;
-    while (guard++ < 8) {
-      var idx = activeContractIndex();
-      if (idx < 0) break;
-      var c = D.CONTRACTS[idx], done = false;
-      if (c.id === "first_flight") {
-        if (landedEvent && landedEvent.on === "verdant" && sim.result === "recovered" && sim.crew > 0 && sim.maxAlt >= 5000) done = true;
-      } else if (c.id === "reach_space") {
-        if (sim.maxAlt >= 70000) done = true;
-      } else if (c.id === "orbit_verdant") {
-        if (dt > 0 && !sim.inCinderSOI) {
-          var el = sim.elements("verdant");
-          if (!el.escape && el.pe >= 70000 && el.apo >= 70000) sim.orbitHold += dt; else sim.orbitHold = 0;
-          if (sim.orbitHold >= 4) done = true;
-        } else if (sim.orbitHold >= 4) done = true;
-      } else if (c.id === "cinder_flyby") {
-        if (sim.inCinderSOI) done = true;
-      } else if (c.id === "cinder_landing") {
-        if (landedEvent && landedEvent.on === "cinder" && sim.result === "cinder_landed" && sim.crew > 0) done = true;
-      }
-      if (!done) break;
-      state.completed.push(c.id);
-      state.funds += c.reward;
-      (c.unlock || []).forEach(function (u) { if (state.unlocked.indexOf(u) === -1) state.unlocked.push(u); });
-      state.lastCompleted.push(c); newly.push(c);
-      if (c.id === "cinder_landing") state.victory = true;
-      toast("Contract complete: " + c.name + "  +" + fmtNum(c.reward) + " funds", "good");
-      banner("CONTRACT COMPLETE", c.name + " · +" + fmtNum(c.reward) + " funds", 3800);
-      A.sfx("fanfare");
-      if (c.unlock && c.unlock.length) setTimeout(function () { A.sfx("unlock"); }, 500);
-      if (!landedEvent) showCineCard("contract", c.name, c.goal, "+" + fmtNum(c.reward) + " funds" + ((c.unlock && c.unlock.length) ? " · unlocked " + c.unlock.map(function (u) { return PARTS[u].name; }).join(", ") : ""), 2700);
-      saveGame();
-    }
-    return newly;
-  }
-
-  /* ------------------------------------------------------------ results and victory */
-  function statRow(label, value) { return "<div><span>" + esc(label) + "</span><b>" + esc(value) + "</b></div>"; }
-  function showResults(type) {
-    if (!sim) return;
-    state.overlay = "results"; state.resultType = type;
-    hideOverlays();
-    var s = sim.summary();
-    var title = "Recovered", eyebrow = "FLIGHT REPORT", sub = "The crew is home and the data is in.";
-    if (type === "crashed") { title = "Vehicle lost"; eyebrow = "FLIGHT REPORT · ANOMALY"; sub = "Impact at " + fmtSpeed(s.lastImpact) + ". The crew did not make it home this time. Revert to the hangar and try a lighter stack or a gentler descent."; }
-    else if (type === "cinder_landed") { title = "Cinder touchdown"; eyebrow = "FLIGHT REPORT · MOON LANDING"; sub = "A crewed Kestrel pod is standing on Cinder. The flag is planted and the whole of Verdant is looking up."; }
-    else if (type === "probe_landed") { title = "Probe down"; eyebrow = "FLIGHT REPORT"; sub = "The probe landed safely on Cinder, but there was no crew aboard to claim the landing contract."; }
-    else if (s.maxAlt < 5000 && activeContractIndex() === 0) { sub = "The crew is home safely. Climb above 5,000 m before coming back down to complete First Flight."; }
-    $("resultsEyebrow").textContent = eyebrow; $("resultsTitle").textContent = title; $("resultsSub").textContent = sub;
-    var statsHtml = statRow("Max altitude", fmtDist(s.maxAlt)) + statRow("Top speed", fmtSpeed(s.maxSpeed)) + statRow("Mission time", fmtTime(s.missionTime).replace("T+ ", "")) + statRow(type === "crashed" ? "Impact speed" : "Touchdown speed", fmtSpeed(type === "crashed" ? s.lastImpact : s.lastImpact)) + statRow("Crew", String(s.crew)) + statRow("Funds", fmtNum(state.funds));
-    $("resultsStats").innerHTML = statsHtml;
-    var box = $("resultsContract");
-    if (state.lastCompleted.length) {
-      box.classList.remove("hidden");
-      box.innerHTML = state.lastCompleted.map(function (c) { return "<b>Contract complete:</b> " + esc(c.name) + " <b>+" + fmtNum(c.reward) + " funds</b>" + ((c.unlock && c.unlock.length) ? " · unlocked " + c.unlock.map(function (u) { return PARTS[u].name; }).join(", ") : ""); }).join("<br>");
-    } else if (type === "crashed") {
-      box.classList.remove("hidden"); box.innerHTML = "<b>No reward this flight.</b> A lighter stack, a lower gravity turn, or opening the chute earlier can help.";
-    } else if (type === "cinder_landed") {
-      box.classList.remove("hidden"); box.innerHTML = "<b>Flag planted on Cinder.</b> The moon is yours to explore.";
-    } else { box.classList.add("hidden"); box.innerHTML = ""; }
-    $("resultsPrimaryBtn").textContent = type === "crashed" ? "Retry in Hangar" : "Return to Hangar";
-    $("resultsSecondaryBtn").textContent = "Title";
-    show("results"); A.setThrust(0, false); A.suspend(); saveGame();
-  }
-  function showVictory() {
-    state.overlay = "victory"; hideOverlays();
-    var s = sim ? sim.summary() : null;
-    $("victoryStats").innerHTML = statRow("Contracts", "5 / 5") + statRow("Funds", fmtNum(state.funds)) + statRow("Flights", String(state.stats.flights)) + statRow("Best altitude", fmtDist(Math.max(state.stats.maxAlt, s ? s.maxAlt : 0))) + statRow("Cinder landing", "Flag planted") + statRow("Programme", "Complete");
-    show("victory"); A.setThrust(0, false); A.suspend(); saveGame();
-    showCineCard("cinder", "CINDER TOUCHED DOWN", "The flag is planted. Verdant hangs in the sky.", "CAMPAIGN COMPLETE · STARLIFT PROGRAMME", 3600);
-  }
-  function renderContracts() {
-    var box = $("contractsList"); box.innerHTML = "";
-    var active = activeContractIndex();
-    D.CONTRACTS.forEach(function (c, i) {
-      var done = state.completed.indexOf(c.id) !== -1, isActive = i === active;
-      var row = document.createElement("div"); row.className = "contract-row" + (done ? " done" : (isActive ? " active" : ""));
-      row.innerHTML = '<div class="cr-mark">' + (done ? "✓" : (isActive ? "●" : (i + 1))) + '</div><div class="cr-body"><b>' + esc(c.name) + '</b><span>' + esc(c.goal) + '</span>' + ((isActive || done) ? '<small>' + esc(c.detail) + '</small>' : '') + '</div><div class="cr-reward">' + (done ? "PAID " : "+") + fmtNum(c.reward) + ' ◈</div>';
-      box.appendChild(row);
-    });
-  }
-
-  /* ------------------------------------------------------------ flight update */
+  /* ------------------------------------------------------------ particles */
   function spawnSmoke(x, y, vx, vy, size, color, life) {
     if (particles.length > 240) particles.shift();
     particles.push({ x: x, y: y, vx: vx, vy: vy, size: size, color: color || "235,230,225", life: life || 1.2, max: life || 1.2, kind: "smoke" });
@@ -1283,141 +934,8 @@
       else { p.vy += 120 * dt; p.vx *= (1 - 0.4 * dt); }
     }
   }
-  function checkMilestones() {
-    if (!sim || !sim.active) return;
-    var s = sim.summary();
-    if (s.inCinderSOI) {
-      if (!milestones.cinder && s.relAlt > 800) { milestones.cinder = true; toast("Entering Cinder space. Line up a gentle descent.", "good"); A.sfx("chime"); }
-      return;
-    }
-    if (!milestones.k1 && s.alt > 1000) { milestones.k1 = true; toast("1 km · through the cloud deck.", ""); }
-    if (!milestones.k5 && s.alt > 5000) { milestones.k5 = true; toast("5 km · First Flight altitude reached.", "good"); A.sfx("chime"); }
-    if (!milestones.mach && s.speed > 340 && s.alt < 18000) { milestones.mach = true; toast("Mach 1 · supersonic.", ""); }
-    if (!milestones.maxq && s.alt > 8500 && s.alt < 30000 && s.speed > 520) { milestones.maxq = true; toast("Max Q passed · the air is thinning.", ""); }
-    if (!milestones.k70 && s.alt > 70000) { milestones.k70 = true; toast("70 km · the space line.", "good"); A.sfx("chime"); }
-    if (!milestones.orbit && !s.escape && s.pe >= 70000 && s.apo >= 70000) { milestones.orbit = true; toast("Orbit achieved · apoapsis and periapsis above 70 km.", "good"); A.sfx("fanfare"); }
-  }
-  function updateFlight(dt) {
-    if (!sim) return;
-    if (sim.landed && sim.landedOn === "cinder") flagT += dt;
-    if (launchCine.active) {
-      launchCine.t += dt;
-      if (launchCine.t >= launchCine.dur) {
-        launchCine.active = false; setCineHud(false);
-        banner("LIFTOFF", "Hold the climb past 5 km, then cut throttle and open the chute to bring the crew home.", 3400);
-      }
-    }
-    if (state.overlay) { updateParticles(dt * 0.2); return; }
-    // continuous throttle
-    var up = keys.KeyW || keys.ShiftLeft || keys.ShiftRight, down = keys.KeyS || keys.ControlLeft || keys.ControlRight;
-    if (up) sim.throttle = clamp(sim.throttle + 0.6 * dt, 0, 1);
-    if (down) sim.throttle = clamp(sim.throttle - 0.6 * dt, 0, 1);
-    var left = keys.KeyA || keys.ArrowLeft || keys.KeyQ || touch.left;
-    var right = keys.KeyD || keys.ArrowRight || keys.KeyE || touch.right;
-    sim.rotInput = (right ? 1 : 0) - (left ? 1 : 0);
-    sim.advance(dt);
-    // events
-    var evs = sim.events; sim.events = [];
-    for (var i = 0; i < evs.length; i++) {
-      var ev = evs[i];
-      if (ev.type === "liftoff") {
-        if (launchCine.active) { A.sfx("liftoff"); if (launchCine.t < 0.6) launchCine.t = 0.6; }
-        else { banner("LIFTOFF", "The clamps are away. Hold the climb, then cut throttle and let the chute bring you home.", 2600); A.sfx("launch"); }
-      }
-      else if (ev.type === "stage") { A.sfx("stage"); toast("Stage separated. Next engine lit.", "good"); for (var k = 0; k < 12; k++) spawnSpark(W * 0.5 + (Math.random() - 0.5) * 60, H * 0.56 + 20, (Math.random() - 0.5) * 180, 40 + Math.random() * 120, "255,196,107", 0.7); }
-      else if (ev.type === "boosterDrop") { A.sfx("stage"); toast("Alder boosters away.", "good"); for (var k2 = 0; k2 < 10; k2++) spawnSpark(W * 0.5 + (Math.random() - 0.5) * 90, H * 0.56 + 10, (Math.random() - 0.5) * 220, 30 + Math.random() * 100, "255,180,84", 0.7); }
-      else if (ev.type === "chute") { A.sfx("chute"); toast("Canopy Chute deployed. Hold steady for a soft landing.", "good"); }
-      else if (ev.type === "landed") { handleLanding(ev); return; }
-      else if (ev.type === "crashed") { handleLanding(ev); return; }
-    }
-    if (sim.active) {
-      checkContracts(null, dt);
-      checkMilestones();
-      if (sim.active) {
-        var sceneName = (sim.inCinderSOI || sim.altitude() > 70000) ? "space" : "flight";
-        if (sceneName !== state.flightScene) { state.flightScene = sceneName; A.setScene(sceneName); }
-        var info = sim.engineInfo();
-        A.setThrust(sim.throttle, sim.active && info.thrust > 0 && sim.remainingFuel() > 0.0001);
-        // engine smoke / sparks
-        if (sim.throttle > 0.05 && info.thrust > 0 && sim.remainingFuel() > 0.0001) {
-          var alt = sim.altitude();
-          if (alt < 6000 && Math.random() < 0.55) spawnSmoke(W * 0.5 + (Math.random() - 0.5) * 26, H * 0.56 + 46, (Math.random() - 0.5) * 90, 60 + Math.random() * 90, 8 + Math.random() * 10, "238,232,226", 0.9 + Math.random() * 0.6);
-          else if (Math.random() < 0.35) spawnSpark(W * 0.5 + (Math.random() - 0.5) * 14, H * 0.56 + 44, (Math.random() - 0.5) * 50, 80 + Math.random() * 80, "255,196,107", 0.35);
-        }
-      }
-    }
-    updateParticles(dt);
-    state.hudAcc += dt;
-    if (state.hudAcc > 0.08) { state.hudAcc = 0; refreshHUD(); }
-  }
-  function handleLanding(ev) {
-    if (ev.type === "crashed") {
-      spawnExplosion(W * 0.5, H * 0.58);
-      A.sfx("boom"); A.setThrust(0, false);
-      state.lastCompleted = [];
-      if (launchCine.active) { launchCine.active = false; setCineHud(false); }
-      showResults("crashed");
-      return;
-    }
-    var newly = checkContracts(ev, 0);
-    A.setThrust(0, false);
-    if (launchCine.active) { launchCine.active = false; setCineHud(false); }
-    flagT = 0;
-    var type = ev.on === "cinder" ? (ev.uncrewed ? "probe_landed" : "cinder_landed") : "recovered";
-    if (ev.on === "cinder" && !ev.uncrewed) {
-      var reward = 0; for (var nw = 0; nw < newly.length; nw++) reward += newly[nw].reward;
-      showCineCard("cinder", "TOUCHDOWN ON CINDER", "The flag is planted. Verdant hangs in the sky.", state.victory ? "CAMPAIGN COMPLETE · STARLIFT PROGRAMME" : (reward ? "+" + fmtNum(reward) + " funds · contract paid" : "Moon landing logged"), 3400);
-    } else if (ev.on === "verdant" && newly.length) {
-      var reward2 = 0; for (var nw2 = 0; nw2 < newly.length; nw2++) reward2 += newly[nw2].reward;
-      showCineCard("contract", newly[newly.length - 1].name, "Contract signed off at recovery.", "+" + fmtNum(reward2) + " funds", 3000);
-    }
-    if (state.victory) { showVictory(); return; }
-    showResults(type);
-  }
 
   /* ------------------------------------------------------------ HUD */
-  function refreshHUD() {
-    if (!sim) return;
-    var s = sim.summary();
-    var showAlt = s.inCinderSOI ? s.relAlt : s.alt;
-    var showSpeed = s.inCinderSOI ? s.relSpeed : s.speed;
-    var showVs = s.vs;
-    if (s.inCinderSOI) { var relHud = sim.relativeToMoon(); showVs = (relHud.vx * relHud.x + relHud.vy * relHud.y) / (relHud.dist || 1); }
-    setText("tAlt", fmtDist(showAlt));
-    setText("tSpeed", fmtSpeed(showSpeed));
-    setText("tVs", (showVs >= 0 ? "+" : "") + Math.round(showVs) + " m/s");
-    setText("tApo", s.escape ? "ESCAPE" : (s.apo > 1000 ? fmtDist(s.apo) : "—"));
-    setText("tPe", s.pe > 0 ? fmtDist(s.pe) : "—");
-    setText("tG", s.gForce.toFixed(1) + " g");
-    setText("tTime", fmtTime(s.missionTime));
-    setText("tBody", s.inCinderSOI ? (s.relAlt < 500 ? "CINDER SURFACE" : "CINDER SPHERE OF INFLUENCE") : (s.alt > 70000 ? "VERDANT ORBIT · SPACE" : "VERDANT AIRSPACE"));
-    setText("tStage", "STAGE " + (s.stageIndex + 1) + " / " + s.stageCount);
-    setText("tSas", s.sasOn ? "SAS ON" : "SAS OFF");
-    var coreF = s.stageFuelMax[s.stageIndex] > 0 ? s.stageFuel[s.stageIndex] / s.stageFuelMax[s.stageIndex] : 0;
-    var bAlive = 0, bF = 0, bMax = 0;
-    s.boosters.forEach(function (b) { if (b.alive) { bAlive++; bF += b.fuel; bMax += b.fuelMax; } });
-    var fuelPct = bAlive > 0 ? ((coreF * (s.stageFuelMax[s.stageIndex] || 0) + bF) / ((s.stageFuelMax[s.stageIndex] || 0) + bMax)) * 100 : coreF * 100;
-    if (!isFinite(fuelPct)) fuelPct = 0;
-    fuelPct = clamp(fuelPct, 0, 100);
-    setText("tFuel", Math.round(fuelPct) + "%");
-    var ff = $("fuelFill"); if (ff) ff.style.width = fuelPct + "%";
-    setText("tThrottle", Math.round(s.throttle * 100) + "%");
-    var tf = $("throttleFill"); if (tf) tf.style.width = Math.round(s.throttle * 100) + "%";
-    setText("tDv", fmtDist(s.dvRemaining) + "/s");
-    setText("tWarp", s.warp + "×");
-    setCls("btnSas", "on", s.sasOn);
-    setCls("btnChute", "on", s.chuteDeployed);
-    setCls("btnAssist", "on", s.landingAssist);
-    setCls("btnMap", "on", state.mapView);
-    setCls("hudMapBtn", "on", state.mapView);
-    var idx = activeContractIndex();
-    if (idx >= 0) {
-      var c = D.CONTRACTS[idx];
-      setText("hudContractName", c.name);
-      setText("hudContractGoal", c.goal);
-    } else { setText("hudContractName", "Programme complete"); setText("hudContractGoal", "Free flight. The sky is yours."); }
-    var slider = $("tfThrottle"); if (slider && document.activeElement !== slider) slider.value = Math.round(s.throttle * 100);
-  }
   function updateTouchUI() {
     var tf = $("touchFlight");
     if (!tf) return;
@@ -1457,19 +975,6 @@
     if (alpha <= 0.01) return;
     for (var i = 0; i < stars.length; i++) { var s = stars[i]; c.globalAlpha = alpha * s.a * (0.65 + 0.35 * Math.sin(t * 1.3 + s.tw)); c.fillStyle = "#eaf2ff"; c.beginPath(); c.arc(s.x * w, s.y * h, s.r, 0, 6.283); c.fill(); }
     c.globalAlpha = 1;
-  }
-  function visualDesign(sim) {
-    var stack = [], i;
-    for (i = sim.stages.length - 1; i >= sim.stageIndex; i--) {
-      for (var k = 0; k < sim.stages[i].parts.length; k++) stack.push({ uid: sim.stages[i].parts[k].uid, id: sim.stages[i].parts[k].id });
-    }
-    var boostersAlive = sim.boosters.some(function (b) { return b.alive; });
-    var radials = [];
-    for (i = 0; i < sim.design.radials.length; i++) {
-      var r = sim.design.radials[i];
-      if (r.id === "fin" || (r.id === "alder" && boostersAlive)) radials.push({ uid: r.uid, id: r.id, anchor: Math.max(0, stack.length - 1) });
-    }
-    return { stack: stack, radials: radials };
   }
   function rocketScaleFor(alt, cinder) {
     var z = cinder ? clamp(2.6 * Math.exp(-alt / 5000), 0.02, 2.6) : clamp(10 * Math.exp(-alt / 22000), 0.004, 10);
@@ -1528,56 +1033,6 @@
     for (var gore = -2; gore <= 2; gore++) { c.beginPath(); c.moveTo(cx + gore * cw * 0.07, topY - ch * 0.24); c.quadraticCurveTo(cx + gore * cw * 0.28, topY + ch * 0.2, cx + gore * cw * 0.34, topY + ch * 0.72); c.stroke(); }
     c.fillStyle = "rgba(255,255,255,.32)"; c.beginPath(); c.ellipse(cx - cw * 0.34, topY + ch * 0.06, cw * 0.22, ch * 0.14, -0.5, 0, 6.283); c.fill();
     c.restore();
-  }
-  function drawRocketAt(c, cx, cy, s, t) {
-    var cinder = s.inCinderSOI;
-    var rs = rocketScaleFor(cinder ? s.relAlt : s.alt, cinder);
-    var pxPerM = 21 * rs;
-    var vd = visualDesign(sim);
-    var hM = 0, i; vd.stack.forEach(function (q) { var p = PARTS[q.id]; if (p) hM += p.h; });
-    var rocketH = hM * pxPerM;
-    var info = sim.engineInfo();
-    var burning = s.active && s.throttle > 0.02 && info.thrust > 0 && s.fuelRemaining > 0.0001;
-    var relAlt = cinder ? s.relAlt : s.alt;
-    var speed = cinder ? s.relSpeed : s.speed;
-    var jx = burning ? (Math.sin(t * 61) + Math.sin(t * 37)) * 0.5 : 0;
-    var rotJ = burning ? Math.sin(t * 43) * 0.005 : 0;
-    c.save(); c.translate(cx + jx, cy); c.rotate(s.angle + rotJ);
-    if (burning) {
-      drawFlame(c, pxPerM, s.throttle, t, true);
-    }
-    /* reentry plasma glow */
-    if (!cinder && s.alt < 8000 && s.alt > 300 && s.vs < -60 && speed > 180) {
-      var heat = clamp((speed - 180) / 500, 0, 1);
-      var hg = c.createRadialGradient(0, -rocketH * 0.2, 2, 0, -rocketH * 0.2, rocketH * 1.15);
-      hg.addColorStop(0, "rgba(255,190,110," + (0.55 * heat) + ")"); hg.addColorStop(0.5, "rgba(255,110,60," + (0.28 * heat) + ")"); hg.addColorStop(1, "rgba(255,90,40,0)");
-      c.fillStyle = hg; c.beginPath(); c.arc(0, -rocketH * 0.2, rocketH * 1.15, 0, 6.283); c.fill();
-    }
-    drawRocket(c, vd, pxPerM, { hot: burning });
-    /* landing legs when low or landed near a surface */
-    if ((relAlt < 55 && (cinder || s.landed)) && (s.landed || (cinder ? s.relAlt < 80 : s.alt < 80))) {
-      var leg = clamp(1 - relAlt / 80, 0, 1);
-      c.strokeStyle = "#9aa6be"; c.lineWidth = Math.max(1.6, pxPerM * 0.11); c.lineCap = "round";
-      c.beginPath(); c.moveTo(-pxPerM * 0.5, -rocketH * 0.06); c.lineTo(-pxPerM * (0.6 + leg * 0.55), pxPerM * (0.18 + leg * 0.25)); c.stroke();
-      c.beginPath(); c.moveTo(pxPerM * 0.5, -rocketH * 0.06); c.lineTo(pxPerM * (0.6 + leg * 0.55), pxPerM * (0.18 + leg * 0.25)); c.stroke();
-      c.fillStyle = "#3a4358"; c.beginPath(); c.ellipse(-pxPerM * (0.6 + leg * 0.55), pxPerM * (0.2 + leg * 0.26), pxPerM * 0.16, pxPerM * 0.06, 0, 0, 6.283); c.fill(); c.beginPath(); c.ellipse(pxPerM * (0.6 + leg * 0.55), pxPerM * (0.2 + leg * 0.26), pxPerM * 0.16, pxPerM * 0.06, 0, 0, 6.283); c.fill();
-    }
-    c.restore();
-    /* transonic vapor cone */
-    if (!cinder && s.alt > 400 && s.alt < 17000 && speed > 270 && s.alt < 17000) {
-      var cone = clamp((speed - 270) / 120, 0, 1) * (1 - clamp((s.alt - 12000) / 5000, 0, 1));
-      c.save(); c.translate(cx, cy); c.rotate(s.angle);
-      c.strokeStyle = "rgba(235,245,255," + (0.4 * cone) + ")"; c.lineWidth = 2;
-      for (var vc = 0; vc < 3; vc++) { c.beginPath(); c.ellipse(0, -rocketH * (0.42 + vc * 0.1), pxPerM * (0.9 - vc * 0.16), pxPerM * 0.22, 0, Math.PI * 0.08, Math.PI * 0.92); c.stroke(); }
-      c.restore();
-    }
-    if (!s.inCinderSOI && (s.landed || s.alt < 120)) {
-      /* landing dust */
-      if (s.landed && s.landedOn === "verdant") {
-        for (var dd = 0; dd < 5; dd++) { c.fillStyle = "rgba(235,228,215,.14)"; c.beginPath(); c.ellipse(cx + (dd - 2) * 26, cy + 16, 34 - dd * 3, 9, 0, 0, 6.283); c.fill(); }
-      }
-    }
-    drawChute(c, cx, cy, rocketH, s, t);
   }
   function drawPad(c, cx, groundY, scale, t, opts) {
     opts = opts || {};
@@ -1853,37 +1308,6 @@
       else { c.fillStyle = "rgba(" + p.color + "," + a + ")"; c.beginPath(); c.arc(p.x, p.y, p.size * (0.5 + a * 0.5), 0, 6.283); c.fill(); }
     }
   }
-  function drawWorldFlight() {
-    if (!sim) return;
-    var s = sim.summary(), c = ctx, w = W, h = H;
-    c.setTransform(DPR, 0, 0, DPR, 0, 0);
-    var cineOn = launchCine.active && !s.inCinderSOI && s.alt < 9000;
-    var cx = w * 0.5, cy = h * 0.56;
-    c.save();
-    if (cineOn) {
-      /* cinematic liftoff camera: a slow push-in that eases out to the chase framing */
-      var k = easeOutCubic(clamp(launchCine.t / 1.7, 0, 1));
-      var z = lerp(1.32, 1, k);
-      var sh = (1 - k) * 4.5;
-      c.translate(cx + (Math.sin(time * 71) + Math.sin(time * 43)) * sh * 0.5, cy + Math.sin(time * 67 + 1) * sh * 0.55);
-      c.scale(z, z);
-      c.translate(-cx, -cy);
-    }
-    if (s.inCinderSOI) drawCinder(c, w, h, s, time); else drawVerdant(c, w, h, s, time);
-    if (cineOn) {
-      /* ground fireball and billowing pad smoke while the launch cinematic runs */
-      var k2 = clamp(launchCine.t / 1.1, 0, 1);
-      var flick = 0.75 + 0.25 * Math.sin(time * 33);
-      var fr = 170 * (0.6 + k2 * 0.7);
-      var fgl = c.createRadialGradient(cx, h * 0.64, 4, cx, h * 0.64, fr);
-      fgl.addColorStop(0, "rgba(255,236,190," + (0.72 * flick * (1 - k2 * 0.45)) + ")"); fgl.addColorStop(0.4, "rgba(255,150,70," + (0.34 * (1 - k2 * 0.5)) + ")"); fgl.addColorStop(1, "rgba(255,120,60,0)");
-      c.fillStyle = fgl; c.beginPath(); c.arc(cx, h * 0.64, fr, 0, 6.283); c.fill();
-      if (Math.random() < 0.55) spawnSmoke(cx + (Math.random() - 0.5) * 90, h * 0.7 + Math.random() * 26, (Math.random() - 0.5) * 180, 40 + Math.random() * 110, 14 + Math.random() * 16, "238,232,226", 1.1 + Math.random() * 0.8);
-    }
-    drawParticles(c);
-    c.restore();
-    if (cineOn) drawLaunchCineOverlay(c, w, h);
-  }
   function drawLaunchCineOverlay(c, w, h) {
     var t = launchCine.t;
     var kIn = easeOutCubic(clamp(t / 0.35, 0, 1)), kOut = easeInOut(clamp((t - (launchCine.dur - 0.45)) / 0.45, 0, 1));
@@ -1942,6 +1366,1288 @@
     }
     return pts;
   }
+  function drawFlight() {
+    if (!sim) return;
+    if (state.mapView) drawMap(); else drawWorldFlight();
+  }
+
+  /* ------------------------------------------------------------ input */
+  function onKeyUp(e) { keys[e.code] = false; }
+  function clearInputs() { keys = {}; touch.left = false; touch.right = false; }
+
+  /* ============================================================ PROGRAM UPGRADE: state, persistence, career, screens ============================================================ */
+  var SAVE_VER = 2;
+  /* defaults for the campaign fields while on the title screen */
+  state.mode = "career"; state.science = 0; state.rep = 0; state.tech = D.BASE_TECH.slice();
+  state.sideActive = []; state.sideDone = []; state.milestones = {}; state.crew = freshCrew(); state.flightCrew = [];
+  state.symmetry = 1; state.slot = 0; state.mapZoom = 0; state.settings = { sens: 1, particles: true };
+  state.lastCompleted = []; state.redoStack = []; state.newMode = "career"; state.lastSlot = 0;
+  state.lastCost = 0; state.lastRecovered = null; state.lastRefund = 0;
+  function slotKey(n) { return "arcade.starlift.v2.s" + (n || 0); }
+  function teamNums(v) { return fmtNum(v); }
+  function freshCrew() { return D.CREW_NAMES.slice(0, 3).map(function (n, i) { return { id: i + 1, name: n, level: 0, missions: 0 }; }); }
+  function techById(id) { for (var i = 0; i < D.TECHS.length; i++) if (D.TECHS[i].id === id) return D.TECHS[i]; return null; }
+  function techForPart(partId) { var p = PARTS[partId]; if (!p) return null; return techById(p.tech); }
+  function techPartsList(techId) { var t = techById(techId); return t ? (t.parts || []) : []; }
+  function partLocked(id) { if (state.mode === "sandbox") return false; return state.unlocked.indexOf(id) === -1 && D.BASE_UNLOCKED.indexOf(id) === -1; }
+  function syncUnlocked() {
+    if (state.mode === "sandbox") { state.unlocked = D.PART_ORDER.slice(); state.sandbox = true; return; }
+    state.sandbox = false;
+    state.unlocked = D.partsForTechs(state.tech);
+  }
+  function isCareer() { return state.mode === "career"; }
+  function canAfford(cost) { return !isCareer() || state.funds >= cost; }
+  function pay(cost) { if (isCareer()) state.funds = Math.max(0, state.funds - cost); }
+  function modeLabel() { return state.mode === "career" ? "CAREER" : (state.mode === "science" ? "SCIENCE" : "SANDBOX"); }
+  function storyContract() {
+    for (var i = 0; i < D.STORY.length; i++) if (state.completed.indexOf(D.STORY[i].id) === -1) return D.STORY[i];
+    return null;
+  }
+  function activeContractIndex() {
+    var sc = storyContract(); return sc ? D.STORY.indexOf(sc) : -1;
+  }
+  function allActiveContracts() {
+    var out = [], sc = storyContract();
+    if (sc) out.push(sc);
+    for (var i = 0; i < state.sideActive.length; i++) {
+      var c = D.SIDE_BY_ID[state.sideActive[i]];
+      if (c && state.sideDone.indexOf(c.id) === -1) out.push(c);
+    }
+    return out;
+  }
+  function sideAvailable() {
+    return D.SIDE.filter(function (c) { return state.sideDone.indexOf(c.id) === -1 && state.sideActive.indexOf(c.id) === -1; });
+  }
+  function grantMilestone(id) {
+    if (state.milestones[id]) return false;
+    var m = null;
+    for (var i = 0; i < D.MILESTONES.length; i++) if (D.MILESTONES[i].id === id) { m = D.MILESTONES[i]; break; }
+    if (!m) return false;
+    state.milestones[id] = true;
+    state.science += m.sci || 0; state.rep += m.rep || 0;
+    toast("Milestone · " + m.name + "  +" + m.sci + " science", "good");
+    A.sfx("chime");
+    saveGame();
+    return true;
+  }
+  function contractMet(c, ev) {
+    if (!sim) return false;
+    if (c.type === "alt") return !!(ev && ev.on === "verdant" && !ev.crashed && sim.maxAlt >= c.alt && (!c.crewed || sim.crew > 0));
+    if (c.type === "space") return sim.maxAlt >= c.alt;
+    if (c.type === "orbit") return !!(sim.orbitHoldBy && (sim.orbitHoldBy[c.body] || 0) >= (c.hold || 3));
+    if (c.type === "flyby") return !!(sim.visited && sim.visited[c.body]);
+    if (c.type === "land") {
+      var le = sim.landedEvent; if (!le || le.on !== c.body || le.crashed) return false;
+      return c.crewed ? !!le.crewed : !!le.uncrewed;
+    }
+    if (c.type === "dock") return !!sim.docked;
+    if (c.type === "eva") { if (c.where === "space") return !!sim.evaSpace; return !!(c.body && sim.evaBodies && sim.evaBodies[c.body]); }
+    if (c.type === "science") return !!(sim.recoveredScience && (sim.recoveredScience.byBody[c.body] || 0) >= c.amount);
+    if (c.type === "return") return !!(ev && ev.on === "verdant" && !ev.crashed && (sim.maxAlt >= 70000 || (sim.orbitHoldBy && (sim.orbitHoldBy.verdant || 0) >= 1)));
+    return false;
+  }
+  function completeContract(c) {
+    var isStory = !!D.STORY_BY_ID[c.id];
+    if (isStory) { if (state.completed.indexOf(c.id) === -1) state.completed.push(c.id); }
+    else { if (state.sideDone.indexOf(c.id) === -1) state.sideDone.push(c.id); state.sideActive = state.sideActive.filter(function (id) { return id !== c.id; }); }
+    if (isCareer()) state.funds += c.reward;
+    state.science += c.sci || 0; state.rep += c.rep || 0;
+    state.lastCompleted = state.lastCompleted || [];
+    state.lastCompleted.push(c);
+    var rewardText = (isCareer() ? "+" + fmtNum(c.reward) + " funds · " : "") + "+" + (c.sci || 0) + " science · +" + (c.rep || 0) + " rep";
+    toast("Contract complete: " + c.name, "good");
+    banner("CONTRACT COMPLETE", c.name + " · " + rewardText, 4200);
+    A.sfx("fanfare");
+    if (c.news) showCineCard("contract", c.news, c.goal, rewardText, 3600);
+    else showCineCard("contract", c.name, c.goal, rewardText, 2800);
+    if (c.id === "ember_landing") state.victory = true;
+    saveGame();
+  }
+  function checkContracts(ev, dt) {
+    var newly = [];
+    if (!sim) return newly;
+    var guard = 0;
+    while (guard++ < 14) {
+      var list = allActiveContracts(), any = false;
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        if ((state.completed.indexOf(c.id) !== -1) || (state.sideDone.indexOf(c.id) !== -1)) continue;
+        if (contractMet(c, ev || null)) { completeContract(c); newly.push(c); any = true; }
+      }
+      if (!any) break;
+    }
+    return newly;
+  }
+  function acceptSide(id) {
+    var c = D.SIDE_BY_ID[id]; if (!c) return false;
+    if (state.sideActive.length >= 3) { toast("You can hold three side contracts at a time.", "warn"); A.sfx("deny"); return false; }
+    if (state.sideActive.indexOf(id) !== -1 || state.sideDone.indexOf(id) !== -1) return false;
+    state.sideActive.push(id); A.sfx("add"); toast("Contract accepted: " + c.name, "good");
+    if (state.overlay === "contracts") renderContracts();
+    saveGame(); return true;
+  }
+  function abandonSide(id) {
+    state.sideActive = state.sideActive.filter(function (x) { return x !== id; });
+    if (state.overlay === "contracts") renderContracts();
+    saveGame();
+  }
+  function buyTech(id) {
+    var t = techById(id); if (!t) return { ok: false, reason: "Unknown technology." };
+    if (state.tech.indexOf(id) !== -1) return { ok: false, reason: "Already researched." };
+    var pre = t.col === 0 ? true : state.tech.some(function (tid) { var o = techById(tid); return o && o.col === t.col - 1; });
+    if (!pre) return { ok: false, reason: "Research a technology in the column to the left first." };
+    if (state.science < t.cost) return { ok: false, reason: "Not enough science. You need " + (t.cost - state.science) + " more." };
+    state.science -= t.cost; state.tech.push(id); syncUnlocked();
+    A.sfx("unlock"); toast("Researched: " + t.name + " · " + (t.parts || []).length + " parts unlocked", "good");
+    if (state.overlay === "tech") renderTech();
+    if (state.screen === "vab") { buildPalette(); refreshVAB(); }
+    saveGame();
+    return { ok: true, tech: t };
+  }
+  function hireCrew() {
+    var cost = 900;
+    if (isCareer() && state.funds < cost) { toast("Not enough funds to hire a cadet (" + fmtNum(cost) + ").", "warn"); A.sfx("deny"); return false; }
+    var next = null;
+    for (var i = 0; i < D.CREW_NAMES.length; i++) { var n = D.CREW_NAMES[i], has = state.crew.some(function (c) { return c.name === n; }); if (!has) { next = n; break; } }
+    if (!next) { toast("No more cadets are looking for work.", "warn"); return false; }
+    pay(cost);
+    var nid = state.crew.reduce(function (a, c) { return Math.max(a, c.id); }, 0) + 1;
+    state.crew.push({ id: nid, name: next, level: 0, missions: 0 });
+    A.sfx("add"); toast("Hired " + next + " for the programme.", "good");
+    if (state.overlay === "crew") renderCrew();
+    saveGame(); return true;
+  }
+
+  /* ---- persistence ---- */
+  function serializeRun() {
+    return {
+      v: SAVE_VER, mode: state.mode, slot: state.slot, funds: state.funds, science: state.science, rep: state.rep,
+      tech: state.tech.slice(), completed: state.completed.slice(), sideActive: state.sideActive.slice(), sideDone: state.sideDone.slice(),
+      milestones: Object.assign({}, state.milestones), crew: state.crew.map(function (c) { return { id: c.id, name: c.name, level: c.level, missions: c.missions }; }),
+      design: D.cloneDesign(state.design), rocketName: state.rocketName, stats: state.stats, symmetry: state.symmetry,
+      tutorial: state.tutorial ? { id: state.tutorial.id } : null, victory: !!state.victory,
+      savedAt: Date.now()
+    };
+  }
+  function migrateV1(o) {
+    var tech = D.BASE_TECH.slice();
+    if ((o.completed || []).length) tech = ["basic", "survivability", "electrics", "rocketry"];
+    return {
+      v: SAVE_VER, mode: o.sandbox ? "sandbox" : "career", slot: 0, funds: typeof o.funds === "number" ? o.funds : C.START_FUNDS, science: 0, rep: 0,
+      tech: tech, completed: (o.completed || []).filter(function (id) { return D.STORY_BY_ID[id]; }), sideActive: [], sideDone: [],
+      milestones: {}, crew: freshCrew(), design: D.cloneDesign(o.design), rocketName: o.rocketName || "KESTREL I",
+      stats: Object.assign({ flights: 0, landings: 0, maxAlt: 0, bestOrbit: 0, crashes: 0, science: 0 }, o.stats || {}), symmetry: 1, tutorial: null, victory: false, savedAt: 0
+    };
+  }
+  function readSlot(n) {
+    try {
+      var raw = localStorage.getItem(slotKey(n));
+      if (raw) { var s = JSON.parse(raw); if (s && s.v === SAVE_VER && s.design && Array.isArray(s.design.stack)) { s.slot = n; return s; } }
+      if ((n || 0) === 0) { var old = localStorage.getItem("arcade.starlift.v1"); if (old) { var o = JSON.parse(old); if (o && o.v === 1 && o.design && Array.isArray(o.design.stack)) return migrateV1(o); } }
+    } catch (e) {}
+    return null;
+  }
+  function loadSave(slot) {
+    var n = slot == null ? (state.lastSlot != null ? state.lastSlot : 0) : slot;
+    var s = readSlot(n); if (!s && n !== 0) s = readSlot(0);
+    return s;
+  }
+  function saveGame() {
+    if (state.screen === "title" || state.screen === "loading") return;
+    try {
+      localStorage.setItem(slotKey(state.slot), JSON.stringify(serializeRun()));
+      localStorage.setItem("arcade.starlift.lastSlot", String(state.slot));
+      state.lastSlot = state.slot; state.hasSave = true;
+    } catch (e) {}
+  }
+  function applySave(s) {
+    state.mode = s.mode || (s.sandbox ? "sandbox" : "career");
+    state.slot = s.slot || 0;
+    state.funds = s.mode === "sandbox" ? 999999 : (typeof s.funds === "number" ? s.funds : C.START_FUNDS);
+    state.science = typeof s.science === "number" ? s.science : 0;
+    state.rep = typeof s.rep === "number" ? s.rep : 0;
+    state.tech = Array.isArray(s.tech) ? s.tech.slice() : D.BASE_TECH.slice();
+    state.completed = Array.isArray(s.completed) ? s.completed.slice() : [];
+    state.sideActive = Array.isArray(s.sideActive) ? s.sideActive.slice() : [];
+    state.sideDone = Array.isArray(s.sideDone) ? s.sideDone.slice() : [];
+    state.milestones = Object.assign({}, s.milestones || {});
+    state.crew = Array.isArray(s.crew) && s.crew.length ? s.crew.map(function (c) { return { id: c.id, name: c.name, level: c.level || 0, missions: c.missions || 0 }; }) : freshCrew();
+    state.design = D.cloneDesign(s.design || D.starterDesign());
+    state.rocketName = s.rocketName || "KESTREL I";
+    state.stats = Object.assign({ flights: 0, landings: 0, maxAlt: 0, bestOrbit: 0, crashes: 0, science: 0 }, s.stats || {});
+    state.symmetry = s.symmetry || 1;
+    state.tutorial = s.tutorial && D.TUTORIALS.filter(function (t) { return t.id === s.tutorial.id; })[0] ? { id: s.tutorial.id } : null;
+    state.victory = !!s.victory; state.lastCompleted = []; state.undoStack = [];
+    state.sandbox = state.mode === "sandbox";
+    syncUnlocked();
+  }
+  function resetRun(mode, slot) {
+    state.mode = mode || "career"; state.slot = slot || 0; state.sandbox = state.mode === "sandbox";
+    state.funds = state.sandbox ? 999999 : C.START_FUNDS; state.science = state.sandbox ? 500 : 0; state.rep = 0;
+    state.tech = state.sandbox ? D.TECHS.map(function (t) { return t.id; }) : D.BASE_TECH.slice();
+    state.completed = []; state.sideActive = []; state.sideDone = []; state.milestones = {};
+    state.crew = freshCrew(); state.flightCrew = [];
+    state.design = D.starterDesign(); state.rocketName = "KESTREL I"; state.undoStack = []; state.symmetry = 1;
+    state.stats = { flights: 0, landings: 0, maxAlt: 0, bestOrbit: 0, crashes: 0, science: 0 };
+    state.victory = false; state.lastCompleted = []; state.tutorial = null; state.news = [];
+    syncUnlocked();
+  }
+  function newCareer() { resetRun("career", state.nextSlot || 0); state.nextSlot = 0; enterVAB(); saveGame(); showStoryCard(0); toast("New career started. Kestrel I is ready on the pad.", "good"); }
+  function startSandbox() { resetRun("sandbox", 2); enterVAB(); saveGame(); toast("Sandbox open. Every part is researched and launches are free.", "good"); }
+  function startScience() { resetRun("science", state.nextSlot || 0); state.nextSlot = 0; enterVAB(); saveGame(); showStoryCard(0); toast("Science mode: research parts with science. Launches are free.", "good"); }
+  function startRun(mode, slot) { resetRun(mode, slot || 0); enterVAB(); saveGame(); if (mode !== "sandbox") showStoryCard(0); }
+  function continueGame() {
+    var s = loadSave();
+    if (!s) { openNewGame(); return; }
+    applySave(s); state.victory = false; state.lastCompleted = []; enterVAB();
+    toast(modeLabel() + " loaded · slot " + (state.slot + 1) + " · " + fmtNum(state.funds) + " funds.", "good");
+  }
+  function showStoryCard(i) {
+    var card = D.STORY_CARDS[i]; if (!card) return;
+    showCineCard("story", card.title, card.body, card.eyebrow, 4200);
+  }
+  function refreshTitle() {
+    var last = 0, best = 0;
+    try { last = Number(localStorage.getItem("arcade.starlift.lastSlot") || 0); } catch (e) {}
+    state.lastSlot = last;
+    var s = readSlot(last); if (!s) { for (var k = 2; k >= 0; k--) { s = readSlot(k); if (s) { last = k; state.lastSlot = k; break; } } }
+    state.hasSave = !!s;
+    var cont = $("titleContinueBtn");
+    if (s) {
+      var total = s.completed ? s.completed.length : 0;
+      if (cont) { cont.classList.remove("hidden"); cont.textContent = "Continue · slot " + (last + 1) + " · " + (s.mode || "career").toUpperCase(); }
+      var line = $("titleSaveLine");
+      if (line) line.textContent = "Slot " + (last + 1) + ": " + (s.mode || "career").toUpperCase() + " · " + fmtNum(s.funds || 0) + " funds · " + (s.completed ? s.completed.length : 0) + "/" + D.STORY.length + " story contracts · " + ((s.stats && s.stats.flights) || 0) + " flights.";
+    } else {
+      if (cont) cont.classList.add("hidden");
+      var line2 = $("titleSaveLine");
+      if (line2) line2.textContent = "No mission on file yet. Start a career with the Kestrel I on the pad.";
+    }
+    A.updateButtons();
+  }
+  function hideOverlays() {
+    ["how", "pause", "contracts", "results", "victory", "newgame", "tech", "crew", "science", "settings", "training"].forEach(function (id) { hide(id); });
+  }
+  function openOverlay(name) {
+    if (name === "how") state.howReturn = (state.overlay && state.overlay !== "how") ? state.overlay : null;
+    state.overlay = name;
+    hideOverlays();
+    if (name === "contracts") renderContracts();
+    if (name === "tech") renderTech();
+    if (name === "crew") renderCrew();
+    if (name === "science") renderScience();
+    if (name === "newgame") renderNewGame();
+    if (name === "training") renderTraining();
+    if (name === "settings") renderSettings();
+    if (name === "pause") {
+      $("pauseSub").textContent = state.screen === "vab" ? "The hangar waits. Your design is saved." : "Take a breath. Your rocket is frozen exactly where you left it.";
+      $("pauseRevertBtn").textContent = state.screen === "vab" ? "Back to Hangar" : "Revert to Hangar";
+      $("pauseRevertBtn").classList.toggle("hidden", state.screen === "vab");
+    }
+    show(name);
+    A.setThrust(0, false);
+    if (name !== "how" && name !== "science") A.suspend();
+  }
+  function closeOverlay() {
+    if (!state.overlay) return;
+    var was = state.overlay;
+    if (was === "how" && state.howReturn) { var back = state.howReturn; state.howReturn = null; openOverlay(back); return; }
+    state.overlay = null;
+    hideOverlays();
+    A.resume();
+    if (state.screen === "flight" && sim) {
+      A.setScene(state.flightScene);
+      if (was === "pause" || was === "contracts" || was === "how" || was === "science" || was === "tech" || was === "crew") A.setThrust(sim.throttle, sim.active && !sim.eva && sim.engineInfo().thrust > 0);
+    } else if (state.screen === "vab") A.setScene("vab");
+    else if (state.screen === "title") A.setScene("title");
+  }
+  function newCareerWithIntro() { openNewGame(); }
+  function startSandboxWithIntro() { playCareerIntro("sandbox", function () { startSandbox(); }); }
+  function continueGameWithIntro() { playCareerIntro("resume", function () { continueGame(); }); }
+
+  /* ---- screens: new game, tech, crew, science, training, settings, contracts ---- */
+  function renderNewGame() {
+    var modeBox = $("ngModes");
+    if (modeBox) {
+      state.newMode = state.newMode || "career";
+      var modes = [
+        { id: "career", name: "Career", icon: "◈", desc: "Funds, science and reputation. Run contracts, research parts, pay for launches." },
+        { id: "science", name: "Science", icon: "🔬", desc: "No funds. Earn science from experiments and contracts to research new parts." },
+        { id: "sandbox", name: "Sandbox", icon: "∞", desc: "Every part researched. Free launches. Build anything." }
+      ];
+      modeBox.innerHTML = modes.map(function (m) { return '<button type="button" class="ng-mode' + (state.newMode === m.id ? " on" : "") + '" data-mode="' + m.id + '"><b>' + m.icon + ' ' + m.name + '</b><span>' + m.desc + '</span></button>'; }).join("");
+      Array.prototype.forEach.call(modeBox.querySelectorAll(".ng-mode"), function (b) {
+        b.addEventListener("click", function () { A.init(); state.newMode = b.getAttribute("data-mode"); renderNewGame(); A.sfx("click"); });
+      });
+    }
+    var box = $("ngSlots"); if (!box) return;
+    box.innerHTML = "";
+    for (var i = 0; i < 3; i++) {
+      var s = readSlot(i), btn = document.createElement("button");
+      btn.type = "button"; btn.className = "ng-slot" + (s ? " filled" : ""); btn.setAttribute("data-slot", i);
+      if (s) {
+        btn.innerHTML = '<b>Slot ' + (i + 1) + ' · ' + (s.mode || "career").toUpperCase() + '</b><span>' + fmtNum(s.funds || 0) + ' funds · ' + fmtNum(s.science || 0) + ' science · ' + (s.completed ? s.completed.length : 0) + '/' + D.STORY.length + ' story contracts</span><small>' + ((s.completed && s.completed.length) ? "Next: " + ((function () { for (var k = 0; k < D.STORY.length; k++) if ((s.completed || []).indexOf(D.STORY[k].id) === -1) return D.STORY[k].name; return "Free flight"; })()) : "A new career awaits.") + ' · ' + ((s.stats && s.stats.flights) || 0) + ' flights</small><i>Overwrite with new ' + state.newMode + '</i>';
+      } else {
+        btn.innerHTML = '<b>Slot ' + (i + 1) + ' · Empty</b><span>Start a new ' + state.newMode + ' mission here.</span><i>Start →</i>';
+      }
+      (function (slotIdx) { btn.addEventListener("click", function () { A.init(); A.sfx("click"); beginNew(state.newMode || "career", slotIdx); }); })(i);
+      box.appendChild(btn);
+    }
+  }
+  function openNewGame() { state.newMode = state.newMode || "career"; openOverlay("newgame"); }
+  function beginNew(mode, slot) {
+    state.overlay = null; hideOverlays(); state.nextSlot = slot;
+    if (mode === "career") { playCareerIntro("career", function () { state.nextSlot = 0; resetRun("career", slot); enterVAB(); saveGame(); showStoryCard(0); toast("New career started in slot " + (slot + 1) + ". Kestrel I is ready on the pad.", "good"); }); }
+    else { resetRun(mode, slot); enterVAB(); saveGame(); if (mode === "science") showStoryCard(0); toast((mode === "science" ? "Science mode started" : "Sandbox started") + " in slot " + (slot + 1) + ".", "good"); }
+  }
+  function renderTech() {
+    var box = $("techTree"); if (!box) return;
+    var bal = $("techScience"); if (bal) bal.textContent = fmtNum(state.science);
+    box.innerHTML = "";
+    D.TECHS.forEach(function (t) {
+      var owned = state.tech.indexOf(t.id) !== -1;
+      var pre = t.col === 0 ? true : state.tech.some(function (tid) { var o = techById(tid); return o && o.col === t.col - 1; });
+      var afford = state.science >= t.cost;
+      var card = document.createElement("div");
+      card.className = "tech-card" + (owned ? " owned" : (pre && afford ? " ready" : (pre ? " short" : " locked")));
+      card.setAttribute("data-tech", t.id);
+      var partsHtml = (t.parts || []).map(function (pid) { return '<span class="tp">' + esc(PARTS[pid] ? PARTS[pid].short || PARTS[pid].name : pid) + '</span>'; }).join("");
+      card.innerHTML = '<div class="tc-head"><span class="tc-icon">' + t.icon + '</span><div><b>' + esc(t.name) + '</b><small>' + (owned ? "RESEARCHED" : (pre ? t.cost + " science" : "Locked")) + '</small></div><span class="tc-col">T' + (t.col + 1) + '</span></div><p>' + esc(t.desc) + '</p><div class="tc-parts">' + partsHtml + '</div>' + (owned ? '<span class="tc-owned">✓ In service</span>' : '<button type="button" class="btn tiny ' + (pre && afford ? "primary" : "ghost") + ' tc-buy" data-tech="' + t.id + '"' + (pre && afford ? "" : " disabled") + '>' + (pre ? "Research · " + t.cost + " science" : "Needs column T" + t.col) + '</button>');
+      var btn = card.querySelector(".tc-buy");
+      if (btn) btn.addEventListener("click", function () { A.init(); var r = buyTech(t.id); if (!r.ok) { toast(r.reason, "warn"); A.sfx("deny"); } });
+      box.appendChild(card);
+    });
+  }
+  function renderCrew() {
+    var box = $("crewList"); if (!box) return;
+    var line = $("crewLine");
+    if (line) line.textContent = state.crew.length + " cadets on the roster · " + (isCareer() ? fmtNum(900) + " funds to hire" : "free to hire in this mode") + " · a pod needs one cadet per seat at launch.";
+    box.innerHTML = "";
+    state.crew.forEach(function (c) {
+      var el = document.createElement("div"); el.className = "crew-card";
+      el.innerHTML = '<span class="crew-face" style="--h:' + ((c.id * 47) % 360) + '">' + c.name.split(" ").map(function (x) { return x[0]; }).join("") + '</span><b>' + esc(c.name) + '</b><small>Level ' + (c.level + 1) + ' cadet · ' + c.missions + ' mission' + (c.missions === 1 ? "" : "s") + '</small>';
+      box.appendChild(el);
+    });
+    var hire = $("crewHireBtn"); if (hire) hire.disabled = state.crew.length >= D.CREW_NAMES.length;
+  }
+  function renderScience() {
+    var ctxBox = $("scienceCtx"), list = $("scienceList"), dataBox = $("scienceData"), foot = $("scienceFoot");
+    if (!sim || !ctxBox) return;
+    var ctx = sim.scienceContext();
+    ctxBox.innerHTML = '<b>' + esc(ctx.body.name) + '</b> · ' + esc(ctx.biome) + ' · ' + esc(D.SITUATION_LABEL[ctx.situation] || ctx.situation) + '<small>' + (sim.eva ? "Cadet on EVA" : "Ship") + ' · experiments in this situation pay less each repeat · data is worth full value only when recovered on Verdant; transmitting pays half.</small>';
+    list.innerHTML = "";
+    D.EXPERIMENTS.forEach(function (e) {
+      var a = sim.expAvailable(e.id);
+      var row = document.createElement("div"); row.className = "sci-row" + (a.ok ? "" : " off"); row.setAttribute("data-exp", e.id);
+      row.innerHTML = '<span class="sci-ic">' + e.icon + '</span><div class="sci-body"><b>' + esc(e.name) + '</b><small>' + esc(a.ok ? ("Worth " + a.value + " science" + (a.times ? " (repeat " + a.times + ")" : "")) : a.reason) + '</small></div><button type="button" class="btn tiny ' + (a.ok ? "primary" : "ghost") + ' sci-run" data-exp="' + e.id + '"' + (a.ok ? "" : " disabled") + '>Run</button>';
+      var b = row.querySelector(".sci-run");
+      if (b) b.addEventListener("click", function () { A.init(); runFlightExperiment(e.id); });
+      list.appendChild(row);
+    });
+    dataBox.innerHTML = "";
+    if (!sim.scienceData.length) dataBox.innerHTML = '<div class="sci-empty">No data in the hold yet. Run an experiment above.</div>';
+    sim.scienceData.forEach(function (d, idx) {
+      var row = document.createElement("div"); row.className = "sci-row data";
+      var where = (D.BODY[d.body] ? D.BODY[d.body].name : d.body) + " · " + d.biome + " · " + (D.SITUATION_LABEL[d.situation] || d.situation);
+      row.innerHTML = '<span class="sci-ic">' + d.icon + '</span><div class="sci-body"><b>' + esc(d.name) + ' <em>' + d.value + '</em></b><small>' + esc(where) + '</small></div><button type="button" class="btn tiny ghost sci-tx" data-idx="' + idx + '"' + (sim.hasAntenna ? "" : " disabled title='Fit a Relay Antenna to transmit'") + '>Transmit +' + Math.max(1, Math.round(d.value * 0.5)) + '</button>';
+      var tb = row.querySelector(".sci-tx");
+      if (tb) tb.addEventListener("click", function () { A.init(); transmitScienceAt(idx); });
+      dataBox.appendChild(row);
+    });
+    if (foot) foot.textContent = "Data held: " + sim.scienceData.length + " · " + sim.scienceTotal() + " science if recovered" + (sim.hasAntenna ? " · antenna ready" : " · no antenna fitted");
+  }
+  function renderSettings() {
+    var m = $("setMute"); if (m) m.textContent = A.isMuted() ? "Sound: OFF" : "Sound: ON";
+    var s = $("setSens"); if (s) { s.value = String(Math.round((state.settings.sens || 1) * 10)); }
+    var q = $("setQuality"); if (q) q.textContent = "Particles: " + (state.settings.particles === false ? "LOW" : "FULL");
+  }
+  function renderTraining() {
+    var box = $("trainingList"); if (!box) return;
+    box.innerHTML = "";
+    D.TUTORIALS.forEach(function (t) {
+      var row = document.createElement("div"); row.className = "train-row";
+      row.innerHTML = '<div><b>' + esc(t.name) + '</b><span>' + esc(t.goal) + '</span></div><button type="button" class="btn tiny primary train-start" data-tut="' + t.id + '">Start</button>';
+      row.querySelector(".train-start").addEventListener("click", function () { A.init(); startTutorial(t.id); });
+      box.appendChild(row);
+    });
+  }
+  function startTutorial(id) {
+    var t = D.TUTORIALS.filter(function (x) { return x.id === id; })[0]; if (!t) return;
+    resetRun("sandbox", 2); state.slot = 2;
+    if (t.design === "orbit") state.design = D.orbitDesign();
+    else if (t.design === "lander") state.design = D.landerDesign();
+    else state.design = D.starterDesign();
+    if (t.id === "docking") { state.design = D.orbitDesign(); state.design.stack.splice(3, 0, { uid: "tutdock", id: "docking" }); state.tech = D.TECHS.map(function (x) { return x.id; }); syncUnlocked(); }
+    state.tutorial = { id: id };
+    state.overlay = null; hideOverlays(); state.sandbox = true; state.mode = "sandbox"; state.funds = 999999; syncUnlocked();
+    enterVAB(); saveGame();
+    toast("Training: " + t.name + ". Load the craft and press Launch.", "good");
+    renderTutorialBox();
+  }
+  function currentTutorial() { if (!state.tutorial) return null; return D.TUTORIALS.filter(function (x) { return x.id === state.tutorial.id; })[0] || null; }
+  function renderTutorialBox() {
+    var box = $("tutorialBox"); if (!box) return;
+    var t = currentTutorial();
+    if (!t || state.screen === "title") { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    box.innerHTML = '<div class="tb-head"><b>TRAINING · ' + esc(t.name) + '</b><button type="button" class="tb-x" aria-label="End training">✕</button></div><ol>' + t.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join("") + '</ol>';
+    box.querySelector(".tb-x").addEventListener("click", function () { state.tutorial = null; box.classList.add("hidden"); saveGame(); });
+  }
+  /* ============================================================ PROGRAM UPGRADE: VAB, new part art ============================================================ */
+  function partWidth(id) {
+    var W2 = { pod: 1.7, probe: 1.1, lander: 1.9, cabin: 2.3, finch: 1.15, dove: 1.5, sparrow: 1.8, albatross: 2.1, pelican: 2.35, aurora: 2.65, taper: 1.9, nose: 1.2, pip: 1.3, tern: 1.5, skipper: 1.8, heron: 1.6, gale: 1.7, osprey: 2.4, chute: 0.95, clamp: 2.0, separator: 1.9, heatshield: 1.85, docking: 1.6, battery: 1.4, reaction: 1.4, antenna: 1.0, thermo: 0.8, baro: 0.8, magnet: 0.8, goo: 1.3, materials: 1.7, telescope: 1.2 };
+    return W2[id] || 1.6;
+  }
+  function visualDesign(sim) {
+    var stack = [], i, k;
+    for (i = sim.stages.length - 1; i >= sim.stageIndex; i--) {
+      for (k = 0; k < sim.stages[i].parts.length; k++) stack.push({ uid: sim.stages[i].parts[k].uid, id: sim.stages[i].parts[k].id });
+    }
+    var boostersAlive = sim.boosters.some(function (b) { return b.alive; });
+    var radials = [];
+    for (i = 0; i < sim.design.radials.length; i++) {
+      var r = sim.design.radials[i];
+      var keep = r.id === "fin" || r.id === "legs" || r.id === "rcs" || r.id === "solar" || ((r.id === "alder" || r.id === "birch") && boostersAlive);
+      if (keep) radials.push({ uid: r.uid, id: r.id, anchor: Math.max(0, Math.min(stack.length - 1, r.anchor == null ? stack.length - 1 : r.anchor)) });
+    }
+    return { stack: stack, radials: radials };
+  }
+  function partIcon(id, size) {
+    var s = size || 22;
+    if (!PART_ICONS[id]) {
+      var p = PARTS[id] || {}, k = p.kind || "Part", col = "#9aa9c7", glyph = "◆";
+      if (k === "Command") { glyph = "◉"; col = "#ffb454"; } else if (k === "Tank") { glyph = "▮"; col = "#f4f1e6"; } else if (k === "Engine") { glyph = "▲"; col = "#ff8a4c"; } else if (k === "Booster") { glyph = "⇈"; col = "#ffd08a"; } else if (k === "Power") { glyph = id === "solar" ? "☀" : "⚡"; col = "#5fe3f0"; } else if (k === "Science") { glyph = id === "telescope" ? "🔭" : (id === "goo" ? "🫙" : (id === "magnet" ? "🧲" : "🌡")); col = "#9fe6b8"; } else if (k === "Control") { glyph = "✦"; col = "#c9d6e8"; } else if (k === "Aero") { glyph = "◤"; col = "#ff9a58"; } else if (k === "Thermal") { glyph = "⛨"; col = "#8f897a"; } else if (k === "Structure") { glyph = id === "docking" ? "◎" : "▤"; col = "#c6d2e6"; } else if (k === "Utility") { glyph = "📡"; col = "#8fa6cf"; } else if (k === "Stage") { glyph = "═"; col = "#ffb454"; }
+      PART_ICONS[id] = '<rect x="4" y="4" width="16" height="16" rx="4" fill="#101a32" stroke="' + col + '" stroke-width="1.3"/><text x="12" y="16.5" font-size="10" text-anchor="middle" fill="' + col + '" font-family="ui-sans-serif,system-ui">' + glyph + '</text>';
+    }
+    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" aria-hidden="true" focusable="false" style="display:block">' + PART_ICONS[id] + '</svg>';
+  }
+  function extraGrad(c, x0, x1, stops) { var g = c.createLinearGradient(x0, 0, x1, 0); for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], stops[i][1]); return g; }
+  function extraCream(c, x0, x1) { return extraGrad(c, x0, x1, [[0, "#fff9ec"], [0.3, "#f7f2e4"], [0.62, "#e3ddce"], [0.86, "#bcb5a4"], [1, "#8f897a"]]); }
+  function extraSteel(c, x0, x1) { return extraGrad(c, x0, x1, [[0, "#c6d2e6"], [0.3, "#e8eff9"], [0.56, "#98a5bd"], [0.82, "#5b6780"], [1, "#343d54"]]); }
+  function extraDark(c, x0, x1) { return extraGrad(c, x0, x1, [[0, "#4a5670"], [0.4, "#2b3448"], [1, "#121828"]]); }
+  function drawExtraPart(c, id, pp, w, hh, yt, yb, hw, pxPerM, lw) {
+    var outline = "rgba(7,11,24,.72)"; c.strokeStyle = outline; c.lineWidth = lw;
+    if (id === "lander") {
+      c.fillStyle = extraCream(c, -hw, hw); roundRect(c, -hw, yt + hh * 0.1, w, hh * 0.82, pxPerM * 0.3); c.fill(); c.stroke();
+      c.fillStyle = extraDark(c, -hw, hw); roundRect(c, -hw, yb - hh * 0.14, w, hh * 0.14, pxPerM * 0.12); c.fill(); c.stroke();
+      c.fillStyle = "#ff6b4a"; c.fillRect(-hw + lw, yt + hh * 0.2, w - lw * 2, hh * 0.08);
+      for (var lw2 = 0; lw2 < 3; lw2++) { var wx = -hw * 0.62 + lw2 * hw * 0.62; c.fillStyle = "#1c2742"; roundRect(c, wx - hw * 0.2, yt + hh * 0.44, hw * 0.4, hh * 0.22, pxPerM * 0.08); c.fill(); c.fillStyle = "#5fe3f0"; c.fillRect(wx - hw * 0.13, yt + hh * 0.49, hw * 0.26, hh * 0.1); }
+      c.strokeStyle = "#c8d4ee"; c.lineWidth = Math.max(1.4, pxPerM * 0.09); c.beginPath(); c.moveTo(-hw * 0.9, yt + hh * 0.16); c.lineTo(-hw * 0.9, yt - pxPerM * 0.35); c.stroke(); c.fillStyle = "#ffb454"; c.beginPath(); c.arc(-hw * 0.9, yt - pxPerM * 0.4, Math.max(1.3, pxPerM * 0.1), 0, 6.283); c.fill();
+    } else if (id === "cabin") {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.22); c.fill(); c.stroke();
+      c.fillStyle = "#ffb454"; c.fillRect(-hw + lw, yt + hh * 0.16, w - lw * 2, hh * 0.07); c.fillRect(-hw + lw, yt + hh * 0.8, w - lw * 2, hh * 0.06);
+      c.fillStyle = "#1c2742"; roundRect(c, -hw * 0.42, yt + hh * 0.34, hw * 0.84, hh * 0.34, pxPerM * 0.1); c.fill();
+      for (var cw = -1; cw <= 1; cw++) { c.fillStyle = "#5fe3f0"; c.fillRect(cw * hw * 0.26 - hw * 0.07, yt + hh * 0.4, hw * 0.14, hh * 0.18); }
+      c.fillStyle = "rgba(255,255,255,.4)"; roundRect(c, -hw * 0.8, yt + hh * 0.06, w * 0.08, hh * 0.88, 2); c.fill();
+      c.fillStyle = "rgba(28,39,66,.5)"; c.font = "800 " + Math.max(6, pxPerM * 0.32) + "px ui-monospace,monospace"; c.textAlign = "center"; c.fillText("OSPREY · 3", 0, yt + hh * 0.76);
+    } else if (id === "taper") {
+      c.fillStyle = extraSteel(c, -hw, hw); c.beginPath(); c.moveTo(-hw, yb); c.lineTo(hw, yb); c.lineTo(hw * 0.7, yt); c.lineTo(-hw * 0.7, yt); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "#ffb454"; c.fillRect(-hw * 0.78, yb - hh * 0.22, w * 0.78, hh * 0.1); c.fillStyle = "#1c2742"; c.fillRect(-hw * 0.72, yt + hh * 0.1, w * 0.72, hh * 0.08);
+    } else if (id === "nose") {
+      var ng = extraCream(c, -hw, hw); c.fillStyle = ng; c.beginPath(); c.moveTo(-hw, yb); c.quadraticCurveTo(-hw * 0.72, yt + hh * 0.36, 0, yt); c.quadraticCurveTo(hw * 0.72, yt + hh * 0.36, hw, yb); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "#ff6b4a"; c.beginPath(); c.moveTo(-hw * 0.26, yt + hh * 0.2); c.quadraticCurveTo(-hw * 0.1, yt + hh * 0.06, 0, yt); c.quadraticCurveTo(hw * 0.1, yt + hh * 0.06, hw * 0.26, yt + hh * 0.2); c.closePath(); c.fill();
+      c.fillStyle = "rgba(255,255,255,.45)"; c.beginPath(); c.moveTo(-hw * 0.7, yb - hh * 0.06); c.quadraticCurveTo(-hw * 0.46, yt + hh * 0.4, -hw * 0.16, yt + hh * 0.2); c.lineTo(-hw * 0.34, yb - hh * 0.06); c.closePath(); c.fill();
+    } else if (id === "heatshield") {
+      c.fillStyle = extraDark(c, -hw, hw); roundRect(c, -hw, yt + hh * 0.2, w, hh * 0.8, pxPerM * 0.18); c.fill(); c.stroke();
+      c.fillStyle = "rgba(255,130,70,.6)"; c.fillRect(-hw + lw, yb - hh * 0.22, w - lw * 2, hh * 0.1);
+      c.strokeStyle = "rgba(230,200,170,.4)"; c.lineWidth = Math.max(1, pxPerM * 0.05); for (var hs = 1; hs < 6; hs++) { var hx2 = -hw + hs * w / 6; c.beginPath(); c.moveTo(hx2, yt + hh * 0.3); c.lineTo(hx2 * 1.08, yb - hh * 0.1); c.stroke(); }
+    } else if (id === "docking") {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt + hh * 0.18, w, hh * 0.64, pxPerM * 0.1); c.fill(); c.stroke();
+      c.fillStyle = extraGrad(c, -hw, hw, [[0, "#ffd694"], [0.4, "#ffb454"], [1, "#c76a2a"]]); c.fillRect(-hw * 0.86, yt + hh * 0.32, w * 0.86, hh * 0.12);
+      for (var dp = -2; dp <= 2; dp++) { c.fillStyle = "#c6d2e6"; c.beginPath(); c.moveTo(dp * hw * 0.32 - hw * 0.08, yt + hh * 0.18); c.lineTo(dp * hw * 0.32 + hw * 0.08, yt + hh * 0.18); c.lineTo(dp * hw * 0.24, yt + hh * 0.04); c.closePath(); c.fill(); }
+      c.fillStyle = "#1c2742"; c.beginPath(); c.arc(0, yt + hh * 0.55, hw * 0.34, 0, 6.283); c.fill(); c.strokeStyle = "#5fe3f0"; c.lineWidth = Math.max(1, pxPerM * 0.06); c.stroke();
+    } else if (id === "battery") {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.1); c.fill(); c.stroke();
+      c.fillStyle = "#1c2742"; c.fillRect(-hw * 0.8, yt + hh * 0.18, w * 0.8, hh * 0.64);
+      for (var bc = 0; bc < 3; bc++) { c.fillStyle = bc === 1 ? "#5fe3f0" : "#ffb454"; c.fillRect(-hw * 0.7 + bc * hw * 0.5, yt + hh * 0.26, hw * 0.36, hh * 0.48); }
+      c.fillStyle = "#f4f1e6"; c.font = "800 " + Math.max(5, pxPerM * 0.3) + "px ui-monospace,monospace"; c.textAlign = "center"; c.fillText("⚡", 0, yt + hh * 0.95);
+    } else if (id === "reaction") {
+      c.fillStyle = extraDark(c, -hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.12); c.fill(); c.stroke();
+      c.strokeStyle = "#ffb454"; c.lineWidth = Math.max(1.4, pxPerM * 0.09); c.beginPath(); c.arc(0, yt + hh * 0.5, hw * 0.56, time * 1.4, time * 1.4 + 4.2); c.stroke();
+      c.fillStyle = "#5fe3f0"; c.beginPath(); c.arc(Math.cos(time * 1.4) * hw * 0.56, yt + hh * 0.5 + Math.sin(time * 1.4) * hw * 0.56, Math.max(1, pxPerM * 0.09), 0, 6.283); c.fill();
+    } else if (id === "antenna") {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt + hh * 0.3, w, hh * 0.62, pxPerM * 0.1); c.fill(); c.stroke();
+      c.fillStyle = "rgba(255,255,255,.45)"; c.beginPath(); c.ellipse(-hw * 0.2, yt + hh * 0.02, hw * 0.9, hh * 0.2, -0.4, 0, 6.283); c.fill(); c.strokeStyle = outline; c.lineWidth = lw; c.stroke();
+      c.fillStyle = "#ff6b4a"; c.beginPath(); c.arc(hw * 0.44, yt + hh * 0.06, Math.max(1.2, pxPerM * 0.09), 0, 6.283); c.fill();
+    } else if (id === "thermo" || id === "baro" || id === "magnet") {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt + hh * 0.1, w, hh * 0.8, pxPerM * 0.12); c.fill(); c.stroke();
+      if (id === "thermo") { c.fillStyle = "#ff6b4a"; c.beginPath(); c.arc(0, yt + hh * 0.68, hw * 0.34, 0, 6.283); c.fill(); c.strokeStyle = "#ff6b4a"; c.lineWidth = Math.max(1.4, pxPerM * 0.09); c.beginPath(); c.moveTo(0, yt + hh * 0.68); c.lineTo(0, yt - pxPerM * 0.2); c.stroke(); }
+      else if (id === "baro") { c.fillStyle = "#f4f1e6"; c.beginPath(); c.arc(0, yt + hh * 0.45, hw * 0.44, 0, 6.283); c.fill(); c.strokeStyle = "#1c2742"; c.beginPath(); c.moveTo(0, yt + hh * 0.45); c.lineTo(hw * 0.3, yt + hh * 0.28); c.stroke(); }
+      else { c.strokeStyle = "#c6d2e6"; c.lineWidth = Math.max(1.4, pxPerM * 0.09); c.beginPath(); c.moveTo(hw * 0.9, yt + hh * 0.5); c.lineTo(hw * 2.2, yt + hh * 0.1); c.stroke(); c.fillStyle = "#5fe3f0"; c.beginPath(); c.arc(hw * 2.2, yt + hh * 0.1, Math.max(1.2, pxPerM * 0.1), 0, 6.283); c.fill(); }
+    } else if (id === "goo") {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw * 0.92, yt + hh * 0.04, w * 0.92, hh * 0.92, pxPerM * 0.2); c.fill(); c.stroke();
+      c.fillStyle = "rgba(110,230,200,.42)"; roundRect(c, -hw * 0.66, yt + hh * 0.24, w * 0.66, hh * 0.62, pxPerM * 0.18); c.fill();
+      for (var gd = 0; gd < 5; gd++) { c.fillStyle = gd % 2 ? "#ffb454" : "#9fe6b8"; c.beginPath(); c.arc(-hw * (0.1 + (gd * 0.13) % 0.5), yt + hh * (0.4 + (gd * 0.17) % 0.4) + Math.sin(time * 2 + gd) * 2, Math.max(1.2, pxPerM * 0.1), 0, 6.283); c.fill(); }
+      c.fillStyle = "#2b3448"; c.fillRect(-hw * 0.8, yt, w * 0.8, hh * 0.12);
+    } else if (id === "materials") {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.12); c.fill(); c.stroke();
+      c.fillStyle = "#1c2742"; c.fillRect(-hw * 0.8, yt + hh * 0.18, w * 0.8, hh * 0.62);
+      for (var mr = 0; mr < 2; mr++) for (var mc2 = 0; mc2 < 3; mc2++) { c.fillStyle = ["#ffb454", "#5fe3f0", "#9fe6b8", "#ff8a4c", "#c9d6e8", "#ff6b4a"][mr * 3 + mc2]; c.fillRect(-hw * 0.72 + mc2 * hw * 0.5, yt + hh * 0.26 + mr * hh * 0.26, hw * 0.36, hh * 0.16); }
+    } else if (id === "telescope") {
+      c.fillStyle = extraDark(c, -hw, hw); roundRect(c, -hw * 0.5, yt + hh * 0.56, w * 0.5, hh * 0.4, pxPerM * 0.08); c.fill(); c.stroke();
+      c.save(); c.translate(0, yt + hh * 0.46); c.rotate(-0.5); c.fillStyle = extraGrad(c, -hw, hw, [[0, "#ffe0a3"], [0.4, "#ffb454"], [1, "#b45d24"]]); roundRect(c, -hw * 0.3, -pxPerM * 1.1, w * 0.3, pxPerM * 1.7, pxPerM * 0.12); c.fill(); c.strokeStyle = outline; c.lineWidth = lw; c.stroke(); c.fillStyle = "#5fe3f0"; c.beginPath(); c.ellipse(0, -pxPerM * 1.08, hw * 0.34, pxPerM * 0.14, 0, 0, 6.283); c.fill(); c.restore();
+    } else {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.14); c.fill(); c.stroke();
+    }
+  }
+  function drawExtraRadial(c, id, pxPerM, ay, coreW, lw) {
+    var outline = "rgba(7,11,24,.72)"; c.strokeStyle = outline; c.lineWidth = lw;
+    if (id === "legs") {
+      for (var sd = -1; sd <= 1; sd += 2) {
+        c.save(); c.scale(sd, 1);
+        c.strokeStyle = "#9aa6be"; c.lineWidth = Math.max(1.8, pxPerM * 0.12); c.lineCap = "round";
+        c.beginPath(); c.moveTo(coreW / 2, ay - pxPerM * 0.9); c.lineTo(coreW / 2 + pxPerM * 0.95, ay + pxPerM * 0.32); c.stroke();
+        c.strokeStyle = "#5b6780"; c.lineWidth = Math.max(1.2, pxPerM * 0.08); c.beginPath(); c.moveTo(coreW / 2, ay - pxPerM * 0.38); c.lineTo(coreW / 2 + pxPerM * 0.62, ay + pxPerM * 0.18); c.stroke();
+        c.fillStyle = "#3a4358"; c.beginPath(); c.ellipse(coreW / 2 + pxPerM * 0.98, ay + pxPerM * 0.4, pxPerM * 0.24, pxPerM * 0.09, 0, 0, 6.283); c.fill();
+        c.restore();
+      }
+    } else if (id === "rcs") {
+      for (var r2 = -1; r2 <= 1; r2 += 2) {
+        c.fillStyle = "#2b3448"; roundRect(c, r2 * (coreW / 2 + pxPerM * 0.2) - pxPerM * 0.2, ay - pxPerM * 0.5, pxPerM * 0.4, pxPerM * 0.44, pxPerM * 0.08); c.fill(); c.stroke();
+        c.fillStyle = "#ffb454"; c.fillRect(r2 * (coreW / 2 + pxPerM * 0.2) - pxPerM * 0.07, ay - pxPerM * 0.36, pxPerM * 0.14, pxPerM * 0.14);
+      }
+    } else if (id === "solar") {
+      for (var s3 = -1; s3 <= 1; s3 += 2) {
+        c.save(); c.translate(s3 * (coreW / 2 + pxPerM * 0.1), ay - pxPerM * 0.55);
+        c.fillStyle = "#1b3f7a"; c.strokeStyle = "#8fa6cf"; c.lineWidth = Math.max(1, pxPerM * 0.07);
+        roundRect(c, 0, -pxPerM * 0.34, pxPerM * 1.5, pxPerM * 0.76, pxPerM * 0.05); c.fill(); c.stroke();
+        c.strokeStyle = "rgba(160,200,255,.5)"; c.lineWidth = 1; for (var gx = 1; gx < 4; gx++) { c.beginPath(); c.moveTo(gx * pxPerM * 0.375, -pxPerM * 0.34); c.lineTo(gx * pxPerM * 0.375, pxPerM * 0.42); c.stroke(); } c.beginPath(); c.moveTo(0, pxPerM * 0.04); c.lineTo(pxPerM * 1.5, pxPerM * 0.04); c.stroke();
+        c.fillStyle = "#c6d2e6"; c.fillRect(-pxPerM * 0.08, -pxPerM * 0.12, pxPerM * 0.12, pxPerM * 0.32);
+        c.restore();
+      }
+    }
+  }
+
+  /* ---- VAB behaviour overrides ---- */
+  function partUnlockText(partId) { var t = techForPart(partId); return t ? t.name : ""; }
+  function addPart(id, silent) {
+    var p = PARTS[id]; if (!p) return false;
+    vabBump = 0.3;
+    if (partLocked(id)) {
+      toast("Locked. Research “" + partUnlockText(id) + "” in R&D to unlock the " + p.name + ".", "warn"); A.sfx("deny"); return false;
+    }
+    pushUndo(); state.redoStack = [];
+    var times = 1;
+    if (p.radial && id !== "fin") times = state.symmetry || 1;
+    for (var i = 0; i < times; i++) {
+      if (p.radial) state.design.radials.push({ uid: nextUid(), id: id, anchor: Math.max(0, state.design.stack.length - 1) });
+      else if (id === "chute" || id === "nose") state.design.stack.unshift({ uid: nextUid(), id: id });
+      else state.design.stack.push({ uid: nextUid(), id: id });
+    }
+    if (!silent) A.sfx("add");
+    refreshVAB(); vabBump = 0.3; return true;
+  }
+  function undoPart() {
+    if (!state.undoStack.length) { toast("Nothing to undo.", "warn"); return; }
+    state.redoStack = state.redoStack || []; state.redoStack.push(snapshot());
+    state.design = state.undoStack.pop(); A.sfx("remove"); refreshVAB();
+  }
+  function redoPart() {
+    if (!state.redoStack || !state.redoStack.length) { toast("Nothing to redo.", "warn"); return; }
+    pushUndo(); state.design = state.redoStack.pop(); A.sfx("add"); refreshVAB();
+  }
+  function cycleSymmetry() {
+    var opts = [1, 2, 4, 6], i = opts.indexOf(state.symmetry || 1);
+    state.symmetry = opts[(i + 1) % opts.length];
+    A.sfx("click"); refreshVAB(); toast("Radial symmetry: ×" + state.symmetry, "");
+  }
+  function saveCraft() {
+    try { localStorage.setItem("arcade.starlift.craft", JSON.stringify({ name: state.rocketName, design: D.cloneDesign(state.design) })); toast("Craft saved to this browser.", "good"); A.sfx("click"); } catch (e) { toast("Could not save the craft.", "warn"); }
+  }
+  function loadCraft() {
+    try {
+      var raw = localStorage.getItem("arcade.starlift.craft"); if (!raw) { toast("No saved craft yet. Use Save first.", "warn"); return false; }
+      var c = JSON.parse(raw); if (!c || !c.design) return false;
+      pushUndo(); state.design = D.cloneDesign(c.design); state.rocketName = c.name || "CUSTOM"; A.sfx("add"); refreshVAB(); toast("Craft loaded.", "good"); return true;
+    } catch (e) { return false; }
+  }
+  function buildPalette() {
+    var box = $("vabPalette"); if (!box) return; box.innerHTML = "";
+    D.PART_ORDER.forEach(function (id) {
+      var p = PARTS[id]; if (!p) return;
+      var locked = partLocked(id), tech = techForPart(id);
+      var btn = document.createElement("button"); btn.type = "button"; btn.className = "part-card" + (locked ? " locked" : ""); btn.setAttribute("data-part", id); btn.title = p.desc || p.name;
+      btn.setAttribute("aria-label", (locked ? "Locked: " : "Add ") + p.name);
+      var stat = p.kind;
+      if (p.thrust) stat += " · " + p.thrust + " kN";
+      if (p.fuel) stat += " · " + p.fuel + " t fuel";
+      if (p.crew) stat += " · crew " + p.crew;
+      if (p.gen) stat += " · " + p.gen + " EC/s";
+      if (p.science) stat = "Science · " + p.science;
+      if (locked) stat = "Research: " + (tech ? tech.name : "?");
+      btn.innerHTML = '<span class="part-ic">' + partIcon(id, 26) + '</span><span class="part-info"><b>' + esc(p.name) + '</b><small>' + esc(stat) + '</small></span><span class="part-cost">' + (locked ? "LOCK" : (state.mode === "sandbox" ? "FREE" : (state.mode === "science" ? "FREE" : "$" + fmtNum(p.cost)))) + '</span>';
+      btn.addEventListener("click", function () { A.init(); addPart(id); });
+      box.appendChild(btn);
+    });
+  }
+  function refreshVAB() {
+    if (state.screen !== "vab") return;
+    var st = D.designStats(state.design, state.unlocked, state.sandbox);
+    setText("vabFunds", state.mode === "career" ? fmtNum(state.funds) : (state.mode === "science" ? "∞" : "∞"));
+    setText("vabScience", fmtNum(state.science));
+    setText("vabModePill", modeLabel());
+    setText("statDv", Math.round(st.dv) + " m/s");
+    setText("statTwr", st.twr.toFixed(2));
+    setText("statMass", st.totalMass.toFixed(1) + " t");
+    setText("statCost", isCareer() ? fmtNum(st.cost) : "FREE");
+    setText("vabStageCount", st.stages.length + (st.stages.length === 1 ? " stage" : " stages"));
+    var warnEl = $("vabWarn");
+    var crewShort = st.crew > state.crew.length;
+    if (st.errors.length) { warnEl.classList.remove("hidden", "ok"); warnEl.textContent = st.errors[0]; }
+    else if (!canAfford(st.cost)) { warnEl.classList.remove("hidden", "ok"); warnEl.textContent = "Not enough funds. You need " + fmtNum(st.cost - state.funds) + " more."; }
+    else if (crewShort) { warnEl.classList.remove("hidden", "ok"); warnEl.textContent = "This stack needs " + st.crew + " cadets; the roster has " + state.crew.length + ". Hire more in the Astronaut Complex."; }
+    else { warnEl.classList.remove("hidden"); warnEl.classList.add("ok"); warnEl.textContent = "Flight ready · " + Math.round(st.dv) + " m/s of Δv" + (st.science.length ? " · " + st.science.length + " instrument" + (st.science.length > 1 ? "s" : "") : "") + (st.docking ? " · docking port" : "") + (st.heatShield ? " · heat shield" : ""); }
+    var list = $("vabStack"); list.innerHTML = "";
+    if (!state.design.stack.length && !state.design.radials.length) {
+      list.innerHTML = '<div class="stack-empty">No parts yet. Pick a command pod, a tank and an engine.</div>';
+    } else {
+      state.design.stack.forEach(function (q, idx) {
+        var p = PARTS[q.id]; if (!p) return;
+        var row = document.createElement("div"); row.className = "stack-item" + (p.decoupler ? " clamp" : ""); row.title = p.desc || "";
+        row.innerHTML = '<span class="si-ic">' + partIcon(q.id, 16) + '</span><span class="si-name">' + esc(p.name) + '</span><span class="si-tag">' + (idx === 0 ? "TOP" : p.kind.toUpperCase()) + '</span><button class="si-x" type="button" aria-label="Remove ' + esc(p.name) + '">✕</button>';
+        row.querySelector(".si-x").addEventListener("click", function () { pushUndo(); removePart(q.uid); });
+        list.appendChild(row);
+      });
+      var counts = {};
+      state.design.radials.forEach(function (q) {
+        var p = PARTS[q.id]; if (!p) return;
+        counts[q.id] = (counts[q.id] || 0) + 1;
+        var row = document.createElement("div"); row.className = "stack-item radial"; row.title = p.desc || "";
+        row.innerHTML = '<span class="si-ic">' + partIcon(q.id, 16) + '</span><span class="si-name">' + esc(p.name) + '</span><span class="si-tag">SIDE</span><button class="si-x" type="button" aria-label="Remove ' + esc(p.name) + '">✕</button>';
+        row.querySelector(".si-x").addEventListener("click", function () { pushUndo(); removePart(q.uid); });
+        list.appendChild(row);
+      });
+    }
+    var canLaunch = st.valid && canAfford(st.cost) && !crewShort;
+    $("vabLaunchBtn").disabled = !canLaunch;
+    var note = $("vabLaunchNote");
+    if (!st.valid) note.textContent = st.errors[0];
+    else if (!canAfford(st.cost)) note.textContent = "Need " + fmtNum(st.cost - state.funds) + " more funds. Try Load Starter or take a contract.";
+    else if (crewShort) note.textContent = "Hire " + (st.crew - state.crew.length) + " more cadet" + (st.crew - state.crew.length > 1 ? "s" : "") + " in the Astronaut Complex.";
+    else note.textContent = state.mode === "career" ? "Launch costs " + fmtNum(st.cost) + " funds. Rewards pay on contract completion." : (state.mode === "science" ? "Free launch · science mode." : "Sandbox launch · no cost.");
+    var nm = "CUSTOM STACK";
+    if (state.design.stack.length === 4 && state.design.stack[0].id === "chute" && state.design.stack[1].id === "pod" && state.design.stack[2].id === "sparrow" && state.design.stack[3].id === "pip" && !state.design.radials.length) nm = "KESTREL I";
+    else if (state.design.stack.some(function (q) { return q.id === "aurora"; })) nm = "AURORA HEAVY";
+    else if (state.design.stack.some(function (q) { return q.id === "cabin"; })) nm = "OSPREY CRUISER";
+    else if (state.design.stack.some(function (q) { return q.id === "lander"; })) nm = "WREN LANDER";
+    else if (state.design.stack.length >= 7 && state.design.stack.some(function (q) { return q.id === "clamp" || q.id === "separator"; })) nm = "KESTREL II";
+    setText("vabRocketName", nm);
+    setText("vabRocketSub", st.crew > 0 ? (st.crew + " crew · " + st.stages.length + " stage" + (st.stages.length > 1 ? "s" : "") + " · " + Math.round(st.dv) + " m/s") : (st.hasPod ? "Uncrewed probe · " + Math.round(st.dv) + " m/s" : "No command core"));
+    var sym = $("vabSymBtn"); if (sym) sym.textContent = "SYM ×" + (state.symmetry || 1);
+    var cards = document.querySelectorAll("#vabPalette .part-card");
+    for (var i = 0; i < cards.length; i++) {
+      var id = cards[i].getAttribute("data-part"), locked = partLocked(id), p = PARTS[id];
+      cards[i].classList.toggle("locked", locked);
+      var costEl = cards[i].querySelector(".part-cost");
+      if (costEl) costEl.textContent = locked ? "LOCK" : (state.mode === "career" ? "$" + fmtNum(p.cost) : "FREE");
+      var info = cards[i].querySelector(".part-info small");
+      if (info) {
+        var stat = p.kind; if (p.thrust) stat += " · " + p.thrust + " kN"; if (p.fuel) stat += " · " + p.fuel + " t fuel"; if (p.crew) stat += " · crew " + p.crew; if (p.gen) stat += " · " + p.gen + " EC/s"; if (p.science) stat = "Science · " + p.science;
+        info.textContent = locked ? "Research: " + partUnlockText(id) : stat;
+      }
+    }
+  }
+  function launch() {
+    if (state.screen !== "vab") return false;
+    var st = D.designStats(state.design, state.unlocked, state.sandbox);
+    if (!st.valid) { toast(st.errors[0], "bad"); A.sfx("deny"); return false; }
+    if (!canAfford(st.cost)) { toast("Not enough funds for this rocket.", "bad"); A.sfx("deny"); return false; }
+    if (st.crew > state.crew.length) { toast("Not enough cadets. Hire more in the Astronaut Complex.", "bad"); A.sfx("deny"); return false; }
+    pay(st.cost);
+    state.lastCost = st.cost;
+    state.flightCrew = state.crew.slice(0, st.crew).map(function (c) { return c.id; });
+    sim = new P.SLSim(state.design);
+    sim.active = true; sim.throttle = 1; sim.sasOn = true; sim.autoStage = true; sim.airborne = false;
+    state.stats.flights++;
+    state.lastCompleted = []; state.victory = false; state.resultType = null; state.resultData = null;
+    particles = []; flagT = 0; state.mapZoom = 0;
+    launchCine = { t: 0, dur: 2.9, active: true, skipped: false };
+    state.screen = "flight"; state.overlay = null; state.mapView = false; state.flightScene = "flight";
+    hideOverlays(); hide("vab"); hide("title"); show("hud");
+    setBodyMode("flight"); resize(); updateTouchUI(); setCineHud(true);
+    $("toasts").innerHTML = "";
+    A.init(); A.setScene("flight"); A.sfx("ignition");
+    renderTutorialBox(); refreshHUD(); saveGame();
+    return true;
+  }
+  /* ============================================================ PROGRAM UPGRADE: flight logic, HUD, results, contracts list ============================================================ */
+  function bodyName(id) { var b = D.BODY[id]; return b ? b.name : id; }
+  function toggleEva() {
+    if (!sim || state.overlay) return false;
+    if (sim.crashed) { toast("The ship is gone.", "warn"); return false; }
+    if (sim.eva) {
+      if (sim.boardEva()) { refreshHUD(); return true; }
+      toast("Drift within 30 m of the ship to climb back in (distance " + Math.round(sim.evaDistance()) + " m).", "warn"); A.sfx("deny"); return false;
+    }
+    if (sim.crew <= 0) { toast("A probe has no cadet to send outside.", "warn"); A.sfx("deny"); return false; }
+    if (sim.startEva()) {
+      toast(sim.landed ? "Cadet on the surface. A/D walk · W/S jetpack · F flag · G sample · V board." : "Spacewalk! WASD jetpack · V to board · F flag (on a surface) · G sample.", "good");
+      refreshHUD(); return true;
+    }
+    return false;
+  }
+  function plantFlagNow() {
+    if (!sim || state.overlay) return false;
+    if (sim.plantFlag()) { refreshHUD(); return true; }
+    toast("Land on a surface or step outside with V first, then plant the flag with F.", "warn"); A.sfx("deny"); return false;
+  }
+  function runFlightExperiment(id) {
+    if (!sim || state.overlay === "pause") return false;
+    var r = sim.collectScience(id);
+    if (!r.ok) { toast(r.reason, "warn"); A.sfx("deny"); return false; }
+    toast(r.entry.name + " logged · " + r.entry.biome + " · " + r.entry.value + " science data", "good");
+    A.sfx("science"); refreshHUD();
+    if (state.overlay === "science") renderScience();
+    return true;
+  }
+  function transmitScienceAt(i) {
+    if (!sim) return -1;
+    var amt = sim.transmitScience(i);
+    if (amt < 0) { toast("Fit a Relay Antenna to transmit data.", "warn"); A.sfx("deny"); return -1; }
+    if (amt > 0) {
+      state.science += amt; state.stats.science = (state.stats.science || 0) + amt;
+      toast("Data transmitted · +" + amt + " science", "good"); A.sfx("transmit");
+      refreshHUD(); if (state.overlay === "science") renderScience();
+    }
+    return amt;
+  }
+  function addNodeAt(t) {
+    if (!sim || state.overlay) return false;
+    if (sim.landed || sim.crashed) { toast("Maneuver nodes need a ship in flight.", "warn"); return false; }
+    var nt = t == null ? sim.missionTime + 90 : t;
+    var n = sim.setNode(nt, 100, 0);
+    if (!n) { toast("Could not place the node here.", "warn"); return false; }
+    A.sfx("beep"); toast("Maneuver node added " + Math.round(nt - sim.missionTime) + " s ahead · 100 m/s prograde. Adjust it with the node buttons.", "good");
+    refreshHUD(); return true;
+  }
+  function adjustNode(kind, delta) {
+    if (!sim) return false;
+    if (!sim.node) { if (!addNodeAt()) return false; }
+    if (!sim.node) return false;
+    var pro = sim.node.dvPro + (kind === "pro" ? delta : 0), rad = sim.node.dvRad + (kind === "rad" ? delta : 0);
+    pro = clamp(pro, -6000, 6000); rad = clamp(rad, -4000, 4000);
+    sim.setNode(sim.node.t, pro, rad);
+    A.sfx("click"); refreshHUD(); return true;
+  }
+  function burnNodeNow() {
+    if (!sim || !sim.node) { toast("No maneuver node. Press N in map view to add one.", "warn"); return false; }
+    var r = sim.executeNode();
+    if (!r.ok) { toast(r.reason, "warn"); A.sfx("deny"); refreshHUD(); return false; }
+    toast("Maneuver burn complete · Δv " + Math.round(r.dv) + " m/s" + (r.full ? "" : " (ran out of fuel)"), r.full ? "good" : "warn");
+    A.sfx("stage"); refreshHUD(); return true;
+  }
+  function warpToNode() {
+    if (!sim || !sim.node) { toast("No maneuver node. Press N in map view to add one.", "warn"); return false; }
+    if (!sim.canWarp() && sim.missionTime < sim.node.t) { toast("Time warp needs a coasting rocket with no throttle, outside the atmosphere", "warn"); A.sfx("deny"); return false; }
+    var guard = 0, target = sim.node.t;
+    while (sim.node && sim.missionTime < target - 0.3 && guard++ < 4000) {
+      sim.warp = sim.canWarp() ? 5000 : 1;
+      sim.advance(0.02);
+      if (!sim.active || sim.crashed || sim.landed) break;
+      if (sim.events.length) { var evs = sim.events; sim.events = []; for (var i = 0; i < evs.length; i++) { if (evs[i].type === "crashed" || evs[i].type === "landed") { handleLanding(evs[i]); return false; } } }
+    }
+    sim.warp = 1;
+    refreshHUD();
+    if (!sim.node) return false;
+    return burnNodeNow();
+  }
+  function toggleMapZoom() { state.mapZoom = state.mapZoom ? 0 : 1; A.sfx("beep"); refreshHUD(); }
+  function recoverFlight() {
+    if (!sim || !sim.landed || state.overlay === "results" || state.overlay === "victory") return false;
+    var ev = sim.landedEvent || { on: sim.landedOn || sim.body, speed: sim.lastImpact, uncrewed: sim.crew <= 0, crewed: sim.crew > 0 };
+    sim.active = false;
+    var rec = sim.recoverScience();
+    if (rec.total > 0) { state.science += rec.total; state.stats.science = (state.stats.science || 0) + rec.total; }
+    if (state.flightCrew && state.flightCrew.length) {
+      state.crew.forEach(function (c) { if (state.flightCrew.indexOf(c.id) !== -1) { c.missions++; if (c.missions % 2 === 0) c.level++; } });
+    }
+    var refund = 0;
+    if (ev.on === "verdant" && isCareer()) { refund = Math.round((state.lastCost || 0) * 0.25); state.funds += refund; }
+    state.stats.landings++;
+    state.stats.maxAlt = Math.max(state.stats.maxAlt || 0, sim.maxAlt || 0);
+    state.lastRefund = refund; state.lastRecovered = rec;
+    checkContracts(ev, 0);
+    checkMilestones();
+    if (state.victory) { showVictory(); saveGame(); return true; }
+    var type = ev.on === "verdant" ? "recovered" : (sim.crew > 0 ? "landed_" + ev.on : "probe_landed_" + ev.on);
+    showResults(type); return true;
+  }
+  function updateFlight(dt) {
+    if (!sim) return;
+    if (sim.landed) flagT += dt;
+    if (launchCine.active) {
+      launchCine.t += dt;
+      if (launchCine.t >= launchCine.dur) {
+        launchCine.active = false; setCineHud(false);
+        if (sim && sim.relAltitude() < 12000) banner("LIFTOFF", "Hold the climb past 5 km, then cut throttle and open the chute to bring the crew home.", 3400);
+      }
+    }
+    if (state.overlay) { updateParticles(dt * 0.2); return; }
+    if (sim.eva) {
+      var ev0 = sim.eva, d0 = Math.sqrt(ev0.rx * ev0.rx + ev0.ry * ev0.ry) || 1;
+      var nx0 = ev0.rx / d0, ny0 = ev0.ry / d0, tx0 = -ny0, ty0 = nx0;
+      var fwd = (keys.KeyW || keys.ArrowUp) ? 1 : 0, back = (keys.KeyS || keys.ArrowDown) ? 1 : 0;
+      var lk = (keys.KeyA || keys.ArrowLeft) ? 1 : 0, rk = (keys.KeyD || keys.ArrowRight) ? 1 : 0;
+      var acc = ev0.onGround ? 8 : 3.2;
+      ev0.ax = (nx0 * (fwd - back) + tx0 * (rk - lk)) * acc;
+      ev0.ay = (ny0 * (fwd - back) + ty0 * (rk - lk)) * acc;
+      sim.rotInput = 0;
+      sim.advance(dt);
+    } else {
+      var up = keys.KeyW || keys.ShiftLeft || keys.ShiftRight, down = keys.KeyS || keys.ControlLeft || keys.ControlRight;
+      if (up) sim.throttle = clamp(sim.throttle + 0.6 * dt, 0, 1);
+      if (down) sim.throttle = clamp(sim.throttle - 0.6 * dt, 0, 1);
+      var left = keys.KeyA || keys.ArrowLeft || keys.KeyQ || touch.left;
+      var right = keys.KeyD || keys.ArrowRight || keys.KeyE || touch.right;
+      sim.rotInput = (right ? 1 : 0) - (left ? 1 : 0);
+      sim.advance(dt);
+    }
+    var evs = sim.events; sim.events = [];
+    for (var i = 0; i < evs.length; i++) {
+      var ev = evs[i];
+      if (ev.type === "liftoff") {
+        if (launchCine.active) { A.sfx("liftoff"); if (launchCine.t < 0.6) launchCine.t = 0.6; }
+        else { banner("LIFTOFF", "The clamps are away. Hold the climb, then cut throttle and let the chute bring you home.", 2600); A.sfx("launch"); }
+      } else if (ev.type === "stage") { A.sfx("stage"); toast("Stage separated. Next engine lit.", "good"); for (var k = 0; k < 12; k++) spawnSpark(W * 0.5 + (Math.random() - 0.5) * 60, H * 0.56 + 20, (Math.random() - 0.5) * 180, 40 + Math.random() * 120, "255,196,107", 0.7); }
+      else if (ev.type === "boosterDrop") { A.sfx("stage"); toast("Boosters away.", "good"); for (var k2 = 0; k2 < 10; k2++) spawnSpark(W * 0.5 + (Math.random() - 0.5) * 90, H * 0.56 + 10, (Math.random() - 0.5) * 220, 30 + Math.random() * 100, "255,180,84", 0.7); }
+      else if (ev.type === "chute") { A.sfx("chute"); toast("Canopy Chute deployed. Hold steady for a soft landing.", "good"); }
+      else if (ev.type === "enterSOI") { toast("Entering " + bodyName(ev.body) + " · sphere of influence", "good"); A.sfx("chime"); }
+      else if (ev.type === "eva") { A.sfx("evo"); }
+      else if (ev.type === "boarded") { A.sfx("click"); toast("Cadet back aboard.", "good"); }
+      else if (ev.type === "flag") { A.sfx("flag"); toast("Flag planted on " + bodyName(ev.body) + "!", "good"); banner("FLAG PLANTED", bodyName(ev.body) + " · Starlift Programme", 3000); }
+      else if (ev.type === "docked") { A.sfx("dock"); toast("Docked with Starlift Station at " + Math.round(ev.speed * 10) / 10 + " m/s.", "good"); banner("DOCKED", "Starlift Station · clamps captured", 3400); }
+      else if (ev.type === "nodeBurn") { A.sfx("stage"); }
+      else if (ev.type === "science") { A.sfx("science"); toast(ev.entry.name + " logged · " + ev.entry.value + " science data", "good"); }
+      else if (ev.type === "transmit") { state.science += ev.amount; state.stats.science = (state.stats.science || 0) + ev.amount; A.sfx("transmit"); toast("Transmitted · +" + ev.amount + " science", "good"); if (state.overlay === "science") renderScience(); }
+      else if (ev.type === "landed") { handleLanding(ev); }
+      else if (ev.type === "crashed") { handleLanding(ev); return; }
+    }
+    if (sim.active) {
+      checkContracts(null, dt);
+      checkMilestones();
+      if (sim.active) {
+        var inSpace = sim.body !== "verdant" || sim.relAltitude() > (D.BODY.verdant.atmo || 70000);
+        var sceneName = inSpace ? "space" : "flight";
+        if (sceneName !== state.flightScene) { state.flightScene = sceneName; A.setScene(sceneName); }
+        var info = sim.engineInfo();
+        A.setThrust(sim.throttle, sim.active && !sim.eva && info.thrust > 0 && sim.remainingFuel() > 0.0001);
+        if (!sim.eva && sim.throttle > 0.05 && info.thrust > 0 && sim.remainingFuel() > 0.0001) {
+          var alt = sim.relAltitude();
+          if (alt < 6000 && Math.random() < 0.55) spawnSmoke(W * 0.5 + (Math.random() - 0.5) * 26, H * 0.56 + 46, (Math.random() - 0.5) * 90, 60 + Math.random() * 90, 8 + Math.random() * 10, "238,232,226", 0.9 + Math.random() * 0.6);
+          else if (Math.random() < 0.35) spawnSpark(W * 0.5 + (Math.random() - 0.5) * 14, H * 0.56 + 44, (Math.random() - 0.5) * 50, 80 + Math.random() * 80, "255,196,107", 0.35);
+        }
+      }
+    }
+    updateParticles(dt);
+    state.hudAcc += dt;
+    if (state.hudAcc > 0.08) { state.hudAcc = 0; refreshHUD(); }
+    if (state.tutorial && Math.sin(time * 3) > 0.999) renderTutorialBox();
+  }
+  function handleLanding(ev) {
+    if (ev.type === "crashed") {
+      spawnExplosion(W * 0.5, H * 0.58);
+      A.sfx("boom"); A.setThrust(0, false);
+      state.lastCompleted = []; state.stats.crashes++;
+      if (launchCine.active) { launchCine.active = false; setCineHud(false); }
+      sim.warp = 1;
+      showResults("crashed");
+      return;
+    }
+    var newly = checkContracts(ev, 0);
+    checkMilestones();
+    A.setThrust(0, false);
+    if (launchCine.active) { launchCine.active = false; setCineHud(false); }
+    flagT = 0; sim.warp = 1;
+    var b = D.BODY[ev.on] || D.BODY.verdant;
+    A.sfx(ev.on === "verdant" ? "chute" : "thud");
+    banner(ev.uncrewed ? "PROBE DOWN · " + b.name.toUpperCase() : "TOUCHDOWN · " + b.name.toUpperCase(), ev.on === "verdant" ? "Press R to recover the crew and the data." : "V step out · F flag · G surface sample · R recover the ship", 4600);
+    toast("Touchdown on " + b.name + " at " + Math.round(ev.speed * 10) / 10 + " m/s.", "good");
+    if (newly.length) A.sfx("fanfare");
+    refreshHUD();
+  }
+  function checkMilestones() {
+    if (!sim || sim.crashed) return;
+    var s = sim.summary();
+    if (s.airborne) grantMilestone("liftoff");
+    if (sim.maxAlt >= 5000) grantMilestone("alt5k");
+    if (s.alt < 18000 && s.speed > 340) grantMilestone("mach1");
+    if (sim.maxAlt >= 70000) grantMilestone("space");
+    if ((sim.orbitHoldBy.verdant || 0) >= 4) grantMilestone("orbit");
+    if (sim.evaSpace) grantMilestone("eva");
+    if (s.docked) grantMilestone("dock");
+    if (sim.visited.cinder) grantMilestone("flyby_cinder");
+    if (sim.visited.moss) grantMilestone("flyby_moss");
+    if (sim.visited.ember) grantMilestone("flyby_ember");
+    if (sim.visited.halcyon) grantMilestone("flyby_halcyon");
+    if (sim.landedEvent && !sim.landedEvent.crashed) {
+      if (sim.landedEvent.on === "cinder") grantMilestone("land_cinder");
+      if (sim.landedEvent.on === "moss") grantMilestone("land_moss");
+      if (sim.landedEvent.on === "ember") grantMilestone("land_ember");
+      if (sim.landedEvent.on === "verdant" && sim.maxAlt >= 70000) {
+        grantMilestone("return");
+        if ((sim.orbitHoldBy.verdant || 0) >= 1) grantMilestone("returned_orbit");
+      }
+    }
+    if (sim.flags.some(function (f) { return f.body !== "verdant"; }) || (sim.flagPlanted && sim.landedOn && sim.landedOn !== "verdant")) grantMilestone("flag");
+  }
+  function refreshHUD() {
+    if (!sim) return;
+    var s = sim.summary();
+    var showAlt = s.inBodySOI ? s.relAlt : s.alt;
+    var showSpeed = s.inBodySOI ? s.relSpeed : s.speed;
+    setText("tAlt", fmtDist(showAlt));
+    setText("tSpeed", fmtSpeed(showSpeed));
+    setText("tVs", (s.vs >= 0 ? "+" : "") + Math.round(s.vs) + " m/s");
+    setText("tApo", s.escape ? "ESCAPE" : (s.apo > 1000 ? fmtDist(s.apo) : "—"));
+    setText("tPe", s.pe > 0 ? fmtDist(s.pe) : "—");
+    setText("tG", s.gForce.toFixed(1) + " g");
+    setText("tTime", fmtTime(s.missionTime));
+    var vb = D.BODY[s.body] || D.BODY.verdant;
+    var where;
+    if (s.landed) where = vb.name.toUpperCase() + " SURFACE";
+    else if (s.inBodySOI) where = vb.name.toUpperCase() + (s.relAlt < 30000 ? " AIRSPACE" : " SPHERE");
+    else where = s.alt > 70000 ? "VERDANT ORBIT · SPACE" : "VERDANT AIRSPACE";
+    if (s.eva) where = "EVA · " + where;
+    setText("tBody", where);
+    setText("tStage", "STAGE " + (s.stageIndex + 1) + " / " + s.stageCount);
+    setText("tSas", s.eva ? "JETPACK" : (s.sasOn ? "SAS ON" : "SAS OFF"));
+    var coreF = s.stageFuelMax[s.stageIndex] > 0 ? s.stageFuel[s.stageIndex] / s.stageFuelMax[s.stageIndex] : 0;
+    var bAlive = 0, bF = 0, bMax = 0;
+    s.boosters.forEach(function (b) { if (b.alive) { bAlive++; bF += b.fuel; bMax += b.fuelMax; } });
+    var fuelPct = bAlive > 0 ? ((coreF * (s.stageFuelMax[s.stageIndex] || 0) + bF) / ((s.stageFuelMax[s.stageIndex] || 0) + bMax)) * 100 : coreF * 100;
+    if (!isFinite(fuelPct)) fuelPct = 0;
+    fuelPct = clamp(fuelPct, 0, 100);
+    setText("tFuel", Math.round(fuelPct) + "%");
+    var ff = $("fuelFill"); if (ff) ff.style.width = fuelPct + "%";
+    setText("tThrottle", Math.round(s.throttle * 100) + "%");
+    var tf = $("throttleFill"); if (tf) tf.style.width = Math.round(s.throttle * 100) + "%";
+    setText("tDv", fmtDist(s.dvRemaining) + "/s");
+    setText("tWarp", s.warp + "×");
+    setText("tHeat", s.heat > 0.06 ? Math.round(clamp(s.heat, 0, 1) * 100) + "%" : "COLD");
+    setText("tCharge", Math.round(s.charge) + " / " + Math.round(s.chargeMax));
+    var sr = sim.stationRelative();
+    setText("tStation", sr.dist < 80000 ? fmtDist(sr.dist) + " · " + Math.round(sr.relSpeed) + " m/s" : "—");
+    setText("tSci", s.scienceCount ? (s.scienceCount + " · " + s.scienceTotal) : "none");
+    setCls("btnSas", "on", s.sasOn);
+    setCls("btnChute", "on", s.chuteDeployed);
+    setCls("btnAssist", "on", s.landingAssist);
+    setCls("btnEva", "on", !!s.eva);
+    setCls("btnMap", "on", state.mapView);
+    setCls("hudMapBtn", "on", state.mapView);
+    setCls("btnMapZoom", "on", !!state.mapZoom);
+    var rec = $("btnRecover"); if (rec) rec.classList.toggle("hidden", !s.landed);
+    var mb = $("mapBar"); if (mb) mb.classList.toggle("hidden", !state.mapView);
+    var hd = $("hud"); if (hd) { hd.classList.toggle("hud-touch", !!state.touchMode); hd.classList.toggle("mapping", !!state.mapView); }
+    var c = storyContract();
+    if (c) {
+      var prog = "";
+      if (c.type === "orbit") prog = " · " + Math.min(c.hold || 3, Math.floor((sim.orbitHoldBy[c.body] || 0) * 10) / 10) + "/" + (c.hold || 3) + " s";
+      else if (c.type === "science" && sim.recoveredScience) prog = " · " + (sim.recoveredScience.byBody[c.body] || 0) + "/" + c.amount;
+      setText("hudContractName", c.name);
+      setText("hudContractGoal", c.goal + prog);
+    } else {
+      setText("hudContractName", state.victory ? "Programme complete" : "Free flight");
+      setText("hudContractGoal", state.sideActive.length ? state.sideActive.length + " side contract(s) active · C to view" : "Story complete. Side contracts are in Mission Control (C).");
+    }
+    var slider = $("tfThrottle"); if (slider && document.activeElement !== slider) slider.value = Math.round(s.throttle * 100);
+    if (sim.node) {
+      setText("hudNode", "NODE " + fmtDist(sim.nodeDv()) + "/s · T" + (sim.node.t - sim.missionTime >= 0 ? "+" : "") + Math.round(sim.node.t - sim.missionTime) + " s · PRO " + Math.round(sim.node.dvPro) + " RAD " + Math.round(sim.node.dvRad));
+    } else setText("hudNode", "No maneuver node");
+  }
+  function statRow(label, value) { return "<div><span>" + esc(label) + "</span><b>" + esc(value) + "</b></div>"; }
+  function showResults(type) {
+    if (!sim) return;
+    state.overlay = "results"; state.resultType = type;
+    hideOverlays();
+    var s = sim.summary();
+    var onId = sim.landedOn || sim.body || "verdant";
+    var vb = D.BODY[onId] || D.BODY.verdant;
+    var title = "Recovered", eyebrow = "FLIGHT REPORT", sub = "The crew is home and the data is in.";
+    if (type === "crashed") { title = "Vehicle lost"; eyebrow = "FLIGHT REPORT · ANOMALY"; sub = (sim.result === "burned" ? "The ship burned up on re-entry. Fit a heat shield for a hot return." : "Impact at " + fmtSpeed(s.lastImpact) + ". The crew did not make it home this time.") + " Revert to the hangar and try again."; }
+    else if (type === "recovered") { sub = state.lastRefund ? ("The crew is home safely. Recovery refund: +" + fmtNum(state.lastRefund) + " funds.") : "The crew is home safely and the data is in."; }
+    else if (type.indexOf("landed_") === 0) { eyebrow = "FLIGHT REPORT · " + vb.name.toUpperCase() + " LANDING"; title = vb.name + " touchdown"; sub = "A crewed pod is standing on " + vb.name + ". The flag is planted."; }
+    else if (type.indexOf("probe_landed_") === 0) { title = "Probe down"; eyebrow = "FLIGHT REPORT · " + vb.name.toUpperCase(); sub = "The probe landed safely on " + vb.name + ", but there was no crew aboard to claim a crewed landing."; }
+    else if (type === "cinder_landed") { title = "Cinder touchdown"; eyebrow = "FLIGHT REPORT · MOON LANDING"; sub = "A crewed pod is standing on Cinder. The flag is planted."; }
+    $("resultsEyebrow").textContent = eyebrow; $("resultsTitle").textContent = title; $("resultsSub").textContent = sub;
+    var rec = state.lastRecovered || { total: 0 };
+    var statsHtml = statRow("Max altitude", fmtDist(s.maxAlt)) + statRow("Top speed", fmtSpeed(s.maxSpeed)) + statRow("Mission time", fmtTime(s.missionTime).replace("T+ ", "")) + statRow(type === "crashed" ? "Impact speed" : "Touchdown speed", fmtSpeed(s.lastImpact)) + statRow("Crew", String(s.crew)) + statRow("Data recovered", rec.total + " science") + statRow("Funds", fmtNum(state.funds)) + statRow("Science", fmtNum(state.science));
+    $("resultsStats").innerHTML = statsHtml;
+    var box = $("resultsContract");
+    if (state.lastCompleted && state.lastCompleted.length) {
+      box.classList.remove("hidden");
+      box.innerHTML = state.lastCompleted.map(function (c) { return "<b>Contract complete:</b> " + esc(c.name) + " <b>+" + fmtNum(c.reward) + " funds · +" + (c.sci || 0) + " science</b>"; }).join("<br>");
+    } else if (type === "crashed") {
+      box.classList.remove("hidden"); box.innerHTML = "<b>No reward this flight.</b> Check your staging, add a heat shield, or open the chute earlier.";
+    } else if (type.indexOf("landed_") === 0) {
+      box.classList.remove("hidden"); box.innerHTML = "<b>Flag planted on " + esc(vb.name) + ".</b> " + esc(vb.desc);
+    } else { box.classList.add("hidden"); box.innerHTML = ""; }
+    $("resultsPrimaryBtn").textContent = type === "crashed" ? "Retry in Hangar" : "Return to Hangar";
+    $("resultsSecondaryBtn").textContent = "Title";
+    show("results"); A.setThrust(0, false); A.suspend(); saveGame();
+  }
+  function showVictory() {
+    state.overlay = "victory"; hideOverlays();
+    var s = sim ? sim.summary() : null;
+    var panel = $("victory").querySelector(".modal");
+    if (panel) {
+      var h2 = panel.querySelector("h2"); if (h2) h2.textContent = "Ember: a new world, one flag.";
+      var sub = panel.querySelector(".modal-sub"); if (sub) sub.textContent = "A crewed Starlift pod is standing on the red dunes of Ember. Every contract is signed, the flag is planted, and Verdant is watching. The programme has its greatest headline.";
+      var eb = panel.querySelector(".eyebrow"); if (eb) eb.textContent = "CAMPAIGN COMPLETE · STARLIFT PROGRAMME";
+    }
+    var visited = 0; ["cinder", "moss", "ember", "halcyon"].forEach(function (id) { if (state.milestones["flyby_" + id]) visited++; });
+    $("victoryStats").innerHTML = statRow("Story contracts", state.completed.length + " / " + D.STORY.length) + statRow("Side contracts", state.sideDone.length + " / " + D.SIDE.length) + statRow("Worlds visited", visited + " / 4") + statRow("Science earned", fmtNum(state.science)) + statRow("Funds", fmtNum(state.funds)) + statRow("Flights", String(state.stats.flights)) + statRow("Flags planted", String(state.milestones.flag ? "Yes" : "—")) + statRow("Programme", "Complete");
+    show("victory"); A.setThrust(0, false); A.suspend(); saveGame(); A.sfx("fanfare");
+    showCineCard("cinder", "EMBER TOUCHED DOWN", "A new world, one flag. The Starlift Programme is complete.", "CAMPAIGN COMPLETE · STARLIFT PROGRAMME", 4200);
+  }
+  function renderContracts() {
+    var box = $("contractsList"); if (!box) return;
+    var sc = storyContract();
+    box.innerHTML = "";
+    var sum = document.createElement("div"); sum.className = "mc-sum";
+    sum.innerHTML = '<span class="pill funds"><i>◈</i> <b>' + (state.mode === "career" ? fmtNum(state.funds) : "∞") + '</b> funds</span><span class="pill"><i>🔬</i> <b>' + fmtNum(state.science) + '</b> science</span><span class="pill"><i>★</i> <b>' + fmtNum(state.rep) + '</b> rep</span><span class="pill">' + modeLabel() + ' · ' + esc(sim ? (sim.body === "verdant" ? "Verdant airspace" : bodyName(sim.body) + " space") : "Mission Control") + '</span>';
+    box.appendChild(sum);
+    var h1 = document.createElement("div"); h1.className = "mc-head"; h1.innerHTML = '<b>STORY CONTRACTS</b><small>' + state.completed.length + ' / ' + D.STORY.length + ' signed</small>'; box.appendChild(h1);
+    var storyBox = document.createElement("div"); storyBox.className = "mc-list";
+    D.STORY.forEach(function (c, i) {
+      var done = state.completed.indexOf(c.id) !== -1, isActive = sc && sc.id === c.id;
+      var row = document.createElement("div"); row.className = "contract-row" + (done ? " done" : (isActive ? " active" : " locked"));
+      row.setAttribute("data-contract", c.id);
+      var txt = '<div class="cr-mark">' + (done ? "✓" : (isActive ? "●" : (i + 1))) + '</div><div class="cr-body"><b>' + esc(c.name) + '</b><span>' + esc(c.goal) + '</span>' + ((isActive) ? '<small>' + esc(c.detail) + '</small>' : '') + '</div><div class="cr-reward">' + (done ? "PAID" : (isActive ? "ACTIVE" : "LOCKED")) + '<small>+' + c.sci + ' sci · +' + c.rep + ' rep' + (isCareer() ? ' · +' + fmtNum(c.reward) + ' ◈' : '') + '</small></div>';
+      row.innerHTML = txt; storyBox.appendChild(row);
+    });
+    box.appendChild(storyBox);
+    var h2 = document.createElement("div"); h2.className = "mc-head"; h2.innerHTML = '<b>SIDE CONTRACTS</b><small>' + state.sideActive.length + ' / 3 active · ' + state.sideDone.length + ' done</small>'; box.appendChild(h2);
+    var sideBox = document.createElement("div"); sideBox.className = "mc-list";
+    state.sideActive.forEach(function (id) {
+      var c = D.SIDE_BY_ID[id]; if (!c) return;
+      var row = document.createElement("div"); row.className = "contract-row active side"; row.setAttribute("data-side", id);
+      row.innerHTML = '<div class="cr-mark">●</div><div class="cr-body"><b>' + esc(c.name) + '</b><span>' + esc(c.goal) + '</span><small>' + esc(c.detail) + '</small></div><div class="cr-reward">ACTIVE<small>+' + c.sci + ' sci · +' + c.rep + ' rep' + (isCareer() ? ' · +' + fmtNum(c.reward) + ' ◈' : '') + '</small><button type="button" class="btn tiny ghost side-drop" data-side="' + id + '">Drop</button></div>';
+      row.querySelector(".side-drop").addEventListener("click", function () { A.init(); abandonSide(id); });
+      sideBox.appendChild(row);
+    });
+    var avail = sideAvailable();
+    avail.forEach(function (c) {
+      if (state.sideActive.length >= 3 && false) return;
+      var row = document.createElement("div"); row.className = "contract-row side off"; row.setAttribute("data-side", c.id);
+      row.innerHTML = '<div class="cr-mark">+</div><div class="cr-body"><b>' + esc(c.name) + '</b><span>' + esc(c.goal) + '</span></div><div class="cr-reward">+' + c.sci + ' sci<button type="button" class="btn tiny ghost side-take" data-side="' + c.id + '">Accept</button></div>';
+      row.querySelector(".side-take").addEventListener("click", function () { A.init(); acceptSide(c.id); });
+      sideBox.appendChild(row);
+    });
+    if (!state.sideActive.length && !avail.length) sideBox.innerHTML = '<div class="stack-empty">All side contracts are done.</div>';
+    box.appendChild(sideBox);
+    var h3 = document.createElement("div"); h3.className = "mc-head"; h3.innerHTML = '<b>MILESTONES</b><small>' + Object.keys(state.milestones).length + ' / ' + D.MILESTONES.length + ' reached</small>'; box.appendChild(h3);
+    var ms = document.createElement("div"); ms.className = "ms-grid";
+    D.MILESTONES.forEach(function (m) {
+      var got = !!state.milestones[m.id];
+      ms.innerHTML += '<div class="ms-cell' + (got ? " got" : "") + '"><b>' + (got ? "✓ " : "○ ") + esc(m.name) + '</b><small>' + esc(m.desc) + ' · +' + m.sci + ' sci</small></div>';
+    });
+    box.appendChild(ms);
+    var btnRow = document.createElement("div"); btnRow.className = "mc-actions";
+    btnRow.innerHTML = '<button type="button" class="btn tiny ghost" id="mcTech">Open R&D</button><button type="button" class="btn tiny ghost" id="mcCrew">Astronaut Complex</button>';
+    box.appendChild(btnRow);
+    var b1 = btnRow.querySelector("#mcTech"); if (b1) b1.addEventListener("click", function () { A.init(); openOverlay("tech"); });
+    var b2 = btnRow.querySelector("#mcCrew"); if (b2) b2.addEventListener("click", function () { A.init(); openOverlay("crew"); });
+  }
+  /* ============================================================ PROGRAM UPGRADE: flight drawing for all bodies, EVA, flags, orbit map ============================================================ */
+  function drawRocketAt(c, cx, cy, s, t) {
+    var inBody = s.inBodySOI;
+    var relAlt = inBody ? s.relAlt : s.alt;
+    var speed = inBody ? s.relSpeed : s.speed;
+    var rs = rocketScaleFor(relAlt, inBody);
+    var pxPerM = 21 * rs;
+    var vd = visualDesign(sim);
+    var hM = 0; vd.stack.forEach(function (q) { var p = PARTS[q.id]; if (p) hM += p.h; });
+    var rocketH = hM * pxPerM;
+    var info = sim.engineInfo();
+    var burning = s.active && !s.eva && s.throttle > 0.02 && info.thrust > 0 && s.fuelRemaining > 0.0001;
+    var jx = burning ? (Math.sin(t * 61) + Math.sin(t * 37)) * 0.5 : 0;
+    var rotJ = burning ? Math.sin(t * 43) * 0.005 : 0;
+    c.save(); c.translate(cx + jx, cy); c.rotate(s.angle + rotJ);
+    if (burning) drawFlame(c, pxPerM, s.throttle, t, true);
+    if (s.heat > 0.06) {
+      var heat = clamp(s.heat, 0, 1);
+      var hg = c.createRadialGradient(0, -rocketH * 0.22, 2, 0, -rocketH * 0.22, rocketH * 1.15);
+      hg.addColorStop(0, "rgba(255,190,110," + (0.62 * heat) + ")"); hg.addColorStop(0.5, "rgba(255,110,60," + (0.3 * heat) + ")"); hg.addColorStop(1, "rgba(255,90,40,0)");
+      c.fillStyle = hg; c.beginPath(); c.arc(0, -rocketH * 0.22, rocketH * 1.15, 0, 6.283); c.fill();
+    }
+    drawRocket(c, vd, pxPerM, { hot: burning });
+    /* Heatshield glow on hot re-entry */
+    if (s.heat > 0.2) {
+      c.fillStyle = "rgba(255,180,90," + (0.4 * clamp(s.heat, 0, 1)) + ")"; c.beginPath(); c.ellipse(0, 0, pxPerM * 0.9, pxPerM * 0.16, 0, 0, 6.283); c.fill();
+    }
+    /* Landing legs when low or on a surface */
+    if ((relAlt < 90 || s.landed) && (s.landed || inBody || s.alt < 120)) {
+      var leg = clamp(1 - relAlt / 90, 0, 1);
+      c.strokeStyle = "#9aa6be"; c.lineWidth = Math.max(1.6, pxPerM * 0.11); c.lineCap = "round";
+      c.beginPath(); c.moveTo(-pxPerM * 0.5, -rocketH * 0.06); c.lineTo(-pxPerM * (0.6 + leg * 0.55), pxPerM * (0.18 + leg * 0.25)); c.stroke();
+      c.beginPath(); c.moveTo(pxPerM * 0.5, -rocketH * 0.06); c.lineTo(pxPerM * (0.6 + leg * 0.55), pxPerM * (0.18 + leg * 0.25)); c.stroke();
+      c.fillStyle = "#3a4358"; c.beginPath(); c.ellipse(-pxPerM * (0.6 + leg * 0.55), pxPerM * (0.2 + leg * 0.26), pxPerM * 0.16, pxPerM * 0.06, 0, 0, 6.283); c.fill(); c.beginPath(); c.ellipse(pxPerM * (0.6 + leg * 0.55), pxPerM * (0.2 + leg * 0.26), pxPerM * 0.16, pxPerM * 0.06, 0, 0, 6.283); c.fill();
+    }
+    c.restore();
+    /* Transonic vapor cone at Verdant */
+    if (!inBody && s.alt > 400 && s.alt < 17000 && speed > 270) {
+      var cone = clamp((speed - 270) / 120, 0, 1) * (1 - clamp((s.alt - 12000) / 5000, 0, 1));
+      c.save(); c.translate(cx, cy); c.rotate(s.angle);
+      c.strokeStyle = "rgba(235,245,255," + (0.4 * cone) + ")"; c.lineWidth = 2;
+      for (var vc = 0; vc < 3; vc++) { c.beginPath(); c.ellipse(0, -rocketH * (0.42 + vc * 0.1), pxPerM * (0.9 - vc * 0.16), pxPerM * 0.22, 0, Math.PI * 0.08, Math.PI * 0.92); c.stroke(); }
+      c.restore();
+    }
+    if (s.landed && s.landedOn === "verdant") {
+      for (var dd = 0; dd < 5; dd++) { c.fillStyle = "rgba(235,228,215,.14)"; c.beginPath(); c.ellipse(cx + (dd - 2) * 26, cy + 16, 34 - dd * 3, 9, 0, 0, 6.283); c.fill(); }
+    }
+    drawChute(c, cx, cy, rocketH, s, t);
+    /* EVA cadet and planted flags drawn in the rocket frame */
+    var limitX = W * 0.42, limitY = H * 0.38;
+    for (var fi = 0; fi < sim.flags.length; fi++) {
+      var f = sim.flags[fi]; if (f.body !== sim.body) continue;
+      var fb = D.BODY[f.body], fbp = D.bodyPos(fb, sim.missionTime);
+      var fdx = (fbp.x + f.rx - sim.x) * pxPerM, fdy = (fbp.y + f.ry - sim.y) * pxPerM;
+      if (Math.abs(fdx) > limitX * 1.6 || Math.abs(fdy) > limitY * 1.6) continue;
+      var fx = cx + fdx, fy = cy - fdy;
+      c.strokeStyle = "#e8e4f2"; c.lineWidth = 2.4; c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx, fy - 42); c.stroke();
+      c.fillStyle = "#ffb454"; c.beginPath(); c.arc(fx, fy - 44, 2.6, 0, 6.283); c.fill();
+      c.fillStyle = "#ffb454"; c.beginPath(); c.moveTo(fx, fy - 40); c.lineTo(fx + 24 + Math.sin(t * 4) * 2, fy - 36); c.lineTo(fx + 24 + Math.sin(t * 4 + 1) * 2, fy - 24); c.lineTo(fx, fy - 28); c.closePath(); c.fill();
+    }
+    if (s.eva) {
+      var ew = sim.evaWorld();
+      var edx = clamp((ew.x - sim.x) * pxPerM, -limitX, limitX), edy = clamp(-(ew.y - sim.y) * pxPerM, -limitY, limitY);
+      c.save(); c.translate(cx + edx, cy + edy + 22);
+      /* jetpack puffs */
+      if (!ew.onGround && (Math.abs(sim.eva.ax) > 0.1 || Math.abs(sim.eva.ay) > 0.1)) {
+        var pa = Math.atan2(sim.eva.ay, sim.eva.ax) + Math.PI / 2;
+        for (var pp2 = 0; pp2 < 3; pp2++) { c.fillStyle = "rgba(210,235,255," + (0.4 - pp2 * 0.1) + ")"; c.beginPath(); c.arc(Math.sin(pa) * (14 + pp2 * 6) * (pp2 % 2 ? 1 : -1), 10 + pp2 * 3, 3 + pp2 * 1.4, 0, 6.283); c.fill(); }
+      }
+      drawCadet(c, 0, 0, 0.62, false);
+      c.fillStyle = "#5fe3f0"; c.beginPath(); c.arc(0, -38, 3, 0, 6.283); c.fill();
+      c.restore();
+      /* tether line */
+      var td = Math.sqrt(edx * edx + edy * edy); if (td < limitX * 0.9) { c.strokeStyle = "rgba(200,220,255,.35)"; c.lineWidth = 1.2; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(cx, cy - 10); c.quadraticCurveTo(cx + edx * 0.5, cy + edy * 0.5 + 18, cx + edx, cy + edy + 12); c.stroke(); c.setLineDash([]); }
+      /* distance tag */
+      c.fillStyle = "rgba(8,14,30,.7)"; roundRect(c, cx + edx - 46, cy + edy - 12, 92, 18, 9); c.fill();
+      c.fillStyle = "#bfe9f5"; c.font = "700 10px ui-monospace,monospace"; c.textAlign = "center"; c.fillText("CADET · " + Math.round(s.evaDist) + " m · V board", cx + edx, cy + edy + 1);
+      c.textAlign = "left";
+    }
+  }
+  function drawBodyScene(c, w, h, s, t, b) {
+    var cy = h * 0.56, cx = w * 0.5, relAlt = s.relAlt;
+    var sky = c.createLinearGradient(0, 0, 0, h);
+    if (b.id === "ember") { sky.addColorStop(0, "#170a12"); sky.addColorStop(0.5, "#3b1a1c"); sky.addColorStop(1, "#7a3a28"); }
+    else if (b.id === "moss") { sky.addColorStop(0, "#02060f"); sky.addColorStop(0.55, "#081a20"); sky.addColorStop(1, "#102a28"); }
+    else { sky.addColorStop(0, "#0d0a06"); sky.addColorStop(0.55, "#3a2a14"); sky.addColorStop(1, "#8a6230"); }
+    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    drawStars(c, w, h, b.id === "ember" ? 0.4 : 1, t);
+    if (b.id === "ember") {
+      /* thin dusty glow near the horizon */
+      var eg = c.createRadialGradient(w * 0.7, h * 0.62, 10, w * 0.7, h * 0.62, w * 0.7); eg.addColorStop(0, "rgba(255,150,90,.35)"); eg.addColorStop(0.5, "rgba(200,90,50,.14)"); eg.addColorStop(1, "rgba(200,90,50,0)");
+      c.fillStyle = eg; c.fillRect(0, 0, w, h);
+    }
+    /* a familiar world in the sky */
+    if (b.id === "halcyon") {
+      /* giant cloud tops below the ship */
+      var hz = clamp(relAlt / 900000, 0, 1);
+      var gy = h * (0.66 + hz * 0.16);
+      var hg = c.createLinearGradient(0, gy - 200, 0, h);
+      hg.addColorStop(0, "rgba(255,225,160,0)"); hg.addColorStop(0.25, "#e9c98a"); hg.addColorStop(0.55, "#b9824a"); hg.addColorStop(1, "#5a3418");
+      c.fillStyle = hg; c.beginPath(); c.moveTo(0, gy + 160); c.quadraticCurveTo(w * 0.5, gy - 150 - relAlt * -0.00002, w, gy + 160); c.lineTo(w, h); c.lineTo(0, h); c.closePath(); c.fill();
+      for (var hb = 0; hb < 6; hb++) {
+        var by = gy + 60 + hb * 34 + Math.sin(t * 0.1 + hb) * 6;
+        c.fillStyle = hb % 2 ? "rgba(255,235,190,.25)" : "rgba(90,50,20,.22)";
+        c.beginPath(); c.ellipse(w * (0.3 + (hb % 3) * 0.2) + Math.sin(t * 0.15 + hb) * 30, by, w * 0.42, 16 + hb * 3, 0, 0, 6.283); c.fill();
+      }
+      c.save(); c.translate(w * 0.5, gy + 40); c.rotate(-0.25); c.strokeStyle = "rgba(255,235,190,.35)"; c.lineWidth = 12; c.beginPath(); c.ellipse(0, 0, w * 0.7, 60, 0, 0, Math.PI * 2); c.stroke(); c.strokeStyle = "rgba(120,80,40,.3)"; c.lineWidth = 4; c.beginPath(); c.ellipse(0, 0, w * 0.62, 52, 0, 0, Math.PI * 2); c.stroke(); c.restore();
+    } else {
+      var vx = w * (b.id === "moss" ? 0.26 : 0.3), vy = h * 0.22, vr = Math.max(20, Math.min(w, h) * (b.id === "moss" ? 0.075 : 0.05));
+      drawVerdantPlanet(c, vx, vy, vr, t);
+      c.fillStyle = "rgba(230,240,255,.78)"; c.font = "700 10px ui-monospace,monospace"; c.textAlign = "center"; c.fillText("VERDANT", vx, vy + vr + 17);
+      if (b.id === "moss") { var cr = Math.max(7, vr * 0.26); c.fillStyle = "#d9e6ef"; c.beginPath(); c.arc(vx + vr * 1.5, vy - vr * 0.5, cr, 0, 6.283); c.fill(); c.fillStyle = "rgba(60,70,90,.45)"; c.beginPath(); c.arc(vx + vr * 1.5 - cr * 0.3, vy - vr * 0.5 - cr * 0.2, cr * 0.28, 0, 6.283); c.fill(); }
+    }
+    if (b.id === "halcyon") { drawRocketAt(c, cx, cy, s, t); return; }
+    /* surface below */
+    var bgZoom = clamp(2.4 * Math.exp(-relAlt / 5000), 0.02, 2.4);
+    var surfaceY = cy + relAlt * bgZoom;
+    if (surfaceY < h + 720) {
+      var colTop = b.id === "moss" ? "#b6e2ad" : "#d98a5a", colMid = b.id === "moss" ? "#6fa58a" : "#9a4c30", colDeep = b.id === "moss" ? "#1f3a3c" : "#33161a";
+      c.fillStyle = b.id === "moss" ? "#34586a" : "#5a2a20"; c.beginPath(); c.moveTo(0, surfaceY + 30);
+      for (var fx = 0; fx <= w; fx += 26) c.lineTo(fx, surfaceY + 8 - Math.sin(fx * 0.006 + 1.4) * 18 - Math.sin(fx * 0.016) * 8);
+      c.lineTo(w, h + 10); c.lineTo(0, h + 10); c.closePath(); c.fill();
+      var sg = c.createLinearGradient(0, surfaceY, 0, h); sg.addColorStop(0, colTop); sg.addColorStop(0.2, colMid); sg.addColorStop(0.62, colDeep); sg.addColorStop(1, "#0a0c16");
+      c.fillStyle = sg; c.beginPath(); c.moveTo(0, surfaceY + 26);
+      for (var x = 0; x <= w; x += 32) c.lineTo(x, surfaceY + 22 + Math.sin(x * 0.011 + 0.6) * 9 + Math.sin(x * 0.029) * 4);
+      c.lineTo(w, h + 10); c.lineTo(0, h + 10); c.closePath(); c.fill();
+      c.strokeStyle = b.id === "moss" ? "rgba(220,255,230,.5)" : "rgba(255,214,180,.45)"; c.lineWidth = 2.4; c.beginPath(); c.moveTo(0, surfaceY + 26);
+      for (var x2 = 0; x2 <= w; x2 += 32) c.lineTo(x2, surfaceY + 22 + Math.sin(x2 * 0.011 + 0.6) * 9 + Math.sin(x2 * 0.029) * 4);
+      c.stroke();
+      for (var k = 0; k < 14; k++) {
+        var crx = ((k * 0.37 + 0.11) % 1) * w, cry = surfaceY + 46 + ((k * 47) % 170), crr = 12 + (k % 5) * 8 + (k % 2) * 6;
+        if (cry > h + 24) continue;
+        c.fillStyle = b.id === "moss" ? "rgba(30,70,70,.4)" : "rgba(50,20,18,.45)"; c.beginPath(); c.ellipse(crx, cry, crr, crr * 0.32, 0, 0, 6.283); c.fill();
+        c.strokeStyle = b.id === "moss" ? "rgba(220,255,235,.35)" : "rgba(255,210,170,.3)"; c.lineWidth = 2; c.beginPath(); c.ellipse(crx, cry - 1.5, crr, crr * 0.32, 0, Math.PI * 1.02, Math.PI * 1.98); c.stroke();
+      }
+      for (var bd = 0; bd < 10; bd++) {
+        var bx = ((bd * 0.29 + 0.17) % 1) * w, byy = surfaceY + 42 + ((bd * 61) % 150), bs = 4 + (bd % 4) * 3.2;
+        if (byy > h + 12) continue;
+        c.fillStyle = b.id === "moss" ? "#4f8a78" : "#7a4030"; c.beginPath(); c.moveTo(bx - bs, byy); c.lineTo(bx - bs * 0.4, byy - bs * 0.95); c.lineTo(bx + bs * 0.5, byy - bs * 0.75); c.lineTo(bx + bs, byy); c.closePath(); c.fill();
+        c.fillStyle = "rgba(255,255,255,.25)"; c.beginPath(); c.moveTo(bx - bs * 0.4, byy - bs * 0.95); c.lineTo(bx + bs * 0.5, byy - bs * 0.75); c.lineTo(bx + bs * 0.1, byy - bs * 0.45); c.closePath(); c.fill();
+      }
+      if (s.landed && s.landedOn === b.id) {
+        var dk = clamp(flagT / 1.6, 0, 1);
+        for (var dm = 0; dm < 8; dm++) { var da = dm * 0.8 + 0.4; c.fillStyle = "rgba(240,220,200," + (0.22 * (1 - dk)) + ")"; c.beginPath(); c.arc(cx + Math.cos(da) * (30 + dk * 120), cy + 10 + Math.sin(da) * (6 + dk * 18) - dk * 20, 10 + dk * 16, 0, 6.283); c.fill(); }
+      }
+    } else {
+      /* limb from orbit */
+      var hz2 = h * 0.74 + clamp(relAlt / 80000, 0, 1) * h * 0.2;
+      var rv = w * 1.25, mcx = w * 0.5, mcy = hz2 + rv;
+      var mh = c.createRadialGradient(mcx, mcy, rv - 2, mcx, mcy, rv + 56); mh.addColorStop(0, b.glow); mh.addColorStop(1, "rgba(0,0,0,0)");
+      c.fillStyle = mh; c.beginPath(); c.arc(mcx, mcy, rv + 56, 0, 6.283); c.fill();
+      c.save(); c.beginPath(); c.arc(mcx, mcy, rv, 0, 6.283); c.clip();
+      var mlg = c.createLinearGradient(0, mcy - rv, 0, mcy - rv + 280);
+      mlg.addColorStop(0, b.id === "moss" ? "#e2f5da" : "#ffd2ae"); mlg.addColorStop(0.14, b.col); mlg.addColorStop(0.45, b.col2); mlg.addColorStop(0.8, "#241822"); mlg.addColorStop(1, "#0c0a16");
+      c.fillStyle = mlg; c.fillRect(mcx - rv, mcy - rv, rv * 2, 300);
+      for (var mc = 0; mc < 12; mc++) {
+        var ma = -0.42 + mc * 0.075 + Math.sin(mc * 1.7) * 0.015, mr = rv - 24 - (mc % 3) * 26;
+        var mpx = mcx + Math.sin(ma) * mr, mpy = mcy - Math.cos(ma) * mr + (mc % 2) * 8 + 10;
+        c.fillStyle = b.id === "moss" ? "rgba(30,70,70,.4)" : "rgba(70,26,20,.42)"; c.beginPath(); c.ellipse(mpx, mpy, 22 + (mc % 3) * 15, 6 + (mc % 2) * 3, ma, 0, 6.283); c.fill();
+      }
+      c.restore();
+    }
+    drawRocketAt(c, cx, cy, s, t);
+  }
+  function drawWorldFlight() {
+    if (!sim) return;
+    var s = sim.summary(), c = ctx, w = W, h = H;
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var cineOn = launchCine.active && !s.inBodySOI && s.alt < 9000;
+    var cx = w * 0.5, cy = h * 0.56;
+    c.save();
+    if (cineOn) {
+      var k = easeOutCubic(clamp(launchCine.t / 1.7, 0, 1));
+      var z = lerp(1.32, 1, k);
+      var sh = (1 - k) * 4.5;
+      c.translate(cx + (Math.sin(time * 71) + Math.sin(time * 43)) * sh * 0.5, cy + Math.sin(time * 67 + 1) * sh * 0.55);
+      c.scale(z, z); c.translate(-cx, -cy);
+    }
+    if (!s.inBodySOI) drawVerdant(c, w, h, s, time);
+    else if (s.body === "cinder") drawCinder(c, w, h, s, time);
+    else drawBodyScene(c, w, h, s, time, D.BODY[s.body] || D.BODY.verdant);
+    if (cineOn) {
+      var k2 = clamp(launchCine.t / 1.1, 0, 1);
+      var flick = 0.75 + 0.25 * Math.sin(time * 33);
+      var fr = 170 * (0.6 + k2 * 0.7);
+      var fgl = c.createRadialGradient(cx, h * 0.64, 4, cx, h * 0.64, fr);
+      fgl.addColorStop(0, "rgba(255,236,190," + (0.72 * flick * (1 - k2 * 0.45)) + ")"); fgl.addColorStop(0.4, "rgba(255,150,70," + (0.34 * (1 - k2 * 0.5)) + ")"); fgl.addColorStop(1, "rgba(255,120,60,0)");
+      c.fillStyle = fgl; c.beginPath(); c.arc(cx, h * 0.64, fr, 0, 6.283); c.fill();
+      if (Math.random() < 0.55) spawnSmoke(cx + (Math.random() - 0.5) * 90, h * 0.7 + Math.random() * 26, (Math.random() - 0.5) * 180, 40 + Math.random() * 110, 14 + Math.random() * 16, "238,232,226", 1.1 + Math.random() * 0.8);
+    }
+    drawParticles(c);
+    c.restore();
+    if (cineOn) drawLaunchCineOverlay(c, w, h);
+  }
+  function mapSpan() {
+    if (state.mapZoom === 1) return 30000000;
+    if (sim.body === "halcyon") return 36000000;
+    if (sim.body === "ember") return 12500000;
+    return 4600000;
+  }
   function drawMap() {
     if (!sim) return;
     var c = ctx, w = W, h = H, s = sim.summary(), t = time;
@@ -1949,96 +2655,177 @@
     var bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#040714"); bg.addColorStop(0.6, "#0a1026"); bg.addColorStop(1, "#0d1430");
     c.fillStyle = bg; c.fillRect(0, 0, w, h);
     drawStars(c, w, h, 0.9, t);
-    var mcx = w * 0.5, mcy = h * 0.53, mapR = Math.min(w, h) * 0.4, scale = mapR / C.MOON_ORBIT;
-    // grid rings
-    c.strokeStyle = "rgba(120,160,230,.12)"; c.lineWidth = 1;
+    var mcx = w * 0.5, mcy = h * 0.5, mapR = Math.min(w, h) * 0.4, span = mapSpan(), scale = mapR / span;
+    c.strokeStyle = "rgba(120,160,230,.10)"; c.lineWidth = 1;
     for (var gr = 1; gr <= 4; gr++) { c.beginPath(); c.arc(mcx, mcy, mapR * gr / 4, 0, 6.283); c.stroke(); }
-    c.beginPath(); c.moveTo(mcx - mapR * 1.1, mcy); c.lineTo(mcx + mapR * 1.1, mcy); c.moveTo(mcx, mcy - mapR * 1.1); c.lineTo(mcx, mcy + mapR * 1.1); c.stroke();
-    // Cinder orbit
-    c.strokeStyle = "rgba(255,180,84,.35)"; c.setLineDash([5, 7]); c.lineWidth = 1.5; c.beginPath(); c.arc(mcx, mcy, mapR, 0, 6.283); c.stroke(); c.setLineDash([]);
-    // Verdant
-    var vr = C.R * scale;
-    var vg = c.createRadialGradient(mcx - vr * 0.35, mcy - vr * 0.35, 1, mcx, mcy, vr); vg.addColorStop(0, "#bff4ff"); vg.addColorStop(0.4, "#3f9ed0"); vg.addColorStop(1, "#0e2c5c");
-    var glow = c.createRadialGradient(mcx, mcy, vr * 0.8, mcx, mcy, vr * 2.1); glow.addColorStop(0, "rgba(95,200,255,.35)"); glow.addColorStop(1, "rgba(95,200,255,0)");
-    c.fillStyle = glow; c.beginPath(); c.arc(mcx, mcy, vr * 2.1, 0, 6.283); c.fill();
-    c.fillStyle = vg; c.beginPath(); c.arc(mcx, mcy, vr, 0, 6.283); c.fill();
-    c.fillStyle = "rgba(110,231,168,.4)"; c.beginPath(); c.ellipse(mcx - vr * 0.25, mcy - vr * 0.1, vr * 0.34, vr * 0.2, 0.5, 0, 6.283); c.fill(); c.beginPath(); c.ellipse(mcx + vr * 0.3, mcy + vr * 0.25, vr * 0.26, vr * 0.15, -0.4, 0, 6.283); c.fill();
-    c.fillStyle = "rgba(240,246,255,.85)"; c.font = "700 11px ui-monospace,monospace"; c.textAlign = "center"; c.fillText("VERDANT", mcx, mcy + 4);
-    // Cinder
-    var mp = sim.moonPosition(sim.missionTime), mv = sim.moonVelocity(sim.missionTime);
-    var cmx = mcx + mp.x * scale, cmy = mcy - mp.y * scale, cmr = Math.max(5, C.MOON_R * scale);
-    c.strokeStyle = "rgba(180,200,255,.18)"; c.setLineDash([3, 5]); c.beginPath(); c.arc(cmx, cmy, C.MOON_SOI * scale, 0, 6.283); c.stroke(); c.setLineDash([]);
-    c.fillStyle = "#c9c3e0"; c.beginPath(); c.arc(cmx, cmy, cmr, 0, 6.283); c.fill(); c.fillStyle = "rgba(70,64,100,.5)"; c.beginPath(); c.arc(cmx - cmr * 0.3, cmy - cmr * 0.2, cmr * 0.25, 0, 6.283); c.fill(); c.beginPath(); c.arc(cmx + cmr * 0.35, cmy + cmr * 0.25, cmr * 0.18, 0, 6.283); c.fill();
-    c.fillStyle = "rgba(240,246,255,.8)"; c.font = "700 10px ui-monospace,monospace"; c.fillText("CINDER", cmx, cmy - cmr - 8);
-    // predicted path
-    var pts = predictPath(s);
-    if (pts.length > 1) {
-      c.strokeStyle = "rgba(95,227,240,.85)"; c.lineWidth = 2; c.beginPath();
-      for (var i = 0; i < pts.length; i++) { var px = mcx + pts[i].x * scale, py = mcy - pts[i].y * scale; if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); }
-      c.stroke();
+    c.beginPath(); c.moveTo(mcx - mapR * 1.08, mcy); c.lineTo(mcx + mapR * 1.08, mcy); c.moveTo(mcx, mcy - mapR * 1.08); c.lineTo(mcx, mcy + mapR * 1.08); c.stroke();
+    function sx(x) { return mcx + x * scale; } function sy(y) { return mcy - y * scale; }
+    /* orbits */
+    for (var bi = 0; bi < D.BODIES.length; bi++) {
+      var b = D.BODIES[bi]; if (!b.orbit) continue;
+      if (b.orbit > span * 1.02) continue;
+      c.strokeStyle = "rgba(255,180,84,.16)"; c.setLineDash([5, 7]); c.lineWidth = 1.2;
+      c.beginPath(); c.arc(mcx, mcy, b.orbit * scale, 0, 6.283); c.stroke(); c.setLineDash([]);
     }
-    // Apo / Pe markers
-    var body = s.inCinderSOI ? "cinder" : "verdant";
-    var el = sim.elements(body);
-    var centerX = s.inCinderSOI ? cmx : mcx, centerY = s.inCinderSOI ? cmy : mcy, bodyR = s.inCinderSOI ? C.MOON_R : C.R;
-    if (!el.escape) {
-      var rx = s.inCinderSOI ? sim.x - mp.x : sim.x, ry = s.inCinderSOI ? sim.y - mp.y : sim.y;
-      if (el.e <= 0.002) {
-        c.fillStyle = "#5fe3f0"; c.font = "700 10px ui-monospace,monospace"; c.textAlign = "left";
-        c.fillText("CIRCULAR ORBIT · APO/PE " + fmtDist(el.apo), clamp(centerX - 90, 12, w - 230), centerY + (bodyR + el.apo) * scale + 18);
-      } else {
-        var ex = Math.cos(el.argPeri), ey = Math.sin(el.argPeri);
-        var peR = bodyR + el.pe, apoR = bodyR + el.apo;
-        var peX = centerX + ex * peR * scale, peY = centerY - ey * peR * scale;
-        var apX = centerX - ex * apoR * scale, apY = centerY + ey * apoR * scale;
-        function marker(x, y, label, col) {
-          if (x < 10 || x > w - 10 || y < 10 || y > h - 10) return;
-          c.fillStyle = col; c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 6, y); c.lineTo(x, y + 6); c.lineTo(x - 6, y); c.closePath(); c.fill();
-          var alignRight = x > w * 0.5 - 20;
-          c.font = "700 10px ui-monospace,monospace"; c.textAlign = alignRight ? "right" : "left"; c.fillStyle = col; c.fillText(label, x + (alignRight ? -18 : 18), y + 4);
-        }
-        if (el.apo > 0) marker(apX, apY, "APO " + fmtDist(el.apo), "#ffb454");
-        if (el.pe > 0) marker(peX, peY, "PE " + fmtDist(el.pe), "#5fe3f0");
+    /* station orbit (150 km) */
+    if (D.CONST.STATION_R < span * 0.9) {
+      c.strokeStyle = "rgba(95,227,240,.25)"; c.setLineDash([2, 5]); c.beginPath(); c.arc(mcx, mcy, D.CONST.STATION_R * scale, 0, 6.283); c.stroke(); c.setLineDash([]);
+    }
+    /* Verdant */
+    var vr = Math.max(4, Math.min(18, D.BODY.verdant.radius * scale));
+    if (vr > 5) { var glow = c.createRadialGradient(mcx, mcy, vr * 0.8, mcx, mcy, vr * 2.2); glow.addColorStop(0, "rgba(95,200,255,.35)"); glow.addColorStop(1, "rgba(95,200,255,0)"); c.fillStyle = glow; c.beginPath(); c.arc(mcx, mcy, vr * 2.2, 0, 6.283); c.fill(); }
+    var vg = c.createRadialGradient(mcx - vr * 0.35, mcy - vr * 0.35, 1, mcx, mcy, vr); vg.addColorStop(0, "#bff4ff"); vg.addColorStop(0.4, "#3f9ed0"); vg.addColorStop(1, "#0e2c5c");
+    c.fillStyle = vg; c.beginPath(); c.arc(mcx, mcy, vr, 0, 6.283); c.fill();
+    c.fillStyle = "rgba(240,246,255,.85)"; c.font = "700 10px ui-monospace,monospace"; c.textAlign = "center"; c.fillText("VERDANT", mcx, mcy + vr + 13);
+    /* other bodies */
+    for (var bj = 1; bj < D.BODIES.length; bj++) {
+      var bb = D.BODIES[bj], bp = D.bodyPos(bb, sim.missionTime);
+      var bx = sx(bp.x), by = sy(bp.y);
+      if (bx < -20 || bx > w + 20 || by < -20 || by > h + 20) continue;
+      var br = Math.max(4, Math.min(14, bb.radius * scale));
+      if (sim.body === bb.id) { c.strokeStyle = "rgba(180,200,255,.22)"; c.setLineDash([3, 5]); c.beginPath(); c.arc(bx, by, bb.soi * scale, 0, 6.283); c.stroke(); c.setLineDash([]); }
+      c.fillStyle = bb.col; c.beginPath(); c.arc(bx, by, br, 0, 6.283); c.fill();
+      c.fillStyle = bb.col2; c.beginPath(); c.arc(bx - br * 0.3, by - br * 0.2, br * 0.3, 0, 6.283); c.fill();
+      if (bb.ring) { c.strokeStyle = "rgba(255,235,190,.55)"; c.lineWidth = 2; c.beginPath(); c.ellipse(bx, by, br * 2, br * 0.6, -0.4, 0, 6.283); c.stroke(); }
+      c.fillStyle = sim.body === bb.id ? "#5fe3f0" : "rgba(240,246,255,.78)"; c.font = "700 10px ui-monospace,monospace"; c.fillText(bb.name.toUpperCase(), bx, by - br - 6);
+      if (sim.visited[bb.id]) { c.fillStyle = "#9fe6b8"; c.font = "700 9px ui-monospace,monospace"; c.fillText("✓ visited", bx, by + br + 13); }
+    }
+    /* station marker */
+    var sp = sim.stationPosition(sim.missionTime);
+    if (D.CONST.STATION_R <= span * 1.02) {
+      var stx = sx(sp.x), sty = sy(sp.y);
+      c.save(); c.translate(stx, sty); c.rotate(Math.PI / 4); c.fillStyle = "#5fe3f0"; c.fillRect(-4, -4, 8, 8); c.restore();
+      c.fillStyle = "#5fe3f0"; c.font = "700 9px ui-monospace,monospace"; c.textAlign = "left"; c.fillText("STATION", stx + 9, sty + 3); c.textAlign = "center";
+    }
+    /* predicted path */
+    var node = sim.node;
+    var basePts = sim.predictPoints(node, node ? 460 : 560, 26);
+    function strokePts(pts, col, dash, width) {
+      if (!pts.length) return;
+      c.strokeStyle = col; c.lineWidth = width || 2; c.setLineDash(dash || []); c.beginPath();
+      for (var i = 0; i < pts.length; i++) { var px = sx(pts[i].x), py = sy(pts[i].y); if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); }
+      c.stroke(); c.setLineDash([]);
+    }
+    if (node) {
+      var split = basePts.length, best = 1e9;
+      for (var k = 0; k < basePts.length; k++) { var dd = Math.abs(basePts[k].t - node.t); if (dd < best) { best = dd; split = k + 1; } }
+      strokePts(basePts.slice(0, split), "rgba(255,255,255,.35)", [3, 5], 1.5);
+      strokePts(basePts.slice(split), "rgba(95,227,240,.9)", [], 2.2);
+    } else strokePts(basePts, "rgba(95,227,240,.85)", [], 2);
+    /* AP / PE markers */
+    var el = sim.elements(sim.body), bb2 = D.BODY[sim.body] || D.BODY.verdant;
+    var bp3 = D.bodyPos(bb2, sim.missionTime), cX = sx(bp3.x), cY = sy(bp3.y);
+    if (!el.escape && isFinite(el.apo)) {
+      var peR = bb2.radius + el.pe, apoR = bb2.radius + el.apo;
+      var ex = Math.cos(el.argPeri), ey = Math.sin(el.argPeri);
+      function marker(x, y, label, col) {
+        if (x < 10 || x > w - 10 || y < 10 || y > h - 10) return;
+        c.fillStyle = col; c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x + 5, y); c.lineTo(x, y + 5); c.lineTo(x - 5, y); c.closePath(); c.fill();
+        c.font = "700 10px ui-monospace,monospace"; c.textAlign = "center"; c.fillStyle = col; c.fillText(label, x, y - 9); c.textAlign = "left";
+      }
+      if (el.apo > 0) marker(cX - ex * apoR * scale, cY + ey * apoR * scale, "APO " + fmtDist(el.apo), "#ffb454");
+      if (el.pe > 0) marker(cX + ex * peR * scale, cY - ey * peR * scale, "PE " + fmtDist(el.pe), "#5fe3f0");
+    }
+    /* ship marker */
+    var rmx = sx(sim.x), rmy = sy(sim.y);
+    c.save(); c.translate(rmx, rmy);
+    c.strokeStyle = "rgba(255,255,255,.4)"; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 12 + 2 * Math.sin(t * 4), 0, 6.283); c.stroke();
+    c.rotate(sim.angle); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(0, -8); c.lineTo(5, 6); c.lineTo(0, 3.5); c.lineTo(-5, 6); c.closePath(); c.fill(); c.restore();
+    /* node marker */
+    if (node) {
+      var pn = sim.propagate(sim.missionTime, node.t, null, 20);
+      if (pn.length) {
+        var np = pn[pn.length - 1], nx2 = sx(np.x), ny2 = sy(np.y);
+        c.strokeStyle = "#ffd166"; c.lineWidth = 2; c.beginPath(); c.arc(nx2, ny2, 7, 0, 6.283); c.moveTo(nx2 - 11, ny2); c.lineTo(nx2 + 11, ny2); c.moveTo(nx2, ny2 - 11); c.lineTo(nx2, ny2 + 11); c.stroke();
+        c.fillStyle = "#ffd166"; c.font = "700 10px ui-monospace,monospace"; c.textAlign = "left"; c.fillText("NODE · " + Math.round(sim.nodeDv()) + " m/s · T" + Math.max(0, Math.round(node.t - sim.missionTime)) + "s", nx2 + 12, ny2 - 8);
       }
     }
-    // rocket marker
-    var rmx = mcx + sim.x * scale, rmy = mcy - sim.y * scale;
-    c.save(); c.translate(rmx, rmy);
-    c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, 13 + 2 * Math.sin(t * 4), 0, 6.283); c.stroke();
-    c.rotate(sim.angle); c.fillStyle = "#fff"; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 7); c.lineTo(0, 4); c.lineTo(-6, 7); c.closePath(); c.fill(); c.restore();
-    // info panel
-    var panelX = 16, panelY = h - 122;
-    c.fillStyle = "rgba(8,14,30,.82)"; roundRect(c, panelX, panelY, 250, 104, 12); c.fill(); c.strokeStyle = "rgba(130,160,220,.25)"; c.lineWidth = 1; c.stroke();
-    c.textAlign = "left"; c.fillStyle = "#5fe3f0"; c.font = "800 10px ui-monospace,monospace"; c.fillText("ORBIT MAP · PRESS M TO RETURN", panelX + 12, panelY + 18);
+    /* info panel */
+    var panelX = 16, panelY = w < 760 ? 88 : h - 140, pw = Math.min(300, w - 32);
+    c.fillStyle = "rgba(8,14,30,.86)"; roundRect(c, panelX, panelY, pw, 122, 12); c.fill(); c.strokeStyle = "rgba(130,160,220,.25)"; c.lineWidth = 1; c.stroke();
+    c.textAlign = "left"; c.fillStyle = "#5fe3f0"; c.font = "800 10px ui-monospace,monospace"; c.fillText("ORBIT MAP · Z zoom · N node · M return", panelX + 12, panelY + 17);
     c.fillStyle = "#eaf2ff"; c.font = "700 12px ui-monospace,monospace";
-    c.fillText("BODY   " + (s.inCinderSOI ? "CINDER" : "VERDANT"), panelX + 12, panelY + 38);
-    c.fillText("APO    " + (el.escape ? "ESCAPE" : (el.apo > 1000 ? fmtDist(el.apo) : "—")), panelX + 12, panelY + 56);
-    c.fillText("PE     " + (el.pe > 0 ? fmtDist(el.pe) : "—"), panelX + 12, panelY + 74);
-    c.fillText("PERIOD " + (isFinite(el.period) ? fmtTime(el.period).replace("T+ ", "") : "—"), panelX + 12, panelY + 92);
-    c.textAlign = "right"; c.fillStyle = "rgba(180,200,235,.65)"; c.font = "600 10px ui-monospace,monospace"; c.fillText("Cinder orbit " + fmtDist(C.MOON_ORBIT - C.R), w - 16, h - 16);
+    var curB = sim.body === "verdant" ? "VERDANT" : bb2.name.toUpperCase();
+    c.fillText("BODY   " + curB + " · " + (state.mapZoom ? "SYSTEM VIEW" : (sim.body === "verdant" ? "MOON VIEW" : "LOCAL VIEW")), panelX + 12, panelY + 36);
+    c.fillText("ALT    " + fmtDist(s.inBodySOI ? s.relAlt : s.alt) + "   V " + fmtSpeed(s.inBodySOI ? s.relSpeed : s.speed), panelX + 12, panelY + 53);
+    c.fillText("APO    " + (el.escape ? "ESCAPE" : (el.apo > 1000 ? fmtDist(el.apo) : "—")) + "   PE " + (el.pe > 0 ? fmtDist(el.pe) : "—"), panelX + 12, panelY + 70);
+    c.fillText("PERIOD " + (isFinite(el.period) ? fmtTime(el.period).replace("T+ ", "") : "—") + "   WARP " + s.warp + "×", panelX + 12, panelY + 87);
+    if (node) c.fillText("NODE   dv " + Math.round(sim.nodeDv()) + " m/s · PRO " + Math.round(node.dvPro) + " · RAD " + Math.round(node.dvRad), panelX + 12, panelY + 106);
+    else c.fillStyle = "rgba(180,200,235,.6)", c.fillText("NODE   none · press N to add a burn", panelX + 12, panelY + 106);
+    c.textAlign = "right"; c.fillStyle = "rgba(180,200,235,.6)"; c.font = "600 10px ui-monospace,monospace";
+    c.fillText("Scale: 1 grid ring = " + fmtDist(span / 4), w - 16, h - 148);
+    c.textAlign = "left";
   }
-  function drawFlight() {
-    if (!sim) return;
-    if (state.mapView) drawMap(); else drawWorldFlight();
+  /* ============================================================ PROGRAM UPGRADE: screens, input, init, quicksave ============================================================ */
+  function enterTitle() {
+    state.screen = "title"; state.overlay = null; state.mapView = false; sim = null; particles = [];
+    careerIntro = null; launchCine.active = false; setCineHud(false);
+    hideOverlays(); hide("vab"); hide("hud"); show("title");
+    setBodyMode("title"); refreshTitle(); A.setThrust(0, false); A.setScene("title"); renderTutorialBox();
   }
-
-  /* ------------------------------------------------------------ input */
+  function enterVAB() {
+    state.screen = "vab"; state.overlay = null; state.mapView = false; sim = null;
+    launchCine.active = false; setCineHud(false); vabBump = 0.3;
+    hideOverlays(); hide("title"); hide("hud"); show("vab");
+    var vs = $("vab"); if (vs) { vs.classList.remove("enter"); void vs.offsetWidth; vs.classList.add("enter"); }
+    setBodyMode("vab"); buildPalette(); refreshVAB(); renderTutorialBox(); A.setThrust(0, false); A.setScene("vab");
+    setTimeout(resize, 0);
+  }
+  function backToVab() {
+    if (isCareer() && state.funds < C.MIN_FUNDS) {
+      state.funds = C.MIN_FUNDS;
+      toast("Agency grant: funds topped up to " + fmtNum(C.MIN_FUNDS) + ".", "good");
+    }
+    sim = null; particles = []; state.overlay = null; state.mapView = false; state.resultType = null;
+    launchCine.active = false; setCineHud(false);
+    hideOverlays(); hide("hud"); show("vab");
+    state.screen = "vab"; setBodyMode("vab"); vabBump = 0.25; buildPalette(); refreshVAB(); renderTutorialBox(); A.setThrust(0, false); A.setScene("vab");
+    saveGame(); resize();
+  }
+  function quicksaveNow() {
+    if (!sim) return false;
+    try {
+      var data = { run: serializeRun(), design: D.cloneDesign(state.design), sim: JSON.parse(JSON.stringify(sim)), savedAt: Date.now() };
+      localStorage.setItem("arcade.starlift.quicksave", JSON.stringify(data));
+      toast("Quick saved.", "good"); A.sfx("click"); return true;
+    } catch (e) { toast("Quick save failed.", "warn"); return false; }
+  }
+  function quickloadNow() {
+    try {
+      var raw = localStorage.getItem("arcade.starlift.quicksave"); if (!raw) { toast("No quick save yet. Press F5 in flight.", "warn"); return false; }
+      var data = JSON.parse(raw); if (!data || !data.run || !data.sim) return false;
+      applySave(data.run);
+      state.design = D.cloneDesign(data.design || data.run.design);
+      sim = new P.SLSim(state.design);
+      Object.assign(sim, data.sim);
+      particles = []; milestones = {}; flagT = 0; state.mapView = false; state.overlay = null; state.resultType = null;
+      launchCine = { t: 0, dur: 0.01, active: false, skipped: true };
+      state.screen = "flight"; state.flightScene = "space"; setBodyMode("flight");
+      hideOverlays(); hide("vab"); hide("title"); show("hud"); resize(); updateTouchUI(); setCineHud(false);
+      A.setScene("space"); refreshHUD(); toast("Quick loaded.", "good"); A.sfx("chime"); return true;
+    } catch (e) { return false; }
+  }
+  function closeOverlaySmart() {
+    if (!state.overlay) return;
+    if (state.overlay === "results" || state.overlay === "victory" || state.overlay === "newgame") return;
+    closeOverlay();
+  }
   function onKeyDown(e) {
     var code = e.code;
     if (careerIntro) {
       if (code === "Space" || code === "Enter" || code === "Escape") { e.preventDefault(); skipCareerIntro(); }
       return;
     }
-    if (state.screen === "flight" && launchCine.active && !state.overlay && (code === "Space" || code === "Enter")) { e.preventDefault(); skipLaunchCine(); return; }
+    if (state.overlay) {
+      if (code === "Escape") { e.preventDefault(); closeOverlaySmart(); }
+      return;
+    }
+    if (state.screen === "flight" && launchCine.active && (code === "Space" || code === "Enter")) { e.preventDefault(); skipLaunchCine(); return; }
     if (state.screen === "flight" || state.screen === "vab") {
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].indexOf(code) !== -1) e.preventDefault();
     }
     keys[code] = true;
     if (e.repeat) return;
-    if (state.overlay) {
-      if (code === "Escape" && (state.overlay === "how" || state.overlay === "pause" || state.overlay === "contracts")) { e.preventDefault(); closeOverlay(); }
-      return;
-    }
     if (state.screen === "flight") {
       if (code === "Escape") { e.preventDefault(); openOverlay("pause"); return; }
       if (code === "KeyM") { toggleMap(); return; }
@@ -2050,13 +2837,29 @@
       if (code === "KeyX") { setThrottle(0); return; }
       if (code === "Period" || code === "BracketRight") { warp(1); return; }
       if (code === "Comma" || code === "BracketLeft") { warp(-1); return; }
+      if (code === "KeyV") { toggleEva(); return; }
+      if (code === "KeyF") { plantFlagNow(); return; }
+      if (code === "KeyG") { runFlightExperiment("sample"); return; }
+      if (code === "KeyR") { recoverFlight(); return; }
+      if (code === "KeyN") { addNodeAt(); return; }
+      if (code === "KeyB") { burnNodeNow(); return; }
+      if (code === "KeyJ") { runFlightExperiment("crew"); return; }
+      if (code === "KeyO") { openOverlay("science"); return; }
+      if (code === "F5") { e.preventDefault(); quicksaveNow(); return; }
+      if (code === "F9") { e.preventDefault(); quickloadNow(); return; }
+      if (code === "KeyZ" ) return;
     } else if (state.screen === "vab") {
       if (code === "Escape") { e.preventDefault(); openOverlay("pause"); return; }
+      if ((e.ctrlKey || e.metaKey) && code === "KeyZ") { e.preventDefault(); undoPart(); return; }
+      if ((e.ctrlKey || e.metaKey) && (code === "KeyY" || (code === "KeyZ" && e.shiftKey))) { e.preventDefault(); redoPart(); return; }
+    } else if (state.screen === "title") {
+      if (code === "KeyN") { openNewGame(); return; }
     }
   }
-  function onKeyUp(e) { keys[e.code] = false; }
-  function clearInputs() { keys = {}; touch.left = false; touch.right = false; }
-  function bindClick(id, fn) { var el = $(id); if (el) el.addEventListener("click", function (e) { A.init(); fn(e); }); }
+  function bindClick(id, fn) {
+    var el = $(id); if (!el) return;
+    el.addEventListener("click", function (e) { A.init(); fn(e); });
+  }
   function bindHold(id, on, off) {
     var el = $(id); if (!el) return;
     function down(e) { e.preventDefault(); A.init(); on(); }
@@ -2064,29 +2867,54 @@
     el.addEventListener("pointerdown", down); el.addEventListener("pointerup", up); el.addEventListener("pointerleave", up); el.addEventListener("pointercancel", up);
   }
   function wireUI() {
-    bindClick("titleNewBtn", newCareerWithIntro);
+    bindClick("titleNewBtn", openNewGame);
     bindClick("titleContinueBtn", continueGameWithIntro);
     bindClick("titleSandboxBtn", startSandboxWithIntro);
     bindClick("titleHowBtn", function () { openOverlay("how"); });
     bindClick("titleMute", function () { A.toggleMute(); });
+    bindClick("titleTrainingBtn", function () { openOverlay("training"); });
+    bindClick("titleSettingsBtn", function () { openOverlay("settings"); });
     bindClick("vabContractsBtn", function () { openOverlay("contracts"); });
+    bindClick("vabTechBtn", function () { openOverlay("tech"); });
+    bindClick("vabCrewBtn", function () { openOverlay("crew"); });
     bindClick("vabHowBtn", function () { openOverlay("how"); });
     bindClick("vabMute", function () { A.toggleMute(); });
     bindClick("vabTitleBtn", function () { saveGame(); enterTitle(); });
     bindClick("vabUndoBtn", undoPart);
+    bindClick("vabRedoBtn", redoPart);
     bindClick("vabClearBtn", clearRocket);
     bindClick("vabStarterBtn", loadStarter);
+    bindClick("vabSymBtn", cycleSymmetry);
+    bindClick("vabSaveBtn", saveCraft);
+    bindClick("vabLoadBtn", loadCraft);
     bindClick("vabLaunchBtn", launch);
+    bindClick("vabSettingsBtn", function () { openOverlay("settings"); });
     bindClick("hudContractsBtn", function () { openOverlay("contracts"); });
+    bindClick("hudTechBtn", function () { openOverlay("tech"); });
     bindClick("hudMapBtn", toggleMap);
     bindClick("hudMute", function () { A.toggleMute(); });
     bindClick("hudPauseBtn", function () { openOverlay("pause"); });
+    bindClick("hudScienceBtn", function () { openOverlay("science"); });
     bindClick("btnStage", stageNow);
     bindClick("btnSas", toggleSas);
     bindClick("btnChute", chuteNow);
     bindClick("btnAssist", toggleAssist);
     bindClick("btnWarpDown", function () { warp(-1); });
     bindClick("btnWarpUp", function () { warp(1); });
+    bindClick("btnEva", toggleEva);
+    bindClick("btnFlag", plantFlagNow);
+    bindClick("btnSample", function () { runFlightExperiment("sample"); });
+    bindClick("btnRecover", recoverFlight);
+    bindClick("btnScience", function () { openOverlay("science"); });
+    bindClick("mapZoomBtn", toggleMapZoom);
+    bindClick("mapNodeBtn", function () { addNodeAt(); });
+    bindClick("mapProMinus", function () { adjustNode("pro", -25); });
+    bindClick("mapProPlus", function () { adjustNode("pro", 25); });
+    bindClick("mapRadMinus", function () { adjustNode("rad", -25); });
+    bindClick("mapRadPlus", function () { adjustNode("rad", 25); });
+    bindClick("mapWarpBtn", warpToNode);
+    bindClick("mapBurnBtn", burnNodeNow);
+    bindClick("mapCloseBtn", function () { if (state.mapView) toggleMap(); });
     bindClick("howClose", closeOverlay);
     bindClick("pauseResumeBtn", closeOverlay);
     bindClick("pauseHowBtn", function () { openOverlay("how"); });
@@ -2097,16 +2925,32 @@
     bindClick("resultsSecondaryBtn", enterTitle);
     bindClick("victoryContinueBtn", backToVab);
     bindClick("victoryTitleBtn", enterTitle);
-    var ccEl = $("cineCard"); if (ccEl) ccEl.addEventListener("click", function () { if (cineCardLast) clearTimeout(cineCardLast); ccEl.classList.remove("show"); A.sfx("click"); });
-    // touch flight
+    bindClick("newgameClose", closeOverlay);
+    bindClick("techClose", closeOverlay);
+    bindClick("crewClose", closeOverlay);
+    bindClick("crewHireBtn", hireCrew);
+    bindClick("scienceClose", closeOverlay);
+    bindClick("settingsClose", closeOverlay);
+    bindClick("trainingClose", closeOverlay);
+    bindClick("setMute", function () { A.toggleMute(); renderSettings(); });
+    bindClick("setQuality", function () { state.settings.particles = state.settings.particles === false; renderSettings(); saveGame(); });
+    var sens = $("setSens");
+    if (sens) sens.addEventListener("input", function () { state.settings.sens = Number(sens.value) / 10; saveGame(); });
+    var ccEl = $("cineCard"); if (ccEl) ccEl.addEventListener("click", function () { if (hideCineCard()) A.sfx("click"); });
+    window.addEventListener("keydown", function (e) {
+      if (!hideCineCard()) return;
+      e.preventDefault(); e.stopImmediatePropagation(); A.sfx("click");
+    }, true);
     bindHold("tfLeft", function () { touch.left = true; }, function () { touch.left = false; });
     bindHold("tfRight", function () { touch.right = true; }, function () { touch.right = false; });
     bindClick("tfStage", stageNow);
     bindClick("tfSas", toggleSas);
     bindClick("tfChute", chuteNow);
     bindClick("tfMap", toggleMap);
-    bindClick("tfDown", function () { if (sim) setThrottle(sim.throttle - 0.1); });
+    bindClick("tfEva", toggleEva);
+    bindClick("tfSci", function () { openOverlay("science"); });
     bindClick("tfUp", function () { if (sim) setThrottle(sim.throttle + 0.1); });
+    bindClick("tfDown", function () { if (sim) setThrottle(sim.throttle - 0.1); });
     var slider = $("tfThrottle");
     if (slider) slider.addEventListener("input", function () { if (sim) setThrottle(Number(slider.value) / 100); });
     window.addEventListener("pointerdown", function () {
@@ -2125,7 +2969,7 @@
       }
     });
   }
-
+  /* ====== UPGRADE-INSERT ====== */
   /* ------------------------------------------------------------ debug API */
   function ensureFlightForDebug() {
     if (state.screen === "flight" && sim) return sim;
@@ -2220,6 +3064,119 @@
     get introActive() { return !!careerIntro; },
     get launchCineActive() { return !!launchCine.active; }
   };
+
+  /* ============================================================ PROGRAM UPGRADE: debug API extensions ============================================================ */
+  (function () {
+    var api = window.__starlift; if (!api) return;
+    api.newCareer = newCareer; api.startScience = startScience; api.startSandbox = startSandbox; api.continueGame = continueGame;
+    api.startGame = startRun; api.openNewGame = openNewGame; api.beginNew = beginNew;
+    api.openOverlay = openOverlay; api.closeOverlay = closeOverlay;
+    api.setFunds = function (n) { state.funds = Number(n) || 0; refreshVAB(); return state.funds; };
+    api.setScience = function (n) { state.science = Number(n) || 0; if (state.overlay === "tech") renderTech(); refreshVAB(); return state.science; };
+    api.addScience = function (n) { state.science += Number(n) || 0; if (state.overlay === "tech") renderTech(); return state.science; };
+    api.setRep = function (n) { state.rep = Number(n) || 0; return state.rep; };
+    api.buyTech = function (id) { var r = buyTech(id); return r.ok ? id : r.reason; };
+    api.grantTech = function (id) { if (techById(id) && state.tech.indexOf(id) === -1) { state.tech.push(id); syncUnlocked(); buildPalette(); refreshVAB(); saveGame(); } return state.tech.slice(); };
+    api.getTech = function () { return { tech: state.tech.slice(), unlocked: state.unlocked.slice(), science: state.science }; };
+    api.acceptSide = acceptSide; api.abandonSide = abandonSide; api.hireCrew = hireCrew;
+    api.getCrew = function () { return state.crew.map(function (c) { return { id: c.id, name: c.name, level: c.level, missions: c.missions }; }); };
+    api.setSymmetry = function (n) { state.symmetry = [1, 2, 4, 6].indexOf(Number(n)) !== -1 ? Number(n) : 1; refreshVAB(); return state.symmetry; };
+    api.cycleSymmetry = cycleSymmetry; api.saveCraft = saveCraft; api.loadCraft = loadCraft;
+    api.storyInfo = function () {
+      var sc = storyContract();
+      return { story: sc ? sc.id : null, completed: state.completed.slice(), sideActive: state.sideActive.slice(), sideDone: state.sideDone.slice(), sideOffers: sideAvailable().map(function (c) { return c.id; }), milestones: Object.keys(state.milestones) };
+    };
+    api.scienceList = function () {
+      if (!sim) return [];
+      var ctx = sim.scienceContext();
+      return {
+        ctx: { body: ctx.bodyId, biome: ctx.biome, situation: ctx.situation, alt: ctx.alt, landed: ctx.landed },
+        data: sim.scienceData.map(function (d) { return { id: d.id, name: d.name, body: d.body, biome: d.biome, situation: d.situation, value: d.value }; }),
+        available: D.EXPERIMENTS.map(function (e) { var a = sim.expAvailable(e.id); return { id: e.id, ok: a.ok, value: a.value || 0, reason: a.reason || "" }; }),
+        hasAntenna: sim.hasAntenna
+      };
+    };
+    api.runExperiment = function (id) { var r = runFlightExperiment(id); return r; };
+    api.transmitScience = function (i) { return transmitScienceAt(i); };
+    api.toggleEva = toggleEva;
+    api.startEva = function () { if (!sim) return false; var r = sim.startEva(); refreshHUD(); return r; };
+    api.boardEva = function (force) { if (!sim || !sim.eva) return false; var r = sim.boardEva(force !== false); refreshHUD(); return r; };
+    api.plantFlag = plantFlagNow;
+    api.recover = recoverFlight;
+    api.landed = function () { return !!(sim && sim.landed); };
+    api.addNode = addNodeAt;
+    api.setNodeDv = function (pro, rad) {
+      if (!sim) return false;
+      if (!sim.node) addNodeAt(sim.missionTime + 10);
+      if (!sim.node) return false;
+      sim.setNode(sim.node.t, Number(pro) || 0, Number(rad) || 0); refreshHUD(); return true;
+    };
+    api.nodeInfo = function () { return sim && sim.node ? { t: sim.node.t, dvPro: sim.node.dvPro, dvRad: sim.node.dvRad, dv: sim.nodeDv(), in: sim.node.t - sim.missionTime } : null; };
+    api.warpToNode = warpToNode; api.burnNode = burnNodeNow;
+    api.quicksave = quicksaveNow; api.quickload = quickloadNow;
+    api.tick = function (sec) {
+      if (!sim) return null;
+      var n = Math.min(36000, Math.round((Number(sec) || 1) * 60));
+      for (var i = 0; i < n && sim && !state.overlay; i++) {
+        updateFlight(1 / 60);
+        if (sim && sim.landed && i > 2 && !state.overlay) { /* keep sitting until caller recovers */ }
+      }
+      if (sim) refreshHUD();
+      return sim ? sim.summary() : null;
+    };
+    api.teleportToBody = function (bodyId, alt, circular, retro) {
+      var b = D.BODY[bodyId]; if (!b) return null;
+      var s = ensureFlightForDebug();
+      s.teleportRelative(bodyId, alt == null ? 30000 : Number(alt), circular !== false, !!retro);
+      s.events = []; particles = []; milestones = {}; state.overlay = null; state.mapView = false;
+      launchCine.active = false; setCineHud(false); state.flightScene = bodyId === "verdant" && s.relAltitude() < 70000 ? "flight" : "space";
+      A.setScene(state.flightScene); refreshHUD();
+      return s.summary();
+    };
+    api.teleportToStation = function (offset) {
+      var s = ensureFlightForDebug();
+      s.missionTime = Math.max(s.missionTime, 1);
+      var a = D.CONST.STATION_ANGLE0 + D.CONST.STATION_OMEGA * s.missionTime, v = D.CONST.STATION_R * D.CONST.STATION_OMEGA;
+      var sp = s.stationPosition(s.missionTime);
+      s.x = sp.x + Math.cos(a) * (offset == null ? 25 : offset); s.y = sp.y + Math.sin(a) * (offset == null ? 25 : offset);
+      s.vx = -Math.sin(a) * v; s.vy = Math.cos(a) * v;
+      s.body = "verdant"; s.airborne = true; s.landed = false; s.crashed = false; s.docked = false; s.active = true; s.throttle = 0; s.warp = 1; s.events = [];
+      particles = []; state.overlay = null; state.mapView = false; launchCine.active = false; setCineHud(false);
+      refreshHUD(); return s.summary();
+    };
+    api.landOn = function (bodyId, impact) {
+      var b = D.BODY[bodyId]; if (!b || !b.landable) return null;
+      var s = ensureFlightForDebug();
+      s.teleportRelative(bodyId, 2.2, true);
+      var bp = D.bodyPos(b, s.missionTime), bv = D.bodyVel(b, s.missionTime);
+      s.x = bp.x; s.y = bp.y + b.radius + 2.2; s.vx = bv.x; s.vy = bv.y - (impact == null ? 2 : Number(impact));
+      s.landingAssist = false; s.airborne = true; s.landed = false; s.crashed = false; s.active = true; s.throttle = 0; s.warp = 1; s.events = [];
+      particles = []; state.overlay = null; state.mapView = false; launchCine.active = false; setCineHud(false); refreshHUD();
+      return s.summary();
+    };
+    api.landOnCinder = function () { return api.landOn("cinder", 2); };
+    api.landOnMoss = function () { return api.landOn("moss", 2); };
+    api.landOnEmber = function () { return api.landOn("ember", 2); };
+    api.landOnVerdant = function () { return api.landOn("verdant", 2); };
+    api.completeActiveContract = function () {
+      var s = ensureFlightForDebug();
+      var c = storyContract(); if (!c) return null;
+      completeContract(c); refreshHUD(); return c.id;
+    };
+    api.finishLanding = function () { return recoverFlight(); };
+    api.getState = function () {
+      var st = D.designStats(state.design, state.unlocked, state.sandbox);
+      return {
+        screen: state.screen, overlay: state.overlay, mode: state.mode, slot: state.slot, funds: state.funds, science: state.science, rep: state.rep,
+        tech: state.tech.slice(), unlocked: state.unlocked.slice(), completed: state.completed.slice(), sideActive: state.sideActive.slice(), sideDone: state.sideDone.slice(),
+        milestones: Object.keys(state.milestones), crew: state.crew.map(function (c) { return { id: c.id, name: c.name, level: c.level, missions: c.missions }; }),
+        sandbox: state.sandbox, design: D.cloneDesign(state.design), symmetry: state.symmetry, stats: state.stats, victory: state.victory, mapView: state.mapView, mapZoom: state.mapZoom,
+        tutorial: state.tutorial ? state.tutorial.id : null, activeContract: storyContract() ? storyContract().id : null, designStats: st,
+        flight: sim ? sim.summary() : null, orbit: sim ? sim.elements(sim.body) : null,
+        stationRel: sim ? sim.stationRelative() : null, hasSave: !!state.hasSave
+      };
+    };
+  })();
 
   /* ------------------------------------------------------------ main loop and init */
   function frame(t) {

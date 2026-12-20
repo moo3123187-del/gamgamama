@@ -71,33 +71,47 @@ supplied with the project (`files.zip`) into one compact binary file
 (`games/tidelock-forge/models/tidelock.bin`). The game code, shaders, post-processing, UI,
 particle effects and synthesized Web Audio sound are original.
 
-**Blockreach** (`games/blockreach/`) is an original first-person voxel sandbox. It generates a
-96 × 96 × 48 block island in code, meshes it in chunks with ambient occlusion and a procedural
-tile atlas, and adds mining, building, crafting, a day/night cycle and night creatures. It uses
-the local three.js engine (`games/assets/three.min.js`); all art, UI, code and synthesized sound
-are original.
+**Blockreach** (`games/blockreach/`) is an original first-person voxel sandbox in the Minecraft
+style. It generates a 96 × 96 × 48 block world (plus Emberdepths and Pale Void dimensions) in code,
+meshes chunks with ambient occlusion and a procedural tile atlas, and adds Survival and Creative
+modes, health, hunger, armour, XP, smelting, chests, farming, 17 mob types, 20 advancements, a
+dragon boss and a win screen. It uses the local three.js engine (`games/assets/three.min.js`); all
+art, UI, code and synthesized sound are original.
 
-**Hollowroot** (`games/hollowroot/`) is an original 2D pixel-art sandbox. It generates a seeded
-tile world with caves, light, ore, trees, creatures and a multi-phase boss. Tile art, characters,
-lighting, UI, code and synthesized sound are made in the browser with Canvas 2D and Web Audio.
+**Hollowroot** (`games/hollowroot/`) is an original 2D pixel-art sandbox in the Terraria style. It
+generates a 440 × 170 tile world with ten regions (forest, desert, tundra, blight, dungeon, floating
+sky isle, underground jungle, sunken temple and the Underworld), light, ores, chests and five NPCs
+who move into player-built houses and run shops. It adds mana, life crystals, armour sets and
+trinkets, a grappling hook, a Hardmode conversion, nine bosses and a quest journal. Tile art,
+characters, lighting, UI, code and synthesized sound are made in the browser with Canvas 2D and Web
+Audio.
 
-**Driftdeep** (`games/driftdeep/`) is an original first-person underwater survival game. It builds
-an alien reef, wrecks, kelp, corals and animated creatures in code with three.js from
-`games/assets/three.min.js`, and adds gathering, scanning, crafting, a free-swim camera and a
-beacon rescue objective. All art, models, UI, code and synthesized sound are original.
+**Driftdeep** (`games/driftdeep/`) is an original first-person underwater survival game in the
+Subnautica style. It builds an alien reef of ten biomes, wrecks, survivor camps, a precursor vault
+and animated creatures in code with three.js from `games/assets/three.min.js`, and adds hunger,
+thirst, oxygen, infection, 19 recipes, buildable habitat modules, two vehicles, leviathan predators,
+a seven-stage radio story, a cure and an escape rocket ending. All art, models, UI, code and
+synthesized sound are original.
 
-**Ironwake** (`games/ironwake/`) is an original retro first-person arena shooter. Its three levels,
-three weapons, three enemy types and a boss, textures, effects, UI, code and synthesized sound are
-made in code with the local three.js engine (`games/assets/three.min.js`).
+**Ironwake** (`games/ironwake/`) is an original retro first-person shooter in the DOOM style. It
+has three episodes of five sectors, five difficulty levels, nine weapons, 14 enemy types including
+three bosses, keycard doors, secret rooms, an automap, intermission stats, story briefings and an
+ending. Textures, effects, models, UI, code and synthesized sound are made in code with the local
+three.js engine (`games/assets/three.min.js`).
 
-**Crownbreakers** (`games/crownbreakers/`) is an original side-scrolling cartoon beat 'em up.
-Its four knights, enemies, bosses, stages, animated rigs, backgrounds, UI, code and synthesized
-sound are drawn and generated in the browser with Canvas 2D and Web Audio.
+**Crownbreakers** (`games/crownbreakers/`) is an original side-scrolling cartoon beat 'em up in the
+Castle Crashers style. It has a twelve-stage kingdom map, eight playable knights, four elements with
+four spells each, XP, stat points, shops for weapons, shields and pets, twelve bosses, an arena,
+an AI ally knight, cutscenes and an ending. Actors, animated rigs, backgrounds, UI, code and
+synthesized sound are drawn and generated in the browser with Canvas 2D and Web Audio.
 
 **Starlift Program** (`games/starlift/`) is an original rocket-building and orbital-flight
-simulation. Its parts, crew, vector art, interface, code and synthesized sound are made in the
-browser with Canvas 2D and Web Audio. The flight uses inverse-square gravity, atmospheric drag
-and Tsiolkovsky rocket staging computed in code.
+simulation in the Kerbal Space Program style. It has Career, Science and Sandbox modes, five
+worlds, 38 rocket parts with radial symmetry, staging, delta-v and TWR readings, a tech tree, nine
+science experiments, story and side contracts, a crew complex, training missions, EVA and flags,
+docking, maneuver nodes, time warp and quicksave. Its vector art, interface, code and synthesized
+sound are made in the browser with Canvas 2D and Web Audio; flight uses inverse-square gravity,
+atmospheric drag and Tsiolkovsky rocket staging computed in code.
 
 ## Fonts
 

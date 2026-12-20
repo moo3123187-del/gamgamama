@@ -9,9 +9,9 @@
 <meta name="theme-color" content="#120906">
 <meta name="color-scheme" content="dark">
 <title>Ironwake</title>
-<meta name="description" content="Ironwake — an original retro first-person arena shooter. Blast through the Slagworks, the Ossuary Pumpworks and the Core Crucible with three weapons, four enemies and one very angry forge.">
+<meta name="description" content="Ironwake — an original retro first-person shooter. Three episodes, fifteen sectors, nine weapons, keycards, secrets and three bosses as you fight through a foundry moon consumed by a burning gate.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23140b08'/%3E%3Cpath d='M50 12l14 22 22 6-14 17 2 25-24-9-24 9 2-25-14-17 22-6z' fill='%23ff8a2a'/%3E%3Ccircle cx='50' cy='49' r='13' fill='%23140b08'/%3E%3Ccircle cx='50' cy='49' r='7' fill='%23ffe0a8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body class="mode-loading">
 <div id="app">
@@ -25,9 +25,14 @@
   <div id="hud" class="hidden">
     <div id="hudTop">
       <div class="hudCard levelCard">
-        <div class="levelTop"><span class="eyebrow" id="levelTag">LEVEL 01 · FOUNDRY</span><span class="pill" id="waveText">WAVE 1 / 3</span></div>
+        <div class="levelTop"><span class="eyebrow" id="levelTag">EPISODE I · E1M1 · FOUNDRY</span><span class="pill" id="levelPill">EXIT OPEN</span></div>
         <b id="levelName">Slagworks</b>
-        <p id="objectiveTxt">Push through the Slagworks and reach the outflow gate.</p>
+        <p id="objectiveTxt">Break out of the receiving dock, find the blue key and use the outflow switch.</p>
+        <div class="keyRow" aria-label="Keycards">
+          <span class="keyIcon blue" data-key="blue" title="Blue keycard">▮</span>
+          <span class="keyIcon yellow" data-key="yellow" title="Yellow keycard">▮</span>
+          <span class="keyIcon red" data-key="red" title="Red keycard">▮</span>
+        </div>
       </div>
 
       <div id="bossBar" class="hidden">
@@ -52,10 +57,11 @@
       <span id="hitmarkCrit"></span>
     </div>
     <div id="dmgDirs" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div id="prompt" class="hidden"><kbd>E</kbd><span id="promptTxt">Enter gate</span></div>
+    <div id="prompt" class="hidden"><kbd>E</kbd><span id="promptTxt">Enter the gate</span></div>
     <div id="banner" aria-live="polite"><em id="bannerSub"></em><b id="bannerTitle"></b></div>
     <div id="feed" aria-live="polite"></div>
     <div id="floaters" aria-hidden="true"></div>
+    <div id="powerRow" aria-live="polite"></div>
 
     <div id="hudBottom">
       <div class="vitals hudCard">
@@ -70,22 +76,23 @@
 
       <div class="weaponPanel hudCard">
         <div class="weaponInfo"><b id="weaponName">RIVET</b><span id="weaponSub">PULSE PISTOL</span></div>
-        <div id="weaponSlots">
-          <button class="wslot active" type="button" data-slot="0" aria-label="Select Rivet pulse pistol"><span class="wkey">1</span><span class="wname">RIVET</span><b class="wammo" id="ammo0">∞</b></button>
-          <button class="wslot" type="button" data-slot="1" aria-label="Select Breacher scattergun"><span class="wkey">2</span><span class="wname">BREACHER</span><b class="wammo" id="ammo1">18</b></button>
-          <button class="wslot" type="button" data-slot="2" aria-label="Select Vulcan arc repeater"><span class="wkey">3</span><span class="wname">VULCAN</span><b class="wammo" id="ammo2">90</b></button>
-        </div>
+        <div id="weaponSlots"></div>
       </div>
     </div>
 
-    <div id="hintBar">WASD move · Mouse look · LMB fire · Space jump · 1–3 / wheel weapons · E use · Esc pause</div>
+    <div id="hintBar">WASD move · Mouse look · LMB fire · Space jump · 1–9 / wheel weapons · E use · Tab map · Esc pause</div>
     <div id="lockHint" class="hidden">CLICK THE VIEW TO CAPTURE THE MOUSE · DRAGGING ALSO LOOKS</div>
+
+    <div id="mapOverlay" class="hidden" aria-label="Automap">
+      <div class="mapFrame"><canvas id="mapCanvas"></canvas><div id="mapInfo"></div></div>
+    </div>
   </div>
 
   <!-- ======================= TOUCH ======================= -->
   <div id="touch" class="hidden" aria-hidden="true">
     <div id="tStick"><div id="tKnob"></div></div>
     <div id="tBtns">
+      <button id="tMap" class="tbtn small" type="button">MAP</button>
       <button id="tUse" class="tbtn small" type="button">USE</button>
       <button id="tJump" class="tbtn" type="button">JUMP</button>
       <button id="tSwap" class="tbtn" type="button">SWAP</button>
@@ -102,14 +109,49 @@
       <h1 class="logo" aria-label="Ironwake"><span>IRON</span><b>WAKE</b></h1>
       <p class="tagline">The foundry never sleeps.<br><strong>Neither do its dead.</strong></p>
       <div class="titleButtons">
-        <button id="startBtn" class="btn primary" type="button"><span>Start Run</span><i>▶</i></button>
+        <button id="startBtn" class="btn primary" type="button"><span>New Campaign</span><i>▶</i></button>
         <button id="continueBtn" class="btn secondary hidden" type="button">Continue</button>
+        <button id="levelsBtn" class="btn ghost" type="button">Episode Select</button>
         <button id="howBtn" class="btn ghost" type="button">How to Play</button>
       </div>
-      <p id="titleMeta" class="titleMeta">Three levels. Three weapons. One way out.</p>
-      <div class="titleBadges"><span>3 WEAPONS</span><span>3 LEVELS</span><span>1 FORGEHEART</span><span>0 ADS</span></div>
+      <div class="diffPick" role="group" aria-label="Difficulty">
+        <span class="diffLabel">SKILL</span>
+        <button class="diffBtn" type="button" data-diff="0" aria-pressed="false">RECRUIT</button>
+        <button class="diffBtn" type="button" data-diff="1" aria-pressed="false">SOLDIER</button>
+        <button class="diffBtn" type="button" data-diff="2" aria-pressed="false">VETERAN</button>
+        <button class="diffBtn" type="button" data-diff="3" aria-pressed="false">SLAYER</button>
+        <button class="diffBtn" type="button" data-diff="4" aria-pressed="false">NIGHT TERROR</button>
+      </div>
+      <p id="diffDesc" class="diffDesc">SOLDIER — the intended fight.</p>
+      <p id="titleMeta" class="titleMeta">3 episodes. 15 sectors. 9 weapons. One burning gate to close.</p>
+      <div class="titleBadges"><span>3 EPISODES</span><span>15 SECTORS</span><span>9 WEAPONS</span><span>3 BOSSES</span><span>KEYCARDS &amp; SECRETS</span></div>
     </div>
     <p class="titleFoot">Original game · art, levels, weapons &amp; sound made in code · WASD / mouse / touch</p>
+  </section>
+
+  <!-- ======================= EPISODE BRIEFING ======================= -->
+  <section id="story" class="screen modal hidden" aria-label="Episode briefing">
+    <div class="panel storyPanel">
+      <p class="kicker" id="storyKicker">INTERMISSION REPORT · EPISODE I</p>
+      <h2 id="storyTitle">The Black Furnace</h2>
+      <div class="storyText" id="storyText"></div>
+      <div class="btnRow">
+        <button id="storyBegin" class="btn primary" type="button">Begin Episode I ▶</button>
+        <button id="storyQuit" class="btn ghost" type="button">Quit to Title</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= EPISODE SELECT ======================= -->
+  <section id="levels" class="screen modal hidden" aria-label="Episode select">
+    <div class="panel levelsPanel">
+      <div class="panelHead">
+        <div><p class="kicker">CAMPAIGN</p><h2>Episode Select</h2></div>
+        <button id="levelsClose" class="iconBtn" type="button" aria-label="Close episode select">✕</button>
+      </div>
+      <div id="levelsGrid" class="levelsGrid"></div>
+      <div class="panelFoot"><button id="levelsBack" class="btn ghost" type="button">← Back to Title</button></div>
+    </div>
   </section>
 
   <!-- ======================= HOW TO PLAY ======================= -->
@@ -123,39 +165,50 @@
         <div class="howCol">
           <h3><i>01</i> Move &amp; shoot</h3>
           <ul class="keyList">
-            <li><kbd>W A S D</kbd><span>Run &amp; strafe. Keep moving.</span></li>
+            <li><kbd>W A S D</kbd><span>Run &amp; strafe. Hold <kbd>Shift</kbd> to move faster.</span></li>
             <li><kbd>Mouse</kbd><span>Look. Click the view to capture the mouse, or drag.</span></li>
-            <li><kbd>Arrows</kbd><span>Turn and tilt without a mouse.</span></li>
             <li><kbd>LMB</kbd> / <kbd>J</kbd><span>Fire the equipped weapon.</span></li>
-            <li><kbd>Space</kbd><span>Jump. You can hop the Forgeheart's ground shockwave.</span></li>
-            <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> / <kbd>Q</kbd> / wheel<span>Switch weapons.</span></li>
-            <li><kbd>E</kbd><span>Use the gate or pick up nearby supplies.</span></li>
+            <li><kbd>Space</kbd><span>Jump. You can hop shockwaves and floor hazards.</span></li>
+            <li><kbd>1</kbd>–<kbd>9</kbd> / <kbd>Q</kbd> / wheel<span>Switch weapons. <kbd>Q</kbd> swaps to your last gun.</span></li>
+            <li><kbd>E</kbd><span>Use exit gates, open secret walls and grab nearby supplies.</span></li>
+            <li><kbd>Tab</kbd> / <kbd>M</kbd><span>Hold Tab or press M for the automap.</span></li>
             <li><kbd>Esc</kbd> / <kbd>P</kbd><span>Pause. Release the mouse first if it is captured.</span></li>
           </ul>
-          <p class="smallNote">On a phone or tablet: left stick moves, drag the view to look, and the buttons fire, switch, jump and use.</p>
+          <p class="smallNote">On a phone or tablet: left stick moves, drag the view to look, and the buttons fire, switch, jump, use and open the map.</p>
         </div>
         <div class="howCol">
           <h3><i>02</i> Your arsenal</h3>
-          <div class="weaponDoc"><b><em>1</em> RIVET <small>Pulse Pistol</small></b><p>Infinite ammo. Accurate and quick. Your fallback for when everything else runs dry.</p></div>
-          <div class="weaponDoc"><b><em>2</em> BREACHER <small>Scattergun</small></b><p>Six heavy pellets up close. Shreds husks and brutes. Slow pump between shots.</p></div>
-          <div class="weaponDoc"><b><em>3</em> VULCAN <small>Arc Repeater</small></b><p>Spins up, then pours out a stream of hot rounds. Best at medium range.</p></div>
-          <p class="smallNote">Enemies drop shells, cells, armor and health vials. Walk over a pickup when you need it. Armor soaks up two-thirds of incoming damage.</p>
-          <h3 class="mt"><i>03</i> Know the dead</h3>
+          <div class="weaponDoc"><b><em>1</em> GAUNTLET <small>Power Stomp</small></b><p>Melee. Free to use and four times stronger while berserk.</p></div>
+          <div class="weaponDoc"><b><em>2</em> RIVET <small>Pulse Pistol</small></b><p>Infinite-ammo sidearm. Accurate, quick and always there when a magazine runs dry.</p></div>
+          <div class="weaponDoc"><b><em>3</em> BREACHER <small>Scattergun</small></b><p>Six heavy pellets up close. Shreds imps, hounds and troopers.</p></div>
+          <div class="weaponDoc"><b><em>4</em> VULCAN <small>Rotary Cannon</small></b><p>Spins up, then pours out a stream of bullets. Best at medium range.</p></div>
+          <div class="weaponDoc"><b><em>5</em> HAMMER <small>Rocket Launcher</small></b><p>Big splash damage. Keep your distance from walls and barrels.</p></div>
+          <div class="weaponDoc"><b><em>6</em> ION <small>Plasma Rifle</small></b><p>Rapid energy bolts with a small blast. Melts heavy targets.</p></div>
+          <div class="weaponDoc"><b><em>7</em> TWIN <small>Coach Gun</small></b><p>Two shells, nine pellets. A wall of lead for anything in your face.</p></div>
+          <div class="weaponDoc"><b><em>8</em> RIPPER <small>Chain Ripper</small></b><p>Continuous melee that never runs out of ammo. Hold fire and walk forward.</p></div>
+          <div class="weaponDoc"><b><em>9</em> SUNFIRE <small>Siege Lance</small></b><p>Slow, hungry and devastating: one blast wipes out a whole room. Costs 12 cells.</p></div>
+        </div>
+        <div class="howCol">
+          <h3><i>03</i> Know the dead</h3>
           <ul class="tips">
-            <li><b>Cinder Husk</b> — fast and fragile. Melee. Keep backing up and fire.</li>
-            <li><b>Spitter</b> — hovers and spits glowing orbs. Strafe sideways; the orb does not turn.</li>
-            <li><b>Slag Brute</b> — roars and paws the floor before charging in a straight line. Sidestep, then punish the stun.</li>
-            <li><b>The Forgeheart</b> — its armor turns almost everything. Wait for the ground slam, <b>jump the shockwave</b>, then shoot the exposed core while the grille is open. Below half health it gets angrier.</li>
-            <li><b>Red barrels</b> — one shot sets them off. The blast shreds nearby enemies, and it hurts you too. Keep your distance.</li>
+            <li><b>Possessed Rifleman &amp; Ash Trooper</b> — fire bullets and scatter blasts. Keep moving and use cover.</li>
+            <li><b>Cinder Imp</b> — lobs fireballs. Strafe sideways; the orb does not turn.</li>
+            <li><b>Furnace Hound &amp; Cinder Spectre</b> — charge in a straight line after a growl. Sidestep, then punish the stun.</li>
+            <li><b>Broodling &amp; Ember Skull</b> — fast swarmers. Shotguns and the Ripper clean them up.</li>
+            <li><b>The Watcher</b> — a floating eye that fires fans of plasma and calls Ember Skulls. Kill it first.</li>
+            <li><b>Iron Gunner, Ash Mortar &amp; Slag Knight</b> — heavy hitters. Break line of sight while they reload.</li>
+            <li><b>The Forgeheart</b> — wait for the ground slam, jump the shockwave, then shoot the exposed core.</li>
+            <li><b>The Warlord</b> — fires rocket salvos, stomps shockwaves and rushes. Shoot its horned head for extra damage.</li>
+            <li><b>The Overmind</b> — a brain in a spider shell. Its glowing core takes critical hits; clear its summons before they swarm you.</li>
           </ul>
         </div>
         <div class="howCol">
-          <h3><i>04</i> The run</h3>
-          <p>Clear three sectors: <b>Slagworks</b>, <b>Ossuary Pumpworks</b> and the <b>Core Crucible</b>. Each sector is a chain of combat rooms. Wipe out a wave, push forward, and when the banner says <b>GATE OPEN</b>, head for the glowing portal and press <b>E</b>.</p>
-          <p>Cleared sectors are saved on this device. <b>Continue</b> on the title screen starts from your furthest unlocked sector. After the Forgeheart falls, the run is complete.</p>
-          <div class="howCallout"><span>TIP</span><p>Pausing is free. The foundry holds its breath while you do. Use the sensitivity slider if the mouse feels too twitchy or too slow.</p></div>
-          <h3 class="mt"><i>05</i> On touch screens</h3>
-          <p class="smallNote">Use the <b>left stick</b> to move, drag the open view to look around, and hold <b>FIRE</b>. <b>USE</b> opens gates and grabs supplies. <b>SWAP</b> cycles weapons. The pause button stays top right.</p>
+          <h3><i>04</i> The campaign</h3>
+          <p><b>Three episodes, five sectors each.</b> Episode I: <b>The Black Furnace</b>. Episode II: <b>Ashen Colony</b>. Episode III: <b>The Burning Gate</b>. Checkpoints are saved on this device after every sector, and Episode Select lets you replay any sector you have reached.</p>
+          <p><b>Keycards:</b> blue, yellow and red cards open doors of the same colour. Walk up to the door with the matching card and it unlocks automatically. Press <b>E</b> at plain walls to find <b>secret caches</b> — they hide the best ammunition.</p>
+          <p><b>Doors and exits:</b> boss sectors keep the exit gate sealed until the boss falls. Use the automap (<b>Tab</b> or <b>M</b>) to find the glowing exit marker.</p>
+          <p><b>Pickups:</b> green armor absorbs a third of all damage, blue megaarmor absorbs half. Supercharge raises health to 200. The Aegis shard grants 8 seconds of invulnerability, Berserk boosts your melee power, and the Hazard Suit lets you walk across toxic sludge and lava.</p>
+          <div class="howCallout"><span>TIP</span><p>Pausing is free. Use the sensitivity slider if the mouse feels too twitchy or too slow. Choose a skill level on the title screen before you start; higher skills mean tougher, faster enemies.</p></div>
         </div>
       </div>
       <div class="panelFoot"><button id="howDone" class="btn primary" type="button">Lock and load</button></div>
@@ -172,7 +225,7 @@
       <div class="btnCol">
         <button id="resumeBtn" class="btn primary" type="button">Resume</button>
         <button id="pauseHowBtn" class="btn ghost" type="button">How to Play</button>
-        <button id="restartBtn" class="btn ghost" type="button">Restart Level</button>
+        <button id="restartBtn" class="btn ghost" type="button">Restart Sector</button>
         <button id="pauseQuitBtn" class="btn ghost" type="button">Quit to Title</button>
       </div>
       <div class="sensRow">
@@ -185,21 +238,23 @@
   </section>
 
   <!-- ======================= INTERMISSION ======================= -->
-  <section id="intermission" class="screen modal hidden" aria-label="Level cleared">
+  <section id="intermission" class="screen modal hidden" aria-label="Sector cleared">
     <div class="panel resultPanel">
       <p class="kicker" id="intTag">SECTOR CLEARED</p>
-      <h2 id="intTitle">Slagworks cleared</h2>
-      <p class="panelTag" id="intSub">The Smelting Hall falls quiet. The gate behind you cools to a dull red.</p>
+      <h2 id="intTitle">Sector cleared</h2>
+      <p class="panelTag" id="intSub">The sector falls quiet.</p>
       <div class="rankWrap"><div class="rankBadge" id="intRank">A</div><div class="rankCopy"><span>FIELD RATING</span><b id="intRating">CLEAN WORK</b></div></div>
-      <div class="statsGrid">
-        <div><span>KILLS</span><b id="intKills">0 / 0</b></div>
+      <div class="statsGrid statRows">
+        <div><span>KILLS</span><b id="intKills">0 / 0</b><i class="statBar"><u id="intBarKills"></u></i></div>
+        <div><span>ITEMS</span><b id="intItems">0 / 0</b><i class="statBar"><u id="intBarItems"></u></i></div>
+        <div><span>SECRETS</span><b id="intSecrets">0 / 0</b><i class="statBar"><u id="intBarSecrets"></u></i></div>
         <div><span>TIME</span><b id="intTime">0:00</b></div>
         <div><span>ACCURACY</span><b id="intAcc">0%</b></div>
         <div><span>SCORE</span><b id="intScore">0</b></div>
       </div>
       <p class="bestLine" id="intBest"></p>
       <div class="btnRow">
-        <button id="nextBtn" class="btn primary" type="button">Next Level ▶</button>
+        <button id="nextBtn" class="btn primary" type="button">Next Sector ▶</button>
         <button id="intQuitBtn" class="btn ghost" type="button">Quit to Title</button>
       </div>
     </div>
@@ -212,24 +267,24 @@
       <h2 id="deadTitle">Flatlined</h2>
       <p class="panelTag" id="deadSub">The foundry adds another coat of ash. Shake it off and go again.</p>
       <div class="statsGrid small">
-        <div><span>LEVEL</span><b id="deadLevel">Slagworks</b></div>
+        <div><span>SECTOR</span><b id="deadLevel">Slagworks</b></div>
         <div><span>KILLS</span><b id="deadKills">0</b></div>
         <div><span>TIME</span><b id="deadTime">0:00</b></div>
       </div>
       <div class="btnRow">
-        <button id="retryBtn" class="btn primary" type="button">Retry Level ↻</button>
+        <button id="retryBtn" class="btn primary" type="button">Retry Sector ↻</button>
         <button id="deadQuitBtn" class="btn ghost" type="button">Quit to Title</button>
       </div>
     </div>
   </section>
 
   <!-- ======================= VICTORY ======================= -->
-  <section id="victory" class="screen modal hidden" aria-label="Run complete">
+  <section id="victory" class="screen modal hidden" aria-label="Campaign complete">
     <div class="panel resultPanel victoryPanel">
-      <p class="kicker gold">RUN COMPLETE</p>
-      <h2 id="victoryTitle">The foundry falls silent</h2>
-      <p class="panelTag" id="victorySub">The Forgeheart is scrap. Three sectors cool behind you. The gate spits you out into a grey morning — and for once, nothing is screaming.</p>
-      <div class="rankWrap"><div class="rankBadge gold" id="vicRank">S</div><div class="rankCopy"><span>RUN RATING</span><b id="vicRating">FOUNDRY BREAKER</b></div></div>
+      <p class="kicker gold">CAMPAIGN COMPLETE</p>
+      <h2 id="victoryTitle">The gate is closed</h2>
+      <div class="storyText" id="vicText"></div>
+      <div class="rankWrap"><div class="rankBadge gold" id="vicRank">S</div><div class="rankCopy"><span>RUN RATING</span><b id="vicRating">GATE BREAKER</b></div></div>
       <div class="statsGrid">
         <div><span>TOTAL SCORE</span><b id="vicScore">0</b></div>
         <div><span>KILLS</span><b id="vicKills">0</b></div>
@@ -249,10 +304,10 @@
     <div class="introBar top"></div>
     <div class="introBar bot"></div>
     <div class="introBody">
-      <p class="introNum" id="liNum">LEVEL 01 · FOUNDRY</p>
+      <p class="introNum" id="liNum">EPISODE I · E1M1 · FOUNDRY</p>
       <h2 class="introName" id="liName">Slagworks</h2>
-      <p class="introObj" id="liObj">Push through the Slagworks and reach the outflow gate.</p>
-      <p class="introTip" id="liTip">WASD move · Mouse look · LMB fire · Space jump · 1–3 swap · E use</p>
+      <p class="introObj" id="liObj">Break out of the receiving dock, find the blue key and use the outflow switch.</p>
+      <p class="introTip" id="liTip">WASD move · Mouse look · LMB fire · Space jump · 1-9 swap · E use · Tab map · Esc pause</p>
     </div>
     <p class="introSkip">CLICK OR PRESS SPACE TO SKIP</p>
   </div>
@@ -261,8 +316,8 @@
     <div class="introBar top"></div>
     <div class="introBar bot"></div>
     <div class="introBody">
-      <p class="introNum" id="biNum">THE FORGEHEART</p>
-      <h2 class="introName" id="biName">CORE ARMORED</h2>
+      <p class="introNum" id="biNum">E1M5 · CORE CRUCIBLE</p>
+      <h2 class="introName" id="biName">THE FORGEHEART</h2>
       <p class="introObj" id="biObj">Wait for the ground slam, jump the shockwave, then empty your guns into the exposed core.</p>
     </div>
   </div>
@@ -271,14 +326,15 @@
 </div>
 
 <script src="../assets/three.min.js"></script>
-<script src="js/textures.js?v=2"></script>
-<script src="js/audio.js?v=2"></script>
-<script src="js/levels-data.js?v=2"></script>
-<script src="js/levels.js?v=2"></script>
-<script src="js/enemy-models.js?v=2"></script>
-<script src="js/enemies.js?v=2"></script>
-<script src="js/weapons.js?v=2"></script>
-<script src="js/fx.js?v=2"></script>
-<script src="js/game.js?v=2"></script>
+<script src="js/textures.js?v=3"></script>
+<script src="js/audio.js?v=3"></script>
+<script src="js/levels-data.js?v=3"></script>
+<script src="js/levels.js?v=3"></script>
+<script src="js/enemy-models.js?v=3"></script>
+<script src="js/enemy-models-ext.js?v=1"></script>
+<script src="js/enemies.js?v=3"></script>
+<script src="js/weapons.js?v=3"></script>
+<script src="js/fx.js?v=3"></script>
+<script src="js/game.js?v=3"></script>
 </body>
 </html>

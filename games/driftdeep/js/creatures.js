@@ -492,6 +492,63 @@
     return { list: list };
   }
 
+  /* Larger predators share the Duskjaw rig (swimming shader, jaw and glow)
+     at different sizes and colours: Cinder Stalkers ambush in the kelp and
+     Marrow Leviathans own the deep trenches. */
+  function buildPredators(scene) {
+    var bodyGeo = duskBodyGeometry(), glowGeo = duskGlowGeometry(), jawGeo = duskJawGeometry();
+    function makeSet(kind, count, scale, emHex, phases) {
+      var baseMat = DW.smat({ vertexColors: true, roughness: 0.42, metalness: 0.24, side: T.DoubleSide, emissive: new T.Color(emHex), emissiveIntensity: 0.7 });
+      var list = [];
+      for (var i = 0; i < count; i++) {
+        var group = new T.Group(); group.rotation.order = "YXZ";
+        var uniforms = { uTime: { value: 0 }, uPhase: { value: phases[i] }, uSwim: { value: 1 } };
+        var bodyMat = DW.cloneMat(baseMat); bodyMat.onBeforeCompile = null; applySwim(bodyMat, uniforms);
+        var glowMat = applySwim(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), uniforms);
+        var jawMat = DW.cloneMat(baseMat);
+        var body = new T.Mesh(bodyGeo, bodyMat); group.add(body);
+        var glow = new T.Mesh(glowGeo, glowMat); group.add(glow);
+        var jaw = new T.Mesh(jawGeo, jawMat); jaw.position.set(0, -0.16, -1.16); group.add(jaw);
+        if (kind === "leviathan") {
+          /* bone spines, a heavy brow and two swept horns make the giant read at range */
+          var gb = new G.GeoBuilder();
+          var sDk = lin(0x5a1c24), sLs = lin(0xe0a05e), horn = lin(0xf4e3c2);
+          for (var s = 0; s < 7; s++) {
+            var sz = -1.0 + s * 0.42, sy = 0.42 - s * 0.03;
+            gb.addTube([[0, sy, sz], [0, sy + 0.62, sz + 0.1], [0, sy + 0.86 - s * 0.05, sz + 0.3]], [0.13, 0.09, 0.025], 5, sDk, sLs, horn, true);
+          }
+          gb.addTube([[-0.32, 0.28, -1.18], [-0.72, 0.7, -1.72], [-0.98, 1.0, -2.1]], [0.12, 0.08, 0.02], 5, sDk, horn, horn, true);
+          gb.addTube([[0.32, 0.28, -1.18], [0.72, 0.7, -1.72], [0.98, 1.0, -2.1]], [0.12, 0.08, 0.02], 5, sDk, horn, horn, true);
+          /* rib cage ridges */
+          for (var r = 0; r < 4; r++) {
+            var rz = -0.7 + r * 0.5, rw = 0.62 - r * 0.03;
+            gb.addTube([[-rw, 0.02, rz], [-rw * 0.6, -0.28, rz + 0.08], [rw * 0.6, -0.28, rz + 0.08], [rw, 0.02, rz]], [0.07, 0.095, 0.095, 0.07], 4, sDk, sLs, sLs, true);
+          }
+          var spines = new T.Mesh(gb.geo(), bodyMat); group.add(spines);
+        } else {
+          /* stalker: sharp cheek fins */
+          var gb2 = new G.GeoBuilder();
+          var fDk = lin(0x6a2a12), fLs = lin(0xffb25c);
+          gb2.addTube([[-0.4, 0.05, -1.0], [-0.95, 0.25, -0.45], [-0.72, 0.05, 0.1]], [0.1, 0.07, 0.02], 4, fDk, fLs, fLs, true);
+          gb2.addTube([[0.4, 0.05, -1.0], [0.95, 0.25, -0.45], [0.72, 0.05, 0.1]], [0.1, 0.07, 0.02], 4, fDk, fLs, fLs, true);
+          var fins = new T.Mesh(gb2.geo(), bodyMat); group.add(fins);
+        }
+        group.scale.setScalar(scale);
+        group.visible = true;
+        scene.add(group);
+        list.push({
+          group: group, body: body, glow: glow, jaw: jaw, uniforms: uniforms,
+          bodyMat: bodyMat, glowMat: glowMat, jawMat: jawMat, phase: phases[i], index: i, kind: kind
+        });
+      }
+      return list;
+    }
+    return {
+      stalkers: makeSet("stalker", 3, 0.64, 0x4a1c0e, [0.7, 2.6, 4.9]),
+      leviathans: makeSet("leviathan", 2, 2.35, 0x4a0c12, [1.3, 3.8])
+    };
+  }
+
   /* ================================================================ factory */
   DW.buildCreatures = function (scene, env) {
     var sunfins = buildSunfins(scene);
@@ -499,6 +556,7 @@
     var jellies = buildJellies(scene, env);
     var skitters = buildSkitters(scene);
     var duskjaws = buildDuskjaws(scene);
+    var predators = buildPredators(scene);
 
     function update(dt, time) {
       sunfins.update(time);
@@ -506,8 +564,10 @@
       jellies.update(time);
       skitters.update(time);
       for (var i = 0; i < duskjaws.list.length; i++) duskjaws.list[i].uniforms.uTime.value = time;
+      for (var j = 0; j < predators.stalkers.length; j++) predators.stalkers[j].uniforms.uTime.value = time;
+      for (var k = 0; k < predators.leviathans.length; k++) predators.leviathans[k].uniforms.uTime.value = time;
     }
 
-    return { sunfins: sunfins, rays: rays, jellies: jellies, skitters: skitters, duskjaws: duskjaws, update: update };
+    return { sunfins: sunfins, rays: rays, jellies: jellies, skitters: skitters, duskjaws: duskjaws, stalkers: predators.stalkers, leviathans: predators.leviathans, update: update };
   };
 })();

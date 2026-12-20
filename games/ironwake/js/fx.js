@@ -100,33 +100,41 @@
       }
     }
 
-    /* ---------------- enemy orbs ---------------- */
-    var orbGeo = new THREE.IcosahedronGeometry(0.17, 1);
-    var orbMat = {
-      spitter: new THREE.MeshBasicMaterial({ color: 0xd6ff7e }),
-      boss: new THREE.MeshBasicMaterial({ color: 0xffb04e })
+    /* ---------------- orbs: enemy fire and player projectiles ---------------- */
+    var ORB_KINDS = {
+      spitter: [0xd6ff7e, 0x9dff4a], boss: [0xffb04e, 0xff7a2a], imp: [0xffa24a, 0xff5a22], gazer: [0xff7ad0, 0xff3a9a],
+      knight: [0xd8ff7a, 0x8aff3a], mortar: [0xffe0b0, 0xff8a3a], skull: [0xffc070, 0xff7a2a],
+      p_rocket: [0xffe8c0, 0xff9a3a], p_plasma: [0x9fe8ff, 0x3ac7ff], p_sunfire: [0xc8ffb0, 0x6aff3a]
     };
-    var orbHalo = {};
-    ["spitter", "boss"].forEach(function (k) {
-      orbHalo[k] = new THREE.SpriteMaterial({ map: Tex.get("glow"), color: k === "spitter" ? 0x9dff4a : 0xff7a2a, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending });
-    });
+    var orbGeo = new THREE.IcosahedronGeometry(0.17, 1);
+    var orbMat = {}, orbHalo = {};
+    for (var ok in ORB_KINDS) {
+      if (!Object.prototype.hasOwnProperty.call(ORB_KINDS, ok)) continue;
+      orbMat[ok] = new THREE.MeshBasicMaterial({ color: ORB_KINDS[ok][0] });
+      orbHalo[ok] = new THREE.SpriteMaterial({ map: Tex.get("glow"), color: ORB_KINDS[ok][1], transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending });
+    }
     var orbs = [];
-    for (var oi = 0; oi < 28; oi++) {
+    for (var oi = 0; oi < 44; oi++) {
       var grp = new THREE.Group();
       var core = new THREE.Mesh(orbGeo, orbMat.spitter); core.scale.setScalar(1); grp.add(core);
       var halo = new THREE.Sprite(orbHalo.spitter); halo.scale.setScalar(1.25); grp.add(halo);
       grp.visible = false; scene.add(grp);
-      orbs.push({ group: grp, core: core, halo: halo, active: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, dmg: 10, owner: "spitter", life: 0, phase: Math.random() * 6.28 });
+      orbs.push({ group: grp, core: core, halo: halo, active: false, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, dmg: 10, kind: "spitter", player: false, src: null, radius: 0.17, life: 0, phase: Math.random() * 6.28 });
     }
     var orbHead = 0;
-    fx.spawnOrb = function (x, y, z, dx, dy, dz, speed, dmg, owner) {
+    fx.spawnOrb = function (x, y, z, dx, dy, dz, speed, dmg, owner, src, opts) {
+      var kind = ORB_KINDS[owner] ? owner : "spitter";
       var o = orbs[orbHead++ % orbs.length];
       var len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
       o.active = true; o.x = o.px = x; o.y = o.py = y; o.z = o.pz = z;
       o.vx = dx / len * speed; o.vy = dy / len * speed; o.vz = dz / len * speed;
-      o.dmg = dmg; o.owner = owner === "boss" ? "boss" : "spitter"; o.life = 5.5;
-      o.core.material = orbMat[o.owner]; o.halo.material = orbHalo[o.owner];
-      o.group.visible = true; o.group.position.set(x, y, z); o.group.scale.setScalar(1);
+      o.dmg = dmg; o.kind = kind; o.player = kind.indexOf("p_") === 0; o.src = src || null;
+      o.life = (opts && opts.life) || 6; o.radius = (opts && opts.radius) || (kind === "p_sunfire" ? 0.42 : kind === "p_rocket" ? 0.24 : 0.17);
+      o.size = kind === "p_sunfire" ? 1.9 : kind === "p_rocket" ? 1.25 : 1;
+      o.core.material = orbMat[kind]; o.halo.material = orbHalo[kind];
+      o.halo.scale.setScalar(kind === "p_sunfire" ? 2.6 : 1.25);
+      o.group.visible = true; o.group.position.set(x, y, z); o.group.scale.setScalar(o.size);
+      return o;
     };
     fx.activeOrbs = function () { var n = 0; for (var i = 0; i < orbs.length; i++) if (orbs[i].active) n++; return n; };
     function deactivateOrb(o) { o.active = false; o.group.visible = false; }
@@ -138,10 +146,31 @@
         o.px = o.x; o.py = o.y; o.pz = o.z;
         o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt;
         o.group.position.set(o.x, o.y, o.z);
-        o.group.scale.setScalar(1 + 0.14 * Math.sin(t * 22 + o.phase));
+        o.group.rotation.y += dt * 6; o.group.rotation.x += dt * 4;
+        o.group.scale.setScalar(o.size + 0.14 * Math.sin(t * 22 + o.phase));
+        if (o.player) {
+          var dead = false, enemy = null;
+          if (ctx.level.isSolid(o.x, o.z) || o.y < 0.08 || o.y > IW.Levels.WALL_H - 0.12) dead = true;
+          if (!dead && ctx.enemyHitByOrb) {
+            for (var ei = 0; ei < ctx.enemies.length; ei++) {
+              var en = ctx.enemies[ei];
+              if (!en || en.dead || en.state === "spawn") continue;
+              if (ctx.enemyHitByOrb(o, en)) { enemy = en; dead = true; break; }
+            }
+          }
+          if (dead) {
+            var ex = o.x, ey = Math.max(0.12, Math.min(o.y, IW.Levels.WALL_H - 0.14)), ez = o.z;
+            deactivateOrb(o);
+            if (ctx.orbImpact) ctx.orbImpact(o, enemy, ex, ey, ez);
+          }
+          continue;
+        }
         if (ctx.level.isSolid(o.x, o.z) || o.y < 0.2 || o.y > IW.Levels.WALL_H - 0.12) {
-          fx.burst(o.x, Math.max(0.2, Math.min(o.y, 5.1)), o.z, o.owner === "boss" ? 0xffa040 : 0xa8ff5a, 7, 3.4, { life: 0.34, gravity: -4 });
-          deactivateOrb(o); continue;
+          var wx = o.x, wy = Math.max(0.2, Math.min(o.y, 5.1)), wz = o.z, k2 = o.kind;
+          fx.burst(wx, wy, wz, ORB_KINDS[k2] ? ORB_KINDS[k2][1] : 0xffa040, 7, 3.4, { life: 0.34, gravity: -4 });
+          deactivateOrb(o);
+          if (ctx.orbImpact && (k2 === "mortar" || k2 === "boss" || k2 === "knight")) ctx.orbImpact(o, null, wx, wy, wz);
+          continue;
         }
         var p = ctx.player;
         if (p && !p.dead) {
@@ -151,7 +180,8 @@
           var cx = o.px + sx * tt, cz = o.pz + sz * tt, cy = o.py + (o.y - o.py) * tt;
           var dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
           if (d2 < 0.72 * 0.72 && cy > (p.y || 0) + 0.05 && cy < (p.y || 0) + 1.8) {
-            fx.burst(cx, cy, cz, o.owner === "boss" ? 0xffb050 : 0xb5ff68, 12, 4.5, { life: 0.4, gravity: -5 });
+            var col = ORB_KINDS[o.kind] || ORB_KINDS.spitter;
+            fx.burst(cx, cy, cz, col[1], 12, 4.5, { life: 0.4, gravity: -5 });
             deactivateOrb(o);
             ctx.hurtPlayer(o.dmg, o.x, o.z, "orb");
           }

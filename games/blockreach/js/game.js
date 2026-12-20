@@ -5,6 +5,7 @@
   var T = window.THREE, WD = window.BRWorld;
   if (!T || !WD) { var lt = document.getElementById("loaderTxt"); if (lt) lt.textContent = "Could not load the game engine."; return; }
   var B = WD.B, DEFS = WD.DEFS, ITEMS = WD.ITEM_DEFS, RECIPES = WD.RECIPES, ITEM_ORDER = WD.ITEM_ORDER;
+  var SMELT = WD.SMELT, TIER_DEFS = WD.TIER_DEFS, ARMOR_DEFS = WD.ARMOR_DEFS, ARMOR_PIECES = WD.ARMOR_PIECES, ARMOR_ORDER = WD.ARMOR_ORDER;
   var TAU = Math.PI * 2;
   var $ = function (id) { return document.getElementById(id); };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -29,7 +30,14 @@
     resumeBtn: $("resumeBtn"), pauseHowBtn: $("pauseHowBtn"), qualityBtn: $("qualityBtn"), newFromPause: $("newFromPause"), quitBtn: $("quitBtn"),
     invScreen: $("invScreen"), invSlotNum: $("invSlotNum"), invClose: $("invClose"), packGrid: $("packGrid"), packEmpty: $("packEmpty"), craftList: $("craftList"),
     deadScreen: $("deadScreen"), deadDays: $("deadDays"), deadMined: $("deadMined"), deadKills: $("deadKills"), respawnBtn: $("respawnBtn"), deadQuitBtn: $("deadQuitBtn"),
-    loader: $("loader"), loaderTxt: $("loaderTxt")
+    loader: $("loader"), loaderTxt: $("loaderTxt"),
+    armor: $("armor"), hunger: $("hunger"), breath: $("breath"), xpFill: $("xpFill"), xpLevel: $("xpLevel"), modeChip: $("modeChip"),
+    bossBar: $("bossBar"), bossName: $("bossName"), bossFill: $("bossFill"), toastWrap: $("toastWrap"),
+    newScreen: $("newScreen"), newClose: $("newClose"), newCancel: $("newCancel"), newStart: $("newStart"), modeSurvival: $("modeSurvival"), modeCreative: $("modeCreative"), seedInput: $("seedInput"),
+    advScreen: $("advScreen"), advList: $("advList"), advCount: $("advCount"), advClose: $("advClose"), advDone: $("advDone"), pauseAdvBtn: $("pauseAdvBtn"), pauseModeBtn: $("pauseModeBtn"),
+    winScreen: $("winScreen"), winDays: $("winDays"), winMined: $("winMined"), winKills: $("winKills"), winAdv: $("winAdv"), winKeep: $("winKeep"), winTitle: $("winTitle"),
+    deadKicker: $("deadKicker"), deadTag: $("deadTag"), tFly: $("tFly"),
+    armorRow: $("armorRow"), armorHint: $("armorHint"), chestPanel: $("chestPanel"), chestGrid: $("chestGrid"), craftTabs: $("craftTabs"), smeltStatus: $("smeltStatus"), creativeGrid: $("creativeGrid")
   };
   var floatLayer = mk("div"); floatLayer.id = "floatLayer"; D.app.appendChild(floatLayer);
 
@@ -38,7 +46,7 @@
     !!((window.matchMedia && window.matchMedia("(pointer: coarse)").matches) || (("ontouchstart" in window) && navigator.maxTouchPoints > 0));
   var SAVE_KEY = "arcade.blockreach.v1", BEST_KEY = "arcade.blockreach.best.v1", QUALITY_KEY = "arcade.blockreach.quality", MUTE_KEY = "ug.mute";
   var TITLE_SEED = 0x5EEDB10C;
-  var DAY_LENGTH = 360, MAX_HP = 20, REACH = 6.0, EYE = 1.62, HALF_W = 0.3, P_HEIGHT = 1.8;
+  var DAY_LENGTH = 360, MAX_HP = 20, MAX_HUNGER = 20, MAX_BREATH = 15, REACH = 6.0, EYE = 1.62, HALF_W = 0.3, P_HEIGHT = 1.8;
   var P_MAX = 170;
 
   /* ---------------------------------------------------------------- state */
@@ -48,22 +56,28 @@
   var world = null, atlas = null, icons = null;
   var inv = {}, hotbar = [null, null, null, null, null, null, null, null, null], sel = 0;
   var stats = { mined: 0, placed: 0, kills: 0 };
-  var flags = { wood: false, craftedBench: false, craftedPick: false, torched: false, survivedNight: false, bench: false, night: false };
+  var flags = { wood: false, craftedBench: false, craftedPick: false, torched: false, survivedNight: false, iron: false, ember: false, void: false, dragon: false, bench: false, night: false };
   var day = 1, dayTime = 0.08, worldTime = 0, lastNightFlag = false, lastClockStr = "", lastDayBadge = "";
+  var dims = { overworld: null, ember: null, void: null }, dimName = "overworld", worldMode = "survival";
+  var armor = { head: null, chest: null, legs: null, feet: null }, armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }, toolUse = {};
+  var chests = {}, openChest = null, adv = {}, smelts = [], dragon = null, projectiles = [], portalT = 0, portalCd = 0, lastOverworld = null, deathCause = "", victoryT = -1;
+  var newMode = "survival", invTab = "craft", craftFilter = "all", lastSpaceTap = 0, hungerDrain = 0, starveT = 0, drownT = 0, lavaT = 0, cropCoords = [];
   var quality = "high";
   var keys = {}, lmb = false, mouseDown = false, dragButton = -1, drag = null, isLocked = false, ignoreLockLoss = false;
   var touch = { moveX: 0, moveY: 0, stickId: null, lookId: null, lookX: 0, lookY: 0, jump: false, mine: false };
   var target = null, mining = { key: "", progress: 0, time: 1, block: 0 }, swing = 0, equipDip = 0, attackCd = 0, placeCd = 0, warnT = 0, warnKey = "";
   var bannerT = 0, saveTimer = 0, mouseHintOn = false, downT = 0, pendMine = false;
-  var player = { x: 48.5, y: 26, z: 49.5, vx: 0, vy: 0, vz: 0, yaw: -0.85, pitch: -0.06, onGround: false, inWater: false, eyeInWater: false,
-    hp: MAX_HP, hurtT: 0, iframe: 0, regenAcc: 0, stepDist: 0, bobT: 0, moving: 0, coyote: 0, jumpQ: 0, flash: 0, shake: 0, fallStart: null };
+  var player = { x: 48.5, y: 26, z: 49.5, vx: 0, vy: 0, vz: 0, yaw: -0.85, pitch: -0.06, onGround: false, inWater: false, eyeInWater: false, inLava: false,
+    hp: MAX_HP, hunger: MAX_HUNGER, breath: MAX_BREATH, xp: 0, level: 0, burnT: 0, flying: false, entitle: 0,
+    hurtT: 0, iframe: 0, regenAcc: 0, stepDist: 0, bobT: 0, moving: 0, coyote: 0, jumpQ: 0, flash: 0, shake: 0, fallStart: null,
+    spawn: null };
   var audio = window.BRAudio.create();
   var mobs = [], spawnTimer = 2.0, mobSeq = 0;
 
   /* ---------------------------------------------------------------- three.js stage */
   var renderer, scene, camera, viewScene, viewCamera, viewRoot, viewItem = null, viewKey = "", viewPoseCur = { x: .5, y: -.42, z: -.82, rx: .1, ry: .4, rz: 0, s: 1 }, viewPoseTgt = { x: .5, y: -.42, z: -.82, rx: .1, ry: .4, rz: 0, s: 1 };
   var viewCache = {}, viewMatCache = {};
-  var chunkGroup, matOpaque, matTrans, matTorch, matWater, chunks = [];
+  var chunkGroup, matOpaque, matTrans, matTorch, matWater, matLava, chunks = [];
   var hemi, sunLight, ambLight, sky, skyTexCv, skyTex, stars, sunSprite, moonSprite, clouds, cloudSeeds = [], cloudDummy;
   var selBox, ghostBox, crackMesh, crackTextures = [], crackStage = 0;
   var pMesh, pDummy, ps = [], pCursor = 0, pColorDirty = false;
@@ -205,6 +219,34 @@
   }
 
   function updateSky(cx, cy, cz, timeOverride) {
+    var special = (mode === "title" || mode === "loading") ? null : (dimName === "ember" ? "ember" : dimName === "void" ? "void" : null);
+    if (special) {
+      var spEyeWet = mode === "playing" && player.eyeInWater;
+      var spEmber = special === "ember";
+      var spTop = skyInfo.top = (skyInfo.top || new T.Color()).setHex(spEmber ? 0x280a08 : 0x07051a);
+      var spHor = skyInfo.hor = (skyInfo.hor || new T.Color()).setHex(spEmber ? 0x7a2412 : 0x231347);
+      var spBot = skyInfo.bot = (skyInfo.bot || new T.Color()).setHex(spEmber ? 0x1a0605 : 0x04030c);
+      skyInfo.dayF = spEmber ? 0.1 : 0.04; skyInfo.tw = 0; skyInfo.night = true; skyInfo.sunY = -1;
+      paintSkyGradient();
+      sky.position.set(cx, cy, cz); stars.position.set(cx, cy, cz);
+      if (spEyeWet) {
+        sky.visible = false; stars.visible = false; sunSprite.visible = false; moonSprite.visible = false; clouds.visible = false;
+        scene.fog.color.setHex(spEmber ? 0x5a1a0a : 0x1a1038); scene.fog.near = 0.4; scene.fog.far = quality === "low" ? 18 : 26;
+        renderer.setClearColor(scene.fog.color);
+      } else {
+        sky.visible = true; clouds.visible = false; stars.visible = !spEmber; stars.material.opacity = spEmber ? 0 : 0.85;
+        sunSprite.visible = false; moonSprite.visible = false;
+        scene.fog.color.copy(spHor); scene.fog.near = spEmber ? 5 : 9; scene.fog.far = quality === "low" ? 34 : (spEmber ? 56 : 68);
+        renderer.setClearColor(spHor);
+      }
+      hemi.color.setHex(spEmber ? 0xffb08a : 0xc4b6ff); hemi.groundColor.setHex(spEmber ? 0x5a1c10 : 0x241848); hemi.intensity = spEmber ? 0.88 : 0.95;
+      ambLight.intensity = spEmber ? 0.44 : 0.44;
+      sunLight.intensity = 0; sunLight.castShadow = false;
+      for (var stl = 0; stl < torchLights.length; stl++) torchLights[stl].intensity = 0;
+      fireflies.visible = false; butterflies.visible = false; birds.visible = false;
+      D.sunWash.style.opacity = spEyeWet ? "0" : (spEmber ? "0.34" : "0.2");
+      return;
+    }
     var tt = timeOverride != null ? timeOverride : (mode === "title" || mode === "loading" ? TITLE_TIME : dayTime);
     var a = tt * TAU, sx = Math.cos(a) * 0.86, sy = Math.sin(a), sz = 0.36, sl = Math.sqrt(sx * sx + sy * sy + sz * sz);
     skyDir.set(sx / sl, sy / sl, sz / sl);
@@ -348,6 +390,7 @@
     matTrans = new T.MeshLambertMaterial({ map: atlas.texture, vertexColors: true, transparent: true, opacity: 1, depthWrite: false, alphaTest: 0.02, side: T.DoubleSide });
     matTorch = new T.MeshBasicMaterial({ map: atlas.texture, vertexColors: true, transparent: true, alphaTest: 0.3, side: T.DoubleSide, fog: true });
     matWater = new T.MeshLambertMaterial({ map: makeWaterTexture(), vertexColors: true, transparent: true, opacity: 0.84, depthWrite: false });
+    matLava = new T.MeshBasicMaterial({ map: atlas.texture, vertexColors: true, fog: true });
     chunkGroup = new T.Group(); scene.add(chunkGroup);
 
     /* selection helpers */
@@ -455,6 +498,17 @@
   BLOCK_COLORS[B.TORCH] = [0xffc25c, 0xffe9a6, 0x8a5a2f]; BLOCK_COLORS[B.BRICKS] = [0xad5a40, 0x8e422c, 0xc47457];
   BLOCK_COLORS[B.WORKBENCH] = [0xa97745, 0x6c4827, 0xc09158]; BLOCK_COLORS[B.BEDROCK] = [0x2c3037, 0x3e444c];
   BLOCK_COLORS[B.FURNACE] = [0x7b8289, 0x4a5057, 0xff8a24, 0x5a6067];
+  BLOCK_COLORS[B.GOLD_ORE] = [0xe2b23c, 0xffe27a, 0x7f858b]; BLOCK_COLORS[B.DIAMOND_ORE] = [0x3fd4dc, 0xc4fcff, 0x7f858b];
+  BLOCK_COLORS[B.CHEST] = [0x7a4f28, 0x8c5d33, 0xd9b356]; BLOCK_COLORS[B.BED] = [0xb8323a, 0xf1ead8, 0x6e4926];
+  BLOCK_COLORS[B.VOIDSTONE] = [0x13101d, 0x241b36, 0x6a4fb0]; BLOCK_COLORS[B.EMBERSTONE] = [0x4c2020, 0x632d28, 0x2a1010];
+  BLOCK_COLORS[B.CINDERSOIL] = [0x3b2620, 0x52362b, 0xff8a3a]; BLOCK_COLORS[B.EMBER_BRICKS] = [0x7a3527, 0x692b20, 0x2a1010];
+  BLOCK_COLORS[B.EMBERLIGHT] = [0xffd66a, 0xffb43a, 0xfff5c4]; BLOCK_COLORS[B.EMBERQUARTZ] = [0xead9ce, 0x4c2020, 0xb99d90];
+  BLOCK_COLORS[B.LAVA] = [0xff7a1c, 0xffb23a, 0xe0501a]; BLOCK_COLORS[B.PALE_STONE] = [0xd8d2a8, 0xbfb488, 0xf0ecc8];
+  BLOCK_COLORS[B.VOID_CRYSTAL] = [0xff7ae6, 0xc04bff, 0xffd0ff]; BLOCK_COLORS[B.PALE_ALTAR] = [0x22182e, 0xc46bff, 0xffd6ff];
+  BLOCK_COLORS[B.FARMLAND] = [0x4a3120, 0x6b4b30, 0x2e1d12]; BLOCK_COLORS[B.WOOL] = [0xf2efe6, 0xded9cb, 0xffffff];
+  BLOCK_COLORS[B.GEM_BLOCK] = [0x3fd4dc, 0xb8fbff, 0x1b8e99]; BLOCK_COLORS[B.GOLD_BLOCK] = [0xf0c94a, 0xfff0a0, 0xb58a1f];
+  BLOCK_COLORS[B.EMBERBLOOM] = [0xe2452a, 0xff7a3a, 0xffe07a]; BLOCK_COLORS[B.PALE_BRICKS] = [0xcfc79a, 0xc2b98c, 0xe8e2b8];
+  BLOCK_COLORS[B.EMBER_PORTAL] = [0xff9a2e, 0xffe07a, 0xd95a1e]; BLOCK_COLORS[B.VOID_PORTAL] = [0xc46bff, 0xffd6ff, 0x6a2bc4];
   function burstBlock(x, y, z, block, n, homing) {
     var pal = BLOCK_COLORS[block] || [0x999999];
     for (var i = 0; i < (n || 10); i++) {
@@ -617,7 +671,7 @@
 
   /* ---------------------------------------------------------------- chunks and world changes */
   function scanTorches(w) {
-    var out = []; for (var y = 0; y < WD.WY; y++) for (var z = 0; z < WD.WZ; z++) for (var x = 0; x < WD.WX; x++) { var b = w.data[x + WD.WX * (z + WD.WZ * y)]; if (b === B.TORCH) out.push({ x: x, y: y, z: z, f: 0 }); else if (b === B.FURNACE) out.push({ x: x, y: y, z: z, f: 1 }); }
+    var out = []; for (var y = 0; y < WD.WY; y++) for (var z = 0; z < WD.WZ; z++) for (var x = 0; x < WD.WX; x++) { var b = w.data[x + WD.WX * (z + WD.WZ * y)]; if (b === B.TORCH) out.push({ x: x, y: y, z: z, f: 0 }); else if (b === B.FURNACE) out.push({ x: x, y: y, z: z, f: 1 }); else if (b === B.EMBERLIGHT) out.push({ x: x, y: y, z: z, f: 2 }); }
     return out;
   }
   function clearChunkMeshes() {
@@ -639,6 +693,7 @@
     applyChunkMesh(ch, "trans", g.trans, matTrans, false, 3);
     applyChunkMesh(ch, "torch", g.torch, matTorch, false, 2);
     applyChunkMesh(ch, "water", g.water, matWater, false, 1);
+    applyChunkMesh(ch, "lava", g.lava, matLava, false, 1);
   }
   function refreshChunksAt(x, z) {
     var cx = Math.floor(x / WD.CH), cz = Math.floor(z / WD.CH), seen = {};
@@ -650,23 +705,45 @@
   function setWorldBlock(x, y, z, block) {
     var old = WD.get(world, x, y, z);
     if (!WD.setEdit(world, x, y, z, block)) return false;
-    if (old === B.TORCH || old === B.FURNACE) for (var i = torchList.length - 1; i >= 0; i--) if (torchList[i].x === x && torchList[i].y === y && torchList[i].z === z) torchList.splice(i, 1);
+    if (old === B.TORCH || old === B.FURNACE || old === B.EMBERLIGHT) for (var i = torchList.length - 1; i >= 0; i--) if (torchList[i].x === x && torchList[i].y === y && torchList[i].z === z) torchList.splice(i, 1);
     if (block === B.TORCH) torchList.push({ x: x, y: y, z: z, f: 0 });
     else if (block === B.FURNACE) torchList.push({ x: x, y: y, z: z, f: 1 });
+    else if (block === B.EMBERLIGHT) torchList.push({ x: x, y: y, z: z, f: 2 });
     refreshChunksAt(x, z);
     return true;
   }
-  function buildWorld(seed, edits) {
-    clearMobs(true); clearParticles(); clearFloatTexts();
-    clearChunkMeshes();
-    world = edits && edits.length ? WD.load(seed, edits) : WD.generate(seed);
+  function mountWorld(w) {
+    world = w; dimName = (w && w.kind) || "overworld";
     torchList = scanTorches(world);
+    cropCoords = [];
+    for (var ci0 = 0; ci0 < w.data.length; ci0++) if (w.data[ci0] === B.CROP) { var cy0 = Math.floor(ci0 / (WD.WX * WD.WZ)), rem0 = ci0 % (WD.WX * WD.WZ); cropCoords.push([rem0 % WD.WX, cy0, Math.floor(rem0 / WD.WX)]); }
+    clearChunkMeshes(); chunks = [];
     for (var cz = 0; cz < WD.NCZ; cz++) for (var cx = 0; cx < WD.NCX; cx++) {
-      var ch = { cx: cx, cz: cz, opaque: null, trans: null, torch: null, water: null };
+      var ch = { cx: cx, cz: cz, opaque: null, trans: null, torch: null, water: null, lava: null };
       chunks[cz * WD.NCX + cx] = ch; rebuildChunk(ch);
     }
     target = null; mining.key = ""; mining.progress = 0; crackStage = 0;
     if (selBox) { selBox.visible = false; ghostBox.visible = false; crackMesh.visible = false; }
+    document.body.classList.toggle("dim-ember", dimName === "ember");
+    document.body.classList.toggle("dim-void", dimName === "void");
+  }
+  function ensureDim(name) {
+    if (!dims[name]) dims[name] = WD.generate(world.seed >>> 0, name === "overworld" ? undefined : name);
+    return dims[name];
+  }
+  function buildWorld(seed, editsByDim) {
+    clearMobs(true); clearParticles(); clearFloatTexts(); clearProjectiles();
+    var sd = (seed >>> 0) || 1;
+    dims = { overworld: null, ember: null, void: null };
+    if (Array.isArray(editsByDim)) {
+      dims.overworld = WD.load(sd, editsByDim, undefined);
+    } else {
+      var ed = editsByDim || {};
+      dims.overworld = (ed.overworld && ed.overworld.length) ? WD.load(sd, ed.overworld, undefined) : WD.generate(sd);
+      if (ed.ember) dims.ember = WD.load(sd, ed.ember, "ember");
+      if (ed.void) dims.void = WD.load(sd, ed.void, "void");
+    }
+    mountWorld(dims.overworld);
   }
 
   /* ---------------------------------------------------------------- held item view-model */
@@ -858,6 +935,7 @@
 
   /* ---------------------------------------------------------------- player physics and camera */
   function liquidAt(x, y, z) { return WD.get(world, Math.floor(x), Math.floor(y), Math.floor(z)) === B.WATER; }
+  function lavaAt(x, y, z) { return WD.get(world, Math.floor(x), Math.floor(y), Math.floor(z)) === B.LAVA; }
   function collidesAt(px, py, pz) {
     var x0 = Math.floor(px - HALF_W), x1 = Math.floor(px + HALF_W - 0.0001), y0 = Math.floor(py), y1 = Math.floor(py + P_HEIGHT - 0.0001), z0 = Math.floor(pz - HALF_W), z1 = Math.floor(pz + HALF_W - 0.0001);
     for (var y = y0; y <= y1; y++) for (var z = z0; z <= z1; z++) for (var x = x0; x <= x1; x++) if (WD.solidAt(world, x, y, z)) return true;
@@ -873,24 +951,44 @@
     var s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touch.moveX;
     var len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
     var fwdX = -Math.sin(player.yaw), fwdZ = -Math.cos(player.yaw), rightX = Math.cos(player.yaw), rightZ = -Math.sin(player.yaw);
+    var creative = worldMode === "creative";
+    if (player.flying && !creative) player.flying = false;
     player.inWater = liquidAt(player.x, player.y + 0.35, player.z) || liquidAt(player.x, player.y + 0.95, player.z);
-    var sprint = (keys.ShiftLeft || keys.ShiftRight) && f > 0.1 && !player.inWater;
+    player.inLava = lavaAt(player.x, player.y + 0.35, player.z) || lavaAt(player.x, player.y + 0.95, player.z);
+    var sprint = (keys.ShiftLeft || keys.ShiftRight) && f > 0.1 && !player.inWater && !player.inLava && !player.flying;
     player.sprinting = sprint;
-    var speed = player.inWater ? 3.15 : (sprint ? 6.35 : 4.45);
-    if (player.iframe > 0.28) speed *= 0.65;
-    var accel = player.onGround ? 15 : (player.inWater ? 5 : 5.5);
-    player.vx = damp(player.vx, (fwdX * f + rightX * s) * speed, accel, h);
-    player.vz = damp(player.vz, (fwdZ * f + rightZ * s) * speed, accel, h);
     var jumpHeld = !!(keys.Space || touch.jump);
-    if (player.inWater) {
-      player.vy -= 4.4 * h; player.vy *= Math.exp(-2.0 * h);
-      if (jumpHeld) player.vy += 20 * h;
-      if (player.jumpQ > 0) { player.vy = 4.2; player.jumpQ = 0; }
-      player.vy = clamp(player.vy, -4.2, 4.0);
-      if (player.onGround && jumpHeld) player.vy = Math.max(player.vy, 2.6);
+    if (player.flying) {
+      var fspeed = sprint ? 13.5 : 9.5;
+      player.vx = damp(player.vx, (fwdX * f + rightX * s) * fspeed, 9, h);
+      player.vz = damp(player.vz, (fwdZ * f + rightZ * s) * fspeed, 9, h);
+      var wantDown = creative && (keys.ShiftLeft || keys.ShiftRight) && !(touch.jump);
+      var vyT = wantDown ? -7.0 : jumpHeld ? 7.2 : -0.85;
+      player.vy = damp(player.vy, vyT, 8, h);
+      player.fallStart = null;
     } else {
-      if (player.jumpQ > 0 && (player.onGround || player.coyote > 0)) { player.vy = 8.5; player.onGround = false; player.coyote = 0; player.jumpQ = 0; audio.sfx("jump"); }
-      player.vy -= 26 * h; if (player.vy < -42) player.vy = -42;
+      var speed = player.inLava ? 1.7 : player.inWater ? 3.15 : (sprint ? 6.35 : 4.45);
+      if (player.iframe > 0.28) speed *= 0.65;
+      var accel = player.onGround ? 15 : (player.inWater ? 5 : 5.5);
+      player.vx = damp(player.vx, (fwdX * f + rightX * s) * speed, accel, h);
+      player.vz = damp(player.vz, (fwdZ * f + rightZ * s) * speed, accel, h);
+      if (player.inWater) {
+        player.vy -= 4.4 * h; player.vy *= Math.exp(-2.0 * h);
+        if (jumpHeld) player.vy += 20 * h;
+        if (player.jumpQ > 0) { player.vy = 4.2; player.jumpQ = 0; }
+        player.vy = clamp(player.vy, -4.2, 4.0);
+        if (player.onGround && jumpHeld) player.vy = Math.max(player.vy, 2.6);
+        player.fallStart = null;
+      } else if (player.inLava) {
+        player.vy -= 7 * h; player.vy *= Math.exp(-3.2 * h);
+        if (jumpHeld) player.vy += 11 * h;
+        player.vy = clamp(player.vy, -2.6, 2.2);
+        player.fallStart = null;
+      } else {
+        if (player.jumpQ > 0 && (player.onGround || player.coyote > 0)) { player.vy = 8.5; player.onGround = false; player.coyote = 0; player.jumpQ = 0; audio.sfx("jump"); }
+        player.vy -= 26 * h; if (player.vy < -42) player.vy = -42;
+        if (!player.onGround && player.vy < 0 && player.fallStart == null) player.fallStart = player.y;
+      }
     }
     /* X */
     var nx = player.x + player.vx * h;
@@ -902,25 +1000,79 @@
     var ny = player.y + player.vy * h; player.onGround = false;
     if (!collidesAt(player.x, ny, player.z)) { player.y = ny; player.coyote = 0; }
     else {
-      if (player.vy < 0) { player.onGround = true; var top = Math.floor(ny) + 1; player.y = (top - player.y < 0.6 && top - player.y >= 0) ? top : player.y; if (player.y < 0) player.y = 0; player.coyote = 0.11; player.fallStart = null; }
-      else { player.coyote = 0; }
+      if (player.vy < 0) {
+        player.onGround = true; var top = Math.floor(ny) + 1;
+        var landedAt = (top - player.y < 0.6 && top - player.y >= 0) ? top : player.y; if (landedAt < 0) landedAt = 0;
+        if (player.fallStart != null) {
+          var fallDist = player.fallStart - landedAt;
+          if (fallDist > 3.4 && worldMode !== "creative" && mode === "playing") {
+            var fd = Math.floor(fallDist - 3);
+            if (fd > 0) { player.iframe = 0; hurtPlayer(Math.min(fd, 16), player.x + 0.4, player.z, "You fell from a high place"); }
+          }
+          player.fallStart = null;
+        }
+        player.y = landedAt; player.coyote = 0.11;
+      } else { player.coyote = 0; }
       player.vy = 0;
     }
-    if (player.y < -8) { player.x = world.spawn.x; player.y = world.spawn.y + 1; player.z = world.spawn.z; player.vx = player.vy = player.vz = 0; }
+    if (player.y < (dimName === "void" ? -5 : -8)) {
+      if (dimName === "void") {
+        var c0 = (dims.void && dims.void.center) || world.spawn;
+        player.x = c0.x; player.y = c0.y; player.z = c0.z; player.vx = player.vy = player.vz = 0; player.fallStart = null; player.iframe = 0;
+        hurtPlayer(4, player.x + 0.6, player.z, "The void pulled you back");
+      } else { player.x = world.spawn.x; player.y = world.spawn.y + 1; player.z = world.spawn.z; player.vx = player.vy = player.vz = 0; player.fallStart = null; }
+    }
   }
   function updatePlayerPhysics(dt) {
     if (player.jumpQ > 0) player.jumpQ = Math.max(0, player.jumpQ - dt);
     if (player.coyote > 0) player.coyote = Math.max(0, player.coyote - dt);
     var n = Math.max(1, Math.ceil(dt / 0.021)), h = dt / n;
     for (var i = 0; i < n && mode === "playing"; i++) stepPlayer(h);
+    if (mode !== "playing") return;
     player.hurtT += dt; player.iframe = Math.max(0, player.iframe - dt); player.flash = damp(player.flash, 0, 7, dt); player.shake = damp(player.shake, 0, 7, dt);
-    if (player.hurtT > 7 && player.hp < MAX_HP) { player.regenAcc += dt; if (player.regenAcc > 3.4) { player.regenAcc = 0; player.hp = Math.min(MAX_HP, player.hp + 1); updateHearts(); } } else player.regenAcc = 0;
     player.inWater = liquidAt(player.x, player.y + 0.35, player.z) || liquidAt(player.x, player.y + 0.95, player.z);
+    player.inLava = lavaAt(player.x, player.y + 0.35, player.z) || lavaAt(player.x, player.y + 0.95, player.z);
     player.eyeInWater = liquidAt(player.x, player.y + EYE, player.z);
+    /* portal travel */
+    portalCd = Math.max(0, portalCd - dt);
+    if (portalCd <= 0) {
+      var pfx = Math.floor(player.x), pfz = Math.floor(player.z);
+      var pb1 = WD.get(world, pfx, Math.floor(player.y + 0.2), pfz), pb2 = WD.get(world, pfx, Math.floor(player.y + 1.3), pfz);
+      var inP = (pb1 === B.EMBER_PORTAL || pb2 === B.EMBER_PORTAL) ? "ember" : ((pb1 === B.VOID_PORTAL || pb2 === B.VOID_PORTAL) ? "void" : null);
+      if (inP) {
+        portalT += dt;
+        if (Math.random() < dt * 24) spawnParticle({ x: player.x + rnd(-0.5, 0.5), y: player.y + rnd(0.2, 1.8), z: player.z + rnd(-0.5, 0.5), vx: rnd(-0.3, 0.3), vy: rnd(0.6, 1.4), vz: rnd(-0.3, 0.3), size: rnd(0.05, 0.1), life: rnd(0.4, 0.8), color: inP === "ember" ? 0xff9a2e : 0xc46bff, grav: -1, drag: 1 });
+        if (portalT > 1.35) { portalT = 0; portalCd = 2.4; usePortal(inP); return; }
+      } else portalT = 0;
+    } else portalT = 0;
+    if (worldMode === "survival") {
+      if (player.inLava) {
+        player.burnT = 4; lavaT -= dt;
+        if (lavaT <= 0) { lavaT = 0.5; player.iframe = 0; hurtPlayer(4, player.x + 0.4, player.z, "You tried to swim in lava"); if (mode !== "playing") return; }
+      }
+      if (player.burnT > 0 && !player.inWater) {
+        player.burnT -= dt; player.burnAcc2 = (player.burnAcc2 || 0) + dt;
+        if (player.burnAcc2 > 1.1) { player.burnAcc2 = 0; player.iframe = 0; hurtPlayer(1, player.x + 0.3, player.z, "You burned to death"); if (mode !== "playing") return; }
+        if (Math.random() < dt * 14) spawnParticle({ x: player.x + rnd(-0.3, 0.3), y: player.y + rnd(0.4, 1.6), z: player.z + rnd(-0.3, 0.3), vx: 0, vy: rnd(0.8, 1.6), vz: 0, size: rnd(0.05, 0.1), life: 0.4, color: 0xff9a3a, grav: -2, drag: 1 });
+      } else if (player.inWater) player.burnT = 0;
+      if (player.eyeInWater) {
+        player.breath = Math.max(0, player.breath - dt);
+        if (player.breath <= 0) { drownT -= dt; if (drownT <= 0) { drownT = 1.3; player.iframe = 0; hurtPlayer(2, player.x + 0.4, player.z, "You drowned"); if (mode !== "playing") return; } }
+      } else { player.breath = Math.min(MAX_BREATH, player.breath + dt * 4); drownT = 0; }
+      var spdNow = Math.hypot(player.vx, player.vz);
+      hungerDrain += dt * (player.sprinting ? 0.105 : spdNow > 1.2 ? 0.06 : 0.026);
+      if (hungerDrain >= 1) { hungerDrain -= 1; if (player.hunger > 0) player.hunger = Math.max(0, player.hunger - 1); }
+      if (player.hunger >= 18 && player.hp < MAX_HP) {
+        player.regenAcc += dt;
+        if (player.regenAcc > 3.2) { player.regenAcc = 0; heal(1); if (player.hunger > 17 && Math.random() < 0.5) hungerDrain += 0.5; }
+      } else if (player.hunger < 18) player.regenAcc = 0;
+      if (player.hunger <= 0) { starveT -= dt; if (starveT <= 0) { starveT = 3.6; player.iframe = 0; hurtPlayer(1, player.x + 0.3, player.z, "You starved"); if (mode !== "playing") return; } } else starveT = 0;
+    } else { player.breath = MAX_BREATH; player.burnT = 0; }
     var sp = Math.hypot(player.vx, player.vz);
     if (player.onGround && sp > 1.4) { player.stepDist += sp * dt; if (player.stepDist > 2.0) { player.stepDist = 0; audio.sfx("step"); burstPuff(player.x, player.y - 0.1, player.z, 0xd7ddc8, 1, 0.45); } }
-    D.waterTint.classList.toggle("on", player.eyeInWater);
+    D.waterTint.classList.toggle("on", player.eyeInWater || player.inLava);
     D.hurtFlash.style.opacity = clamp(player.flash, 0, 1).toFixed(2);
+    updateVitals();
   }
   function updateCameraPlay(dt) {
     var sp = Math.hypot(player.vx, player.vz);
@@ -937,14 +1089,45 @@
   /* ---------------------------------------------------------------- targeting, mining, placing, combat */
   function heldItem() { var id = hotbar[sel]; if (!id) return null; if (ITEMS[id] && !ITEMS[id].tool && getCount(id) <= 0) return null; return id; }
   function selectedItem() { return heldItem(); }
+  function toolPrefFor(b) {
+    if (b === B.LOG || b === B.PLANKS || b === B.WORKBENCH || b === B.CHEST || b === B.BED) return "axe";
+    if (b === B.GRASS || b === B.DIRT || b === B.SAND || b === B.SNOW || b === B.CINDERSOIL || b === B.FARMLAND) return "shovel";
+    if (b === B.LEAVES || b === B.WOOL || b === B.CROP || b === B.CROP_RIPE || b === B.EMBERBLOOM) return "hoe";
+    return "pick";
+  }
   function canMineBlock(b) {
     var def = DEFS[b]; if (!def) return { ok: false, msg: "Cannot break that" };
     if (b === B.BEDROCK) return { ok: false, msg: "Bedrock will not budge" };
-    var id = heldItem(), it = id ? ITEMS[id] : null, tier = 0; if (it && it.tool === "pick") tier = it.tier;
+    if (b === B.PALE_ALTAR || def.portal || b === B.LAVA || b === B.WATER) return { ok: false, msg: "That cannot be broken" };
+    if (worldMode === "creative") return { ok: true, time: 0.055 };
+    var id = heldItem(), it = id ? ITEMS[id] : null, tier = (it && it.tool === "pick") ? it.tier : 0;
     if (def.pick === 1 && tier < 1) return { ok: false, msg: "Needs a wooden pickaxe" };
     if (def.pick === 2 && tier < 2) return { ok: false, msg: "Needs a stone pickaxe" };
-    var speed = 1; if (it && it.tool === "pick") speed = tier >= 2 ? 1.5 : 1.22; else if (it && it.tool === "sword") speed = 0.8;
-    return { ok: true, time: Math.max(0.08, def.hard / speed) };
+    if (def.pick === 3 && tier < 3) return { ok: false, msg: "Needs an iron pickaxe" };
+    var speed = 1;
+    if (it && it.tool && it.speed) {
+      var pref = toolPrefFor(b);
+      if (it.tool === pref) speed = it.speed;
+      else if (it.tool === "pick" && def.pick > 0) speed = it.speed;
+      else if (it.tool === "sword") speed = 1.45;
+    }
+    return { ok: true, time: Math.max(0.06, def.hard / speed) };
+  }
+  function toolBarInfo(id) {
+    var it = ITEMS[id]; if (!it || !it.dur) return null;
+    var used = toolUse[id] || 0, left = Math.max(0, it.dur - used);
+    return { left: left, max: it.dur, frac: left / it.dur };
+  }
+  function wearTool(n) {
+    if (mode !== "playing" && mode !== "inventory") return;
+    var id = heldItem(); if (!id) return; var it = ITEMS[id]; if (!it || !it.dur) return;
+    toolUse[id] = (toolUse[id] || 0) + (n || 1);
+    if (toolUse[id] >= it.dur) {
+      delete toolUse[id];
+      feedText(it.name + " broke", "warn"); audio.sfx("break_wood");
+      removeItem(id, 1);
+      refreshHotbar(); if (mode === "inventory") refreshInventory();
+    } else refreshHotbar();
   }
   function recalcTargetNow() {
     if (!world) { target = null; return null; }
@@ -999,9 +1182,10 @@
     var cp = Math.cos(player.pitch), fx = -Math.sin(player.yaw) * cp, fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * cp;
     var ox = player.x, oy = player.y + EYE, oz = player.z, best = null, bestScore = 1e9;
     for (var i = 0; i < mobs.length; i++) {
-      var m = mobs[i], mx = m.x - ox, my = (m.y + (m.type === "husk" ? 1.05 : 0.48)) - oy, mz = m.z - oz, d = Math.sqrt(mx * mx + my * my + mz * mz) || 0.001;
-      if (d > 4.35) continue;
-      var dot = (mx * fx + my * fy + mz * fz) / d; if (dot < 0.42) continue;
+      var m = mobs[i], hy = (m.def && m.def.hitY) || 0.6;
+      var mx = m.x - ox, my = (m.y + hy) - oy, mz = m.z - oz, d = Math.sqrt(mx * mx + my * my + mz * mz) || 0.001;
+      if (d > 4.4 + ((m.def && m.def.tall) ? 1.4 : 0)) continue;
+      var dot = (mx * fx + my * fy + mz * fz) / d; if (dot < 0.4) continue;
       var score = d - dot * 1.8; if (score < bestScore) { bestScore = score; best = m; }
     }
     return best;
@@ -1009,14 +1193,26 @@
   function tryMeleeAttack() {
     if (mode !== "playing" || attackCd > 0) return false;
     var m = findMobInFront(); attackCd = 0.42; swing = 1; audio.sfx("swing");
-    if (!m) return false;
     var id = heldItem(), it = id ? ITEMS[id] : null, dmg = (it && it.dmg) ? it.dmg : 2;
+    if (dimName === "void" && dragon && dragon.hp > 0) {
+      var cp0 = Math.cos(player.pitch), fx0 = -Math.sin(player.yaw) * cp0, fy0 = Math.sin(player.pitch), fz0 = -Math.cos(player.yaw) * cp0;
+      var dx0 = dragon.x - player.x, dy0 = (dragon.y + dragon.hitY) - (player.y + EYE), dz0 = dragon.z - player.z, d3 = Math.sqrt(dx0 * dx0 + dy0 * dy0 + dz0 * dz0) || 0.001;
+      if (d3 < 7.4 && (dx0 * fx0 + dy0 * fy0 + dz0 * fz0) / d3 > 0.25) {
+        damageDragon(dmg);
+        if (worldMode !== "creative") wearTool(1);
+        return true;
+      }
+    }
+    if (!m) return false;
     m.hp -= dmg; m.flashT = 0.2; m.stun = 0.32;
+    var hy2 = m.def.hitY || 0.6;
     var dx = m.x - player.x, dz = m.z - player.z, dl = Math.hypot(dx, dz) || 1;
     m.kx = dx / dl * 5.6; m.kz = dz / dl * 5.6; if (m.onGround) { m.vy = 3.3; m.onGround = false; }
-    burstPuff(m.x, m.y + (m.type === "husk" ? 1.1 : 0.5), m.z, m.type === "husk" ? 0xc7b98d : 0x8b5cab, 6, 1.1);
-    floatText("-" + dmg, m.x, m.y + (m.type === "husk" ? 1.75 : 0.95), m.z, "");
+    burstPuff(m.x, m.y + hy2, m.z, m.def.passive ? 0xf0c0b0 : 0x8b5cab, 6, 1.1);
+    floatText("-" + dmg, m.x, m.y + hy2 + 0.75, m.z, "");
     audio.sfx("hit"); player.shake = Math.max(player.shake, 0.3);
+    if (m.def.passive) m.hurtFlee = 4.5;
+    if (worldMode !== "creative") wearTool(1);
     if (m.hp <= 0) killMob(m);
     return true;
   }
@@ -1036,34 +1232,179 @@
   function breakBlock(t) {
     if (!t) return false;
     var b = t.block, def = DEFS[b]; if (!def) return false;
+    var creative = worldMode === "creative";
     setWorldBlock(t.x, t.y, t.z, B.AIR);
-    burstBlock(t.x + 0.5, t.y + 0.5, t.z + 0.5, b, 12, true);
+    burstBlock(t.x + 0.5, t.y + 0.5, t.z + 0.5, b, 12, !creative);
     audio.sfx("break_" + (def.snd || "stone")); stats.mined++; swing = 1;
-    if (b === B.LEAVES) {
-      var r = Math.random();
-      if (r < 0.28) addItem("apple", 1, false); else if (r < 0.56) addItem("stick", 1, false); else if (r < 0.82) addItem("leaves", 1, false);
-    } else if (b === B.IRON) { addItem("iron", 2, false); }
-    else if (def.drop) addItem(def.drop, 1, false);
+    if (!creative) {
+      if (b === B.LEAVES) {
+        var r = Math.random();
+        if (r < 0.26) addItem("apple", 1, false); else if (r < 0.5) addItem("stick", 1, false); else if (r < 0.74) addItem("leaves", 1, false); else if (r < 0.86) addItem("seeds", 1, false);
+      } else if (b === B.GRASS) {
+        var rg = Math.random(); if (rg < 0.16) addItem("seeds", 1, false); else if (rg < 0.24) addItem("apple", 1, false); else addItem("dirt", 1, false);
+      } else if (b === B.CROP) { addItem("seeds", 1, false); }
+      else if (b === B.CROP_RIPE) { addItem("wheat", 1 + (Math.random() < 0.5 ? 1 : 0), false); if (Math.random() < 0.7) addItem("seeds", 1, false); }
+      else if (b === B.IRON) { addItem("raw_iron", 1 + (Math.random() < 0.3 ? 1 : 0), false); addXp(2); }
+      else if (b === B.COAL) { addItem("coal", 1 + (Math.random() < 0.35 ? 1 : 0), false); addXp(2); }
+      else if (b === B.GOLD_ORE) { addItem("raw_gold", 1, false); addXp(3); }
+      else if (b === B.DIAMOND_ORE) { addItem("diamond", 1, false); addXp(8); }
+      else if (b === B.EMBERQUARTZ) { addItem("ember_quartz", 1, false); addXp(3); }
+      else if (b === B.VOID_CRYSTAL) { addItem("crystal_shard", 1, false); }
+      else if (def.drop) addItem(def.drop, 1, false);
+      if (def.xp && b !== B.IRON && b !== B.COAL && b !== B.GOLD_ORE && b !== B.EMBERQUARTZ) addXp(def.xp);
+      if (b !== B.TORCH && b !== B.CROP && b !== B.CROP_RIPE && b !== B.EMBERBLOOM) wearTool(1);
+    }
+    if (b === B.VOID_CRYSTAL) {
+      audio.sfx("crystal"); burstPuff(t.x + 0.5, t.y + 0.5, t.z + 0.5, 0xff7ae6, 18, 2.4);
+      feedText("Void Crystal shattered", "warn");
+      if (dragon && dragon.hp > 0) damageDragon(6, true);
+      addAdv("crystal");
+    }
+    if (b === B.CHEST) { delete chests[dimName + ":" + t.x + "," + t.y + "," + t.z]; }
     if (b === B.FURNACE) floatText("Furnace", t.x + 0.5, t.y + 1.1, t.z + 0.5, "");
     target = null; mining.progress = 0; mining.key = ""; crackStage = 0;
+    saveTimer = Math.max(saveTimer, 3.5);
     return true;
   }
   function eatSelected(id) {
     var it = ITEMS[id]; if (!it || !it.food) return false;
-    removeItem(id, 1); heal(it.food); floatText("+" + Math.round(it.food / 2) + "♥", player.x, player.y + 1.9, player.z, "heal");
-    burstPuff(player.x, player.y + 1.3, player.z, 0xe76b5a, 5, 0.8); audio.sfx("craft"); swing = 1; feedText("Ate a Wild Apple", ""); return true;
+    if (worldMode === "survival" && player.hunger >= MAX_HUNGER && player.hp >= MAX_HP) { feedText("You are not hungry", ""); return true; }
+    removeItem(id, 1);
+    if (worldMode === "survival") {
+      player.hunger = Math.min(MAX_HUNGER, player.hunger + it.food);
+      if (player.hp < MAX_HP && it.food >= 4) heal(1);
+    }
+    floatText("+" + it.food + " food", player.x, player.y + 1.9, player.z, "heal");
+    burstPuff(player.x, player.y + 1.3, player.z, 0xe8b56a, 5, 0.8); audio.sfx("eat"); swing = 1; feedText("Ate " + it.name, ""); updateVitals();
+    return true;
+  }
+  function findFramePortal(x, y, z) {
+    for (var d = 0; d < 2; d++) {
+      for (var fo = -3; fo <= 0; fo++) for (var fyo = -4; fyo <= 0; fyo++) {
+        var x0 = d === 0 ? x + fo : x, z0 = d === 0 ? z : z + fo, y0 = y + fyo;
+        var valid = true, interior = [];
+        for (var ix = 0; ix <= 3 && valid; ix++) for (var iy = 0; iy <= 4 && valid; iy++) {
+          var bx = x0 + (d === 0 ? ix : 0), by = y0 + iy, bz = z0 + (d === 1 ? ix : 0);
+          var edge = (ix === 0 || ix === 3 || iy === 0 || iy === 4);
+          if (!WD.inBounds(bx, by, bz)) { valid = false; break; }
+          var cur = WD.get(world, bx, by, bz);
+          if (edge) { if (cur !== B.VOIDSTONE) valid = false; }
+          else { if (cur === B.AIR || cur === B.CROP || cur === B.CROP_RIPE || cur === B.EMBERBLOOM || cur === B.TORCH) interior.push([bx, by, bz]); else valid = false; }
+        }
+        if (valid) return { x0: x0, y0: y0, z0: z0, interior: interior };
+      }
+    }
+    return null;
+  }
+  function tryUseSparkstone() {
+    recalcTargetNow();
+    var cands = [];
+    if (target) {
+      cands.push([target.x, target.y, target.z]);
+      var nb = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+      for (var i = 0; i < 6; i++) cands.push([target.x + nb[i][0], target.y + nb[i][1], target.z + nb[i][2]]);
+    } else { cands.push([Math.floor(player.x), Math.floor(player.y), Math.floor(player.z)]); }
+    for (var c = 0; c < cands.length; c++) {
+      var cc = cands[c]; if (WD.get(world, cc[0], cc[1], cc[2]) !== B.VOIDSTONE) continue;
+      var fr = findFramePortal(cc[0], cc[1], cc[2]);
+      if (fr) {
+        for (var k = 0; k < fr.interior.length; k++) { var p = fr.interior[k]; setWorldBlock(p[0], p[1], p[2], B.EMBER_PORTAL); }
+        for (var k2 = 0; k2 < fr.interior.length; k2++) { var q = fr.interior[k2]; burstPuff(q[0] + 0.5, q[1] + 0.5, q[2] + 0.5, 0xff9a2e, 8, 1.6); }
+        audio.sfx("portal"); showBanner("PORTAL LIT", "Step into the Emberdepths", 3.2); swing = 1; saveTimer = Math.max(saveTimer, 4); return true;
+      }
+    }
+    feedText("Needs a Voidstone frame: 4 wide, 5 tall, empty 2x3 inside", "warn"); audio.sfx("error"); return false;
+  }
+  function tryUseVoidEye() {
+    recalcTargetNow();
+    if (!target || target.block !== B.PALE_ALTAR) { feedText("Use the Void Eye on the Pale Altar (shrine at X 24, Z 70)", "warn"); audio.sfx("error"); return false; }
+    var sh = world.shrine;
+    if (!sh) { feedText("The altar is silent", "warn"); return false; }
+    if (WD.get(world, sh.portal.x0, sh.portal.y0, sh.portal.z) === B.VOID_PORTAL) { feedText("The Pale portal is already open", ""); return true; }
+    for (var px = sh.portal.x0; px <= sh.portal.x1; px++) for (var py = sh.portal.y0; py <= sh.portal.y1; py++) setWorldBlock(px, py, sh.portal.z, B.VOID_PORTAL);
+    for (var px2 = sh.portal.x0; px2 <= sh.portal.x1; px2++) for (var py2 = sh.portal.y0; py2 <= sh.portal.y1; py2++) burstPuff(px2 + 0.5, py2 + 0.5, sh.portal.z + 0.5, 0xc46bff, 10, 1.8);
+    if (worldMode !== "creative") removeItem("void_eye", 1);
+    audio.sfx("portal"); showBanner("THE PALE PORTAL OPENS", "Step through to the Pale Void", 3.4); addAdv("eye"); swing = 1; saveTimer = Math.max(saveTimer, 4);
+    return true;
+  }
+  function useBed(x, y, z) {
+    if (dimName !== "overworld") { feedText("You can only sleep in the overworld", "warn"); return; }
+    player.spawn = { x: x + 0.5, y: y + 1.02, z: z + 0.5 };
+    if (!nightNow()) { feedText("Spawn point set. Sleep again after dark.", ""); audio.sfx("bed"); return; }
+    dayTime = 0.02; day++; flags.survivedNight = true; addAdv("night"); clearMobs(false); player.hp = Math.max(player.hp, MAX_HP - 2); player.burnT = 0; clearProjectiles();
+    showBanner("GOOD MORNING", "Day " + day + " · spawn point set", 3.4); audio.sfx("dawn"); updateVitals(); updateGuide(); addAdv("bed"); saveTimer = Math.max(saveTimer, 2);
+  }
+  var CHEST_LOOT = {
+    shrine: [["bread", 2], ["apple", 3], ["cooked_pork", 2], ["torch", 6], ["iron", 2], ["seeds", 4]],
+    ember: [["ember_quartz", 4], ["gold_ingot", 2], ["cooked_pork", 2], ["emberlight", 3], ["iron", 3]]
+  };
+  function chestKeyOf(x, y, z) { return dimName + ":" + x + "," + y + "," + z; }
+  function openChestAt(x, y, z) {
+    if (mode !== "playing") return;
+    var key = chestKeyOf(x, y, z);
+    if (!chests[key]) {
+      chests[key] = {};
+      var loots = (world && world.lootChests) || [];
+      for (var i = 0; i < loots.length; i++) {
+        var l = loots[i];
+        if (l[0] === x && l[1] === y && l[2] === z) {
+          var list = CHEST_LOOT[l[3]] || [];
+          for (var j = 0; j < list.length; j++) chests[key][list[j][0]] = (chests[key][list[j][0]] || 0) + list[j][1];
+          addAdv("chest"); break;
+        }
+      }
+    }
+    openChest = { key: key, x: x, y: y, z: z };
+    mode = "inventory"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; mouseMask = 0; player.jumpQ = 0;
+    updateTargetVisuals(); document.body.classList.add("inv-open"); invTab = "craft"; refreshInventory(); D.invScreen.classList.remove("hidden"); hideBanner(); D.mouseHint.classList.add("hidden"); releaseLock(); audio.sfx("chest");
+  }
+  function useInteractive(t) {
+    if (!t) return false;
+    var b = t.block;
+    if (b === B.CHEST) { openChestAt(t.x, t.y, t.z); return true; }
+    if (b === B.BED) { useBed(t.x, t.y, t.z); return true; }
+    if (b === B.PALE_ALTAR) { return tryUseVoidEye(); }
+    if (b === B.FURNACE) { openInventory(); invTab = "craft"; craftFilter = "smelt"; refreshInventory(); feedText("Add ore and fuel, then press Smelt", ""); return true; }
+    return false;
   }
   function tryPlace() {
     if (mode !== "playing" || placeCd > 0) return false;
-    var id = heldItem(); if (!id) return false; var it = ITEMS[id];
+    var id = heldItem();
+    if (!id) {
+      if (target && DEFS[target.block] && DEFS[target.block].use) { recalcTargetNow(); if (target && DEFS[target.block] && DEFS[target.block].use) { placeCd = 0.3; return useInteractive(target); } }
+      return false;
+    }
+    var it = ITEMS[id];
     if (it.food) { eatSelected(id); placeCd = 0.3; return true; }
+    if (id === "sparkstone") { placeCd = 0.3; return tryUseSparkstone(); }
+    if (id === "void_eye") { placeCd = 0.3; return tryUseVoidEye(); }
+    recalcTargetNow();
+    if (id === "seeds") {
+      if (target && target.block === B.FARMLAND) {
+        var sx = target.x, sy = target.y + 1, sz = target.z;
+        if (WD.get(world, sx, sy, sz) === B.AIR) { setWorldBlock(sx, sy, sz, B.CROP); cropCoords.push([sx, sy, sz]); if (worldMode !== "creative") removeItem(id, 1); placeCd = 0.22; swing = 1; audio.sfx("place"); return true; }
+      }
+      feedText("Seeds need tilled farmland: use a hoe on dirt or grass", "warn"); audio.sfx("error"); placeCd = 0.4; return false;
+    }
+    if (it.tool === "hoe") {
+      if (target && (target.block === B.GRASS || target.block === B.DIRT)) {
+        setWorldBlock(target.x, target.y, target.z, B.FARMLAND); stats.placed++; placeCd = 0.22; swing = 1; audio.sfx("place"); burstPuff(target.x + 0.5, target.y + 0.6, target.z + 0.5, 0x6b4b30, 4, 0.7); if (worldMode !== "creative") wearTool(1); target = null; return true;
+      }
+      feedText("Use the hoe on grass or dirt", "warn"); audio.sfx("error"); placeCd = 0.4; return false;
+    }
+    if (target && DEFS[target.block] && DEFS[target.block].use) { placeCd = 0.3; return useInteractive(target); }
     if (!it.block || getCount(id) <= 0) return false;
-    recalcTargetNow(); var pi = placeInfoAt(target); if (!pi || !canPlaceBlockAt(it.block, pi.x, pi.y, pi.z)) return false;
-    setWorldBlock(pi.x, pi.y, pi.z, it.block); removeItem(id, 1); stats.placed++; placeCd = 0.22; swing = 1;
+    if (it.block === B.TORCH && target) {
+      var pi0 = placeInfoAt(target); if (!pi0 || !canPlaceBlockAt(B.TORCH, pi0.x, pi0.y, pi0.z)) return false;
+    }
+    var pi = placeInfoAt(target); if (!pi || !canPlaceBlockAt(it.block, pi.x, pi.y, pi.z)) return false;
+    setWorldBlock(pi.x, pi.y, pi.z, it.block); if (worldMode !== "creative") removeItem(id, 1);
+    stats.placed++; placeCd = 0.22; swing = 1;
     if (it.block === B.TORCH && !flags.torched) { flags.torched = true; updateGuide(); }
     audio.sfx("place"); burstPuff(pi.x + 0.5, pi.y + 0.5, pi.z + 0.5, it.block === B.TORCH ? 0xffc25c : 0xffffff, 4, 0.7);
-    if (it.block === B.FURNACE) { showBanner("FURNACE PLACED", "Roast apples and craft iron gear", 2.6); audio.sfx("craft"); }
-    target = null; return true;
+    if (it.block === B.FURNACE) { showBanner("FURNACE PLACED", "Add ore and fuel in your pack to smelt", 2.6); audio.sfx("craft"); }
+    if (it.block === B.BED) showBanner("BED PLACED", "Right-click at night to sleep and set spawn", 2.6);
+    target = null; saveTimer = Math.max(saveTimer, 3.5); return true;
   }
   function updateAction(dt) {
     attackCd = Math.max(0, attackCd - dt); placeCd = Math.max(0, placeCd - dt); warnT = Math.max(0, warnT - dt);
@@ -1101,10 +1442,28 @@
     out.setIndex(idx); out.computeBoundingSphere();
     return out;
   }
+  /* Mob table: style drives movement and limb animation. Drops are [item, count, chance]. */
+  var MOB_DEFS = {
+    gloam: { name: "Gloamling", style: "hopper", hw: 0.32, hh: 0.86, hp: 12, spd: 0.65, dmg: 2, hostile: true, night: true, xp: 4, hitY: 0.5, drops: [["apple", 1, 0.12], ["stick", 1, 0.3], ["seeds", 1, 0.15]] },
+    husk: { name: "Husk", style: "humanoid", hw: 0.26, hh: 1.74, hp: 20, spd: 1.72, dmg: 4, hostile: true, night: true, undead: true, xp: 5, hitY: 1.05, drops: [["coal", 1, 0.25], ["iron", 1, 0.08], ["bread", 1, 0.06]] },
+    rattler: { name: "Rattler", style: "humanoid", hw: 0.26, hh: 1.74, hp: 14, spd: 1.4, dmg: 3, hostile: true, night: true, undead: true, ranged: 11, xp: 6, hitY: 1.05, drops: [["stick", 1, 0.8], ["feather", 1, 0.35], ["seeds", 1, 0.2]] },
+    boomer: { name: "Boomer", style: "creeper", hw: 0.3, hh: 1.85, hp: 16, spd: 1.55, dmg: 0, hostile: true, night: true, explode: true, xp: 7, hitY: 1.0, drops: [["coal", 1, 0.5]] },
+    skitter: { name: "Skitter", style: "spider", hw: 0.5, hh: 0.72, hp: 14, spd: 2.5, dmg: 3, hostile: true, night: true, xp: 5, hitY: 0.42, drops: [["stick", 1, 0.5], ["leather", 1, 0.15]] },
+    voidstalker: { name: "Voidstalker", style: "humanoid", hw: 0.3, hh: 2.56, hp: 30, spd: 2.15, dmg: 5, hostile: true, night: true, teleport: true, tall: true, xp: 10, hitY: 1.7, drops: [["crystal_shard", 1, 0.4], ["diamond", 1, 0.08]] },
+    cinderkin: { name: "Cinderkin", style: "humanoid", hw: 0.28, hh: 1.8, hp: 18, spd: 1.8, dmg: 4, hostile: true, ember: true, xp: 6, hitY: 1.05, drops: [["ember_bloom", 1, 0.22], ["cooked_pork", 1, 0.12], ["gold_ingot", 1, 0.06]] },
+    cinderwraith: { name: "Cinderwraith", style: "floater", hw: 0.34, hh: 1.9, hp: 16, spd: 1.65, dmg: 4, hostile: true, ember: true, ranged: 10, fly: true, xp: 9, hitY: 1.1, drops: [["ember_core", 1, 0.9], ["ember_quartz", 1, 0.35]] },
+    pig: { name: "Pig", style: "quad", hw: 0.4, hh: 0.92, hp: 10, spd: 0.85, passive: true, xp: 2, hitY: 0.45, drops: [["raw_pork", 1, 1], ["raw_pork", 1, 0.5]] },
+    cow: { name: "Cow", style: "quad", hw: 0.44, hh: 1.32, hp: 10, spd: 0.8, passive: true, xp: 2, hitY: 0.75, drops: [["raw_beef", 1, 1], ["leather", 1, 0.85]] },
+    sheep: { name: "Sheep", style: "quad", hw: 0.4, hh: 1.15, hp: 8, spd: 0.85, passive: true, xp: 2, hitY: 0.65, drops: [["wool", 1, 1], ["raw_mutton", 1, 0.85]] },
+    chicken: { name: "Chicken", style: "biped", hw: 0.2, hh: 0.66, hp: 5, spd: 0.95, passive: true, xp: 1, hitY: 0.32, drops: [["raw_chicken", 1, 1], ["feather", 1, 0.7]] }
+  };
+  var HOSTILE_TYPES = ["husk", "gloam", "rattler", "boomer", "skitter", "voidstalker"];
+  var PASSIVE_TYPES = ["pig", "cow", "sheep", "chicken"];
+
   function createMob(type, x, y, z) {
     var g = new T.Group(), mats = [], parts = {};
     var bodyMat = new T.MeshLambertMaterial({ vertexColors: true });
-    var eyeMat = new T.MeshBasicMaterial({ color: type === "gloam" ? 0xd9ff7c : 0xffb347 });
+    var eyeMat = new T.MeshBasicMaterial({ color: type === "gloam" ? 0xd9ff7c : type === "voidstalker" ? 0xd08cff : type === "cinderwraith" || type === "cinderkin" ? 0xffd24a : type === "rattler" ? 0xd9f2ff : 0xffb347 });
     mats.push(bodyMat, eyeMat); var flashMats = [bodyMat];
     function group(px, py, pz) { var gr = new T.Group(); gr.position.set(px || 0, py || 0, pz || 0); g.add(gr); return gr; }
     function mesh(gr, boxes, eye) { var mm = new T.Mesh(buildBoxBatch(boxes), eye ? eyeMat : bodyMat); if (!eye && quality === "high") mm.castShadow = true; gr.add(mm); return mm; }
@@ -1169,7 +1528,7 @@
         return gr;
       }
       parts.legL = gloamLeg(-1); parts.legR = gloamLeg(1);
-    } else {
+    } else if (type === "husk") {
       var MA = 0x34454a, AC = 0x5d6548, DK = 0x1e292c, BK = 0xbfb18c, GL2 = 0xffb347;
       /* torso, ragged coat, shoulder pads and glowing chest seams */
       mesh(g, [
@@ -1220,118 +1579,542 @@
         return gr;
       }
       parts.legL = huskLeg(-1); parts.legR = huskLeg(1);
+    } else {
+      function quadLeg(ox, oz, c, c2, topY, legH) {
+        var gr = group(ox, topY, oz);
+        mesh(gr, [[0.18, legH, 0.2, 0, -legH / 2, 0, 0, 0, 0, c], [0.2, 0.09, 0.24, 0, -legH + 0.03, -0.02, 0, 0, 0, c2]]);
+        return gr;
+      }
+      if (type === "rattler") {
+        eyeMat.color.setHex(0xd9f2ff);
+        var BONE = 0xdcd6c0, BONE2 = 0xb9b29a, BONED = 0x6d6656, BSK = 0x1b1d1f;
+        mesh(g, [
+          [0.42, 0.52, 0.26, 0, 1.08, 0, 0, 0, 0, BONE], [0.34, 0.1, 0.2, 0, 1.3, 0, 0, 0, 0, BONE2],
+          [0.3, 0.08, 0.2, 0, 1.12, 0, 0, 0, 0, BONED], [0.3, 0.07, 0.2, 0, 0.94, 0, 0, 0, 0, BONED],
+          [0.16, 0.1, 0.18, -0.25, 1.28, 0, 0, 0, 0.2, BONE], [0.16, 0.1, 0.18, 0.25, 1.28, 0, 0, 0, -0.2, BONE],
+          [0.1, 0.36, 0.1, -0.26, 1.06, 0, 0, 0, 0.1, BONE], [0.1, 0.36, 0.1, 0.26, 1.06, 0, 0, 0, -0.1, BONE]
+        ]);
+        parts.head = group(0, 1.42, 0);
+        mesh(parts.head, [
+          [0.34, 0.34, 0.34, 0, 0.16, 0, 0, 0, 0, BONE], [0.3, 0.1, 0.3, 0, 0.0, 0, 0, 0, 0, BONE2],
+          [0.12, 0.14, 0.06, -0.1, 0.16, -0.17, 0, 0, 0, BSK], [0.12, 0.14, 0.06, 0.1, 0.16, -0.17, 0, 0, 0, BSK],
+          [0.1, 0.05, 0.05, 0, 0.05, -0.19, 0, 0, 0, BSK],
+          [0.05, 0.05, 0.05, -0.09, -0.05, -0.14, 0, 0, 0, BONE], [0.05, 0.05, 0.05, 0.09, -0.05, -0.14, 0, 0, 0, BONE]
+        ]);
+        mesh(parts.head, [[0.07, 0.07, 0.03, -0.1, 0.16, -0.2, 0, 0, 0, 0xd9f2ff], [0.07, 0.07, 0.03, 0.1, 0.16, -0.2, 0, 0, 0, 0xd9f2ff]], true);
+        parts.armL = group(-0.28, 1.26, 0);
+        mesh(parts.armL, [[0.09, 0.34, 0.09, 0, -0.16, 0, 0, 0, 0, BONE], [0.09, 0.3, 0.09, 0, -0.44, -0.04, 0.3, 0, 0, BONE2], [0.11, 0.08, 0.11, 0, -0.6, -0.08, 0.3, 0, 0, BONE],
+          [0.045, 0.5, 0.045, 0, -0.3, -0.2, 0.15, 0, 0.25, 0x6a4a28], [0.045, 0.045, 0.5, 0.02, -0.34, -0.26, -0.1, 0, 0.25, 0x4a3018]]);
+        parts.armR = group(0.28, 1.26, 0);
+        mesh(parts.armR, [[0.09, 0.34, 0.09, 0, -0.16, 0, 0, 0, 0, BONE], [0.09, 0.3, 0.09, 0, -0.44, -0.04, 0.3, 0, 0, BONE2], [0.11, 0.08, 0.11, 0, -0.6, -0.08, 0.3, 0, 0, BONE]]);
+        parts.legL = group(-0.12, 0.82, 0); mesh(parts.legL, [[0.11, 0.4, 0.12, 0, -0.2, 0, 0, 0, 0, BONE], [0.1, 0.36, 0.11, 0, -0.56, -0.02, 0, 0, 0, BONE2], [0.13, 0.08, 0.2, 0, -0.74, -0.05, 0, 0, 0, BONE]]);
+        parts.legR = group(0.12, 0.82, 0); mesh(parts.legR, [[0.11, 0.4, 0.12, 0, -0.2, 0, 0, 0, 0, BONE], [0.1, 0.36, 0.11, 0, -0.56, -0.02, 0, 0, 0, BONE2], [0.13, 0.08, 0.2, 0, -0.74, -0.05, 0, 0, 0, BONE]]);
+      } else if (type === "boomer") {
+        eyeMat.color.setHex(0x141414);
+        var GRN = 0x4fa238, GRN2 = 0x3a7d2a, GRND = 0x23511c, GRNL = 0x74c457;
+        mesh(g, [
+          [0.5, 0.9, 0.34, 0, 0.95, 0, 0, 0, 0, GRN],
+          [0.36, 0.5, 0.06, 0, 0.86, -0.18, 0, 0, 0, GRNL], [0.15, 0.2, 0.05, -0.12, 1.14, -0.19, 0, 0, 0, GRN2], [0.15, 0.2, 0.05, 0.12, 0.72, -0.19, 0, 0, 0, GRN2],
+          [0.2, 0.16, 0.05, 0.1, 1.22, -0.2, 0, 0, 0, GRND]
+        ]);
+        parts.head = group(0, 1.62, 0);
+        mesh(parts.head, [
+          [0.52, 0.5, 0.52, 0, 0.1, 0, 0, 0, 0, GRN], [0.54, 0.12, 0.54, 0, 0.26, 0, 0, 0, 0, GRNL],
+          [0.13, 0.13, 0.05, -0.13, 0.16, -0.27, 0, 0, 0, 0x121212], [0.13, 0.13, 0.05, 0.13, 0.16, -0.27, 0, 0, 0, 0x121212],
+          [0.18, 0.14, 0.05, 0, -0.08, -0.27, 0, 0, 0, 0x121212], [0.08, 0.1, 0.05, -0.08, -0.02, -0.27, 0, 0, 0, 0x3b8a2c], [0.08, 0.1, 0.05, 0.08, -0.02, -0.27, 0, 0, 0, 0x3b8a2c]
+        ]);
+        parts.legFL = group(-0.16, 0.5, -0.14); mesh(parts.legFL, [[0.17, 0.26, 0.2, 0, -0.13, 0, 0, 0, 0, GRN2], [0.2, 0.12, 0.26, 0, -0.3, -0.02, 0, 0, 0, GRND]]);
+        parts.legFR = group(0.16, 0.5, -0.14); mesh(parts.legFR, [[0.17, 0.26, 0.2, 0, -0.13, 0, 0, 0, 0, GRN2], [0.2, 0.12, 0.26, 0, -0.3, -0.02, 0, 0, 0, GRND]]);
+        parts.legBL = group(-0.16, 0.5, 0.14); mesh(parts.legBL, [[0.17, 0.26, 0.2, 0, -0.13, 0, 0, 0, 0, GRN2], [0.2, 0.12, 0.26, 0, -0.3, -0.02, 0, 0, 0, GRND]]);
+        parts.legBR = group(0.16, 0.5, 0.14); mesh(parts.legBR, [[0.17, 0.26, 0.2, 0, -0.13, 0, 0, 0, 0, GRN2], [0.2, 0.12, 0.26, 0, -0.3, -0.02, 0, 0, 0, GRND]]);
+      } else if (type === "skitter") {
+        eyeMat.color.setHex(0xff4a3a);
+        var SP = 0x2c2630, SP2 = 0x3e3544, SPD = 0x17131b;
+        mesh(g, [
+          [0.62, 0.36, 0.7, 0, 0.42, 0.12, 0, 0, 0, SP], [0.5, 0.3, 0.26, 0, 0.44, -0.28, 0, 0, 0, SP2],
+          [0.16, 0.08, 0.5, 0, 0.6, 0.14, 0, 0, 0, SPD], [0.1, 0.08, 0.3, 0, 0.6, 0.34, 0.2, 0, 0, SPD]
+        ]);
+        parts.head = group(0, 0.44, -0.46);
+        mesh(parts.head, [[0.4, 0.3, 0.32, 0, 0, 0, 0, 0, 0, SP2], [0.12, 0.14, 0.06, -0.1, 0.06, -0.17, 0, 0, 0, 0x8a1818], [0.12, 0.14, 0.06, 0.1, 0.06, -0.17, 0, 0, 0, 0x8a1818], [0.07, 0.1, 0.05, -0.12, -0.08, -0.17, 0, 0, 0, SPD], [0.07, 0.1, 0.05, 0.12, -0.08, -0.17, 0, 0, 0, SPD]]);
+        mesh(parts.head, [[0.05, 0.05, 0.03, -0.16, 0.1, -0.18, 0, 0, 0, 0xff5a3a], [0.05, 0.05, 0.03, -0.1, 0.13, -0.18, 0, 0, 0, 0xff5a3a], [0.05, 0.05, 0.03, 0.1, 0.13, -0.18, 0, 0, 0, 0xff5a3a], [0.05, 0.05, 0.03, 0.16, 0.1, -0.18, 0, 0, 0, 0xff5a3a]], true);
+        function spLegSide(side) {
+          var gr = group(side * 0.3, 0.42, 0); var boxes = [];
+          for (var li = 0; li < 4; li++) {
+            var lz = -0.32 + li * 0.22, bow = (li === 1 || li === 2) ? 0.22 : 0.1;
+            boxes.push([0.5, 0.07, 0.07, side * bow, 0.1 + (li % 2) * 0.04, lz, 0, side * (0.5 - li * 0.3), side * 0.35, SP]);
+            boxes.push([0.07, 0.42, 0.07, side * (bow + 0.24), -0.1 + (li % 2) * 0.06, lz, 0, 0, side * -0.22, SPD]);
+          }
+          mesh(gr, boxes); return gr;
+        }
+        parts.legL = spLegSide(-1); parts.legR = spLegSide(1);
+      } else if (type === "voidstalker") {
+        eyeMat.color.setHex(0xd08cff);
+        var VK = 0x120d1c, VK2 = 0x1e1630, VKD = 0x07050c, VKP = 0x7a3fd0;
+        mesh(g, [
+          [0.44, 0.7, 0.26, 0, 1.72, 0, 0, 0, 0, VK], [0.36, 0.16, 0.22, 0, 1.34, 0, 0, 0, 0, VK2],
+          [0.14, 0.5, 0.18, -0.14, 0.98, 0, 0, 0, 0.06, VK], [0.14, 0.5, 0.18, 0.14, 0.98, 0, 0, 0, -0.06, VK],
+          [0.36, 0.08, 0.24, 0, 2.02, 0, 0, 0, 0, VK2]
+        ]);
+        mesh(g, [[0.07, 0.34, 0.03, 0.02, 1.76, -0.135, 0, 0, 0.2, VKP], [0.07, 0.2, 0.03, -0.1, 1.6, -0.135, 0, 0, -0.3, VKP]], true);
+        parts.head = group(0, 2.2, 0);
+        mesh(parts.head, [[0.4, 0.4, 0.38, 0, 0.16, 0, 0, 0, 0, VK], [0.42, 0.1, 0.4, 0, 0.34, 0, 0, 0, 0, VK2], [0.28, 0.1, 0.2, 0, -0.04, 0, 0, 0, 0, VK2]]);
+        mesh(parts.head, [[0.12, 0.035, 0.03, -0.1, 0.2, -0.195, 0, 0, 0.08, 0xf0b8ff], [0.12, 0.035, 0.03, 0.1, 0.2, -0.195, 0, 0, -0.08, 0xf0b8ff]], true);
+        function stalkPart(side, px, py, arm) {
+          var gr = group(px, py, 0);
+          if (arm) mesh(gr, [[0.11, 0.68, 0.12, 0, -0.32, 0, 0, 0, side * 0.05, VK], [0.1, 0.64, 0.11, 0, -0.92, -0.04, 0.08, 0, 0, VK2], [0.13, 0.12, 0.1, 0, -1.26, -0.04, 0, 0, 0, VKD], [0.035, 0.24, 0.035, -0.05 * side, -1.4, -0.04, 0, 0, 0, VKD], [0.035, 0.24, 0.035, 0.04 * side, -1.4, -0.04, 0, 0, 0, VKD]]);
+          else mesh(gr, [[0.14, 0.66, 0.16, 0, -0.33, 0, 0, 0, 0, VK], [0.13, 0.62, 0.15, 0, -0.95, 0, 0, 0, 0, VK2], [0.18, 0.1, 0.3, 0, -1.28, -0.06, 0, 0, 0, VKD]]);
+          return gr;
+        }
+        parts.armL = stalkPart(-1, -0.3, 2.0, true); parts.armR = stalkPart(1, 0.3, 2.0, true);
+        parts.legL = stalkPart(-1, -0.15, 1.34, false); parts.legR = stalkPart(1, 0.15, 1.34, false);
+      } else if (type === "cinderkin") {
+        eyeMat.color.setHex(0xffd24a);
+        var CK = 0xb86a5a, CK2 = 0x8f4c40, CKD = 0x5e2c26, CKG = 0xe2b23c, TUSK = 0xf2e8d8;
+        mesh(g, [
+          [0.56, 0.6, 0.36, 0, 1.12, 0, 0, 0, 0, CK], [0.6, 0.2, 0.4, 0, 1.32, 0, 0, 0, 0, CKG], [0.48, 0.14, 0.06, 0, 1.08, -0.19, 0, 0, 0, CKD],
+          [0.3, 0.1, 0.38, -0.36, 1.38, 0, 0, 0, 0.16, CKG], [0.3, 0.1, 0.38, 0.36, 1.38, 0, 0, 0, -0.16, CKG]
+        ]);
+        parts.head = group(0, 1.66, 0);
+        mesh(parts.head, [
+          [0.46, 0.42, 0.42, 0, 0.16, 0, 0, 0, 0, CK], [0.3, 0.16, 0.14, 0, 0.08, -0.26, 0, 0, 0, CK2],
+          [0.12, 0.12, 0.05, 0, 0.1, -0.33, 0, 0, 0, CKD],
+          [0.08, 0.16, 0.08, -0.14, 0.34, -0.06, 0, 0, 0.3, CKG], [0.08, 0.16, 0.08, 0.14, 0.34, -0.06, 0, 0, -0.3, CKG],
+          [0.06, 0.14, 0.06, -0.13, 0.0, -0.26, 0, 0, 0, TUSK], [0.06, 0.14, 0.06, 0.13, 0.0, -0.26, 0, 0, 0, TUSK]
+        ]);
+        mesh(parts.head, [[0.08, 0.06, 0.03, -0.12, 0.2, -0.215, 0, 0, 0, 0xffd24a], [0.08, 0.06, 0.03, 0.12, 0.2, -0.215, 0, 0, 0, 0xffd24a]], true);
+        parts.armL = group(-0.38, 1.36, 0); mesh(parts.armL, [[0.15, 0.56, 0.18, 0, -0.28, 0, 0, 0, 0, CK], [0.17, 0.14, 0.2, 0, -0.6, 0, 0, 0, 0, CKD], [0.19, 0.1, 0.22, 0, -0.42, 0, 0, 0, 0, CKG]]);
+        parts.armR = group(0.38, 1.36, 0); mesh(parts.armR, [[0.15, 0.56, 0.18, 0, -0.28, 0, 0, 0, 0, CK], [0.17, 0.14, 0.2, 0, -0.6, 0, 0, 0, 0, CKD], [0.19, 0.1, 0.22, 0, -0.42, 0, 0, 0, 0, CKG]]);
+        parts.legL = group(-0.15, 0.84, 0); mesh(parts.legL, [[0.18, 0.5, 0.22, 0, -0.25, 0, 0, 0, 0, CK2], [0.2, 0.12, 0.32, 0, -0.54, -0.05, 0, 0, 0, CKD]]);
+        parts.legR = group(0.15, 0.84, 0); mesh(parts.legR, [[0.18, 0.5, 0.22, 0, -0.25, 0, 0, 0, 0, CK2], [0.2, 0.12, 0.32, 0, -0.54, -0.05, 0, 0, 0, CKD]]);
+      } else if (type === "cinderwraith") {
+        eyeMat.color.setHex(0xfff2a0);
+        var CW = 0x3a2418, CW2 = 0x5a3a1c, CWF = 0xff9a2e, CWF2 = 0xffe07a;
+        mesh(g, [[0.34, 0.56, 0.34, 0, 1.05, 0, 0.2, 0.4, 0, CW], [0.46, 0.12, 0.46, 0, 0.8, 0, 0, 0.2, 0, CW2], [0.3, 0.1, 0.3, 0, 1.36, 0, 0, 0, 0, CW2]]);
+        mesh(g, [[0.2, 0.2, 0.2, 0, 1.06, -0.02, 0.3, 0.2, 0.2, CWF], [0.12, 0.12, 0.12, 0, 1.06, -0.16, 0, 0, 0, CWF2]]);
+        parts.head = group(0, 1.56, 0);
+        mesh(parts.head, [[0.36, 0.32, 0.36, 0, 0.08, 0, 0, 0.2, 0, CW], [0.3, 0.08, 0.3, 0, 0.26, 0, 0.2, 0, 0, CW2]]);
+        mesh(parts.head, [[0.1, 0.06, 0.03, -0.09, 0.1, -0.185, 0, 0, 0, 0xfff2a0], [0.1, 0.06, 0.03, 0.09, 0.1, -0.185, 0, 0, 0, 0xfff2a0], [0.2, 0.05, 0.03, 0, -0.04, -0.185, 0, 0, 0, 0xffb347]], true);
+        function wraithRod(side, ang) {
+          var gr = group(side * 0.34, 1.06, 0); gr.rotation.z = ang;
+          mesh(gr, [[0.08, 0.62, 0.08, side * 0.16, 0, 0, 0, 0, side * -0.35, CW2], [0.1, 0.14, 0.1, side * 0.27, 0.28, 0, 0, 0, side * -0.35, CW], [0.12, 0.12, 0.12, side * 0.27, -0.24, 0, 0, 0, 0, CWF]]);
+          return gr;
+        }
+        parts.armL = wraithRod(-1, 0.4); parts.armR = wraithRod(1, -0.4); parts.rodB = wraithRod(-1, 0.92); parts.rodF = wraithRod(1, -0.92);
+      } else if (type === "cow") {
+        eyeMat.color.setHex(0x1e1414);
+        var CO = 0x6b4a36, CO2 = 0xe8e0d0, COD = 0x3e2a1e, HORN = 0xd9d2bc;
+        mesh(g, [[0.66, 0.56, 1.0, 0, 0.92, 0.04, 0, 0, 0, CO], [0.34, 0.57, 0.36, -0.12, 0.92, -0.2, 0, 0, 0, CO2], [0.3, 0.56, 0.3, 0.16, 0.92, 0.28, 0, 0, 0, CO2], [0.5, 0.12, 0.78, 0, 1.2, 0.06, 0, 0, 0, COD]]);
+        parts.head = group(0, 1.04, -0.56);
+        mesh(parts.head, [[0.46, 0.42, 0.4, 0, 0, -0.04, 0, 0, 0, CO], [0.34, 0.18, 0.14, 0, -0.1, -0.27, 0, 0, 0, CO2], [0.06, 0.14, 0.06, -0.17, 0.26, 0.04, 0, 0, 0.5, HORN], [0.06, 0.14, 0.06, 0.17, 0.26, 0.04, 0, 0, -0.5, HORN], [0.14, 0.1, 0.08, -0.26, 0.1, 0.02, 0, 0, 0.3, CO], [0.14, 0.1, 0.08, 0.26, 0.1, 0.02, 0, 0, -0.3, CO]]);
+        mesh(parts.head, [[0.06, 0.06, 0.03, -0.13, 0.08, -0.245, 0, 0, 0, 0x1e1414], [0.06, 0.06, 0.03, 0.13, 0.08, -0.245, 0, 0, 0, 0x1e1414]], true);
+        parts.legFL = quadLeg(-0.22, -0.34, CO, COD, 0.64, 0.64); parts.legFR = quadLeg(0.22, -0.34, CO, COD, 0.64, 0.64);
+        parts.legBL = quadLeg(-0.22, 0.38, CO, COD, 0.64, 0.64); parts.legBR = quadLeg(0.22, 0.38, CO, COD, 0.64, 0.64);
+      } else if (type === "sheep") {
+        eyeMat.color.setHex(0x1a1414);
+        var WOL = 0xf0ede2, WOL2 = 0xd9d4c4, SHF = 0x4a3b33, SHD = 0x2c221d;
+        mesh(g, [[0.68, 0.62, 0.94, 0, 0.86, 0.04, 0, 0, 0, WOL], [0.5, 0.2, 0.7, 0, 1.2, 0.06, 0, 0, 0, WOL2], [0.56, 0.16, 0.8, 0, 0.6, 0.04, 0, 0, 0, WOL2]]);
+        parts.head = group(0, 0.98, -0.54);
+        mesh(parts.head, [[0.36, 0.36, 0.34, 0, 0, -0.06, 0, 0, 0, SHF], [0.42, 0.24, 0.34, 0, 0.2, 0.02, 0, 0, 0, WOL], [0.1, 0.12, 0.08, -0.22, 0.02, 0, 0, 0, 0.3, SHF], [0.1, 0.12, 0.08, 0.22, 0.02, 0, 0, 0, -0.3, SHF]]);
+        mesh(parts.head, [[0.06, 0.07, 0.03, -0.11, 0.08, -0.24, 0, 0, 0, 0xf0ede2], [0.06, 0.07, 0.03, 0.11, 0.08, -0.24, 0, 0, 0, 0xf0ede2]], true);
+        parts.legFL = quadLeg(-0.2, -0.3, SHF, SHD, 0.52, 0.52); parts.legFR = quadLeg(0.2, -0.3, SHF, SHD, 0.52, 0.52);
+        parts.legBL = quadLeg(-0.2, 0.34, SHF, SHD, 0.52, 0.52); parts.legBR = quadLeg(0.2, 0.34, SHF, SHD, 0.52, 0.52);
+      } else if (type === "chicken") {
+        eyeMat.color.setHex(0x161010);
+        var CHW = 0xf4f0e4, CHD = 0xc9c2b0, BEAK = 0xe8a03a, WATT = 0xd83a2e, CLEG = 0xd99a35;
+        mesh(g, [[0.3, 0.3, 0.38, 0, 0.36, 0.04, 0, 0, 0, CHW], [0.2, 0.12, 0.26, 0, 0.5, 0.1, -0.1, 0, 0, CHD], [0.22, 0.22, 0.16, 0, 0.46, 0.2, 0.4, 0, 0, CHW]]);
+        parts.head = group(0, 0.58, -0.14);
+        mesh(parts.head, [[0.24, 0.24, 0.22, 0, 0.06, -0.04, 0, 0, 0, CHW], [0.09, 0.07, 0.12, 0, 0.03, -0.19, 0, 0, 0, BEAK], [0.07, 0.09, 0.05, 0, -0.07, -0.15, 0, 0, 0, WATT], [0.06, 0.08, 0.1, 0, 0.2, -0.02, 0, 0, 0, WATT]]);
+        mesh(parts.head, [[0.04, 0.04, 0.03, -0.09, 0.1, -0.155, 0, 0, 0, 0x161010], [0.04, 0.04, 0.03, 0.09, 0.1, -0.155, 0, 0, 0, 0x161010]], true);
+        parts.legL = group(-0.08, 0.22, 0); mesh(parts.legL, [[0.05, 0.2, 0.05, 0, -0.1, 0, 0, 0, 0, CLEG], [0.14, 0.04, 0.18, 0, -0.2, -0.03, 0, 0, 0, CLEG]]);
+        parts.legR = group(0.08, 0.22, 0); mesh(parts.legR, [[0.05, 0.2, 0.05, 0, -0.1, 0, 0, 0, 0, CLEG], [0.14, 0.04, 0.18, 0, -0.2, -0.03, 0, 0, 0, CLEG]]);
+        parts.armL = group(-0.16, 0.46, 0.04); mesh(parts.armL, [[0.06, 0.22, 0.3, 0, -0.06, 0.04, 0, 0, 0.2, CHD]]);
+        parts.armR = group(0.16, 0.46, 0.04); mesh(parts.armR, [[0.06, 0.22, 0.3, 0, -0.06, 0.04, 0, 0, -0.2, CHD]]);
+      } else {
+        eyeMat.color.setHex(0x2a1a1a);
+        var PG = 0xe89a94, PG2 = 0xd07e7a, PGD = 0xa85f5c, SNOUT = 0xf2b0aa;
+        mesh(g, [[0.62, 0.5, 0.95, 0, 0.6, 0.05, 0, 0, 0, PG], [0.5, 0.14, 0.7, 0, 0.86, 0.1, 0, 0, 0, PG2]]);
+        parts.head = group(0, 0.68, -0.52);
+        mesh(parts.head, [[0.5, 0.44, 0.42, 0, 0.02, -0.06, 0, 0, 0, PG], [0.26, 0.2, 0.12, 0, -0.06, -0.3, 0, 0, 0, SNOUT], [0.06, 0.1, 0.08, -0.15, 0.26, -0.02, 0, 0, 0.2, PG2], [0.06, 0.1, 0.08, 0.15, 0.26, -0.02, 0, 0, -0.2, PG2]]);
+        mesh(parts.head, [[0.06, 0.06, 0.03, -0.14, 0.1, -0.28, 0, 0, 0, 0x2a1a1a], [0.06, 0.06, 0.03, 0.14, 0.1, -0.28, 0, 0, 0, 0x2a1a1a]], true);
+        parts.legFL = quadLeg(-0.2, -0.3, PG, PGD, 0.36, 0.36); parts.legFR = quadLeg(0.2, -0.3, PG, PGD, 0.36, 0.36);
+        parts.legBL = quadLeg(-0.2, 0.36, PG, PGD, 0.36, 0.36); parts.legBR = quadLeg(0.2, 0.36, PG, PGD, 0.36, 0.36);
+      }
     }
-    var m = { type: type, group: g, x: x, y: y, z: z, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, yaw: 0, onGround: false, hp: type === "husk" ? 20 + day * 2 : 12 + day, maxHp: type === "husk" ? 20 + day * 2 : 12 + day,
-      age: Math.random() * 10, seed: Math.random() * 10, flashT: 0, stun: 0, attackCd: 0.6, hopT: rnd(0.35, 0.9), lunge: 0, parts: parts, mats: mats, flashMats: flashMats, disposeMats: mats };
+    var def = MOB_DEFS[type] || MOB_DEFS.gloam;
+    var hpBase = def.hp + ((def.hostile && dimName === "overworld") ? Math.min(8, Math.max(0, day - 1) * 2) : 0);
+    var m = { type: type, def: def, group: g, x: x, y: y, z: z, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, yaw: 0, onGround: false, hp: hpBase, maxHp: hpBase,
+      age: Math.random() * 10, seed: Math.random() * 10, flashT: 0, stun: 0, attackCd: 0.6, hopT: rnd(0.35, 0.9), lunge: 0, parts: parts, mats: mats, flashMats: flashMats, disposeMats: mats,
+      wanderT: rnd(0.5, 2.5), wx: 0, wz: 0, hurtFlee: 0, fuse: -1, tpCd: rnd(1.5, 4), shootCd: rnd(0.5, 2), leapCd: rnd(1, 2), dead: false };
     g.position.set(x, y, z); scene.add(g); mobSeq++; return m;
   }
   function spawnMob(type, x, y, z) { var m = createMob(type, x, y, z); mobs.push(m); return m; }
   function disposeMob(m, quiet) {
-    if (m.group && m.group.parent) m.group.parent.remove(m.group);
+    if (m.group) {
+      m.group.traverse(function (o) { if (o.geometry) { try { o.geometry.dispose(); } catch (e) {} } });
+      if (m.group.parent) m.group.parent.remove(m.group);
+    }
     for (var i = 0; i < m.disposeMats.length; i++) { try { m.disposeMats[i].dispose(); } catch (e) {} }
-    if (m.stripped) return;
   }
   function clearMobs(quiet) {
     for (var i = mobs.length - 1; i >= 0; i--) { var m = mobs[i]; if (!quiet) burstPuff(m.x, m.y + 0.5, m.z, 0x9a8fb0, 5, 1); disposeMob(m); }
     mobs.length = 0;
   }
-  function killMob(m) {
+  function killMob(m, silent) {
     var i = mobs.indexOf(m); if (i < 0) return; mobs.splice(i, 1);
-    var y0 = m.y + (m.type === "husk" ? 1.0 : 0.5);
-    burstPuff(m.x, y0, m.z, m.type === "husk" ? 0xbfb18c : 0x9a62c4, 14, 1.8); burstPuff(m.x, y0, m.z, 0x2c1a42, 6, 1.2);
-    floatText("K.O.", m.x, y0 + 0.8, m.z, "ko"); audio.sfx("mobdie"); stats.kills++; player.shake = Math.max(player.shake, 0.45);
-    var r = Math.random(); if (r < 0.24) addItem("apple", 1, false); else if (r > 0.78) addItem(m.type === "husk" ? "coal" : "stick", 1, false);
+    var y0 = m.y + ((m.def && m.def.hitY) || 0.5);
+    burstPuff(m.x, y0, m.z, (m.def && m.def.passive) ? 0xe8c8b8 : 0x9a62c4, 14, 1.8); burstPuff(m.x, y0, m.z, 0x2c1a42, 6, 1.2);
+    floatText("K.O.", m.x, y0 + 0.8, m.z, "ko"); audio.sfx("mobdie"); player.shake = Math.max(player.shake, 0.4);
+    if (!silent) {
+      stats.kills++; addXp((m.def && m.def.xp) || 3);
+      if (m.def && m.def.hostile) addAdv("hunter");
+      if (m.def && m.def.passive) addAdv("farmer");
+      if (worldMode !== "creative" && m.def) {
+        var drops = m.def.drops || [];
+        for (var d = 0; d < drops.length; d++) if (Math.random() < drops[d][2]) addItem(drops[d][0], drops[d][1] || 1, false);
+      }
+    }
     disposeMob(m);
   }
   function mobCollides(m, x, y, z) {
-    var hw = m.type === "husk" ? 0.26 : 0.32, hh = m.type === "husk" ? 1.74 : 0.86;
+    var hw = m.def.hw, hh = m.def.hh;
     var x0 = Math.floor(x - hw), x1 = Math.floor(x + hw), y0 = Math.floor(y), y1 = Math.floor(y + hh), z0 = Math.floor(z - hw), z1 = Math.floor(z + hw);
     for (var yy = y0; yy <= y1; yy++) for (var zz = z0; zz <= z1; zz++) for (var xx = x0; xx <= x1; xx++) if (WD.solidAt(world, xx, yy, zz)) return true;
     return false;
   }
+  function torchNear(x, y, z, r) {
+    for (var i = 0; i < torchList.length; i++) { var t = torchList[i]; var dx = t.x + 0.5 - x, dy = t.y + 0.5 - y, dz = t.z + 0.5 - z; if (dx * dx + dy * dy + dz * dz < r * r) return true; }
+    return false;
+  }
+  function mobAtSkyLight(m) {
+    if (!world) return true;
+    var gy = WD.groundY(world, Math.floor(m.x), Math.floor(m.z));
+    if (gy < 0) return true;
+    return m.y >= gy - 0.4;
+  }
   function angDiff(a, b) { var d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
+  function explodeAt(x, y, z, power, cause) {
+    audio.sfx("explode");
+    burstPuff(x, y + 0.4, z, 0xffd24a, 18, 3.4); burstPuff(x, y + 0.4, z, 0x6a6a6a, 18, 3.0); burstPuff(x, y + 0.4, z, 0xff7a1c, 12, 2.6);
+    var r = Math.ceil(power), dirty = {}, rebuild = [];
+    for (var dx = -r; dx <= r; dx++) for (var dy = -r; dy <= r; dy++) for (var dz = -r; dz <= r; dz++) {
+      var d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > power || d < 0.001) continue;
+      var bx = Math.floor(x) + dx, by = Math.floor(y) + dy, bz = Math.floor(z) + dz;
+      if (!WD.inBounds(bx, by, bz)) continue;
+      var cur = WD.get(world, bx, by, bz); var dd = DEFS[cur];
+      if (!cur || cur === B.AIR || cur === B.BEDROCK || cur === B.VOIDSTONE || cur === B.PALE_ALTAR || cur === B.WATER || cur === B.LAVA) continue;
+      if (dd && (dd.portal || dd.hard > 3.6 || cur === B.CHEST || cur === B.FURNACE || cur === B.WORKBENCH)) continue;
+      WD.setEdit(world, bx, by, bz, B.AIR);
+      var ck = Math.floor(bx / WD.CH) + "," + Math.floor(bz / WD.CH);
+      if (!dirty[ck]) { dirty[ck] = 1; rebuild.push([Math.floor(bx / WD.CH), Math.floor(bz / WD.CH)]); }
+    }
+    for (var rb = 0; rb < rebuild.length; rb++) { var ch2 = chunks[rebuild[rb][1] * WD.NCX + rebuild[rb][0]]; if (ch2) rebuildChunk(ch2); }
+    if (rebuild.length) torchList = scanTorches(world);
+    var pd = Math.hypot(player.x - x, (player.y + 0.9) - (y + 0.5), player.z - z);
+    if (pd < power + 1.5 && worldMode !== "creative") {
+      var dmg = Math.max(2, Math.round((1 - pd / (power + 1.5)) * 14) + 2);
+      player.iframe = 0; hurtPlayer(dmg, x, z, cause || "You blew up");
+    }
+    for (var i = mobs.length - 1; i >= 0; i--) {
+      var m = mobs[i]; if (!m) continue; var md = Math.hypot(m.x - x, m.y - y, m.z - z);
+      if (md < power + 0.8) {
+        m.hp -= Math.round((1 - md / (power + 0.8)) * 18) + 4; m.flashT = 0.25;
+        m.kx += (m.x - x) / (md + 0.2) * 6; m.kz += (m.z - z) / (md + 0.2) * 6;
+        if (m.hp <= 0 && mobs.indexOf(m) >= 0) killMob(m, true);
+      }
+    }
+    player.shake = Math.max(player.shake, 0.9);
+  }
   function updateMobs(dt) {
     for (var i = mobs.length - 1; i >= 0; i--) {
-      var m = mobs[i]; m.age += dt; m.flashT -= dt; m.stun -= dt; m.attackCd -= dt; m.lunge = damp(m.lunge, 0, 7, dt); m.hopT -= dt;
+      var m = mobs[i]; if (!m) continue; var def = m.def;
+      m.age += dt; m.flashT -= dt; m.stun -= dt; m.attackCd -= dt; m.lunge = damp(m.lunge, 0, 7, dt); m.hopT -= dt; m.tpCd -= dt; m.shootCd -= dt; m.leapCd -= dt; m.hurtFlee = Math.max(0, m.hurtFlee - dt); m.wanderT -= dt;
       m.kx *= Math.exp(-5 * dt); m.kz *= Math.exp(-5 * dt);
       if (m.flashT <= 0 && m.wasFlash) { m.wasFlash = false; for (var fm = 0; fm < m.flashMats.length; fm++) m.flashMats[fm].emissive.setHex(0x000000); }
       if (m.flashT > 0 && !m.wasFlash) { m.wasFlash = true; for (var fn = 0; fn < m.flashMats.length; fn++) m.flashMats[fn].emissive.setHex(0x8a3218); }
       var dx = player.x - m.x, dz = player.z - m.z, dist = Math.hypot(dx, dz), dy = player.y - m.y;
-      if (dist > 54 || Math.abs(dy) > 24) { mobs.splice(i, 1); disposeMob(m); continue; }
-      var ux = dist > 0.001 ? dx / dist : 0, uz = dist > 0.001 ? dz / dist : 0, moving = 0;
-      if (dist > 1.12) moving = 1;
-      var speed = 0;
-      if (m.type === "gloam") speed = (m.onGround ? 0.65 : 2.55) * (m.stun > 0 ? 0.15 : 1);
-      else speed = 1.72 * (m.stun > 0 ? 0.16 : 1);
-      var mvx = ux * speed * moving + m.kx, mvz = uz * speed * moving + m.kz;
-      var nx = m.x + mvx * dt;
-      if (!mobCollides(m, nx, m.y, m.z)) m.x = nx; else if (m.onGround && m.stun <= 0) { m.vy = 4.7; m.onGround = false; }
-      var nz = m.z + mvz * dt;
-      if (!mobCollides(m, m.x, m.y, nz)) m.z = nz; else if (m.onGround && m.stun <= 0) { m.vy = 4.7; m.onGround = false; }
-      if (m.type === "gloam" && m.onGround && m.hopT <= 0 && dist < 30 && m.stun <= 0) { m.vy = 4.55; m.onGround = false; m.hopT = rnd(0.72, 1.12); }
-      m.vy -= 24 * dt; var ny = m.y + m.vy * dt;
-      if (!mobCollides(m, m.x, ny, m.z)) { m.y = ny; m.onGround = false; }
-      else { if (m.vy < 0) { m.onGround = true; var top = Math.floor(ny) + 1; if (top - m.y >= 0 && top - m.y < 0.55) m.y = top; } m.vy = 0; }
-      if (m.y < -6) { mobs.splice(i, 1); disposeMob(m); continue; }
-      var ty = Math.atan2(-dx, -dz); m.yaw += angDiff(m.yaw, ty) * Math.min(1, dt * 8);
-      if (dist < 1.28 && Math.abs(dy) < 1.9 && m.attackCd <= 0 && mode === "playing") {
-        m.attackCd = m.type === "husk" ? 1.45 : 1.2; m.lunge = 1; hurtPlayer(m.type === "husk" ? 4 : 2, m.x, m.z);
+      if (dist > 64 || Math.abs(dy) > 32) { mobs.splice(i, 1); disposeMob(m); continue; }
+      if (def.undead && dimName === "overworld" && !nightNow() && mode === "playing" && mobAtSkyLight(m)) {
+        m.burnAcc = (m.burnAcc || 0) + dt;
+        if (Math.random() < dt * 10) spawnParticle({ x: m.x + rnd(-0.3, 0.3), y: m.y + def.hitY + rnd(0, 0.6), z: m.z + rnd(-0.3, 0.3), vx: 0, vy: rnd(0.8, 1.6), vz: 0, size: rnd(0.05, 0.1), life: 0.4, color: 0xff9a3a, grav: -2, drag: 1 });
+        if (m.burnAcc > 1.1) { m.burnAcc = 0; m.hp -= 2; m.flashT = 0.15; if (m.hp <= 0) { killMob(m, true); continue; } }
       }
-      var bobY = 0;
-      if (m.type === "gloam") {
+      var ux = dist > 0.001 ? dx / dist : 0, uz = dist > 0.001 ? dz / dist : 0, moving = 0, speed = 0, wantYaw = null;
+      var hostileActive = def.hostile && mode === "playing" && (dimName !== "overworld" || nightNow() || m.hurtFlee > 0 || dist < 7);
+      if (hostileActive) {
+        if (def.explode) {
+          if (m.fuse >= 0) {
+            m.fuse -= dt; speed = 0; moving = 0;
+            if (m.fuse <= 0) { m.dead = true; mobs.splice(i, 1); disposeMob(m); explodeAt(m.x, m.y + 0.6, m.z, 3.1, "A Boomer caught you"); continue; }
+          } else {
+            speed = def.spd * (m.stun > 0 ? 0.12 : 1) * (m.hurtFlee > 0 ? 0.5 : 1); moving = dist > 1.8 ? 1 : 0;
+            if (dist < 2.3 && Math.abs(dy) < 2.2 && m.stun <= 0) { m.fuse = 1.5; speed = 0; moving = 0; audio.sfx("fuse"); }
+          }
+        } else if (def.ranged && dist < def.ranged + 3 && dist > 3.2) {
+          speed = dist < 5 ? -def.spd * 0.5 : def.spd * 0.4; moving = 1;
+          if (m.shootCd <= 0 && Math.abs(dy) < 9) {
+            m.shootCd = def.fly ? 2.3 : 2.1;
+            var sox = m.x, soy = m.y + def.hitY + 0.25, soz = m.z;
+            var ddx = player.x - sox, ddy = (player.y + 1.1) - soy, ddz = player.z - soz, dl = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz) || 1;
+            if (def.fly) { spawnProjectile("fireball", sox, soy, soz, ddx / dl * 9.5, ddy / dl * 9.5 + 1.2, ddz / dl * 9.5, 4); audio.sfx("fireball"); }
+            else { spawnProjectile("arrow", sox, soy, soz, ddx / dl * 17, ddy / dl * 17 + 2.4, ddz / dl * 17, 3); audio.sfx("bow"); }
+            m.lunge = 1;
+          }
+          wantYaw = Math.atan2(-dx, -dz);
+        } else {
+          speed = def.spd * (m.stun > 0 ? 0.14 : 1); moving = dist > 1.15 ? 1 : 0;
+          if (dist < 1.3 && Math.abs(dy) < 2.0 && m.attackCd <= 0 && !def.fly) { m.attackCd = 1.3; m.lunge = 1; hurtPlayer(def.dmg, m.x, m.z, "You were slain by a " + def.name); if (mode !== "playing") return; }
+          if (def.style === "hopper" && m.onGround && m.hopT <= 0 && dist < 30 && m.stun <= 0) { m.vy = 4.55; m.onGround = false; m.hopT = rnd(0.72, 1.12); }
+          if (def.style === "spider" && m.onGround && m.leapCd <= 0 && dist < 6.5 && dist > 2.2 && m.stun <= 0) { m.vy = 5.0; m.vx += ux * 3.2; m.vz += uz * 3.2; m.leapCd = rnd(1.4, 2.4); }
+        }
+        if (def.teleport && m.tpCd <= 0 && (m.stun > 0 || Math.random() < 0.006)) {
+          m.tpCd = rnd(2.5, 5);
+          for (var tt = 0; tt < 8; tt++) {
+            var ang = Math.random() * TAU, rr = rnd(4.5, 9), tx2 = player.x + Math.cos(ang) * rr, tz2 = player.z + Math.sin(ang) * rr;
+            if (tx2 < 2 || tz2 < 2 || tx2 >= WD.WX - 2 || tz2 >= WD.WZ - 2) continue;
+            var gy = WD.groundY(world, tx2, tz2);
+            if (gy < 1 || Math.abs(gy - player.y) > 6) continue;
+            if (WD.get(world, Math.floor(tx2), gy + 1, Math.floor(tz2)) !== B.AIR || WD.get(world, Math.floor(tx2), gy + 2, Math.floor(tz2)) !== B.AIR) continue;
+            burstPuff(m.x, m.y + 1.2, m.z, 0xc46bff, 10, 1.4); audio.sfx("teleport");
+            m.x = tx2 + 0.5; m.z = tz2 + 0.5; m.y = gy + 1.02; m.vy = 0; m.onGround = true;
+            burstPuff(m.x, m.y + 1.2, m.z, 0xc46bff, 10, 1.4);
+            break;
+          }
+        }
+        if (wantYaw == null) wantYaw = Math.atan2(-dx, -dz);
+      } else {
+        if (m.hurtFlee > 0) { speed = def.spd * 2.9; moving = 1; wantYaw = Math.atan2(dx, dz); }
+        else {
+          if (m.wanderT <= 0) { m.wanderT = rnd(1.8, 5.2); m.movingW = Math.random() < 0.65; m.wanderYaw = Math.random() * TAU; }
+          if (m.movingW && !def.fly) { speed = def.spd; moving = 1; wantYaw = m.wanderYaw; }
+        }
+      }
+      var mvx = 0, mvz = 0;
+      if (speed && moving) {
+        if (wantYaw == null) { mvx = ux * speed; mvz = uz * speed; }
+        else { mvx = -Math.sin(wantYaw) * speed; mvz = -Math.cos(wantYaw) * speed; }
+      }
+      mvx += m.kx; mvz += m.kz;
+      var nx = m.x + mvx * dt;
+      if (!mobCollides(m, nx, m.y, m.z)) m.x = nx; else if (m.onGround && hostileActive && speed > 0.2 && !def.fly) { m.vy = 4.9; m.onGround = false; }
+      var nz = m.z + mvz * dt;
+      if (!mobCollides(m, m.x, m.y, nz)) m.z = nz; else if (m.onGround && hostileActive && speed > 0.2 && !def.fly) { m.vy = 4.9; m.onGround = false; }
+      if (def.fly) {
+        var targetHover = player.y + 2.2 + Math.sin(m.age * 1.4 + m.seed) * 0.5;
+        m.vy = damp(m.vy, clamp((targetHover - m.y) * 2.2, -2.4, 2.4), 4, dt);
+        m.y += m.vy * dt; m.onGround = false;
+      } else {
+        m.vy -= 24 * dt; var ny = m.y + m.vy * dt;
+        if (!mobCollides(m, m.x, ny, m.z)) { m.y = ny; m.onGround = false; }
+        else { if (m.vy < 0) { m.onGround = true; var top = Math.floor(ny) + 1; if (top - m.y >= 0 && top - m.y < 0.6) m.y = top; } m.vy = 0; }
+      }
+      if (m.y < (dimName === "ember" ? 4 : -6)) { mobs.splice(i, 1); disposeMob(m); continue; }
+      if (wantYaw != null) m.yaw += angDiff(m.yaw, wantYaw) * Math.min(1, dt * 8);
+      var sw = Math.sin(m.age * 8) * (moving ? 1 : 0.18);
+      if (def.style === "hopper") {
         var sy = m.onGround ? 0.94 + 0.06 * Math.sin(m.age * 7) : 1.13; var sxz = 1 / Math.sqrt(sy);
         m.group.scale.set(sxz, sy, sxz); m.group.position.set(m.x, m.y + 0.01, m.z); m.group.rotation.set(0, m.yaw, 0);
         var gsw = m.onGround ? Math.sin(m.age * 9) * 0.55 * moving : 0.75;
         if (m.parts.legL) { m.parts.legL.rotation.x = gsw; m.parts.legR.rotation.x = -gsw; }
-        if (m.parts.armL) {
-          var aSw = Math.sin(m.age * 6.5) * 0.28;
-          m.parts.armL.rotation.x = -0.28 + aSw - m.lunge * 1.5; m.parts.armR.rotation.x = -0.28 - aSw - m.lunge * 1.5;
-          m.parts.armL.rotation.z = -0.14; m.parts.armR.rotation.z = 0.14;
-        }
+        if (m.parts.armL) { var aSw = Math.sin(m.age * 6.5) * 0.28; m.parts.armL.rotation.x = -0.28 + aSw - m.lunge * 1.5; m.parts.armR.rotation.x = -0.28 - aSw - m.lunge * 1.5; m.parts.armL.rotation.z = -0.14; m.parts.armR.rotation.z = 0.14; }
         if (m.parts.head) { m.parts.head.rotation.x = Math.sin(m.age * 3.1) * 0.06 - m.lunge * 0.25; m.parts.head.rotation.z = Math.sin(m.age * 1.7 + m.seed) * 0.08; m.parts.head.position.y = 0.86 + Math.sin(m.age * 6) * 0.015; }
-      } else {
-        bobY = Math.abs(Math.sin(m.age * 7.5)) * 0.035 * moving;
-        m.group.position.set(m.x, m.y + bobY, m.z); m.group.rotation.set(0, m.yaw, 0); m.group.scale.set(1, 1, 1);
-        var sw = Math.sin(m.age * 8) * 0.55 * moving;
-        if (m.parts.legL) { m.parts.legL.rotation.x = sw; m.parts.legR.rotation.x = -sw; m.parts.armL.rotation.x = -sw * 0.65 - m.lunge * 1.15; m.parts.armR.rotation.x = sw * 0.65 - m.lunge * 1.15; }
+      } else if (def.style === "humanoid") {
+        var hbob = Math.abs(Math.sin(m.age * 7.5)) * 0.035 * moving;
+        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y + hbob, m.z); m.group.rotation.set(0, m.yaw, 0);
+        if (m.parts.legL) { m.parts.legL.rotation.x = sw * 0.6; m.parts.legR.rotation.x = -sw * 0.6; }
+        if (m.parts.armL) { m.parts.armL.rotation.x = -sw * 0.45 - m.lunge * 1.15; m.parts.armR.rotation.x = sw * 0.45 - m.lunge * 1.15; }
         if (m.parts.head) { m.parts.head.rotation.x = Math.sin(m.age * 2.3) * 0.05 + m.lunge * 0.2; m.parts.head.rotation.z = Math.sin(m.age * 1.3 + m.seed) * 0.06; }
+      } else if (def.style === "creeper") {
+        var swell = m.fuse >= 0 ? 1 + (1 - Math.max(0, m.fuse) / 1.5) * 0.38 : 1;
+        m.group.scale.set(swell, swell, swell); m.group.position.set(m.x, m.y, m.z); m.group.rotation.set(0, m.yaw, 0);
+        if (m.parts.legFL) { m.parts.legFL.rotation.x = sw * 0.5; m.parts.legBR.rotation.x = -sw * 0.5; m.parts.legFR.rotation.x = -sw * 0.5; m.parts.legBL.rotation.x = sw * 0.5; }
+        if (m.parts.head) { m.parts.head.rotation.x = Math.sin(m.age * 2.1) * 0.06; m.parts.head.rotation.y = Math.sin(m.age * 1.3 + m.seed) * 0.15 * (m.fuse >= 0 ? 0 : 1); }
+      } else if (def.style === "spider") {
+        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y + Math.abs(Math.sin(m.age * 10)) * 0.03 * moving, m.z); m.group.rotation.set(0, m.yaw, 0);
+        var spw = Math.sin(m.age * 11) * 0.2 * (moving ? 1 : 0.3);
+        if (m.parts.legL) { m.parts.legL.rotation.z = spw; m.parts.legR.rotation.z = -spw; }
+        if (m.parts.head) m.parts.head.rotation.x = m.lunge * 0.3;
+      } else if (def.style === "floater") {
+        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y + Math.sin(m.age * 2.6 + m.seed) * 0.14, m.z); m.group.rotation.set(0, m.yaw, 0);
+        var ra = m.age * 2.2;
+        if (m.parts.armL) { m.parts.armL.rotation.y = ra; m.parts.armR.rotation.y = -ra; m.parts.rodB.rotation.y = -ra * 0.8; m.parts.rodF.rotation.y = ra * 0.8; }
+        if (m.parts.head) { m.parts.head.rotation.y = Math.sin(m.age * 1.4) * 0.3; m.parts.head.rotation.x = m.lunge * 0.2; }
+      } else if (def.style === "quad") {
+        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y, m.z); m.group.rotation.set(0, m.yaw, 0);
+        if (m.parts.legFL) { m.parts.legFL.rotation.x = sw * 0.55; m.parts.legBR.rotation.x = sw * 0.55; m.parts.legFR.rotation.x = -sw * 0.55; m.parts.legBL.rotation.x = -sw * 0.55; }
+        if (m.parts.head) { m.parts.head.rotation.x = Math.sin(m.age * 1.6 + m.seed) * 0.08 + (m.hurtFlee > 0 ? -0.18 : 0); m.parts.head.rotation.y = Math.sin(m.age * 0.9 + m.seed) * 0.16; }
+      } else if (def.style === "biped") {
+        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y + Math.abs(Math.sin(m.age * 9)) * 0.02 * moving, m.z); m.group.rotation.set(0, m.yaw, 0);
+        if (m.parts.legL) { m.parts.legL.rotation.x = sw * 0.5; m.parts.legR.rotation.x = -sw * 0.5; }
+        if (m.parts.armL) { var wf = 0.2 + Math.abs(Math.sin(m.age * 12)) * 0.5 * (moving ? 1 : 0.3); m.parts.armL.rotation.z = wf; m.parts.armR.rotation.z = -wf; }
+        if (m.parts.head) { m.parts.head.position.y = 0.58 + Math.sin(m.age * 8) * 0.012 * moving; m.parts.head.rotation.x = Math.sin(m.age * 5 + m.seed) * 0.1; }
       }
     }
   }
   var grassT = 0;
   function updateGrassSpread(dt) {
     grassT += dt; if (grassT < 2.4) return; grassT = 0;
+    for (var ci = cropCoords.length - 1; ci >= 0; ci--) {
+      var cc = cropCoords[ci];
+      if (WD.get(world, cc[0], cc[1], cc[2]) !== B.CROP) { cropCoords.splice(ci, 1); continue; }
+      if (Math.abs(cc[0] + 0.5 - player.x) > 44 || Math.abs(cc[2] + 0.5 - player.z) > 44) continue;
+      if (Math.random() < 0.5) { setWorldBlock(cc[0], cc[1], cc[2], B.CROP_RIPE); cropCoords.splice(ci, 1); cropCoords.push([cc[0], cc[1], cc[2]]); burstPuff(cc[0] + 0.5, cc[1] + 0.6, cc[2] + 0.5, 0xe0c05a, 3, 0.5); }
+    }
     var px = Math.floor(player.x), py = Math.floor(player.y), pz = Math.floor(player.z), changed = 0;
     for (var tries = 0; tries < 26 && changed < 2; tries++) {
       var x = px + Math.floor(rnd(-8, 9)), z = pz + Math.floor(rnd(-8, 9)), y = py + Math.floor(rnd(-2, 4));
       if (y < 2 || y >= WD.WY - 2) continue;
-      if (WD.get(world, x, y, z) !== B.DIRT || WD.get(world, x, y + 1, z) !== B.AIR) continue;
-      var near = false;
-      for (var k = 0; k < 4; k++) { var dx = k === 0 ? 1 : k === 1 ? -1 : 0, dz = k === 2 ? 1 : k === 3 ? -1 : 0; if (WD.get(world, x + dx, y, z + dz) === B.GRASS) { near = true; break; } }
-      if (near) { setWorldBlock(x, y, z, B.GRASS); changed++; }
+      var cur = WD.get(world, x, y, z);
+      if (cur === B.DIRT && WD.get(world, x, y + 1, z) === B.AIR) {
+        var near = false;
+        for (var k = 0; k < 4; k++) { var dx = k === 0 ? 1 : k === 1 ? -1 : 0, dz = k === 2 ? 1 : k === 3 ? -1 : 0; if (WD.get(world, x + dx, y, z + dz) === B.GRASS) { near = true; break; } }
+        if (near) { setWorldBlock(x, y, z, B.GRASS); changed++; }
+      }
+    }
+  }
+  function spawnHostileTypeFor(dim) {
+    if (dim === "ember") return Math.random() < 0.55 ? "cinderkin" : "cinderwraith";
+    if (dim === "void") return "voidstalker";
+    var r = Math.random();
+    return r < 0.28 ? "husk" : r < 0.5 ? "gloam" : r < 0.66 ? "rattler" : r < 0.82 ? "boomer" : r < 0.94 ? "skitter" : "voidstalker";
+  }
+  function surfaceSpawnOk(tx, tz, dim) {
+    if (tx < 2 || tz < 2 || tx >= WD.WX - 2 || tz >= WD.WZ - 2) return null;
+    var gy = WD.groundY(world, tx, tz); if (gy < 1) return null;
+    var top = WD.get(world, Math.floor(tx), gy, Math.floor(tz));
+    var dtop = DEFS[top]; if (!dtop || !dtop.solid || top === B.LEAVES || top === B.LOG || top === B.EMBER_PORTAL || top === B.VOID_PORTAL) return null;
+    if (WD.get(world, Math.floor(tx), gy + 1, Math.floor(tz)) !== B.AIR || WD.get(world, Math.floor(tx), gy + 2, Math.floor(tz)) !== B.AIR) return null;
+    if (dim === "ember" && gy < 16) return null;
+    return gy;
+  }
+  function seedPassives() {
+    if (dimName !== "overworld" || mobs.length > 0) return;
+    var made = 0;
+    for (var n = 0; n < 40 && made < 5; n++) {
+      var ang = Math.random() * TAU, r = rnd(7, 19), tx = Math.round(world.spawn.x + Math.cos(ang) * r), tz = Math.round(world.spawn.z + Math.sin(ang) * r);
+      if (tx < 3 || tz < 3 || tx >= WD.WX - 3 || tz >= WD.WZ - 3) continue;
+      var gy = WD.groundY(world, tx, tz); if (gy < WD.SY + 1) continue;
+      var topB = WD.get(world, tx, gy, tz);
+      if (topB !== B.GRASS && topB !== B.SNOW && topB !== B.SAND) continue;
+      if (WD.get(world, tx, gy + 1, tz) !== B.AIR || WD.get(world, tx, gy + 2, tz) !== B.AIR) continue;
+      var occupied = false;
+      for (var k = 0; k < mobs.length; k++) if (Math.hypot(mobs[k].x - tx, mobs[k].z - tz) < 2) { occupied = true; break; }
+      if (occupied) continue;
+      var pt = PASSIVE_TYPES[made % PASSIVE_TYPES.length];
+      var m = spawnMob(pt, tx + 0.5, gy + 1.02, tz + 0.5); m.yaw = Math.random() * TAU; m.onGround = true; made++;
     }
   }
   function updateMobSpawning(dt) {
-    if (!nightNow()) { spawnTimer = Math.min(spawnTimer, 0.9); return; }
-    var cap = Math.min(7, 3 + Math.max(0, day - 1)); if (mobs.length >= cap) return;
+    if (mode !== "playing") return;
     spawnTimer -= dt; if (spawnTimer > 0) return;
-    spawnTimer = rnd(1.9, 3.2);
-    for (var tries = 0; tries < 10; tries++) {
-      var ang = Math.random() * TAU, dist = rnd(11, 21), tx = player.x + Math.cos(ang) * dist, tz = player.z + Math.sin(ang) * dist;
-      if (tx < 2 || tz < 2 || tx >= WD.WX - 2 || tz >= WD.WZ - 2) continue;
-      var gy = WD.groundY(world, tx, tz); if (gy < WD.SY) continue;
-      var top = WD.get(world, Math.floor(tx), gy, Math.floor(tz));
-      if (top === B.WATER || top === B.LEAVES || top === B.LOG || top === B.TORCH) continue;
-      if (WD.get(world, Math.floor(tx), gy + 1, Math.floor(tz)) !== B.AIR || WD.get(world, Math.floor(tx), gy + 2, Math.floor(tz)) !== B.AIR) continue;
-      if (Math.hypot(tx - world.spawn.x, tz - world.spawn.z) < 2.5) continue;
-      var type = Math.random() < Math.min(0.58, 0.16 + day * 0.1) ? "husk" : "gloam";
-      var m = spawnMob(type, tx + 0.5, gy + 1.02, tz + 0.5); m.yaw = Math.atan2(-(player.x - m.x), -(player.z - m.z)); m.onGround = true;
-      audio.sfx(type === "husk" ? "husk" : "gloam"); break;
+    spawnTimer = rnd(1.5, 2.6);
+    var hostiles = 0, passives = 0;
+    for (var i = 0; i < mobs.length; i++) { if (mobs[i].def.passive) passives++; else hostiles++; }
+    var dim = dimName;
+    if (dim === "overworld") {
+      if (nightNow()) {
+        if (hostiles < Math.min(8, 4 + day)) {
+          for (var t = 0; t < 10; t++) {
+            var ang = Math.random() * TAU, dist = rnd(12, 24), tx = player.x + Math.cos(ang) * dist, tz = player.z + Math.sin(ang) * dist;
+            var gy = surfaceSpawnOk(tx, tz, dim); if (gy == null || gy < WD.SY) continue;
+            if (Math.hypot(tx - world.spawn.x, tz - world.spawn.z) < 2.5) continue;
+            if (torchNear(tx + 0.5, gy + 1, tz + 0.5, 6)) continue;
+            var type = spawnHostileTypeFor("overworld");
+            if (type === "voidstalker" && Math.random() > Math.min(0.55, 0.12 + day * 0.05)) type = "husk";
+            var m = spawnMob(type, tx + 0.5, gy + 1.02, tz + 0.5); m.yaw = Math.atan2(-(player.x - m.x), -(player.z - m.z)); m.onGround = true;
+            audio.sfx(type === "rattler" ? "bow" : type === "boomer" ? "fuse" : type === "voidstalker" ? "teleport" : type === "husk" ? "husk" : "gloam");
+            break;
+          }
+        }
+      } else {
+        if (passives < 6) {
+          for (var t2 = 0; t2 < 8; t2++) {
+            var ang2 = Math.random() * TAU, dist2 = rnd(10, 22), tx2 = player.x + Math.cos(ang2) * dist2, tz2 = player.z + Math.sin(ang2) * dist2;
+            var gy2 = surfaceSpawnOk(tx2, tz2, dim); if (gy2 == null || gy2 <= WD.SY) continue;
+            if (WD.get(world, Math.floor(tx2), gy2, Math.floor(tz2)) !== B.GRASS) continue;
+            var pt2 = PASSIVE_TYPES[Math.floor(Math.random() * PASSIVE_TYPES.length)];
+            var pm = spawnMob(pt2, tx2 + 0.5, gy2 + 1.02, tz2 + 0.5); pm.yaw = Math.random() * TAU; pm.onGround = true;
+            audio.sfx(pt2 === "pig" ? "pig" : pt2 === "cow" ? "cow" : pt2 === "sheep" ? "sheep" : "chicken");
+            break;
+          }
+        }
+        if (hostiles < 2 && Math.random() < 0.45) {
+          for (var t3 = 0; t3 < 8; t3++) {
+            var cx3 = Math.floor(player.x) + Math.floor(rnd(-14, 15)), cz3 = Math.floor(player.z) + Math.floor(rnd(-14, 15)), cy3 = Math.floor(player.y) + Math.floor(rnd(-8, 4));
+            if (cx3 < 2 || cz3 < 2 || cx3 >= WD.WX - 2 || cz3 >= WD.WZ - 2 || cy3 < 4 || cy3 >= WD.WY - 3) continue;
+            var cur3 = WD.get(world, cx3, cy3, cz3);
+            if (!WD.solidBlock(cur3) || cur3 === B.LEAVES) continue;
+            if (WD.solidAt(world, cx3, cy3 + 1, cz3) || WD.solidAt(world, cx3, cy3 + 2, cz3)) continue;
+            if (torchNear(cx3 + 0.5, cy3 + 1, cz3 + 0.5, 7)) continue;
+            var ct = Math.random() < 0.5 ? "gloam" : Math.random() < 0.6 ? "skitter" : "husk";
+            var cm = spawnMob(ct, cx3 + 0.5, cy3 + 1.02, cz3 + 0.5); cm.onGround = true; audio.sfx("gloam"); break;
+          }
+        }
+      }
+    } else if (dim === "ember") {
+      if (hostiles < 8) {
+        for (var t4 = 0; t4 < 10; t4++) {
+          var ang4 = Math.random() * TAU, dist4 = rnd(10, 22), tx4 = player.x + Math.cos(ang4) * dist4, tz4 = player.z + Math.sin(ang4) * dist4;
+          var gy4 = surfaceSpawnOk(tx4, tz4, "ember"); if (gy4 == null) continue;
+          if (torchNear(tx4 + 0.5, gy4 + 1, tz4 + 0.5, 5)) continue;
+          var et = spawnHostileTypeFor("ember");
+          var em = spawnMob(et, tx4 + 0.5, gy4 + (et === "cinderwraith" ? 2.2 : 1.04), tz4 + 0.5); em.onGround = et !== "cinderwraith";
+          audio.sfx(et === "cinderwraith" ? "fireball" : "husk"); break;
+        }
+      }
+    } else if (dim === "void") {
+      if (hostiles < 7) {
+        for (var t5 = 0; t5 < 10; t5++) {
+          var ang5 = Math.random() * TAU, dist5 = rnd(9, 20), tx5 = player.x + Math.cos(ang5) * dist5, tz5 = player.z + Math.sin(ang5) * dist5;
+          var gy5 = surfaceSpawnOk(tx5, tz5, "void"); if (gy5 == null) continue;
+          var topB = WD.get(world, Math.floor(tx5), gy5, Math.floor(tz5));
+          if (topB !== B.PALE_STONE && topB !== B.PALE_BRICKS) continue;
+          var vm = spawnMob("voidstalker", tx5 + 0.5, gy5 + 1.02, tz5 + 0.5); vm.onGround = true; audio.sfx("teleport"); break;
+        }
+      }
     }
   }
 
-  /* ---------------------------------------------------------------- health, damage, death */
+  /* ---------------- projectiles (arrows and fireballs) ---------------- */
+  function spawnProjectile(kind, x, y, z, vx, vy, vz, dmg) {
+    if (projectiles.length > 30) return;
+    var col = kind === "fireball" ? 0xff9a2e : kind === "voidbolt" ? 0xc46bff : 0xd9c9a0;
+    var geo = kind === "arrow" ? new T.BoxGeometry(0.06, 0.06, 0.62) : new T.IcosahedronGeometry(kind === "fireball" ? 0.2 : 0.16, 0);
+    var mat = new T.MeshBasicMaterial({ color: col });
+    var pm = new T.Mesh(geo, mat); pm.position.set(x, y, z); scene.add(pm);
+    projectiles.push({ kind: kind, mesh: pm, x: x, y: y, z: z, vx: vx, vy: vy, vz: vz, dmg: dmg, life: 4.2, age: 0 });
+  }
+  function removeProjectile(i) {
+    var p = projectiles[i]; if (!p) return;
+    if (p.mesh.parent) p.mesh.parent.remove(p.mesh);
+    if (p.mesh.geometry) p.mesh.geometry.dispose(); if (p.mesh.material) p.mesh.material.dispose();
+    projectiles.splice(i, 1);
+  }
+  function clearProjectiles() { for (var i = projectiles.length - 1; i >= 0; i--) removeProjectile(i); }
+  function updateProjectiles(dt) {
+    for (var i = projectiles.length - 1; i >= 0; i--) {
+      var p = projectiles[i]; p.life -= dt; p.age += dt;
+      if (p.life <= 0) { removeProjectile(i); continue; }
+      if (p.kind === "arrow") p.vy -= 5.5 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.mesh.position.set(p.x, p.y, p.z);
+      if (p.kind === "arrow") { p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz); }
+      else { p.mesh.rotation.x += dt * 6; p.mesh.rotation.y += dt * 5; if (Math.random() < dt * 16) spawnParticle({ x: p.x, y: p.y, z: p.z, vx: rnd(-0.3, 0.3), vy: rnd(0.1, 0.6), vz: rnd(-0.3, 0.3), size: 0.07, life: 0.3, color: 0xff9a2e, grav: -1, drag: 1 }); }
+      if (WD.solidAt(world, Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))) { burstPuff(p.x, p.y, p.z, p.kind === "arrow" ? 0xd9c9a0 : 0xff9a2e, 5, 1); removeProjectile(i); continue; }
+      if (Math.abs(p.x - player.x) < 0.62 && Math.abs(p.z - player.z) < 0.62 && p.y > player.y - 0.2 && p.y < player.y + P_HEIGHT + 0.2) {
+        if (worldMode !== "creative") { player.iframe = 0; hurtPlayer(p.dmg, p.x - p.vx * 0.1, p.z - p.vz * 0.1, p.kind === "arrow" ? "You were shot" : "A fireball burned you"); }
+        burstPuff(p.x, p.y, p.z, p.kind === "arrow" ? 0xd9c9a0 : 0xff9a2e, 5, 1);
+        removeProjectile(i); if (mode !== "playing") return;
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- health, hunger, armour, death */
   function nightNow() { return dayTime >= 0.5; }
+  function armorPoints() {
+    var total = 0;
+    for (var i = 0; i < ARMOR_ORDER.length; i++) { var slot = ARMOR_ORDER[i], id = armor[slot]; if (id && ITEMS[id] && ITEMS[id].armor) total += ITEMS[id].armor.points; }
+    return Math.min(20, total);
+  }
   function updateHearts(popIdx) {
     if (!D.hearts) return;
     var val = player.hp / 2;
@@ -1341,31 +2124,360 @@
     }
     if (popIdx != null) { var p = D.hearts.children[clamp(Math.floor(popIdx / 2), 0, 9)]; if (p) { p.classList.add("pop"); setTimeout(function () { p.classList.remove("pop"); }, 180); } }
   }
+  function ensureVitalChildren(el, n, cls) {
+    if (!el) return;
+    while (el.children.length < n) { var s = document.createElement("span"); s.className = cls; el.appendChild(s); }
+    while (el.children.length > n) el.removeChild(el.lastChild);
+  }
+  function updateVitals() {
+    if (mode !== "playing" && mode !== "paused" && mode !== "inventory" && mode !== "dead") return;
+    updateHearts();
+    if (D.hunger) {
+      var hv = clamp(player.hunger / 2, 0, 10);
+      ensureVitalChildren(D.hunger, 10, "food");
+      for (var i = 0; i < 10; i++) { var el = D.hunger.children[i]; el.className = "food " + (hv >= i + 1 ? "full" : hv >= i + 0.5 ? "half" : ""); }
+      D.hunger.style.display = worldMode === "creative" ? "none" : "";
+    }
+    if (D.armor) {
+      var ap = worldMode === "creative" ? 0 : Math.round(armorPoints() / 2);
+      ensureVitalChildren(D.armor, ap > 0 ? 10 : 0, "shield");
+      for (var j = 0; j < D.armor.children.length; j++) D.armor.children[j].className = "shield " + (ap >= j + 1 ? "full" : ap >= j + 0.5 ? "half" : "");
+    }
+    if (D.breath) {
+      var showB = mode === "playing" && player.eyeInWater && worldMode === "survival";
+      var bn = showB ? Math.ceil(clamp(player.breath / MAX_BREATH, 0, 1) * 10) : 0;
+      ensureVitalChildren(D.breath, bn, "bubble");
+    }
+    if (D.xpFill) {
+      var need = xpNeed(player.level);
+      D.xpFill.style.width = clamp(player.xp / need * 100, 0, 100).toFixed(1) + "%";
+      D.xpLevel.textContent = String(player.level);
+    }
+    if (D.modeChip) { D.modeChip.textContent = worldMode === "creative" ? "CREATIVE" : "SURVIVAL"; D.modeChip.classList.toggle("creative", worldMode === "creative"); }
+  }
+  function xpNeed(level) { return 8 + level * 5; }
+  function addXp(n) {
+    if (!(n > 0)) return;
+    player.xp += n;
+    var leveled = false;
+    while (player.xp >= xpNeed(player.level)) { player.xp -= xpNeed(player.level); player.level++; leveled = true; }
+    if (leveled) { audio.sfx("levelup"); feedText("Level " + player.level + "!", "warn"); }
+    updateVitals();
+  }
   function heal(n) { var before = player.hp; player.hp = Math.min(MAX_HP, player.hp + n); updateHearts(Math.floor((before + n) / 2) - 1); }
-  function hurtPlayer(dmg, fx, fz) {
-    if (mode !== "playing" || player.iframe > 0) return;
-    player.hp = Math.max(0, player.hp - dmg); player.iframe = 0.65; player.hurtT = 0; player.flash = 1; player.shake = 1;
+  function hurtArmor() {
+    if (worldMode === "creative") return;
+    for (var i = 0; i < ARMOR_ORDER.length; i++) {
+      var slot = ARMOR_ORDER[i], id = armor[slot]; if (!id) continue;
+      armorDur[slot] = (armorDur[slot] == null ? (ITEMS[id].dur || 60) : armorDur[slot]) - 1;
+      if (armorDur[slot] <= 0) { armor[slot] = null; armorDur[slot] = 0; feedText((ITEMS[id] ? ITEMS[id].name : "Armour") + " broke", "warn"); audio.sfx("break_wood"); if (mode === "inventory") refreshInventory(); updateVitals(); }
+    }
+  }
+  function hurtPlayer(dmg, fx, fz, cause) {
+    if (mode !== "playing" || player.iframe > 0 || worldMode === "creative") return;
+    var ap = armorPoints();
+    var final = dmg > 0 ? Math.max(1, Math.round(dmg * (1 - ap * 0.04))) : 0;
+    if (ap > 0 && dmg >= 2) hurtArmor();
+    if (final <= 0) return;
+    player.hp = Math.max(0, player.hp - final); player.iframe = 0.65; player.hurtT = 0; player.flash = 1; player.shake = 1;
     var dx = player.x - fx, dz = player.z - fz, dl = Math.hypot(dx, dz) || 1;
     player.vx += dx / dl * 6.2; player.vz += dz / dl * 6.2; player.vy = Math.max(player.vy, 3.3); player.onGround = false;
-    floatText("-" + dmg, player.x, player.y + 1.95, player.z, "hurt"); burstPuff(player.x, player.y + 1.2, player.z, 0xe25a4a, 6, 1.1); audio.sfx("hurt"); updateHearts(Math.floor(player.hp / 2));
-    if (player.hp <= 0) die();
+    floatText("-" + final, player.x, player.y + 1.95, player.z, "hurt"); burstPuff(player.x, player.y + 1.2, player.z, 0xe25a4a, 6, 1.1); audio.sfx("hurt"); updateHearts(Math.floor(player.hp / 2)); updateVitals();
+    if (player.hp <= 0) { deathCause = cause || "You died"; die(); }
   }
   function die() {
     if (mode !== "playing") return;
     mode = "dead"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; player.vx = player.vy = player.vz = 0;
     releaseLock(); hideBanner(); updateTargetVisuals();
     D.deadDays.textContent = "Day " + day; D.deadMined.textContent = String(stats.mined); D.deadKills.textContent = String(stats.kills);
+    if (D.deadKicker) D.deadKicker.textContent = "YOU DIED";
+    if (D.deadTag) D.deadTag.textContent = deathCause + ". Your pack is intact. Respawn at your " + (player.spawn ? "bed" : "trailhead") + ".";
     D.deadScreen.classList.remove("hidden"); D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden"); floatLayer.style.display = "none";
+    if (D.bossBar) D.bossBar.classList.add("hidden");
+    if (D.hunger) D.hunger.style.display = "";
     audio.sfx("death");
+  }
+  function respawnAtPoint() {
+    var sp = player.spawn && dimName === "overworld" ? player.spawn : null;
+    if (sp) {
+      var gy = WD.groundY(world, Math.floor(sp.x), Math.floor(sp.z));
+      if (gy >= 0) { player.x = sp.x; player.z = sp.z; player.y = Math.max(sp.y, gy + 1.02); return; }
+    }
+    player.x = world.spawn.x; player.y = world.spawn.y; player.z = world.spawn.z;
   }
   function respawn() {
     if (mode !== "dead") return;
-    player.hp = MAX_HP; player.x = world.spawn.x; player.y = world.spawn.y; player.z = world.spawn.z; player.vx = player.vy = player.vz = 0; player.yaw = -0.32; player.pitch = -0.05;
-    player.iframe = 1.2; player.hurtT = 0; player.flash = 0; player.shake = 0; player.bobT = 0; player.moving = 0; day++; dayTime = 0.06; lastNightFlag = false;
-    clearMobs(true); clearParticles(); clearFloatTexts(); D.deadScreen.classList.add("hidden");
-    mode = "playing"; D.hud.classList.remove("hidden"); floatLayer.style.display = ""; updateHearts(); refreshViewItem(true); updateGuide(); updateClockUI(true);
+    D.deadScreen.classList.add("hidden");
+    player.hp = MAX_HP; player.hunger = MAX_HUNGER; player.breath = MAX_BREATH; player.burnT = 0; player.flying = false; player.vx = player.vy = player.vz = 0; player.yaw = -0.32; player.pitch = -0.05;
+    player.iframe = 1.2; player.hurtT = 0; player.flash = 0; player.shake = 0; player.bobT = 0; player.moving = 0; player.fallStart = null;
+    clearMobs(true); clearParticles(); clearFloatTexts(); clearProjectiles();
+    if (dimName !== "overworld") {
+      ensureDim("overworld"); removeDragon(); mountWorld(dims.overworld);
+      respawnAtPoint(); day++; dayTime = 0.2; lastNightFlag = false;
+      mode = "playing"; D.hud.classList.remove("hidden"); floatLayer.style.display = ""; updateHearts(); refreshViewItem(true); updateGuide(); updateClockUI(true); updateVitals();
+      if (IS_TOUCH) D.touchUI.classList.remove("hidden");
+      showBanner("YOU WAKE UP", "Back in the overworld", 3.2); audio.sfx("respawn"); saveGame(); return;
+    }
+    respawnAtPoint();
+    day++; dayTime = 0.06; lastNightFlag = false;
+    mode = "playing"; D.hud.classList.remove("hidden"); floatLayer.style.display = ""; updateHearts(); refreshViewItem(true); updateGuide(); updateClockUI(true); updateVitals();
     if (IS_TOUCH) D.touchUI.classList.remove("hidden");
+    if (D.bossBar) D.bossBar.classList.toggle("hidden", !(dragon && dimName === "void"));
     showBanner("A NEW DAWN", "Day " + day + " begins"); audio.sfx("respawn"); saveGame();
+  }
+
+  /* ---------------------------------------------------------------- advancements */
+  var ADV_LIST = [
+    { id: "wood", icon: "log", name: "Timber!", desc: "Chop your first oak log." },
+    { id: "bench", icon: "workbench", name: "Crafting Time", desc: "Craft a workbench." },
+    { id: "pick", icon: "pick_wood", name: "Get a Pickaxe", desc: "Craft a wooden pickaxe." },
+    { id: "stone", icon: "cobblestone", name: "Stone Age", desc: "Mine cobblestone." },
+    { id: "torch", icon: "torch", name: "Light It Up", desc: "Place a torch." },
+    { id: "night", icon: "bed", name: "Survivor", desc: "Live through your first night." },
+    { id: "iron", icon: "iron", name: "Iron Heart", desc: "Smelt an iron ingot." },
+    { id: "diamond", icon: "diamond", name: "Deep Shine", desc: "Mine a diamond." },
+    { id: "armor", icon: "iron_chest", name: "Full Plate", desc: "Wear a piece of armour." },
+    { id: "hunter", icon: "sword_stone", name: "Monster Hunter", desc: "Defeat a hostile creature." },
+    { id: "farmer", icon: "bread", name: "Farm to Table", desc: "Harvest an animal or bake bread." },
+    { id: "bed", icon: "bed", name: "Sweet Dreams", desc: "Sleep through the night in a bed." },
+    { id: "chest", icon: "chest", name: "Loot Collector", desc: "Open a chest." },
+    { id: "spark", icon: "sparkstone", name: "Fire Starter", desc: "Craft a Sparkstone." },
+    { id: "ember", icon: "ember_quartz", name: "Into the Emberdepths", desc: "Enter the Emberdepths through a portal." },
+    { id: "embercore", icon: "ember_core", name: "Cinder Core", desc: "Take an Ember Core from a Cinderwraith." },
+    { id: "eye", icon: "void_eye", name: "Eye Spy", desc: "Open the Pale Shrine with a Void Eye." },
+    { id: "void", icon: "voidstone", name: "Void Walker", desc: "Enter the Pale Void." },
+    { id: "crystal", icon: "crystal_shard", name: "Crystal Breaker", desc: "Shatter a Void Crystal." },
+    { id: "dragon", icon: "gem_block", name: "Dawnbreaker", desc: "Defeat the Pale Wyrm." }
+  ];
+  var ADV_BY_ID = {}; for (var _ai = 0; _ai < ADV_LIST.length; _ai++) ADV_BY_ID[ADV_LIST[_ai].id] = ADV_LIST[_ai];
+  function addAdv(id) {
+    if (!ADV_BY_ID[id] || adv[id]) return false;
+    adv[id] = true;
+    showToast(ADV_BY_ID[id]);
+    audio.sfx("adv");
+    if (id === "wood") flags.wood = true;
+    if (id === "ember") flags.ember = true;
+    if (id === "void") flags.void = true;
+    if (id === "dragon") flags.dragon = true;
+    if (id === "night") flags.survivedNight = true;
+    if (id === "torch") flags.torched = true;
+    updateGuide(); saveTimer = Math.max(saveTimer, 2);
+    return true;
+  }
+  function showToast(a) {
+    if (!D.toastWrap) return;
+    var el = mk("div", "toast");
+    el.innerHTML = '<img alt="" src="' + ((icons && icons[a.icon]) || "") + '"><div><b>Advancement made</b><span>' + a.name + '</span></div>';
+    D.toastWrap.appendChild(el);
+    while (D.toastWrap.children.length > 3) D.toastWrap.removeChild(D.toastWrap.firstChild);
+    setTimeout(function () { el.classList.add("out"); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 380); }, 3600);
+  }
+  function advCount() { var n = 0; for (var k in adv) if (adv[k] && ADV_BY_ID[k]) n++; return n; }
+  function refreshAdv() {
+    if (!D.advList) return;
+    D.advCount.textContent = advCount() + "/" + ADV_LIST.length;
+    var html = "";
+    for (var i = 0; i < ADV_LIST.length; i++) {
+      var a = ADV_LIST[i], done = !!adv[a.id];
+      html += '<div class="advRow' + (done ? " done" : "") + '"><img alt="" src="' + (icons[a.icon] || "") + '"><div><b>' + a.name + '</b><span>' + a.desc + '</span></div>' + (done ? '<span class="tick">✓</span>' : "") + '</div>';
+    }
+    D.advList.innerHTML = html;
+  }
+
+  /* ---------------------------------------------------------------- smelting (furnace) */
+  var FUEL_IDS = ["coal", "charcoal", "planks", "log", "stick"];
+  function fuelAvailable() { for (var i = 0; i < FUEL_IDS.length; i++) if (getCount(FUEL_IDS[i]) > 0) return FUEL_IDS[i]; return null; }
+  function startSmelt(rec) {
+    if (!rec) return false;
+    if (!hasFurnaceNear()) { feedText("Needs a furnace within five blocks", "warn"); audio.sfx("error"); return false; }
+    if (getCount(rec.in) <= 0) { audio.sfx("error"); return false; }
+    var fuel = fuelAvailable();
+    if (!fuel) { feedText("No fuel: add coal, charcoal, planks, logs or sticks", "warn"); audio.sfx("error"); return false; }
+    removeItem(rec.in, 1); removeItem(fuel, 1);
+    smelts.push({ out: rec.out, n: rec.n || 1, t: 0, total: 1.5, name: ITEMS[rec.out].name });
+    audio.sfx("smelt");
+    if (mode === "inventory") refreshInventory();
+    return true;
+  }
+  function updateSmelting(dt) {
+    if (!smelts.length) return;
+    for (var i = smelts.length - 1; i >= 0; i--) {
+      var s = smelts[i]; s.t += dt;
+      if (s.t >= s.total) { smelts.splice(i, 1); smeltDone(s); }
+    }
+  }
+  function smeltDone(s) {
+    inv[s.out] = (inv[s.out] || 0) + s.n; ensureHotbarFor(s.out);
+    if (s.out === "iron") { flags.iron = true; addAdv("iron"); updateGuide(); }
+    feedItem(s.out, s.n); audio.sfx("pickup"); addXp(1);
+    refreshHotbar(); refreshViewItem(false); if (mode === "inventory") refreshInventory();
+  }
+
+  /* ---------------------------------------------------------------- the Pale Wyrm (dragon boss) */
+  function buildDragon() {
+    var g = new T.Group(), parts = {};
+    var bodyMat = new T.MeshLambertMaterial({ vertexColors: true });
+    var glowMat = new T.MeshBasicMaterial({ color: 0xff6fe6 });
+    var BODY = 0x443366, BODY2 = 0x5e478c, DARK = 0x281b40, BONE = 0xece4ff, MEMB = 0x8a5fd0, MEMB2 = 0x6a44ad;
+    function dgrp(px, py, pz) { var gg = new T.Group(); gg.position.set(px, py, pz); g.add(gg); return gg; }
+    function part(parent, boxes, glow) { var m = new T.Mesh(buildBoxBatch(boxes), glow ? glowMat : bodyMat); if (!glow && quality === "high") m.castShadow = true; parent.add(m); return m; }
+    part(g, [
+      [1.5, 1.15, 2.6, 0, 0, 0, 0, 0, 0, BODY],
+      [1.1, 0.5, 2.0, 0, 0.62, 0.1, 0, 0, 0, BODY2],
+      [1.66, 0.5, 1.8, 0, -0.18, 0.2, 0, 0, 0, DARK]
+    ]);
+    part(g, [[0.22, 0.16, 2.0, 0, 0.92, 0.1, 0, 0, 0, 0xff6fe6]], true);
+    parts.spikes = dgrp(0, 0, 0);
+    for (var sp = 0; sp < 5; sp++) part(parts.spikes, [[0.16, 0.42 - sp * 0.03, 0.3, 0, 1.12, 0.8 - sp * 0.45, 0.25, 0, 0, BONE]]);
+    parts.neck = dgrp(0, 0.35, -1.2);
+    part(parts.neck, [[0.6, 0.6, 1.2, 0, 0.1, -0.5, 0.25, 0, 0, BODY], [0.48, 0.48, 0.9, 0, 0.42, -1.25, 0.2, 0, 0, BODY2]]);
+    parts.head = dgrp(0, 0.62, -1.8);
+    part(parts.head, [
+      [0.86, 0.72, 1.0, 0, 0, -0.3, 0, 0, 0, BODY],
+      [0.6, 0.4, 0.7, 0, -0.08, -1.0, 0.06, 0, 0, BODY2],
+      [0.5, 0.18, 0.5, 0, -0.3, -1.0, 0.06, 0, 0, DARK],
+      [0.16, 0.5, 0.2, -0.34, 0.44, 0.06, -0.4, 0, 0.25, BONE],
+      [0.16, 0.5, 0.2, 0.34, 0.44, 0.06, -0.4, 0, -0.25, BONE],
+      [0.1, 0.3, 0.16, -0.28, 0.62, 0.2, -0.7, 0, 0.4, DARK],
+      [0.1, 0.3, 0.16, 0.28, 0.62, 0.2, -0.7, 0, -0.4, DARK]
+    ]);
+    part(parts.head, [[0.16, 0.14, 0.08, -0.26, 0.16, -0.72, 0, 0, 0.2, 0xff6fe6], [0.16, 0.14, 0.08, 0.26, 0.16, -0.72, 0, 0, -0.2, 0xff6fe6]], true);
+    part(parts.head, [[0.06, 0.2, 0.06, -0.2, -0.42, -0.9, 0, 0, 0, BONE], [0.06, 0.2, 0.06, 0, -0.44, -1.0, 0, 0, 0, BONE], [0.06, 0.2, 0.06, 0.2, -0.42, -0.9, 0, 0, 0, BONE]]);
+    function makeWing(side) {
+      var w = dgrp(side * 0.7, 0.5, 0.1);
+      part(w, [
+        [2.4, 0.16, 0.2, side * 1.2, 0.1, -0.3, 0, 0, side * -0.12, DARK],
+        [0.14, 0.14, 2.2, side * 1.5, 0.08, 0.6, 0, 0.35, 0, DARK],
+        [0.12, 0.12, 1.9, side * 2.3, 0.06, 0.4, 0, 0.55, 0, DARK],
+        [0.1, 0.1, 1.5, side * 3.0, 0.04, 0.1, 0, 0.72, 0, DARK]
+      ]);
+      part(w, [
+        [1.1, 0.07, 1.7, side * 1.5, 0.02, 0.45, 0, 0.28, side * -0.05, MEMB],
+        [1.0, 0.07, 1.5, side * 2.3, 0.0, 0.15, 0, 0.5, side * -0.06, MEMB2],
+        [0.8, 0.07, 1.2, side * 2.95, -0.02, -0.15, 0, 0.68, side * -0.05, MEMB]
+      ]);
+      return w;
+    }
+    parts.wingL = makeWing(-1); parts.wingR = makeWing(1);
+    parts.tail = dgrp(0, 0.05, 1.3);
+    part(parts.tail, [
+      [0.7, 0.6, 1.4, 0, 0, 0.6, -0.1, 0, 0, BODY],
+      [0.45, 0.4, 1.2, 0, -0.02, 1.8, -0.16, 0, 0, BODY2],
+      [0.28, 0.26, 1.0, 0, -0.06, 2.8, -0.2, 0, 0, DARK],
+      [0.5, 0.1, 0.5, 0, 0, 3.4, -0.16, 0.6, 0, BONE]
+    ]);
+    [[-0.55, -0.7], [0.55, -0.7], [-0.5, 0.8], [0.5, 0.8]].forEach(function (l) {
+      part(g, [[0.34, 0.5, 0.5, l[0], -0.7, l[1], 0.35, 0, l[0] > 0 ? -0.15 : 0.15, DARK], [0.3, 0.26, 0.4, l[0], -0.98, l[1] - 0.15, 0.2, 0, 0, BODY2]]);
+    });
+    g.scale.setScalar(1.15);
+    return { group: g, parts: parts, mats: [bodyMat, glowMat] };
+  }
+  function scanCrystals() {
+    var out = []; if (!world) return out;
+    for (var y = 0; y < WD.WY; y++) for (var z = 0; z < WD.WZ; z++) for (var x = 0; x < WD.WX; x++) if (world.data[x + WD.WX * (z + WD.WZ * y)] === B.VOID_CRYSTAL) out.push([x, y, z]);
+    return out;
+  }
+  function spawnDragon() {
+    if (dragon || flags.dragonDead || dimName !== "void") return null;
+    var model = buildDragon();
+    scene.add(model.group);
+    var c0 = (dims.void && dims.void.center) || { x: 48.5, y: 28, z: 49.5 };
+    dragon = { group: model.group, parts: model.parts, mats: model.mats, hp: 200, maxHp: 200, x: c0.x + 15, y: c0.y + 11, z: c0.z, yaw: 0, hitY: 0.2,
+      ang: 0, phase: "circle", phaseT: 6, cycles: 0, perchNext: false, t: 0, flash: 0, hitCd: 0, breathCd: 0, crystals: scanCrystals(), padY: c0.y, cx: c0.x, cz: c0.z };
+    if (D.bossBar) { D.bossBar.classList.remove("hidden"); D.bossFill.style.width = "100%"; }
+    audio.sfx("dragon_roar");
+    showBanner("THE PALE WYRM", "Break the crystals, then strike it down", 4);
+    return dragon;
+  }
+  function removeDragon() {
+    if (!dragon) return;
+    if (dragon.group.parent) dragon.group.parent.remove(dragon.group);
+    dragon.group.traverse(function (o) { if (o.geometry) { try { o.geometry.dispose(); } catch (e) {} } });
+    for (var i = 0; i < dragon.mats.length; i++) { try { dragon.mats[i].dispose(); } catch (e) {} }
+    dragon = null;
+    if (D.bossBar) D.bossBar.classList.add("hidden");
+  }
+  function damageDragon(dmg, quiet) {
+    if (!dragon) return;
+    dragon.hp -= dmg; dragon.flash = 1;
+    if (!quiet) { audio.sfx("dragon_hurt"); floatText("-" + dmg, dragon.x, dragon.y + 1.2, dragon.z, ""); player.shake = Math.max(player.shake, 0.3); }
+    if (dragon.hp <= 0) killDragon();
+    else if (D.bossFill) D.bossFill.style.width = clamp(dragon.hp / dragon.maxHp * 100, 0, 100).toFixed(1) + "%";
+  }
+  function openExitPortal() {
+    var vw = dims.void; if (!vw || !vw.exit) return;
+    var p = vw.exit.portal;
+    for (var px = p.x0; px <= p.x1; px++) for (var py = p.y0; py <= p.y1; py++) if (WD.get(world, px, py, p.z) !== B.VOID_PORTAL) setWorldBlock(px, py, p.z, B.VOID_PORTAL);
+    for (var px2 = p.x0; px2 <= p.x1; px2++) for (var py2 = p.y0; py2 <= p.y1; py2++) burstPuff(px2 + 0.5, py2 + 0.5, p.z + 0.5, 0xc46bff, 12, 2.0);
+  }
+  function killDragon() {
+    if (!dragon) return;
+    var dx0 = dragon.x, dy0 = dragon.y, dz0 = dragon.z, grp = dragon.group, mats = dragon.mats;
+    if (grp.parent) grp.parent.remove(grp);
+    grp.traverse(function (o) { if (o.geometry) { try { o.geometry.dispose(); } catch (e) {} } });
+    for (var i = 0; i < mats.length; i++) { try { mats[i].dispose(); } catch (e) {} }
+    dragon = null;
+    if (D.bossBar) D.bossBar.classList.add("hidden");
+    flags.dragonDead = true; flags.dragon = true;
+    burstPuff(dx0, dy0, dz0, 0xff7ae6, 22, 3.6); burstPuff(dx0, dy0, dz0, 0x2a1e3e, 22, 3.2); burstPuff(dx0, dy0, dz0, 0xfff2a6, 14, 2.8);
+    audio.sfx("dragon_die"); player.shake = 1.2; addXp(60);
+    clearProjectiles(); clearMobs(true); player.iframe = Math.max(player.iframe, 4);
+    if (dimName === "void") openExitPortal();
+    addAdv("dragon");
+    showBanner("THE PALE WYRM FALLS", "The exit portal wakes at the centre", 4.5);
+    victoryT = 2.6; saveTimer = Math.max(saveTimer, 2);
+  }
+  function updateDragon(dt) {
+    if (mode !== "playing") return;
+    if (victoryT > 0) { victoryT -= dt; if (victoryT <= 0) { victoryT = -1; if (flags.dragonDead) showWin(); } }
+    if (dimName !== "void" || !dragon) return;
+    var d = dragon;
+    d.t += dt; d.phaseT -= dt; d.hitCd = Math.max(0, d.hitCd - dt); d.breathCd -= dt; d.flash = damp(d.flash, 0, 6, dt);
+    if (d.crystals.length) {
+      var alive = 0;
+      for (var i = 0; i < d.crystals.length; i++) { var c = d.crystals[i]; if (WD.get(world, c[0], c[1], c[2]) === B.VOID_CRYSTAL) { alive++; if (Math.random() < dt * 2.2) burstPuff(c[0] + 0.5, c[1] + 0.9, c[2] + 0.5, 0xff7ae6, 2, 0.7); } }
+      if (alive > 0 && d.hp < d.maxHp) d.hp = Math.min(d.maxHp, d.hp + alive * 1.6 * dt);
+      if (D.bossFill) D.bossFill.style.width = clamp(d.hp / d.maxHp * 100, 0, 100).toFixed(1) + "%";
+    }
+    var tx, ty, tz;
+    if (d.phase === "circle") {
+      d.ang += dt * 0.42;
+      tx = d.cx + Math.cos(d.ang) * 16; tz = d.cz + Math.sin(d.ang) * 16; ty = d.padY + 10 + Math.sin(d.t * 1.3) * 1.6;
+      if (d.phaseT <= 0) {
+        if (d.perchNext) { d.phase = "perch"; d.phaseT = 6.5; d.perchNext = false; audio.sfx("dragon_roar"); }
+        else { d.phase = "dive"; d.phaseT = 2.6; audio.sfx("dragon_roar"); }
+      }
+    } else if (d.phase === "dive") {
+      tx = player.x; ty = player.y + 1.6; tz = player.z;
+      var pdx = player.x - d.x, pdz = player.z - d.z, pdist = Math.hypot(pdx, pdz);
+      if (pdist < 4.2 && Math.abs(player.y + 1 - d.y) < 3.2) {
+        if (Math.random() < dt * 40) spawnParticle({ x: d.x + rnd(-0.8, 0.8), y: d.y - 0.3 + rnd(-0.3, 0.3), z: d.z + rnd(-0.8, 0.8), vx: pdx * 1.6 + rnd(-1, 1), vy: -0.6 + rnd(-0.4, 0.4), vz: pdz * 1.6 + rnd(-1, 1), size: rnd(0.09, 0.2), life: rnd(0.35, 0.7), color: 0xc46bff, grav: -1, drag: 0.8 });
+        if (d.breathCd <= 0) { d.breathCd = 0.5; player.iframe = 0; hurtPlayer(3, d.x, d.z, "The Pale Wyrm's breath took you"); if (mode !== "playing") return; }
+      }
+      if (d.phaseT <= 0 || (pdist < 2.2 && Math.abs(player.y + 1 - d.y) < 2.2)) { d.phase = "return"; d.phaseT = 2.6; }
+    } else if (d.phase === "perch") {
+      tx = d.cx; ty = d.padY + 2.4; tz = d.cz;
+      if (d.phaseT <= 0) { d.phase = "circle"; d.phaseT = 7; d.cycles++; d.perchNext = (d.cycles % 2 === 0); }
+    } else {
+      tx = d.cx + Math.cos(d.ang + 1.2) * 16; tz = d.cz + Math.sin(d.ang + 1.2) * 16; ty = d.padY + 11;
+      if (d.phaseT <= 0) { d.phase = "circle"; d.phaseT = 6; d.perchNext = true; }
+    }
+    var k = d.phase === "dive" ? 3.4 : d.phase === "perch" ? 2.4 : 1.5;
+    var ox = d.x, oz = d.z;
+    d.x = damp(d.x, tx, k, dt); d.y = damp(d.y, ty, k, dt); d.z = damp(d.z, tz, k, dt);
+    var vx = d.x - ox, vz = d.z - oz, sp2 = Math.hypot(vx, vz);
+    if (sp2 > 0.01) d.yaw += angDiff(d.yaw, Math.atan2(-vx, -vz)) * Math.min(1, dt * 3.5);
+    else if (d.phase === "perch") d.yaw += angDiff(d.yaw, Math.atan2(-(player.x - d.x), -(player.z - d.z))) * Math.min(1, dt * 2);
+    var cdx = player.x - d.x, cdy = (player.y + 0.9) - d.y, cdz = player.z - d.z, cdist = Math.sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
+    if (cdist < 2.7 && d.hitCd <= 0) { d.hitCd = 1.4; player.iframe = 0; hurtPlayer(5, d.x, d.z, "The Pale Wyrm crushed you"); if (mode !== "playing") return; }
+    d.group.position.set(d.x, d.y, d.z); d.group.rotation.set(0, d.yaw, 0);
+    var flap = d.phase === "perch" ? (0.1 + Math.sin(d.t * 3) * 0.08) : (0.35 + Math.sin(d.t * 5.5) * 0.55 * (d.phase === "dive" ? 1.35 : 1));
+    d.parts.wingL.rotation.z = flap; d.parts.wingR.rotation.z = -flap;
+    d.parts.tail.rotation.y = Math.sin(d.t * 2.2) * 0.25;
+    d.parts.neck.rotation.x = d.phase === "perch" ? 0.5 + Math.sin(d.t * 1.7) * 0.14 : Math.sin(d.t * 1.8) * 0.12;
+    d.parts.head.rotation.x = d.phase === "perch" ? 0.2 : -0.05 + Math.sin(d.t * 2.4) * 0.08;
+    d.group.scale.setScalar(1.15 + d.flash * 0.06);
+    if (D.bossFill) D.bossFill.style.fill = "";
   }
 
   /* ---------------------------------------------------------------- notifications and feeds */
@@ -1394,15 +2506,22 @@
     var e = hotbar.indexOf(null); if (e < 0) return;
     var selEmpty = hotbar[sel] === null; hotbar[e] = id; if (selEmpty) sel = e;
   }
+  function durClass(frac) { return frac > 0.5 ? "" : frac > 0.22 ? "low" : "crit"; }
+  function durHTML(id) { var b = toolBarInfo(id); if (!b || b.frac >= 1) return ""; return '<span class="dur ' + durClass(b.frac) + '"><b style="width:' + (b.frac * 100).toFixed(0) + '%"></b></span>'; }
   function refreshHotbar() {
     if (!D.hotbar) return;
     for (var i = 0; i < 9; i++) {
       var id = hotbar[i], el = D.hotbar.children[i]; if (!el) continue;
       if (id && !ITEMS[id]) id = hotbar[i] = null;
-      if (id && !ITEMS[id].tool && getCount(id) <= 0) id = hotbar[i] = null;
-      var img = el.querySelector("img"), cnt = el.querySelector(".cnt");
-      if (id) { if (img.getAttribute("src") !== icons[id]) img.src = icons[id]; img.style.display = "block"; cnt.textContent = ITEMS[id].tool ? "" : String(getCount(id)); el.title = ITEMS[id].name + " — slot " + (i + 1); }
-      else { img.style.display = "none"; cnt.textContent = ""; el.title = "Empty slot " + (i + 1); }
+      if (id && !ITEMS[id].armor && getCount(id) <= 0) id = hotbar[i] = null;
+      var img = el.querySelector("img"), cnt = el.querySelector(".cnt"), dur = el.querySelector(".dur");
+      if (id) {
+        if (img.getAttribute("src") !== icons[id]) img.src = icons[id];
+        img.style.display = "block";
+        cnt.textContent = ITEMS[id].tool ? "" : String(getCount(id));
+        el.title = ITEMS[id].name + " — slot " + (i + 1);
+        if (dur) { var b = toolBarInfo(id); if (b && b.frac < 1) { dur.style.display = "block"; dur.className = "dur " + durClass(b.frac); dur.firstChild.style.width = (b.frac * 100).toFixed(0) + "%"; } else dur.style.display = "none"; }
+      } else { img.style.display = "none"; cnt.textContent = ""; el.title = "Empty slot " + (i + 1); if (dur) dur.style.display = "none"; }
       el.classList.toggle("empty", !id); el.classList.toggle("sel", i === sel);
     }
   }
@@ -1415,7 +2534,11 @@
   function addItem(id, n, silent) {
     if (!ITEMS[id] || !(n > 0)) return;
     inv[id] = (inv[id] || 0) + n; ensureHotbarFor(id);
-    if (id === "log" && !flags.wood) { flags.wood = true; updateGuide(); }
+    if (id === "log" && !flags.wood) addAdv("wood");
+    if (id === "iron") { if (!flags.iron) addAdv("iron"); flags.iron = true; }
+    if (id === "diamond") addAdv("diamond");
+    if (id === "ember_core") addAdv("embercore");
+    if (id === "cobblestone" && stats.mined > 0) addAdv("stone");
     refreshHotbar(); if (mode === "inventory") refreshInventory(); refreshViewItem(false);
     if (!silent) { feedItem(id, n); audio.sfx("pickup"); }
   }
@@ -1439,44 +2562,137 @@
     return true;
   }
   function recipeById(id) { for (var i = 0; i < RECIPES.length; i++) if (RECIPES[i].id === id) return RECIPES[i]; return null; }
+  function equipArmor(id) {
+    var it = ITEMS[id]; if (!it || !it.armor) return false;
+    var slot = it.armor.slot, cur = armor[slot];
+    if (getCount(id) <= 0 && !(worldMode === "creative")) return false;
+    if (cur && cur !== id) { inv[cur] = (inv[cur] || 0) + 1; }
+    if (worldMode !== "creative" || cur !== id) removeItem(id, 1);
+    armor[slot] = id; armorDur[slot] = it.armor && cur === id && armorDur[slot] ? armorDur[slot] : (it.dur || 60);
+    addAdv("armor"); feedText("Wearing " + it.name, ""); audio.sfx("select");
+    updateVitals();
+    refreshHotbar(); if (mode === "inventory") refreshInventory(); refreshViewItem(false);
+    return true;
+  }
+  function unequipArmor(slot) {
+    var id = armor[slot]; if (!id) return false;
+    armor[slot] = null; armorDur[slot] = 0; inv[id] = (inv[id] || 0) + 1;
+    audio.sfx("select"); updateVitals(); refreshHotbar(); if (mode === "inventory") refreshInventory(); return true;
+  }
   function craft(r) {
     if (!r || !canCraft(r)) { audio.sfx("error"); return false; }
-    for (var k in r.need) { inv[k] = (inv[k] || 0) - r.need[k]; if (inv[k] <= 0) { delete inv[k]; for (var i = 0; i < 9; i++) if (hotbar[i] === k) hotbar[i] = null; } }
-    inv[r.out] = (inv[r.out] || 0) + r.n; ensureHotbarFor(r.out);
-    if (r.out === "workbench") flags.craftedBench = true;
-    if (r.out === "pick_wood") flags.craftedPick = true;
-    var at = hotbar.indexOf(r.out); if (at >= 0) sel = at;
+    for (var k in r.need) { inv[k] = (inv[k] || 0) - r.need[k]; if (inv[k] <= 0) { delete inv[k]; for (var i = 0; i < 9; i++) if (hotbar[i] === k) hotbar[i] = null; if (toolUse[k]) delete toolUse[k]; } }
+    var outIt = ITEMS[r.out], made = r.n;
+    if (r.out === "workbench") { flags.craftedBench = true; addAdv("bench"); }
+    if (r.out === "pick_wood") { flags.craftedPick = true; addAdv("pick"); }
+    if (r.out === "sparkstone") addAdv("spark");
+    if (r.out === "bread") addAdv("farmer");
+    if (outIt && outIt.armor) {
+      for (var a = 0; a < made; a++) {
+        if (!armor[outIt.armor.slot]) { inv[r.out] = (inv[r.out] || 0) + 1; equipArmor(r.out); }
+        else inv[r.out] = (inv[r.out] || 0) + 1;
+      }
+    } else {
+      inv[r.out] = (inv[r.out] || 0) + made; ensureHotbarFor(r.out);
+      if (outIt && outIt.tool) delete toolUse[r.out];
+      var at = hotbar.indexOf(r.out); if (at >= 0) sel = at;
+    }
     refreshHotbar(); refreshViewItem(false); showItemName(); updateGuide();
     feedItem(r.out, r.n); audio.sfx("craft");
+    if (outIt && (outIt.tool || outIt.armor)) addXp(2);
     if (mode === "inventory") refreshInventory();
     saveTimer = Math.max(saveTimer, 4.6);
     return true;
   }
   function updateGuide() {
     if (!D.guideList) return;
-    var done = { wood: !!flags.wood, bench: !!(flags.craftedBench && flags.craftedPick), torch: !!flags.torched, night: !!flags.survivedNight };
+    var done = { wood: !!flags.wood, bench: !!(flags.craftedBench && flags.craftedPick), iron: !!flags.iron, ember: !!flags.ember, void: !!flags.void, dragon: !!flags.dragon };
     var count = 0; for (var k in done) if (done[k]) count++;
     var lis = D.guideList.querySelectorAll("li");
     for (var i = 0; i < lis.length; i++) { var st = lis[i].getAttribute("data-step"); lis[i].classList.toggle("done", !!done[st]); }
-    D.guideCount.textContent = count + "/4";
+    D.guideCount.textContent = count + "/6";
+  }
+  function updateArmorRow() {
+    if (!D.armorRow) return;
+    var labels = { head: "Head", chest: "Chest", legs: "Legs", feet: "Feet" };
+    var html = "";
+    for (var i = 0; i < ARMOR_ORDER.length; i++) {
+      var slot = ARMOR_ORDER[i], id = armor[slot];
+      if (id && ITEMS[id]) {
+        var mx = ITEMS[id].dur || 60, left = armorDur[slot] == null ? mx : armorDur[slot], frac = clamp(left / mx, 0, 1);
+        html += '<button type="button" class="armorSlot worn" data-unequip="' + slot + '" title="Take off ' + ITEMS[id].name + '"><img alt="" src="' + icons[id] + '"><span>' + labels[slot] + '</span><small>' + ITEMS[id].armor.points + ' armor</small>' + (frac < 1 ? '<span class="dur ' + durClass(frac) + '"><b style="width:' + (frac * 100).toFixed(0) + '%"></b></span>' : "") + '</button>';
+      } else {
+        html += '<div class="armorSlot"><span>' + labels[slot] + '</span><span>empty</span></div>';
+      }
+    }
+    D.armorRow.innerHTML = html;
   }
   function refreshInventory() {
     if (!D.packGrid) return;
     D.invSlotNum.textContent = String(sel + 1);
+    updateArmorRow();
     var owned = []; for (var i = 0; i < ITEM_ORDER.length; i++) if (getCount(ITEM_ORDER[i]) > 0) owned.push(ITEM_ORDER[i]);
     D.packEmpty.classList.toggle("hidden", owned.length > 0);
     var html = "";
-    for (var k = 0; k < owned.length; k++) { var id = owned[k], it = ITEMS[id]; html += '<button class="packItem" type="button" data-item="' + id + '" title="Put ' + it.name + ' in slot ' + (sel + 1) + '"><span class="pcount">' + getCount(id) + '</span><img alt="" src="' + icons[id] + '"><span class="pname">' + it.name + '</span></button>'; }
-    D.packGrid.innerHTML = html;
-    var ch = "";
-    for (var r = 0; r < RECIPES.length; r++) {
-      var rec = RECIPES[r], ok = canCraft(rec), need = "", first = true;
-      for (var needId in rec.need) { if (!first) need += " · "; first = false; var have = getCount(needId), good = have >= rec.need[needId]; need += ITEMS[needId].name + ' <span class="' + (good ? "ok" : "miss") + '">' + have + "/" + rec.need[needId] + '</span>'; }
-      var near = rec.station ? stationNear(rec.station) : false, sn = stationName(rec.station);
-      var tag = rec.station ? '<span class="rTag ' + (near ? "near" : "") + '">' + (near ? sn + " nearby" : (rec.station === "furnace" ? "Needs furnace" : "Needs workbench")) + '</span>' : "";
-      ch += '<button class="recipe" type="button" data-recipe="' + rec.id + '"' + (ok ? "" : " disabled") + '><img alt="" src="' + icons[rec.out] + '"><span class="rInfo"><span class="rName">' + ITEMS[rec.out].name + ' ' + tag + '<span class="rOut">×' + rec.n + '</span></span><span class="rNeed">' + need + '</span></span><span class="rAction">' + (ok ? "Craft" : "Need more") + '</span></button>';
+    for (var k = 0; k < owned.length; k++) {
+      var id = owned[k], it = ITEMS[id];
+      html += '<button class="packItem' + (it.armor ? " gear" : "") + '" type="button" data-item="' + id + '" title="' + (it.armor ? "Wear " + it.name : "Put " + it.name + " in slot " + (sel + 1)) + '"><span class="pcount">' + (it.armor ? "" : getCount(id)) + '</span>' + (icons[id] ? '<img alt="" src="' + icons[id] + '">' : "") + '<span class="pname">' + it.name + (it.armor ? "<br>wear" : "") + '</span>' + durHTML(id) + '</button>';
     }
-    D.craftList.innerHTML = ch;
+    D.packGrid.innerHTML = html;
+    if (D.chestPanel) {
+      if (openChest && chests[openChest.key]) {
+        D.chestPanel.classList.remove("hidden");
+        var chs = chests[openChest.key], chtml = "";
+        for (var ck in chs) if (chs[ck] > 0 && ITEMS[ck]) chtml += '<button class="packItem" type="button" data-chest="' + ck + '" title="Take ' + ITEMS[ck].name + '"><span class="pcount">' + chs[ck] + '</span><img alt="" src="' + icons[ck] + '"><span class="pname">' + ITEMS[ck].name + '</span></button>';
+        if (!chtml) chtml = '<p class="packEmpty">The chest is empty.</p>';
+        D.chestGrid.innerHTML = chtml;
+      } else D.chestPanel.classList.add("hidden");
+    }
+    if (craftFilter === "creative" && worldMode !== "creative") craftFilter = "all";
+    var tabs = [["all", "All"], ["basic", "Basics"], ["tools", "Tools"], ["armor", "Armour"], ["gear", "Gear"], ["build", "Building"], ["food", "Food"], ["smelt", "Smelt"]];
+    if (worldMode === "creative") tabs.push(["creative", "Creative"]);
+    var th = "";
+    for (var t = 0; t < tabs.length; t++) th += '<button type="button" class="craftTab' + (craftFilter === tabs[t][0] ? " on" : "") + (tabs[t][0] === "creative" ? " creative" : "") + '" data-tab="' + tabs[t][0] + '">' + tabs[t][1] + '</button>';
+    if (D.craftTabs) D.craftTabs.innerHTML = th;
+    if (D.smeltStatus) {
+      var sh = "";
+      for (var q = 0; q < smelts.length; q++) { var s = smelts[q]; sh += '<div class="smeltRow"><span>' + s.name + '</span><span class="bar"><i style="width:' + clamp(s.t / s.total * 100, 0, 100).toFixed(0) + '%"></i></span></div>'; }
+      D.smeltStatus.innerHTML = sh;
+    }
+    var isCreativeTab = craftFilter === "creative" && worldMode === "creative";
+    if (D.creativeGrid) {
+      D.creativeGrid.classList.toggle("hidden", !isCreativeTab);
+      D.craftList.classList.toggle("hidden", isCreativeTab);
+      if (isCreativeTab && D.creativeGrid.getAttribute("data-built") !== "1") {
+        var gh = "";
+        for (var c = 0; c < ITEM_ORDER.length; c++) { var cid = ITEM_ORDER[c]; if (!ITEMS[cid]) continue; gh += '<button class="packItem" type="button" data-give="' + cid + '" title="' + ITEMS[cid].name + '"><img alt="" src="' + icons[cid] + '"><span class="pname">' + ITEMS[cid].name + '</span></button>'; }
+        D.creativeGrid.innerHTML = gh; D.creativeGrid.setAttribute("data-built", "1");
+      }
+    }
+    if (isCreativeTab) return;
+    var ch2 = "";
+    if (craftFilter === "smelt" || craftFilter === "all") {
+      var nearF = hasFurnaceNear(), fuel = fuelAvailable();
+      for (var sm = 0; sm < SMELT.length; sm++) {
+        var sr = SMELT[sm], haveS = getCount(sr.in), okS = nearF && haveS > 0 && !!fuel;
+        var sTag = !nearF ? '<span class="rTag">Needs furnace</span>' : !fuel ? '<span class="rTag">Needs fuel</span>' : '<span class="rTag near">Furnace ready</span>';
+        ch2 += '<button class="recipe smelt" type="button" data-smelt="' + sr.id + '"' + (okS ? "" : " disabled") + '><img alt="" src="' + icons[sr.in] + '"><span class="rInfo"><span class="rName">' + ITEMS[sr.in].name + ' → ' + ITEMS[sr.out].name + ' ' + sTag + '<span class="rOut">×' + sr.n + '</span></span><span class="rNeed">Have <span class="' + (haveS > 0 ? "ok" : "miss") + '">' + haveS + '</span> · burns 1 fuel · 1.5 s</span></span><span class="rAction">' + (okS ? "Smelt" : "Need more") + '</span></button>';
+      }
+    }
+    if (craftFilter !== "smelt") {
+      for (var r = 0; r < RECIPES.length; r++) {
+        var rec = RECIPES[r];
+        if (craftFilter !== "all" && rec.cat !== craftFilter) continue;
+        if (rec.hideIf && getCount(rec.hideIf) > 0) continue;
+        var ok = canCraft(rec), need = "", first = true;
+        for (var needId in rec.need) { if (!first) need += " · "; first = false; var have = getCount(needId), good = have >= rec.need[needId]; need += ITEMS[needId].name + ' <span class="' + (good ? "ok" : "miss") + '">' + have + "/" + rec.need[needId] + '</span>'; }
+        var near = rec.station ? stationNear(rec.station) : false, sn = stationName(rec.station);
+        var tag = rec.station ? '<span class="rTag ' + (near ? "near" : "") + '">' + (near ? sn + " nearby" : (rec.station === "furnace" ? "Needs furnace" : "Needs workbench")) + '</span>' : "";
+        var outIt2 = ITEMS[rec.out], haveOut = getCount(rec.out);
+        ch2 += '<button class="recipe" type="button" data-recipe="' + rec.id + '"' + (ok ? "" : " disabled") + '><img alt="" src="' + icons[rec.out] + '"><span class="rInfo"><span class="rName">' + outIt2.name + ' ' + tag + '<span class="rOut">' + (haveOut > 0 ? "have " + haveOut + " · " : "") + '×' + rec.n + '</span></span><span class="rNeed">' + need + '</span></span><span class="rAction">' + (ok ? "Craft" : "Need more") + '</span></button>';
+      }
+    }
+    D.craftList.innerHTML = ch2;
   }
 
   /* ---------------------------------------------------------------- sound mute sync */
@@ -1496,7 +2712,12 @@
 
   /* ---------------------------------------------------------------- saves */
   function readSave() {
-    try { var raw = localStorage.getItem(SAVE_KEY); if (!raw) return null; var s = JSON.parse(raw); if (!s || s.v !== 1 || typeof s.seed !== "number" || !s.player || !Array.isArray(s.edits)) return null; return s; } catch (e) { return null; }
+    try {
+      var raw = localStorage.getItem(SAVE_KEY); if (!raw) return null; var s = JSON.parse(raw);
+      if (!s || (s.v !== 1 && s.v !== 2) || typeof s.seed !== "number" || !s.player) return null;
+      if (s.v === 1 && !Array.isArray(s.edits)) return null;
+      return s;
+    } catch (e) { return null; }
   }
   function readBest() { try { var raw = localStorage.getItem(BEST_KEY); if (!raw) return null; var b = JSON.parse(raw); if (!b || typeof b.days !== "number") return null; return b; } catch (e) { return null; } }
   function writeBest() {
@@ -1505,10 +2726,15 @@
     if (changed) { try { localStorage.setItem(BEST_KEY, JSON.stringify(cur)); } catch (e) {} }
   }
   function saveGame() {
-    if (!world) return; if (mode !== "playing" && mode !== "paused" && mode !== "inventory") return;
-    var sv = { v: 1, seed: world.seed, edits: world.edits.slice(-6000), inv: {}, hotbar: hotbar.slice(), sel: sel,
-      player: { x: Math.round(player.x * 1000) / 1000, y: Math.round(player.y * 1000) / 1000, z: Math.round(player.z * 1000) / 1000, yaw: player.yaw, pitch: player.pitch, hp: player.hp },
-      day: day, dayTime: dayTime, stats: { mined: stats.mined, placed: stats.placed, kills: stats.kills }, flags: JSON.parse(JSON.stringify(flags)), savedAt: Date.now() };
+    if (!world) return; if (mode !== "playing" && mode !== "paused" && mode !== "inventory" && mode !== "win") return;
+    var sv = { v: 2, seed: world.seed >>> 0, worldMode: worldMode, dim: dimName,
+      dims: { overworld: { edits: (dims.overworld ? dims.overworld.edits : []).slice(-6000) }, ember: dims.ember ? { edits: dims.ember.edits.slice(-6000) } : null, void: dims.void ? { edits: dims.void.edits.slice(-6000) } : null },
+      chests: chests, inv: {}, armor: { head: armor.head, chest: armor.chest, legs: armor.legs, feet: armor.feet }, armorDur: armorDur, toolUse: toolUse,
+      hotbar: hotbar.slice(), sel: sel, adv: Object.keys(adv).filter(function (k) { return adv[k]; }),
+      player: { x: Math.round(player.x * 1000) / 1000, y: Math.round(player.y * 1000) / 1000, z: Math.round(player.z * 1000) / 1000, yaw: player.yaw, pitch: player.pitch, hp: player.hp, hunger: player.hunger, breath: player.breath, xp: player.xp, level: player.level, spawn: player.spawn || null, flying: !!player.flying },
+      day: day, dayTime: dayTime, stats: { mined: stats.mined, placed: stats.placed, kills: stats.kills }, flags: JSON.parse(JSON.stringify(flags)),
+      smelts: smelts.map(function (s) { return { out: s.out, n: s.n, t: s.t, total: s.total, name: s.name }; }),
+      lastOverworld: lastOverworld || null, savedAt: Date.now() };
     for (var k in inv) if (inv[k] > 0) sv.inv[k] = inv[k];
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); } catch (e) {}
     writeBest(); saveTimer = 0;
@@ -1516,9 +2742,13 @@
   function refreshTitleUI() {
     var sv = readSave(), best = readBest(), line = "";
     if (sv) {
-      D.btnContinue.classList.remove("hidden"); D.btnContinueTxt.textContent = "Continue · Day " + (sv.day || 1);
-      var n = sv.edits ? sv.edits.length : 0; line = "Saved island · Day " + (sv.day || 1) + " · " + n + " block" + (n === 1 ? "" : "s") + " changed";
-      if (best && best.days > 0) line += "  ·  Best: Day " + best.days + " · " + best.mined + " mined";
+      D.btnContinue.classList.remove("hidden"); D.btnContinueTxt.textContent = "Continue · Day " + (sv.day || 1) + (sv.worldMode === "creative" ? " · Creative" : "");
+      var n = 0;
+      if (sv.dims) { for (var dk in sv.dims) if (sv.dims[dk] && sv.dims[dk].edits) n += sv.dims[dk].edits.length; }
+      else if (sv.edits) n = sv.edits.length;
+      line = "Saved world · Day " + (sv.day || 1) + " · " + n + " block" + (n === 1 ? "" : "s") + " changed";
+      if (sv.adv && sv.adv.length) line += " · " + sv.adv.length + " advancements";
+      if (best && best.days > 0) line += "  ·  Best: Day " + best.days;
     } else {
       D.btnContinue.classList.add("hidden");
       line = (best && best.days > 0) ? "Best trail: Day " + best.days + " · " + best.mined + " blocks mined. No saved world yet." : "A fresh island is waiting. Nothing is saved yet.";
@@ -1528,28 +2758,55 @@
   }
   function resetPlayerAtSpawn() {
     player.x = world.spawn.x; player.y = world.spawn.y; player.z = world.spawn.z; player.vx = player.vy = player.vz = 0; player.yaw = -0.32; player.pitch = -0.05;
-    player.onGround = false; player.inWater = false; player.eyeInWater = false; player.hp = MAX_HP; player.hurtT = 0; player.iframe = 0; player.regenAcc = 0; player.stepDist = 0; player.bobT = 0; player.moving = 0; player.coyote = 0; player.jumpQ = 0; player.flash = 0; player.shake = 0;
+    player.onGround = false; player.inWater = false; player.eyeInWater = false; player.inLava = false; player.hp = MAX_HP; player.hunger = MAX_HUNGER; player.breath = MAX_BREATH; player.xp = 0; player.level = 0; player.burnT = 0; player.flying = false; player.spawn = null;
+    player.hurtT = 0; player.iframe = 0; player.regenAcc = 0; player.stepDist = 0; player.bobT = 0; player.moving = 0; player.coyote = 0; player.jumpQ = 0; player.flash = 0; player.shake = 0; player.fallStart = null;
   }
   function resetNewState() {
     inv = {}; hotbar = [null, null, null, null, null, null, null, null, null]; sel = 0; stats = { mined: 0, placed: 0, kills: 0 };
-    flags = { wood: false, craftedBench: false, craftedPick: false, torched: false, survivedNight: false, bench: false, night: false };
+    flags = { wood: false, craftedBench: false, craftedPick: false, torched: false, survivedNight: false, iron: false, ember: false, void: false, dragon: false, bench: false, night: false };
+    armor = { head: null, chest: null, legs: null, feet: null }; armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }; toolUse = {}; chests = {}; adv = {}; smelts = []; openChest = null; dragon = null; victoryT = -1; lastOverworld = null; portalT = 0; portalCd = 0; deathCause = "";
     day = 1; dayTime = 0.08; lastNightFlag = false; spawnTimer = 1.6; target = null; mining = { key: "", progress: 0, time: 1, block: 0 }; crackStage = 0;
-    resetPlayerAtSpawn(); clearMobs(true); clearParticles(); clearFloatTexts(); viewKey = ""; viewItem = null;
+    resetPlayerAtSpawn(); clearMobs(true); clearProjectiles(); clearParticles(); clearFloatTexts(); viewKey = ""; viewItem = null;
     if (viewRoot) { while (viewRoot.children.length) viewRoot.remove(viewRoot.children[0]); }
+    document.body.classList.remove("dim-ember", "dim-void");
   }
   function applySave(sv) {
-    inv = {}; for (var k in sv.inv) { var n = Math.floor(Number(sv.inv[k])); if (ITEMS[k] && n > 0) inv[k] = n; }
+    inv = {}; armor = { head: null, chest: null, legs: null, feet: null }; armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }; toolUse = {}; adv = {}; smelts = []; chests = (sv.chests && typeof sv.chests === "object") ? sv.chests : {};
+    for (var k in sv.inv) { var n = Math.floor(Number(sv.inv[k])); if (ITEMS[k] && n > 0) inv[k] = n; }
     hotbar = [null, null, null, null, null, null, null, null, null];
-    if (Array.isArray(sv.hotbar)) for (var i = 0; i < 9; i++) { var id = sv.hotbar[i]; if (id && ITEMS[id] && inv[id] > 0) hotbar[i] = id; }
+    if (Array.isArray(sv.hotbar)) for (var i = 0; i < 9; i++) { var id = sv.hotbar[i]; if (id && ITEMS[id] && (inv[id] > 0 || ITEMS[id].tool)) hotbar[i] = id; }
     sel = clamp(Math.floor(Number(sv.sel) || 0), 0, 8);
+    if (sv.armor) for (var ai = 0; ai < ARMOR_ORDER.length; ai++) { var sl = ARMOR_ORDER[ai], aid = sv.armor[sl]; if (aid && ITEMS[aid] && ITEMS[aid].armor) { armor[sl] = aid; armorDur[sl] = (sv.armorDur && isFinite(sv.armorDur[sl])) ? sv.armorDur[sl] : ITEMS[aid].dur; } }
+    if (sv.toolUse) for (var tk in sv.toolUse) if (ITEMS[tk] && isFinite(sv.toolUse[tk])) toolUse[tk] = sv.toolUse[tk];
+    if (Array.isArray(sv.adv)) for (var a = 0; a < sv.adv.length; a++) if (ADV_BY_ID[sv.adv[a]]) adv[sv.adv[a]] = true;
+    else if (sv.adv && typeof sv.adv === "object") for (var ak in sv.adv) if (sv.adv[ak] && ADV_BY_ID[ak]) adv[ak] = true;
     stats = { mined: Math.max(0, Math.floor((sv.stats && sv.stats.mined) || 0)), placed: Math.max(0, Math.floor((sv.stats && sv.stats.placed) || 0)), kills: Math.max(0, Math.floor((sv.stats && sv.stats.kills) || 0)) };
-    flags = { wood: !!(sv.flags && sv.flags.wood), craftedBench: !!(sv.flags && sv.flags.craftedBench), craftedPick: !!(sv.flags && sv.flags.craftedPick), torched: !!(sv.flags && sv.flags.torched), survivedNight: !!(sv.flags && sv.flags.survivedNight) };
+    flags = { wood: !!(sv.flags && sv.flags.wood), craftedBench: !!(sv.flags && sv.flags.craftedBench), craftedPick: !!(sv.flags && sv.flags.craftedPick), torched: !!(sv.flags && sv.flags.torched), survivedNight: !!(sv.flags && sv.flags.survivedNight), iron: !!(sv.flags && sv.flags.iron), ember: !!(sv.flags && sv.flags.ember), void: !!(sv.flags && sv.flags.void), dragon: !!(sv.flags && sv.flags.dragon), bench: !!(sv.flags && sv.flags.bench), night: !!(sv.flags && sv.flags.night) };
+    worldMode = sv.worldMode === "creative" ? "creative" : "survival";
     day = Math.max(1, Math.floor(Number(sv.day) || 1)); dayTime = clamp(Number(sv.dayTime) || 0, 0, 0.9999);
     resetPlayerAtSpawn();
     var sp = sv.player;
-    if (sp && isFinite(sp.x) && isFinite(sp.y) && isFinite(sp.z)) { player.x = sp.x; player.y = sp.y; player.z = sp.z; player.yaw = isFinite(sp.yaw) ? sp.yaw : -0.32; player.pitch = clamp(isFinite(sp.pitch) ? sp.pitch : -0.06, -1.52, 1.52); if (isFinite(sp.hp) && sp.hp > 0) player.hp = clamp(sp.hp, 1, MAX_HP); }
+    if (sp && isFinite(sp.x) && isFinite(sp.y) && isFinite(sp.z)) {
+      player.x = sp.x; player.y = sp.y; player.z = sp.z; player.yaw = isFinite(sp.yaw) ? sp.yaw : -0.32; player.pitch = clamp(isFinite(sp.pitch) ? sp.pitch : -0.06, -1.52, 1.52);
+      if (isFinite(sp.hp) && sp.hp > 0) player.hp = clamp(sp.hp, 1, MAX_HP);
+      if (isFinite(sp.hunger)) player.hunger = clamp(sp.hunger, 0, MAX_HUNGER);
+      if (isFinite(sp.breath)) player.breath = clamp(sp.breath, 0, MAX_BREATH);
+      if (isFinite(sp.xp)) player.xp = Math.max(0, sp.xp); if (isFinite(sp.level)) player.level = Math.max(0, Math.floor(sp.level));
+      if (sp.spawn && isFinite(sp.spawn.x) && isFinite(sp.spawn.y) && isFinite(sp.spawn.z)) player.spawn = { x: sp.spawn.x, y: sp.spawn.y, z: sp.spawn.z };
+      player.flying = !!sp.flying && worldMode === "creative";
+    }
+    if (Array.isArray(sv.smelts)) smelts = sv.smelts.filter(function (s) { return s && ITEMS[s.out] && isFinite(s.t); });
+    lastOverworld = sv.lastOverworld || null;
+    if (sv.v === 2 && sv.dim && sv.dim !== "overworld") {
+      ensureDim(sv.dim); mountWorld(dims[sv.dim]);
+      if (sv.dim === "void" && !flags.dragonDead) spawnDragon();
+    }
+    if (collidesAt(player.x, player.y, player.z) || collidesAt(player.x, player.y + 1, player.z)) {
+      var gyS = WD.groundY(world, Math.floor(player.x), Math.floor(player.z));
+      if (gyS >= 0) player.y = gyS + 1.02;
+    }
     lastNightFlag = nightNow(); spawnTimer = 1.9; target = null; mining = { key: "", progress: 0, time: 1, block: 0 }; crackStage = 0;
-    clearMobs(true); clearParticles(); clearFloatTexts(); viewKey = ""; viewItem = null; if (viewRoot) { while (viewRoot.children.length) viewRoot.remove(viewRoot.children[0]); }
+    clearMobs(true); clearProjectiles(); clearParticles(); clearFloatTexts(); viewKey = ""; viewItem = null; if (viewRoot) { while (viewRoot.children.length) viewRoot.remove(viewRoot.children[0]); }
   }
   function showLoader(text) { clearTimeout(loaderTimer); D.loaderTxt.textContent = text || "Shaping the island…"; D.loader.classList.remove("hidden", "gone"); }
   function hideLoader() { D.loader.classList.add("gone"); clearTimeout(loaderTimer); loaderTimer = setTimeout(function () { D.loader.classList.add("hidden"); }, 460); }
@@ -1590,23 +2847,34 @@
   }
   function enterPlaying(isNew) {
     mode = "playing"; D.titleScreen.classList.add("hidden"); D.howScreen.classList.add("hidden"); D.pauseScreen.classList.add("hidden"); D.invScreen.classList.add("hidden"); D.deadScreen.classList.add("hidden"); if (D.introCard) D.introCard.classList.add("hidden");
-    document.body.classList.remove("inv-open");
+    if (D.newScreen) D.newScreen.classList.add("hidden"); if (D.winScreen) D.winScreen.classList.add("hidden");
+    document.body.classList.remove("inv-open"); document.body.classList.toggle("creative", worldMode === "creative");
     D.hud.classList.remove("hidden"); floatLayer.style.display = "";
     if (IS_TOUCH) D.touchUI.classList.remove("hidden"); else D.touchUI.classList.add("hidden");
+    if (D.tFly) D.tFly.style.display = (IS_TOUCH && worldMode === "creative") ? "grid" : "none";
     camera.rotation.order = "YXZ"; camera.fov = 74; camera.updateProjectionMatrix();
     player.eyeInWater = false; D.waterTint.classList.remove("on"); D.hurtFlash.style.opacity = "0"; D.sunWash.style.opacity = "0";
-    refreshHotbar(); refreshViewItem(true); updateHearts(); updateGuide(); updateClockUI(true);
+    refreshHotbar(); refreshViewItem(true); updateHearts(); updateGuide(); updateClockUI(true); updateVitals(); refreshAdv();
+    if (dimName === "overworld" && mobs.length === 0) seedPassives();
+    if (D.bossBar) D.bossBar.classList.toggle("hidden", !(dragon && dimName === "void"));
     lastNightFlag = nightNow(); spawnTimer = 1.4; saveTimer = 0; hideBanner(); updateTargetVisuals(); updateMouseHint();
-    if (isNew) showBanner("A FRESH ISLAND", "Day 1 begins", 3.4);
+    if (isNew) showBanner(worldMode === "creative" ? "CREATIVE MODE" : "A FRESH ISLAND", worldMode === "creative" ? "Build without limits" : "Day 1 begins", 3.4);
     audio.resetMusic();
     try { if (!IS_TOUCH) D.canvas.focus({ preventScroll: true }); } catch (e) {}
   }
-  function startNewWorld(seed, skipIntroFlag) {
+  function hideAllScreensForLoad() {
+    D.titleScreen.classList.add("hidden"); D.pauseScreen.classList.add("hidden"); D.deadScreen.classList.add("hidden"); D.invScreen.classList.add("hidden"); D.howScreen.classList.add("hidden"); D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden"); floatLayer.style.display = "none";
+    if (D.newScreen) D.newScreen.classList.add("hidden"); if (D.advScreen) D.advScreen.classList.add("hidden"); if (D.winScreen) D.winScreen.classList.add("hidden");
+    document.body.classList.remove("inv-open", "creative", "dim-ember", "dim-void");
+    if (D.hunger) D.hunger.style.display = "";
+    if (D.tFly) D.tFly.style.display = "none";
+  }
+  function startNewWorld(seed, skipIntroFlag, modeSel) {
     if (mode === "loading") return;
     var sd = (typeof seed === "number" && isFinite(seed)) ? (seed >>> 0) : (((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 1); if (!sd) sd = 1;
+    worldMode = modeSel === "creative" ? "creative" : "survival";
     mode = "loading"; audio.unlock(); releaseLock(); lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; mouseMask = 0;
-    D.titleScreen.classList.add("hidden"); D.pauseScreen.classList.add("hidden"); D.deadScreen.classList.add("hidden"); D.invScreen.classList.add("hidden"); D.howScreen.classList.add("hidden"); D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden"); floatLayer.style.display = "none";
-    document.body.classList.remove("inv-open"); showLoader("Shaping a new island…");
+    hideAllScreensForLoad(); showLoader("Shaping a new island…");
     setTimeout(function () {
       try { buildWorld(sd, null); resetNewState(); hideLoader(); if (skipIntroFlag) { enterPlaying(true); saveGame(); } else { startIntro(true); } }
       catch (err) { console.error(err); hideLoader(); mode = "title"; D.titleScreen.classList.remove("hidden"); refreshTitleUI(); }
@@ -1615,12 +2883,32 @@
   function continueGame(skipIntroFlag) {
     var sv = readSave(); if (!sv) { audio.sfx("error"); return; } if (mode === "loading") return;
     mode = "loading"; audio.unlock(); releaseLock(); lmb = false; mouseDown = false; keys = {}; mouseMask = 0;
-    D.titleScreen.classList.add("hidden"); D.pauseScreen.classList.add("hidden"); D.deadScreen.classList.add("hidden"); D.invScreen.classList.add("hidden"); D.howScreen.classList.add("hidden"); D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden"); floatLayer.style.display = "none";
-    showLoader("Unpacking your island…");
+    hideAllScreensForLoad(); showLoader("Unpacking your world…");
     setTimeout(function () {
-      try { buildWorld(sv.seed >>> 0, sv.edits); applySave(sv); hideLoader(); if (skipIntroFlag) enterPlaying(false); else startIntro(false); }
+      try {
+        buildWorld(sv.seed >>> 0, (sv.v === 2 && sv.dims) ? sv.dims : sv.edits);
+        applySave(sv); hideLoader();
+        if (skipIntroFlag) enterPlaying(false); else startIntro(false);
+      }
       catch (err) { console.error(err); hideLoader(); mode = "title"; D.titleScreen.classList.remove("hidden"); refreshTitleUI(); }
     }, 45);
+  }
+  function openNewScreen() {
+    if (!D.newScreen) return;
+    newMode = "survival"; syncModeCards(); D.seedInput.value = "";
+    D.titleScreen.classList.add("hidden"); D.pauseScreen.classList.add("hidden"); D.newScreen.classList.remove("hidden"); audio.sfx("click");
+  }
+  function syncModeCards() {
+    if (D.modeSurvival) D.modeSurvival.classList.toggle("on", newMode !== "creative");
+    if (D.modeCreative) D.modeCreative.classList.toggle("on", newMode === "creative");
+  }
+  function closeNewScreen() { D.newScreen.classList.add("hidden"); D.titleScreen.classList.remove("hidden"); audio.sfx("click"); }
+  function startFromNewScreen() {
+    var raw = String(D.seedInput.value || "").trim(), sd;
+    if (/^-?\d+$/.test(raw)) sd = (parseInt(raw, 10) >>> 0) || 1;
+    else if (raw) { sd = 2166136261; for (var i = 0; i < raw.length; i++) { sd ^= raw.charCodeAt(i); sd = Math.imul(sd, 16777619); } sd = (sd >>> 0) || 1; }
+    D.newScreen.classList.add("hidden");
+    startNewWorld(sd, false, newMode);
   }
   function pauseGame() {
     if (mode !== "playing") return;
@@ -1629,12 +2917,31 @@
     D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden"); floatLayer.style.display = "none"; D.mouseHint.classList.add("hidden");
     D.pauseDay.textContent = "Day " + day; D.pauseMined.textContent = String(stats.mined); D.pausePlaced.textContent = String(stats.placed);
     D.qualityBtn.textContent = "Quality: " + (quality === "high" ? "High" : "Low");
-    D.pauseTag.textContent = "The island waits. The sun will not move until you do.";
+    if (D.pauseModeBtn) D.pauseModeBtn.textContent = "Game Mode: " + (worldMode === "creative" ? "Creative" : "Survival");
+    if (D.pauseAdvBtn) D.pauseAdvBtn.textContent = "Advancements · " + advCount() + "/" + ADV_LIST.length;
+    D.pauseTag.textContent = dimName === "ember" ? "The Emberdepths hold their breath." : dimName === "void" ? "The Pale Void waits in silence." : "The island waits. The sun will not move until you do.";
     D.pauseScreen.classList.remove("hidden"); saveGame(); audio.sfx("click");
+  }
+  function toggleMode() {
+    worldMode = worldMode === "creative" ? "survival" : "creative";
+    if (worldMode !== "creative") player.flying = false;
+    player.fallStart = null;
+    document.body.classList.toggle("creative", worldMode === "creative");
+    if (D.creativeGrid) D.creativeGrid.removeAttribute("data-built");
+    if (D.tFly) D.tFly.style.display = (IS_TOUCH && worldMode === "creative") ? "grid" : "none";
+    if (D.pauseModeBtn) D.pauseModeBtn.textContent = "Game Mode: " + (worldMode === "creative" ? "Creative" : "Survival");
+    updateVitals(); refreshHotbar(); if (mode === "inventory") refreshInventory();
+    feedText("Game mode: " + (worldMode === "creative" ? "Creative" : "Survival"), ""); audio.sfx("click"); saveTimer = Math.max(saveTimer, 2);
+  }
+  function toggleFly() {
+    if (worldMode !== "creative") return;
+    player.flying = !player.flying; player.fallStart = null; if (player.flying) player.vy = 2.0;
+    feedText(player.flying ? "Flying" : "Walking", ""); audio.sfx("select");
   }
   function resumeGame() {
     if (mode !== "paused") return;
-    mode = "playing"; D.pauseScreen.classList.add("hidden"); D.howScreen.classList.add("hidden"); D.hud.classList.remove("hidden"); floatLayer.style.display = ""; if (IS_TOUCH) D.touchUI.classList.remove("hidden");
+    mode = "playing"; D.pauseScreen.classList.add("hidden"); D.howScreen.classList.add("hidden"); D.advScreen.classList.add("hidden"); D.hud.classList.remove("hidden"); floatLayer.style.display = ""; if (IS_TOUCH) D.touchUI.classList.remove("hidden");
+    if (D.bossBar) D.bossBar.classList.toggle("hidden", !(dragon && dimName === "void"));
     D.hurtFlash.style.opacity = clamp(player.flash, 0, 1).toFixed(2);
     audio.unlock(); audio.sfx("click"); lastFrameT = nowMs(); refreshViewItem(false); updateMouseHint();
     try { D.canvas.focus({ preventScroll: true }); } catch (e) {}
@@ -1642,26 +2949,93 @@
   function quitToTitle(fromDead) {
     if (mode === "title" || mode === "loading") return;
     if (!fromDead) saveGame();
+    if (dimName !== "overworld") { ensureDim("overworld"); removeDragon(); mountWorld(dims.overworld); }
     mode = "title"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; mouseMask = 0; player.vx = player.vy = player.vz = 0;
-    releaseLock(); hideBanner(); clearFloatTexts();
+    releaseLock(); hideBanner(); clearFloatTexts(); clearProjectiles(); clearMobs(true);
     D.pauseScreen.classList.add("hidden"); D.invScreen.classList.add("hidden"); D.deadScreen.classList.add("hidden"); D.howScreen.classList.add("hidden"); D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden");
+    if (D.newScreen) D.newScreen.classList.add("hidden"); if (D.advScreen) D.advScreen.classList.add("hidden"); if (D.winScreen) D.winScreen.classList.add("hidden"); if (D.bossBar) D.bossBar.classList.add("hidden");
     if (D.introCard) D.introCard.classList.add("hidden"); intro.active = false;
-    D.titleScreen.classList.remove("hidden"); floatLayer.style.display = "none"; document.body.classList.remove("inv-open");
+    if (D.hunger) D.hunger.style.display = "";
+    D.titleScreen.classList.remove("hidden"); floatLayer.style.display = "none"; document.body.classList.remove("inv-open", "creative", "dim-ember", "dim-void");
     if (selBox) { selBox.visible = false; ghostBox.visible = false; crackMesh.visible = false; }
     viewRoot.visible = false; audio.resetMusic(); refreshTitleUI(); titleAngle = 1.12; updateMouseHint();
   }
   function openHow(from) { howReturn = from; if (from === "pause") D.pauseScreen.classList.add("hidden"); D.howScreen.classList.remove("hidden"); audio.sfx("click"); }
   function closeHow() { D.howScreen.classList.add("hidden"); if (howReturn === "pause") D.pauseScreen.classList.remove("hidden"); else D.titleScreen.classList.remove("hidden"); audio.sfx("click"); }
+  function openAdv() { refreshAdv(); D.advScreen.classList.remove("hidden"); audio.sfx("click"); }
+  function closeAdv() { D.advScreen.classList.add("hidden"); audio.sfx("click"); }
+  function showWin() {
+    if (mode !== "playing") return;
+    mode = "win"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; player.vx = player.vz = 0;
+    releaseLock(); hideBanner(); updateTargetVisuals();
+    D.winDays.textContent = String(day); D.winMined.textContent = String(stats.mined); D.winKills.textContent = String(stats.kills); D.winAdv.textContent = advCount() + "/" + ADV_LIST.length;
+    D.hud.classList.add("hidden"); D.touchUI.classList.add("hidden"); floatLayer.style.display = "none";
+    if (D.bossBar) D.bossBar.classList.add("hidden");
+    D.winScreen.classList.remove("hidden"); audio.sfx("win"); saveGame();
+  }
+  function hideWin() {
+    if (mode !== "win") return;
+    mode = "playing"; D.winScreen.classList.add("hidden"); D.hud.classList.remove("hidden"); floatLayer.style.display = ""; if (IS_TOUCH) D.touchUI.classList.remove("hidden");
+    updateMouseHint(); lastFrameT = nowMs(); audio.sfx("click");
+    try { D.canvas.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function onEnterDimension(name) {
+    if (name === "ember") { addAdv("ember"); showBanner("EMBERDEPTHS", "Lava, cinder and the fortress bridge", 3.6); }
+    else if (name === "void") { addAdv("void"); showBanner("THE PALE VOID", "Break the crystals and defeat the Pale Wyrm", 3.8); if (!flags.dragonDead) spawnDragon(); }
+    updateVitals();
+    if (D.tFly) D.tFly.style.display = (IS_TOUCH && worldMode === "creative") ? "grid" : "none";
+  }
+  function travelTo(name, pos, yaw) {
+    if (mode !== "playing" && mode !== "inventory" && mode !== "paused") return;
+    if (mode === "inventory") { document.body.classList.remove("inv-open"); D.invScreen.classList.add("hidden"); openChest = null; }
+    if (mode === "paused") D.pauseScreen.classList.add("hidden");
+    mode = "loading"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; touch.jump = false; mouseMask = 0; player.jumpQ = 0;
+    releaseLock(); hideBanner(); updateTargetVisuals(); clearProjectiles(); clearMobs(true);
+    showLoader(name === "ember" ? "Descending into the Emberdepths…" : name === "void" ? "Stepping into the Pale Void…" : "Returning to the surface…");
+    setTimeout(function () {
+      try {
+        if (name === "overworld" && dimName !== "overworld") removeDragon();
+        ensureDim(name); mountWorld(dims[name]);
+        player.x = pos.x; player.y = pos.y; player.z = pos.z; player.vx = player.vy = player.vz = 0; player.yaw = yaw == null ? 0 : yaw; player.pitch = -0.05; player.onGround = false; player.fallStart = null; player.iframe = 1.0; portalT = 0; portalCd = 2.4;
+        if (collidesAt(player.x, player.y, player.z)) { var gyT = WD.groundY(world, Math.floor(player.x), Math.floor(player.z)); if (gyT >= 0) player.y = gyT + 1.02; }
+        clearParticles(); clearFloatTexts(); hideLoader();
+        enterPlaying(false); onEnterDimension(name); saveGame();
+      } catch (err) { console.error(err); hideLoader(); mode = "playing"; D.hud.classList.remove("hidden"); }
+    }, 60);
+  }
+  function usePortal(kind) {
+    audio.sfx("portal_enter");
+    if (kind === "ember") {
+      if (dimName === "overworld") {
+        lastOverworld = { x: player.x, y: player.y, z: player.z, yaw: player.yaw };
+        var ew = ensureDim("ember"), esp = ew.spawn;
+        travelTo("ember", { x: esp.x, y: esp.y, z: esp.z }, Math.PI);
+      } else if (dimName === "ember") {
+        var back = lastOverworld || { x: dims.overworld.spawn.x, y: dims.overworld.spawn.y, z: dims.overworld.spawn.z, yaw: -0.32 };
+        travelTo("overworld", { x: back.x, y: back.y, z: back.z }, back.yaw == null ? -0.32 : back.yaw);
+      }
+    } else if (kind === "void") {
+      if (dimName === "overworld") {
+        lastOverworld = { x: player.x, y: player.y, z: player.z, yaw: player.yaw };
+        var vw = ensureDim("void"), vsp = vw.spawn;
+        travelTo("void", { x: vsp.x, y: vsp.y, z: vsp.z }, 0);
+      } else if (dimName === "void") {
+        var sh = dims.overworld && dims.overworld.shrine;
+        var target = sh ? { x: sh.x + 0.5, y: sh.y + 1.02, z: sh.z + 2.5 } : { x: dims.overworld.spawn.x, y: dims.overworld.spawn.y, z: dims.overworld.spawn.z };
+        travelTo("overworld", target, 0);
+      }
+    }
+  }
   function openInventory() {
     if (mode !== "playing") return;
-    mode = "inventory"; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; mouseMask = 0; player.jumpQ = 0;
+    mode = "inventory"; openChest = null; lmb = false; mouseDown = false; pendMine = false; keys = {}; touch.mine = false; mouseMask = 0; player.jumpQ = 0;
     updateTargetVisuals(); document.body.classList.add("inv-open"); refreshInventory(); D.invScreen.classList.remove("hidden"); hideBanner(); D.mouseHint.classList.add("hidden");
     releaseLock(); audio.sfx("click");
   }
   function closeInventory() {
     if (mode !== "inventory") return;
-    mode = "playing"; document.body.classList.remove("inv-open"); D.invScreen.classList.add("hidden"); audio.sfx("click"); lastFrameT = nowMs();
-    refreshHotbar(); refreshViewItem(false); updateMouseHint(); saveGame();
+    mode = "playing"; openChest = null; document.body.classList.remove("inv-open"); D.invScreen.classList.add("hidden"); audio.sfx("click"); lastFrameT = nowMs();
+    refreshHotbar(); refreshViewItem(false); updateMouseHint(); updateVitals(); saveGame();
     try { D.canvas.focus({ preventScroll: true }); } catch (e) {}
   }
   function updateMouseHint() { var want = mode === "playing" && !IS_TOUCH && !isLocked; D.mouseHint.classList.toggle("hidden", !want); if (want) D.mouseHint.textContent = "Click the world to look & mine"; }
@@ -1670,10 +3044,10 @@
   function updateClock(dt) {
     dayTime += dt / DAY_LENGTH;
     if (dayTime >= 1) {
-      dayTime -= 1; day++; flags.survivedNight = true; updateGuide(); lastNightFlag = false;
+      dayTime -= 1; day++; flags.survivedNight = true; addAdv("night"); updateGuide(); lastNightFlag = false;
       clearMobs(false); showBanner("MORNING BREAKS", "You made it to Day " + day, 3.8); audio.sfx("dawn"); saveGame();
     } else if (dayTime >= 0.5 && !lastNightFlag) {
-      lastNightFlag = true; showBanner("NIGHT FALLS", "Gloamlings are waking", 3.4); audio.sfx("night"); spawnTimer = 1.05;
+      lastNightFlag = true; showBanner("NIGHT FALLS", dimName === "ember" ? "The Emberdepths stir" : "Night creatures are waking", 3.4); audio.sfx("night"); spawnTimer = 1.05;
     }
     updateClockUI(false);
   }
@@ -1786,7 +3160,14 @@
     if (/^Digit[1-9]$/.test(e.code)) { e.preventDefault(); if (!e.repeat) selectSlot(parseInt(e.code.slice(5), 10) - 1); return; }
     if (e.code === "KeyE") { e.preventDefault(); if (!e.repeat) openInventory(); return; }
     if (e.code === "KeyF") { e.preventDefault(); if (!e.repeat) tryMeleeAttack(); return; }
-    if (e.code === "Space") { e.preventDefault(); if (!e.repeat) player.jumpQ = 0.14; keys.Space = true; return; }
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!e.repeat) {
+        player.jumpQ = 0.14; keys.Space = true;
+        if (worldMode === "creative") { var tapT = nowMs(); if (tapT - lastSpaceTap < 310) { toggleFly(); lastSpaceTap = 0; } else lastSpaceTap = tapT; }
+      }
+      return;
+    }
     var used = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, ShiftLeft: 1, ShiftRight: 1, ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1 };
     if (used[e.code]) { e.preventDefault(); keys[e.code] = true; }
   }
@@ -1813,13 +3194,13 @@
     D.hotbar.innerHTML = "";
     for (var s = 0; s < 9; s++) {
       (function (idx) {
-        var b = mk("button", "slot empty", '<span class="num">' + (idx + 1) + '</span><img alt=""><span class="cnt"></span>');
+        var b = mk("button", "slot empty", '<span class="num">' + (idx + 1) + '</span><img alt=""><span class="cnt"></span><span class="dur" style="display:none"><b></b></span>');
         b.type = "button"; b.setAttribute("data-slot", String(idx)); b.addEventListener("click", function (e) { e.stopPropagation(); selectSlot(idx); });
         D.hotbar.appendChild(b);
       })(s);
     }
     /* buttons */
-    D.btnNew.addEventListener("click", function () { audio.unlock(); audio.sfx("click"); startNewWorld(); });
+    D.btnNew.addEventListener("click", function () { audio.unlock(); audio.sfx("click"); openNewScreen(); });
     D.btnContinue.addEventListener("click", function () { audio.unlock(); audio.sfx("click"); continueGame(); });
     D.btnHow.addEventListener("click", function () { openHow("title"); });
     D.titleMute.addEventListener("click", toggleMute); D.muteBtn.addEventListener("click", toggleMute);
@@ -1828,18 +3209,52 @@
     D.resumeBtn.addEventListener("click", resumeGame);
     D.pauseHowBtn.addEventListener("click", function () { openHow("pause"); });
     D.qualityBtn.addEventListener("click", toggleQuality);
-    D.newFromPause.addEventListener("click", function () { audio.unlock(); audio.sfx("click"); startNewWorld(); });
+    D.newFromPause.addEventListener("click", function () { audio.unlock(); audio.sfx("click"); openNewScreen(); });
     D.quitBtn.addEventListener("click", function () { quitToTitle(false); });
     D.invClose.addEventListener("click", closeInventory);
     D.respawnBtn.addEventListener("click", function () { audio.sfx("click"); respawn(); });
     D.deadQuitBtn.addEventListener("click", function () { quitToTitle(true); });
     D.packGrid.addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest(".packItem") : null; if (!b) return; var id = b.getAttribute("data-item"); if (!ITEMS[id]) return;
-      if (mode !== "inventory") return; hotbar[sel] = id; refreshHotbar(); refreshInventory(); showItemName(id); audio.sfx("select");
+      if (mode !== "inventory") return;
+      if (ITEMS[id].armor) { equipArmor(id); return; }
+      if (openChest && chests[openChest.key]) {
+        var chs = chests[openChest.key], n = Math.min(getCount(id), 64);
+        if (n <= 0) return;
+        chs[id] = (chs[id] || 0) + n; removeItem(id, n); audio.sfx("select"); refreshInventory(); return;
+      }
+      hotbar[sel] = id; refreshHotbar(); refreshInventory(); showItemName(id); audio.sfx("select");
+    });
+    D.chestGrid.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".packItem") : null; if (!b || !openChest) return; var id = b.getAttribute("data-chest"); if (!ITEMS[id]) return;
+      var chs = chests[openChest.key]; if (!chs || !(chs[id] > 0)) return;
+      var n = chs[id]; delete chs[id]; addItem(id, n, true); feedItem(id, n); audio.sfx("pickup"); refreshInventory();
+    });
+    D.armorRow.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("[data-unequip]") : null; if (!b) return; unequipArmor(b.getAttribute("data-unequip")); refreshInventory();
+    });
+    D.craftTabs.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".craftTab") : null; if (!b) return; craftFilter = b.getAttribute("data-tab"); audio.sfx("select"); refreshInventory();
+    });
+    D.creativeGrid.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest(".packItem") : null; if (!b || worldMode !== "creative") return; var id = b.getAttribute("data-give"); if (!ITEMS[id]) return;
+      inv[id] = 64;
+      if (ITEMS[id].armor) equipArmor(id); else hotbar[sel] = id;
+      audio.sfx("pickup"); refreshHotbar(); refreshInventory(); refreshViewItem(false); showItemName(id);
     });
     D.craftList.addEventListener("click", function (e) {
-      var b = e.target.closest ? e.target.closest(".recipe") : null; if (!b || b.disabled) return; var r = recipeById(b.getAttribute("data-recipe")); if (r) craft(r);
+      var b = e.target.closest ? e.target.closest(".recipe") : null; if (!b || b.disabled) return;
+      var sid = b.getAttribute("data-smelt");
+      if (sid) { for (var i = 0; i < SMELT.length; i++) if (SMELT[i].id === sid) { startSmelt(SMELT[i]); break; } return; }
+      var r = recipeById(b.getAttribute("data-recipe")); if (r) craft(r);
     });
+    D.newClose.addEventListener("click", closeNewScreen); D.newCancel.addEventListener("click", closeNewScreen); D.newStart.addEventListener("click", startFromNewScreen);
+    D.modeSurvival.addEventListener("click", function () { newMode = "survival"; syncModeCards(); audio.sfx("select"); });
+    D.modeCreative.addEventListener("click", function () { newMode = "creative"; syncModeCards(); audio.sfx("select"); });
+    D.pauseAdvBtn.addEventListener("click", openAdv); D.advClose.addEventListener("click", closeAdv); D.advDone.addEventListener("click", closeAdv);
+    D.pauseModeBtn.addEventListener("click", toggleMode);
+    D.winKeep.addEventListener("click", hideWin); D.winTitle.addEventListener("click", function () { D.winScreen.classList.add("hidden"); quitToTitle(false); });
+    D.tFly.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); toggleFly(); });
     /* global audio unlock */
     window.addEventListener("pointerdown", function () { audio.unlock(); }, true);
     window.addEventListener("keydown", function () { audio.unlock(); }, true);
@@ -1876,7 +3291,7 @@
       var ch = chunks[i]; if (!ch.opaque) continue;
       var mx = ch.cx * WD.CH + 8, mz = ch.cz * WD.CH + 8, dx = mx - cx, dz = mz - cz;
       var vis = quality !== "low" || (dx * dx + dz * dz) < 900;
-      ch.opaque.visible = vis; if (ch.trans) ch.trans.visible = vis; if (ch.torch) ch.torch.visible = vis; if (ch.water) ch.water.visible = vis;
+      ch.opaque.visible = vis; if (ch.trans) ch.trans.visible = vis; if (ch.torch) ch.torch.visible = vis; if (ch.water) ch.water.visible = vis; if (ch.lava) ch.lava.visible = vis;
     }
   }
   function renderAll(showView) {
@@ -1901,8 +3316,10 @@
       }
       updateClock(dt); updateLookKeys(dt); updatePlayerPhysics(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; renderAll(false); return; }
-      updateCameraPlay(dt); recalcTargetNow(); updateAction(dt); updateMobs(dt);
+      updateCameraPlay(dt); recalcTargetNow(); updateAction(dt); updateMobs(dt); updateProjectiles(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; floatLayer.style.display = "none"; renderAll(false); return; }
+      updateDragon(dt); updateSmelting(dt);
+      if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; if (mode !== "win") floatLayer.style.display = "none"; updateParticles(dt); renderAll(false); return; }
       updateMobSpawning(dt); updateGrassSpread(dt); updateViewmodel(dt); updateParticles(dt); updateFloatTexts(dt); updateTargetVisuals();
       updateAmbientFx(dt); refreshDeco(player.x, player.z, false);
       updateSky(camera.position.x, camera.position.y, camera.position.z); updateChunkVisibility(camera.position.x, camera.position.y, camera.position.z);
@@ -1946,9 +3363,13 @@
     get seed() { return world ? world.seed : 0; },
     get target() { return target ? { x: target.x, y: target.y, z: target.z, nx: target.nx, ny: target.ny, nz: target.nz, block: target.block, blockName: DEFS[target.block].name } : null; },
     get state() {
-      return { mode: mode, seed: world ? world.seed : 0, day: day, dayTime: dayTime, hp: player.hp, maxHp: MAX_HP, inWater: player.inWater, eyeInWater: player.eyeInWater, onGround: player.onGround,
+      return { mode: mode, seed: world ? world.seed : 0, dim: dimName, worldMode: worldMode, day: day, dayTime: dayTime, hp: player.hp, maxHp: MAX_HP, hunger: player.hunger, breath: player.breath, inWater: player.inWater, eyeInWater: player.eyeInWater, inLava: player.inLava, onGround: player.onGround,
+        xp: player.xp, level: player.level, flying: player.flying, armor: Object.assign({}, armor), armorPoints: armorPoints(), spawn: player.spawn || null,
         locked: isLocked, inv: Object.assign({}, inv), hotbar: hotbar.slice(), sel: sel, player: { x: player.x, y: player.y, z: player.z, yaw: player.yaw, pitch: player.pitch },
-        edits: world ? world.edits.slice(-60) : [], editsCount: world ? world.edits.length : 0, stats: Object.assign({}, stats), flags: JSON.parse(JSON.stringify(flags)), mobs: mobs.map(function (m) { return { type: m.type, x: m.x, y: m.y, z: m.z, hp: m.hp }; }), target: api.target };
+        edits: world ? world.edits.slice(-60) : [], editsCount: world ? world.edits.length : 0, dims: { ember: !!dims.ember, void: !!dims.void }, stats: Object.assign({}, stats), flags: JSON.parse(JSON.stringify(flags)),
+        adv: Object.keys(adv).filter(function (k) { return adv[k]; }), smelts: smelts.map(function (s) { return { out: s.out, t: s.t, total: s.total }; }),
+        dragon: dragon ? { x: dragon.x, y: dragon.y, z: dragon.z, hp: dragon.hp, maxHp: dragon.maxHp, phase: dragon.phase, crystals: dragon.crystals.length } : null,
+        mobs: mobs.map(function (m) { return { type: m.type, x: m.x, y: m.y, z: m.z, hp: m.hp }; }), projectiles: projectiles.length, target: api.target };
     },
     startNew: function (seed, playIntro) { startNewWorld(seed, !playIntro); },
     continueGame: function (playIntro) { continueGame(!playIntro); },
@@ -1965,9 +3386,29 @@
     setHealth: function (h) { player.hp = clamp(h, 0, MAX_HP); updateHearts(); return player.hp; },
     hurt: function (d) { hurtPlayer(d, player.x + 1, player.z); return player.hp; },
     damagePlayer: function (d) { player.iframe = 0; hurtPlayer(d || 2, player.x + 1, player.z); return player.hp; },
-    spawnMob: function (type, x, y, z) { var m = spawnMob(type === "husk" ? "husk" : "gloam", x, y, z); return mobs.length; },
+    spawnMob: function (type, x, y, z) { spawnMob(MOB_DEFS[type] ? type : "gloam", x, y, z); return mobs.length; },
     pause: pauseGame, resume: resumeGame, openInventory: openInventory, closeInventory: closeInventory, selectSlot: selectSlot,
-    blocks: B, recipes: RECIPES, world: function () { return world; },
+    setMode: function (m) { if ((m === "creative") !== (worldMode === "creative")) toggleMode(); return worldMode; },
+    setHunger: function (h) { player.hunger = clamp(h, 0, MAX_HUNGER); updateVitals(); return player.hunger; },
+    setBreath: function (b) { player.breath = clamp(b, 0, MAX_BREATH); updateVitals(); return player.breath; },
+    heal: function (n) { heal(n || 20); return player.hp; },
+    xp: function (n) { addXp(n || 5); return { xp: player.xp, level: player.level }; },
+    equip: function (id) { return equipArmor(id); },
+    enterDim: function (name) { var p = name === "ember" ? ensureDim("ember").spawn : name === "void" ? ensureDim("void").spawn : dims.overworld.spawn; travelTo(name, { x: p.x, y: p.y, z: p.z }, 0); return true; },
+    openVoidPortal: function () { var sh = world.shrine; if (!sh) return false; for (var px = sh.portal.x0; px <= sh.portal.x1; px++) for (var py = sh.portal.y0; py <= sh.portal.y1; py++) setWorldBlock(px, py, sh.portal.z, B.VOID_PORTAL); return true; },
+    igniteFrame: function (x, y, z) { for (var px = x; px <= x + 3; px++) for (var py = y + 1; py <= y + 4; py++) { var cur = WD.get(world, px, py, z); if (cur === B.VOIDSTONE || cur === B.AIR) { if (cur === B.AIR && px > x && px < x + 3 && py > y && py < y + 4) setWorldBlock(px, py, z, B.EMBER_PORTAL); } } return true; },
+    damageDragon: function (n) { damageDragon(n || 50); return dragon ? dragon.hp : 0; },
+    killDragon: function () { if (dragon) { dragon.hp = 0; killDragon(); return true; } return false; },
+    dragonState: function () { return dragon ? { hp: dragon.hp, phase: dragon.phase, x: dragon.x, y: dragon.y, z: dragon.z } : null; },
+    grantAdv: function (id) { return addAdv(id); },
+    smelt: function (id) { for (var i = 0; i < SMELT.length; i++) if (SMELT[i].id === id) return startSmelt(SMELT[i]); return false; },
+    refreshSmelts: function (n) { for (var i = 0; i < (n || 10); i++) updateSmelting(2); return smelts.length; },
+    setSpawn: function (x, y, z) { player.spawn = { x: x, y: y, z: z }; return true; },
+    skipToNight: function () { lastNightFlag = true; dayTime = 0.56; nightNow(); updateSky(camera.position.x, camera.position.y, camera.position.z); spawnTimer = 0.2; return dayTime; },
+    spawnMobAny: function (type, x, y, z) { if (!MOB_DEFS[type]) return -1; var m = spawnMob(type, x, y, z); m.onGround = true; return mobs.length; },
+    get chests() { return chests; },
+    get dragonRef() { return dragon; },
+    blocks: B, recipes: RECIPES, smeltList: SMELT, advList: ADV_LIST, world: function () { return world; },
     getBlock: function (x, y, z) { return WD.get(world, x, y, z); },
     setBlock: function (x, y, z, b) { return setWorldBlock(x, y, z, b); },
     renderInfo: function () { return { calls: lastRenderInfo.calls, triangles: lastRenderInfo.triangles, points: lastRenderInfo.points, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }; },

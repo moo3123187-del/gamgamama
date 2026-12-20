@@ -5,9 +5,15 @@
   var T = IW.Tex, THREE = window.THREE;
   var W = IW.Weapons = {};
   W.LIST = [
-    { id: "rivet", name: "RIVET", sub: "PULSE PISTOL", ammo: "infinite", basePos: [0.285, -0.245, -0.66], baseRot: [0.025, -0.075, -0.015], scale: 0.6, recoil: 1.0, flashScale: 0.36, fireRate: 0.25, dmg: 18, spread: 0.0025 },
-    { id: "breacher", name: "BREACHER", sub: "SCATTERGUN", ammo: "shells", max: 36, basePos: [0.3, -0.285, -0.76], baseRot: [0.035, -0.06, -0.035], scale: 0.58, recoil: 1.65, flashScale: 0.55, fireRate: 0.85, dmg: 12, pellets: 6, spread: 0.065 },
-    { id: "vulcan", name: "VULCAN", sub: "ARC REPEATER", ammo: "cells", max: 180, basePos: [0.33, -0.31, -0.56], baseRot: [0.03, -0.075, -0.035], scale: 0.58, recoil: 0.42, flashScale: 0.34, fireRate: 0.075, dmg: 11, spread: 0.018 }
+    { id: "gauntlet", name: "GAUNTLET", sub: "POWER STOMP", slot: "1", ammo: null, melee: true, dmg: 42, fireRate: 0.52, range: 2.75, basePos: [0.3, -0.31, -0.6], baseRot: [0.02, -0.08, -0.02], scale: 0.62, recoil: 1.5, flashScale: 0, punch: true },
+    { id: "rivet", name: "RIVET", sub: "PULSE PISTOL", slot: "2", ammo: "bullets", use: 1, basePos: [0.285, -0.245, -0.66], baseRot: [0.025, -0.075, -0.015], scale: 0.6, recoil: 1.0, flashScale: 0.36, fireRate: 0.24, dmg: 20, spread: 0.0025 },
+    { id: "breacher", name: "BREACHER", sub: "SCATTERGUN", slot: "3", ammo: "shells", use: 1, basePos: [0.3, -0.285, -0.76], baseRot: [0.035, -0.06, -0.035], scale: 0.58, recoil: 1.65, flashScale: 0.55, fireRate: 0.82, dmg: 13, pellets: 6, spread: 0.062, pump: true },
+    { id: "vulcan", name: "VULCAN", sub: "ROTARY CANNON", slot: "4", ammo: "bullets", use: 1, basePos: [0.33, -0.31, -0.56], baseRot: [0.03, -0.075, -0.035], scale: 0.58, recoil: 0.42, flashScale: 0.34, fireRate: 0.075, dmg: 11, spread: 0.02, spin: true },
+    { id: "hammer", name: "HAMMER", sub: "ROCKET LAUNCHER", slot: "5", ammo: "rockets", use: 1, projectile: "p_rocket", projSpeed: 34, dmg: 100, splash: 90, splashR: 3.4, basePos: [0.3, -0.3, -0.62], baseRot: [0.03, -0.08, -0.03], scale: 0.62, recoil: 2.1, flashScale: 0.62, fireRate: 0.86, rocket: true },
+    { id: "ion", name: "ION", sub: "PLASMA RIFLE", slot: "6", ammo: "cells", use: 1, projectile: "p_plasma", projSpeed: 46, dmg: 26, splash: 10, splashR: 1.3, basePos: [0.3, -0.27, -0.64], baseRot: [0.03, -0.07, -0.02], scale: 0.6, recoil: 0.6, flashScale: 0.42, fireRate: 0.095, spread: 0.008, cool: true },
+    { id: "twin", name: "TWIN", sub: "COACH GUN", slot: "7", ammo: "shells", use: 2, basePos: [0.31, -0.295, -0.7], baseRot: [0.035, -0.065, -0.035], scale: 0.6, recoil: 2.4, flashScale: 0.68, fireRate: 1.05, dmg: 12, pellets: 9, spread: 0.085, twin: true },
+    { id: "ripper", name: "RIPPER", sub: "CHAIN RIPPER", slot: "8", ammo: null, melee: true, dmg: 14, fireRate: 0.105, range: 2.45, basePos: [0.3, -0.32, -0.64], baseRot: [0.02, -0.06, -0.02], scale: 0.58, recoil: 0.5, flashScale: 0, ripper: true },
+    { id: "sunfire", name: "SUNFIRE", sub: "SIEGE LANCE", slot: "9", ammo: "cells", use: 12, projectile: "p_sunfire", projSpeed: 30, dmg: 380, splash: 380, splashR: 7, basePos: [0.33, -0.34, -0.58], baseRot: [0.02, -0.075, -0.02], scale: 0.66, recoil: 2.7, flashScale: 0.95, fireRate: 1.55, sunfire: true }
   ];
 
   function shapeGeo(pts) { var s = new THREE.Shape(); for (var i = 0; i < pts.length; i++) { if (i) s.lineTo(pts[i][0], pts[i][1]); else s.moveTo(pts[i][0], pts[i][1]); } s.closePath(); return s; }
@@ -90,6 +96,7 @@
     M.red = T.std({ color: 0xc2392a, roughness: 0.55, metalness: 0.1 });
     M.heat = std("energy", 0xffffff, 0.3, 0.25, { emissive: 0xff8a2a, emissiveMap: T.get("energy"), emissiveIntensity: 2.2 });
     M.cool = std("energy", 0xffffff, 0.3, 0.25, { emissive: 0x63e6ff, emissiveMap: T.get("energy"), emissiveIntensity: 2.0 });
+    M.lime = std("energy", 0xffffff, 0.3, 0.25, { emissive: 0x9aff4a, emissiveMap: T.get("energy"), emissiveIntensity: 2.4 });
     M.flashMat = new THREE.SpriteMaterial({ map: T.get("glow"), color: 0xffd27a, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
     M.flashMat2 = new THREE.SpriteMaterial({ map: T.get("glow"), color: 0xff7a2a, transparent: true, opacity: 0.65, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending });
   }
@@ -217,6 +224,183 @@
     return { root: root, refs: { flash: flash, spin: spin }, muzzle: new THREE.Vector3(0, 0.065, -1.04) };
   }
 
+  function buildGauntlet() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // heavy powered gauntlet: layered forearm shell, glowing power cells, bolted knuckle plate
+    ms(g, latheZ([[0.09, 0.0], [0.15, 0.03], [0.17, 0.16], [0.165, 0.4], [0.13, 0.5], [0.1, 0.53]], 10), M.dark, 0, 0.02, 0);
+    ms(g, sideGeo([[0.1, 0.1], [0.3, 0.11], [0.36, 0.2], [0.28, 0.3], [0.06, 0.27]], 0.2, 0.03), M.steel, 0, 0.02, 0.14);
+    ms(g, sideGeo([[0.16, 0.18], [0.3, 0.18], [0.33, 0.24], [0.2, 0.27]], 0.14, 0.02), M.brass, 0, 0.02, 0.14);
+    for (var i = 0; i < 3; i++) ms(g, new THREE.BoxGeometry(0.12, 0.035, 0.055), M.heat, 0, 0.215, -0.04 - i * 0.09);
+    // knuckle plate + four studs
+    ms(g, sideGeo([[0.3, 0.06], [0.46, 0.08], [0.51, 0.24], [0.41, 0.39], [0.26, 0.33]], 0.24, 0.035), M.steel, 0, -0.02, -0.08);
+    for (var k = 0; k < 4; k++) ms(g, new THREE.ConeGeometry(0.036, 0.12, 6), M.brass, -0.087 + k * 0.058, 0.085, -0.5, -1.25, 0, 0);
+    // armoured fingers folded into a fist
+    for (var f = 0; f < 4; f++) ms(g, new THREE.CapsuleGeometry(0.042, 0.11, 3, 7), M.glove, -0.087 + f * 0.058, -0.02, -0.46, 0.35, 0, 0);
+    for (var f2 = 0; f2 < 4; f2++) ms(g, new THREE.BoxGeometry(0.07, 0.05, 0.07), M.dark, -0.087 + f2 * 0.058, 0.05, -0.49, 0.35, 0, 0);
+    ms(g, new THREE.CapsuleGeometry(0.044, 0.1, 3, 7), M.glove, 0.11, -0.05, -0.4, 0.4, 0, -0.7);
+    ms(g, new THREE.TorusGeometry(0.17, 0.03, 5, 12), M.brass, 0, 0.02, 0.1);
+    ms(g, tube([[0.16, 0.12, 0.05], [0.2, 0.1, -0.08], [0.14, 0.06, -0.16]], 0.018, 8), M.heat, 0, 0, 0);
+    // right arm fills the gauntlet, left arm braces the wrist
+    addArm(g, [0.28, -0.6, 0.5], [0.11, -0.2, 0.16], 0.075, 0.06, [0.0, -0.1, 0.06], { side: 1 });
+    addArm(g, [-0.32, -0.62, 0.42], [-0.12, -0.24, 0.02], 0.07, 0.052, [0.0, -0.12, -0.02], { side: -1 });
+    var flash = addFlash(g, 0, 0.05, -0.56, 0.001);
+    return { root: root, refs: { flash: flash }, muzzle: new THREE.Vector3(0, 0.05, -0.56) };
+  }
+
+  function buildTwin() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // receiver + walnut stock
+    ms(g, sideGeo([[-0.38, 0.03], [0.04, -0.01], [0.22, 0.055], [0.25, 0.18], [-0.04, 0.22], [-0.3, 0.2], [-0.44, 0.07]], 0.18, 0.028), M.steel, 0, 0.04, 0);
+    ms(g, sideGeo([[-0.48, 0.1], [-0.24, 0.13], [-0.12, 0.2], [-0.34, 0.23]], 0.15, 0.022), M.wood, 0, 0.035, 0);
+    ms(g, sideGeo([[-0.06, 0.11], [0.2, 0.12], [0.23, 0.19], [0.0, 0.21]], 0.03, 0.006), M.brass, -0.096, 0.045, 0);
+    // break-open hinge carrying the two short, fat barrels
+    var hinge = new THREE.Group(); hinge.position.set(0, 0.165, -0.08); g.add(hinge);
+    [-0.072, 0.072].forEach(function (xx, i) {
+      ms(hinge, latheZ([[0.04, 0.0], [0.072, 0.0], [0.075, 0.04], [0.062, 0.08], [0.06, 0.5], [0.078, 0.57], [0.088, 0.65], [0.07, 0.7], [0.05, 0.7]], 10), M.steel, xx, 0, 0);
+      ms(hinge, new THREE.TorusGeometry(0.077, 0.017, 5, 12), M.brass, xx, 0, -0.52);
+      ms(hinge, new THREE.TorusGeometry(0.086, 0.014, 5, 12), M.dark, xx, 0, -0.67);
+    });
+    ms(hinge, sideGeo([[-0.06, 0.09], [0.06, 0.09], [0.06, -0.09], [-0.06, -0.09]], 0.27, 0.018), M.dark, 0, 0, 0.02);
+    ms(hinge, sideGeo([[0.36, 0.1], [0.46, 0.1], [0.46, 0.12], [0.36, 0.12]], 0.29, 0.008), M.brass, 0, 0, 0);
+    // rib on top + bead sight
+    ms(g, sideGeo([[0.18, 0.245], [0.86, 0.245], [0.84, 0.285], [0.22, 0.29]], 0.055, 0.01), M.dark, 0, 0.04, 0);
+    ms(g, sideGeo([[0.8, 0.24], [0.86, 0.24], [0.85, 0.33], [0.81, 0.33]], 0.028, 0.006), M.brass, 0, 0.04, 0);
+    // leather cheek pad + shell loops on the left side of the stock
+    [-0.03, 0.04, 0.11].forEach(function (zz) {
+      ms(g, latheZ([[0, 0], [0.028, 0], [0.031, 0.012], [0.031, 0.09], [0.027, 0.1], [0, 0.1]], 8), M.red, -0.114, 0.1, -0.06 + zz);
+      ms(g, latheZ([[0, 0], [0.034, 0], [0.034, 0.026], [0, 0.026]], 8), M.brass, -0.114, 0.1, -0.065 + zz);
+    });
+    ms(g, sideGeo([[-0.24, 0.05], [-0.12, 0.05], [-0.13, -0.04], [-0.26, -0.24], [-0.38, -0.2], [-0.3, -0.04]], 0.12, 0.022), M.wood, 0, 0.03, 0.015);
+    ms(g, tube([[-0.13, 0.04, 0.01], [-0.14, -0.03, 0.03], [-0.08, -0.055, 0.04], [-0.025, -0.02, 0.03], [-0.01, 0.045, 0.0]], 0.014, 10), M.brass, 0, 0.07, 0);
+    addArm(g, [0.32, -0.62, 0.64], [0.11, -0.17, 0.38], 0.07, 0.05, [0.0, -0.06, 0.26], { side: 1 });
+    addArm(g, [-0.32, -0.64, 0.5], [-0.11, -0.19, 0.1], 0.07, 0.048, [0.0, -0.1, 0.02], { side: -1 });
+    var flash = addFlash(g, 0, 0.165, -0.82, 0.78);
+    return { root: root, refs: { flash: flash, hinge: hinge }, muzzle: new THREE.Vector3(0, 0.165, -0.82) };
+  }
+
+  function buildHammer() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // shoulder rocket tube
+    ms(g, latheZ([[0.0, 0], [0.15, 0.0], [0.2, 0.05], [0.21, 0.92], [0.24, 1.0], [0.245, 1.08], [0.2, 1.12], [0.14, 1.05], [0.0, 1.0]], 14), M.steel, 0, 0.17, 0.06);
+    ms(g, new THREE.TorusGeometry(0.225, 0.028, 5, 16), M.brass, 0, 0.17, -0.5);
+    ms(g, new THREE.TorusGeometry(0.24, 0.03, 5, 16), M.dark, 0, 0.17, -1.02);
+    ms(g, new THREE.TorusGeometry(0.235, 0.03, 5, 16), M.brass, 0, 0.17, -0.72);
+    // heat sleeve + vent slots
+    ms(g, latheZ([[0.215, 0.0], [0.225, 0.02], [0.225, 0.24], [0.2, 0.26]], 12), M.dark, 0, 0.17, -0.26);
+    for (var i = 0; i < 4; i++) ms(g, new THREE.BoxGeometry(0.055, 0.03, 0.09), M.heat, -0.21, 0.17, -0.42 - i * 0.1);
+    // top sight rail
+    ms(g, sideGeo([[0.1, 0.36], [0.52, 0.36], [0.52, 0.43], [0.24, 0.45], [0.1, 0.42]], 0.05, 0.01), M.dark, 0, 0.02, 0);
+    ms(g, sideGeo([[0.16, 0.43], [0.22, 0.43], [0.2, 0.5], [0.17, 0.5]], 0.03, 0.006), M.brass, 0, 0.02, 0);
+    // launcher tube rear shoulder rest + front grip + trigger frame
+    ms(g, sideGeo([[-0.36, 0.22], [-0.16, 0.2], [-0.12, 0.34], [-0.3, 0.4], [-0.42, 0.33]], 0.2, 0.028), M.grip, 0, 0.02, 0.12);
+    ms(g, sideGeo([[-0.52, 0.28], [-0.36, 0.26], [-0.34, 0.36], [-0.48, 0.4]], 0.16, 0.025), M.wood, 0, 0.02, 0.1);
+    ms(g, sideGeo([[0.02, 0.02], [0.15, 0.02], [0.14, -0.06], [0.05, -0.28], [-0.1, -0.26], [-0.06, -0.08], [-0.03, -0.02]], 0.11, 0.02), M.grip, 0, 0.0, 0.02);
+    ms(g, tube([[-0.02, -0.02, 0.0], [-0.03, -0.075, 0.02], [0.0, -0.09, 0.03], [0.04, -0.055, 0.02], [0.05, 0.0, 0.0]], 0.012, 10), M.brass, 0, 0.09, 0);
+    // fore grip under the tube
+    ms(g, new THREE.CylinderGeometry(0.052, 0.066, 0.2, 8), M.dark, 0, 0.02, -0.56);
+    // rocket nose peeking out of the muzzle
+    var rocket = new THREE.Group(); rocket.position.set(0, 0.17, -1.08); g.add(rocket);
+    ms(rocket, latheZ([[0.0, 0], [0.075, 0], [0.1, 0.06], [0.1, 0.14], [0.06, 0.2], [0.02, 0.3], [0.0, 0.32]], 10), M.red, 0, 0, 0);
+    ms(rocket, latheZ([[0.0, 0], [0.06, 0], [0.1, 0.04], [0.1, 0.12], [0.07, 0.15]], 10), M.brass, 0, 0, 0.02);
+    addArm(g, [0.3, -0.58, 0.48], [0.1, -0.14, 0.2], 0.07, 0.05, [0.0, -0.07, 0.1], { side: 1 });
+    addArm(g, [-0.3, -0.6, 0.34], [-0.1, -0.06, -0.34], 0.07, 0.048, [0.0, 0.04, -0.54], { side: -1 });
+    var flash = addFlash(g, 0, 0.17, -1.14, 0.72);
+    return { root: root, refs: { flash: flash, rocket: rocket }, muzzle: new THREE.Vector3(0, 17 / 100, -1.14) };
+  }
+
+  function buildIon() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // slab-sided plasma rifle
+    ms(g, sideGeo([[-0.34, 0.04], [0.1, 0.03], [0.3, 0.08], [0.32, 0.2], [0.1, 0.25], [-0.24, 0.22], [-0.4, 0.12]], 0.18, 0.028), M.dark, 0, 0.04, 0);
+    ms(g, sideGeo([[-0.1, 0.18], [0.2, 0.18], [0.3, 0.23], [0.16, 0.28], [-0.06, 0.26]], 0.12, 0.02), M.steel, 0, 0.04, 0);
+    // barrel shroud with glowing plasma coils
+    ms(g, latheZ([[0.04, 0], [0.085, 0.0], [0.09, 0.04], [0.075, 0.08], [0.075, 0.46], [0.095, 0.52], [0.08, 0.58], [0.055, 0.58]], 12), M.steel, 0, 0.15, -0.22);
+    [-0.38, -0.5, -0.64].forEach(function (zz) {
+      ms(g, new THREE.TorusGeometry(0.088, 0.026, 6, 14), M.brass, 0, 0.15, zz);
+      ms(g, new THREE.TorusGeometry(0.083, 0.02, 6, 14), M.cool, 0, 0.15, zz - 0.06);
+    });
+    // split emitter prongs + glow bead
+    [-0.055, 0.055].forEach(function (xx) { ms(g, sideGeo([[0.72, 0.12], [0.88, 0.12], [0.86, 0.17], [0.72, 0.18]], 0.035, 0.008), M.brass, xx, 0.03, 0); });
+    ms(g, new THREE.SphereGeometry(0.036, 7, 5), M.cool, 0, 0.15, -0.84);
+    // top rail + side vents
+    ms(g, sideGeo([[0.02, 0.27], [0.3, 0.28], [0.28, 0.32], [0.06, 0.32]], 0.05, 0.01), M.dark, 0, 0.03, 0);
+    for (var i = 0; i < 3; i++) ms(g, new THREE.BoxGeometry(0.026, 0.03, 0.07), M.cool, -0.165, 0.17 - i * 0.04, -0.3 + i * 0.02);
+    // power cell drum under the receiver
+    var drum = new THREE.Group(); drum.position.set(0, -0.06, -0.02); g.add(drum);
+    ms(drum, latheZ([[0.0, 0], [0.1, 0], [0.125, 0.03], [0.125, 0.2], [0.1, 0.24], [0.0, 0.24]], 12), M.dark, 0, 0, 0.14);
+    ms(drum, new THREE.TorusGeometry(0.128, 0.02, 5, 14), M.brass, 0, 0, 0.04);
+    ms(drum, new THREE.TorusGeometry(0.128, 0.02, 5, 14), M.brass, 0, 0, 0.22);
+    // stock, grip, trigger, feed cable
+    ms(g, sideGeo([[-0.48, 0.08], [-0.28, 0.1], [-0.2, 0.22], [-0.42, 0.24]], 0.14, 0.024), M.dark, 0, 0.03, 0);
+    ms(g, sideGeo([[-0.1, 0.03], [0.03, 0.03], [0.02, -0.05], [-0.05, -0.28], [-0.18, -0.26], [-0.14, -0.09], [-0.11, -0.02]], 0.1, 0.02), M.grip, 0, 0.04, 0.015);
+    ms(g, tube([[-0.02, 0.06, 0.0], [-0.03, 0.01, 0.02], [0.0, -0.015, 0.03], [0.035, 0.02, 0.02], [0.045, 0.07, 0.0]], 0.012, 10), M.brass, 0, 0.09, 0);
+    ms(g, tube([[-0.2, 0.1, -0.1], [-0.24, 0.16, -0.06], [-0.18, 0.2, -0.2], [-0.1, 0.2, -0.34]], 0.02, 10), M.cool, 0, 0.06, 0);
+    addArm(g, [0.3, -0.6, 0.46], [0.1, -0.16, 0.2], 0.07, 0.05, [0.0, -0.08, 0.1], { side: 1 });
+    addArm(g, [-0.32, -0.64, 0.36], [-0.11, -0.14, -0.22], 0.07, 0.048, [0.0, -0.02, -0.42], { side: -1 });
+    var flash = addFlash(g, 0, 0.15, -0.9, 0.5);
+    return { root: root, refs: { flash: flash }, muzzle: new THREE.Vector3(0, 0.15, -0.9) };
+  }
+
+  function buildRipper() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // motor housing with cooling fins and a glowing stator
+    ms(g, sideGeo([[-0.3, 0.08], [0.12, 0.06], [0.24, 0.12], [0.24, 0.3], [0.02, 0.36], [-0.26, 0.3], [-0.34, 0.18]], 0.2, 0.03), M.steel, 0, 0.04, 0);
+    ms(g, sideGeo([[-0.1, 0.2], [0.14, 0.2], [0.2, 0.27], [0.0, 0.31]], 0.14, 0.02), M.dark, 0, 0.04, 0);
+    for (var i = 0; i < 4; i++) ms(g, new THREE.BoxGeometry(0.15, 0.03, 0.035), M.dark, 0, 0.34, 0.02 - i * 0.075);
+    for (var v = 0; v < 3; v++) ms(g, new THREE.BoxGeometry(0.025, 0.05, 0.08), M.heat, -0.108, 0.17, -0.04 + v * 0.1);
+    // wrap-around top handle + rear grip + trigger
+    ms(g, tube([[0.02, 0.36, 0.06], [0.04, 0.46, -0.04], [0.02, 0.46, -0.26], [-0.01, 0.36, -0.34]], 0.028, 12), M.dark, 0, 0.03, 0);
+    ms(g, sideGeo([[-0.26, 0.12], [-0.14, 0.14], [-0.16, 0.04], [-0.28, -0.2], [-0.42, -0.16], [-0.34, 0.02]], 0.11, 0.02), M.grip, 0, 0.03, 0.02);
+    ms(g, tube([[-0.15, 0.08, 0.0], [-0.16, 0.02, 0.02], [-0.12, -0.01, 0.03], [-0.08, 0.03, 0.02], [-0.07, 0.09, 0.0]], 0.012, 10), M.brass, 0, 0.08, 0);
+    // guide bar
+    ms(g, sideGeo([[0.05, 0.17], [0.9, 0.13], [1.02, 0.1], [1.06, 0.0], [1.02, -0.1], [0.9, -0.1], [0.05, -0.12]], 0.05, 0.018), M.steel, 0, 0.04, -0.02);
+    ms(g, sideGeo([[0.1, 0.11], [0.86, 0.07], [0.94, 0.04], [0.94, -0.03], [0.86, -0.04], [0.1, -0.06]], 0.062, 0.006), M.dark, 0, 0.04, -0.02);
+    // sliding chain teeth along the top and bottom of the bar
+    var chain = new THREE.Group(); g.add(chain);
+    var toothGeo = new THREE.BoxGeometry(0.075, 0.05, 0.046);
+    for (var t = 0; t < 14; t++) {
+      var zz = -0.06 - t * 0.072;
+      ms(chain, toothGeo, M.brass, 0, 0.04 + 0.16, zz, 0.3, 0, 0);
+      ms(chain, toothGeo, M.brass, 0, 0.04 - 0.16, zz, -0.3, 0, 0);
+    }
+    var nose = new THREE.Group(); nose.position.set(0, 0.04, -1.02); chain.add(nose);
+    ms(nose, new THREE.TorusGeometry(0.092, 0.03, 6, 12), M.brass, 0, 0, 0, 0, Math.PI / 2, 0);
+    // hands: right on the rear grip, left on the top handle
+    addArm(g, [0.3, -0.6, 0.46], [0.1, -0.14, 0.2], 0.07, 0.05, [0.0, -0.06, 0.1], { side: 1 });
+    addArm(g, [-0.3, -0.62, 0.42], [-0.1, 0.02, -0.12], 0.07, 0.048, [0.0, 0.26, -0.18], { side: -1 });
+    var flash = addFlash(g, 0, 0.04, -1.04, 0.001);
+    return { root: root, refs: { flash: flash, chain: chain }, muzzle: new THREE.Vector3(0, 0.04, -1.04) };
+  }
+
+  function buildSunfire() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // heavy siege lance: wide ribbed tube
+    ms(g, latheZ([[0.0, 0], [0.2, 0], [0.26, 0.06], [0.27, 0.3], [0.24, 0.42], [0.25, 0.74], [0.29, 0.82], [0.24, 0.9], [0.16, 0.88], [0.0, 0.86]], 14), M.steel, 0, 0.2, 0.02);
+    [-0.14, -0.34, -0.54].forEach(function (zz, i) { ms(g, new THREE.TorusGeometry(i === 0 ? 0.285 : 0.265, 0.03, 6, 16), i % 2 ? M.brass : M.dark, 0, 0.2, zz); });
+    // glowing energy channels on both flanks
+    [-0.25, 0.25].forEach(function (xx) { for (var i = 0; i < 4; i++) ms(g, new THREE.BoxGeometry(0.035, 0.075, 0.11), M.lime, xx, 0.2, -0.14 - i * 0.13); });
+    // triple emitter prongs and the glowing bore
+    [0, 1, 2].forEach(function (k) { var a = k / 3 * Math.PI * 2 + 0.5; ms(g, sideGeo([[0.84, 0.16], [1.08, 0.2], [1.1, 0.25], [0.88, 0.24]], 0.05, 0.012), M.brass, Math.cos(a) * 0.13, 0.2 + Math.sin(a) * 0.13, 0.02); });
+    ms(g, new THREE.SphereGeometry(0.125, 10, 8), M.lime, 0, 0.2, -0.9);
+    ms(g, new THREE.TorusGeometry(0.16, 0.025, 6, 14), M.dark, 0, 0.2, -0.88);
+    // carry handle, side power drum, hoses
+    ms(g, tube([[0, 0.46, -0.08], [0, 0.56, -0.2], [0, 0.56, -0.5], [0, 0.47, -0.62]], 0.026, 14), M.dark, 0, 0.03, 0);
+    var drum = new THREE.Group(); drum.position.set(-0.3, 0.06, -0.2); drum.rotation.y = Math.PI / 2; g.add(drum);
+    ms(drum, latheZ([[0.0, 0], [0.14, 0], [0.16, 0.03], [0.16, 0.26], [0.13, 0.3], [0.0, 0.3]], 12), M.dark, 0, 0, 0);
+    ms(drum, new THREE.TorusGeometry(0.163, 0.024, 5, 14), M.brass, 0, 0, -0.05);
+    ms(drum, new THREE.TorusGeometry(0.163, 0.024, 5, 14), M.brass, 0, 0, -0.25);
+    ms(g, tube([[-0.4, 0.26, -0.2], [-0.32, 0.34, -0.12], [-0.18, 0.32, -0.06]], 0.024, 10), M.lime, 0, 0, 0);
+    ms(g, tube([[-0.38, -0.02, -0.24], [-0.3, -0.06, -0.12], [-0.15, -0.04, -0.06]], 0.028, 10), M.dark, 0, 0, 0);
+    // grip frame + trigger
+    ms(g, sideGeo([[-0.14, 0.04], [0.04, 0.04], [0.03, -0.04], [-0.08, -0.3], [-0.24, -0.28], [-0.2, -0.1], [-0.16, -0.02]], 0.11, 0.02), M.grip, 0, 0.1, 0.02);
+    ms(g, sideGeo([[-0.2, 0.04], [0.1, 0.0], [0.14, 0.08], [-0.16, 0.1]], 0.15, 0.02), M.dark, 0, 0.1, 0.02);
+    ms(g, tube([[-0.04, 0.02, 0.0], [-0.05, -0.03, 0.02], [-0.02, -0.05, 0.03], [0.02, -0.02, 0.02], [0.03, 0.03, 0.0]], 0.012, 10), M.brass, 0, 0.18, 0);
+    addArm(g, [0.3, -0.62, 0.5], [0.1, -0.16, 0.22], 0.07, 0.052, [0.0, -0.06, 0.1], { side: 1 });
+    addArm(g, [-0.34, -0.66, 0.36], [-0.12, -0.14, -0.24], 0.07, 0.05, [0.0, -0.04, -0.46], { side: -1 });
+    var flash = addFlash(g, 0, 0.2, -1.02, 1.0);
+    return { root: root, refs: { flash: flash }, muzzle: new THREE.Vector3(0, 0.2, -1.02) };
+  }
+
   W.build = function () {
     initMats();
     var scene = new THREE.Scene();
@@ -226,15 +410,15 @@
     var rim = new THREE.DirectionalLight(0xff9a4a, 1.15); rim.position.set(1.8, -0.4, -1.4); scene.add(rim);
     var warm = new THREE.PointLight(0xff9a4a, 1.1, 4.5, 1.4); warm.position.set(-0.35, 0.0, -0.7); scene.add(warm);
     var models = [];
-    [buildRivet, buildBreacher, buildVulcan].forEach(function (fn, i) {
+    [buildGauntlet, buildRivet, buildBreacher, buildVulcan, buildHammer, buildIon, buildTwin, buildRipper, buildSunfire].forEach(function (fn, i) {
       var m = fn();
       T.mergeRigid(m.root, m.refs.ind ? [m.refs.ind] : []);
-      m.root.visible = i === 0; m.root.scale.setScalar(W.LIST[i].scale || 1); scene.add(m.root);
+      m.root.visible = i === 1; m.root.scale.setScalar(W.LIST[i].scale || 1); scene.add(m.root);
       models.push({ root: m.root, refs: m.refs, muzzle: m.muzzle, def: W.LIST[i] });
     });
     W.scene = scene; W.camera = camera; W.models = models;
-    W.st = { active: 0, recoil: 0, flashT: 0, pumpT: 0, spin: 0, lower: 0, swayX: 0, swayY: 0, t: 0, bob: 0 };
-    setWeapon(0, true);
+    W.st = { active: 1, recoil: 0, flashT: 0, pumpT: 0, spin: 0, lower: 0, swayX: 0, swayY: 0, t: 0, bob: 0, chainT: 0 };
+    setWeapon(1, true);
     W.flashLight = new THREE.PointLight(0xffb050, 0, 4.0, 1.5); scene.add(W.flashLight);
     return W;
   };
@@ -249,9 +433,12 @@
   W.activeIndex = function () { return W.st.active; };
   W.fire = function (i) {
     var st = W.st, m = W.models[st.active]; if (!m) return;
-    st.recoil = m.def.recoil; st.flashT = 0.052;
-    if (m.def.id === "breacher") st.pumpT = 0.62;
+    st.recoil = m.def.recoil; st.flashT = (m.def.flashScale || 0) > 0 ? 0.052 : 0;
+    if (m.def.twin) st.pumpT = 0.85;
+    else if (m.def.rocket) st.pumpT = 0.95;
+    else if (m.def.breacher) st.pumpT = 0.62;
     var fl = m.refs.flash;
+    if (!fl || !(m.def.flashScale > 0)) return;
     fl.core.material.rotation = Math.random() * Math.PI * 2;
     var s = fl.scale * (0.85 + Math.random() * 0.45);
     fl.core.scale.set(s * 1.15, s, 1); fl.halo.scale.set(s * 2.0, s * 2.0, 1);
@@ -277,8 +464,8 @@
     var breathe = Math.sin(st.t * 1.4) * 0.004;
     var lower = st.lower * st.lower * 0.42;
     var b = m.def.basePos, r = m.def.baseRot;
-    m.root.position.set(b[0] + bobX + st.swayX + (o.speedFov || 0) * 0.004, b[1] + bobY + breathe + st.swayY - lower - rec * 0.008, b[2] + rec * 0.07 + (o.rollVis ? 0 : 0));
-    m.root.rotation.set(r[0] + rec * 0.115 + st.swayY * 0.9 + st.lower * 0.38, r[1] + st.swayX * 1.4, r[2] + bobX * 1.4 + st.swayX * 0.9 - st.lower * 0.32);
+    m.root.position.set(b[0] + bobX + st.swayX + (o.speedFov || 0) * 0.004, b[1] + bobY + breathe + st.swayY - lower - rec * 0.008, b[2] + rec * (m.def.punch ? -0.26 : 0.07) + (m.def.ripper ? -st.lower * 0.1 : 0));
+    m.root.rotation.set(r[0] + rec * (m.def.punch ? -0.06 : 0.115) + st.swayY * 0.9 + st.lower * 0.38, r[1] + st.swayX * 1.4, r[2] + bobX * 1.4 + st.swayX * 0.9 - st.lower * 0.32);
     // flashes
     var fl = m.refs.flash;
     var on = st.flashT > 0;
@@ -302,8 +489,19 @@
     if (m.refs.ind) {
       m.refs.ind.material.emissiveIntensity = 1.8 + Math.sin(st.t * 5) * 0.45 + (on ? 2 : 0);
     }
-    if (W.models[0].refs.ind) W.models[0].refs.ind.scale.setScalar(1 + (st.flashT > 0 ? 1 : 0) * 0.35);
-    M.heat.emissiveIntensity = 1.8 + (o.spin || 0) * 1.8 + (on ? 1.6 : 0);
+    if (W.models[1].refs.ind) W.models[1].refs.ind.scale.setScalar(1 + (st.flashT > 0 ? 1 : 0) * 0.35);
+    if (m.refs.hinge) {
+      var brk = st.pumpT > 0.15 ? Math.sin(clamp((0.85 - st.pumpT) / 0.34, 0, 1) * Math.PI) : 0;
+      m.refs.hinge.rotation.x = brk * 0.5;
+    }
+    if (m.refs.rocket) m.refs.rocket.visible = !(st.pumpT > 0.1 && st.pumpT < 0.62);
+    if (m.refs.chain) {
+      st.chainT += dt * (1.1 + (o.spin || 0) * 6.5);
+      m.refs.chain.position.z = (st.chainT % 0.072) - 0.036;
+    }
+    M.heat.emissiveIntensity = 1.8 + (o.spin || 0) * 1.8 + (on ? 1.6 : 0) + (m.def.ripper ? 1.6 : 0);
+    M.lime.emissiveIntensity = 2.2 + Math.sin(st.t * 6) * 0.5 + (on ? 2.2 : 0);
+    M.cool.emissiveIntensity = 2.0 + Math.sin(st.t * 5) * 0.4 + (on ? 1.8 : 0);
   };
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   W.dispose = function () {
