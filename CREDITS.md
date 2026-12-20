@@ -76,7 +76,7 @@ style. It generates a 96 × 96 × 48 block world (plus Emberdepths and Pale Void
 meshes chunks with ambient occlusion and a procedural tile atlas, and adds Survival and Creative
 modes, health, hunger, armour, XP, smelting, chests, farming, 25 advancements, a village of four
 traders, enchanting, brewing and potions, fishing, levers, pistons, lamps and pressure plates,
-slabs and stairs, rain, 25 mob types, a dragon boss and a win screen. It uses the local three.js
+slabs and stairs, rain, 12 mob types, a dragon boss and a win screen. It uses the local three.js
 engine (`games/assets/three.min.js`); all art, UI, code and synthesized sound are original.
 
 **Hollowroot** (`games/hollowroot/`) is an original 2D pixel-art sandbox in the Terraria style. It

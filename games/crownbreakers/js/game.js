@@ -877,18 +877,19 @@
       /* Camp button: plain join / leave toggle. */
       if (p2.on) p2.on = false;
       else { p2.on = true; if (list.indexOf(p2.knight) < 0 || p2.knight === p1k) { var pickIdx0 = -1; for (var i0 = 0; i0 < list.length; i0++) if (list[i0] !== p1k) { pickIdx0 = list[i0]; break; } if (pickIdx0 >= 0) p2.knight = pickIdx0; else if (list.length) p2.knight = list[0]; } }
-    } else if (!p2.on) {
-      p2.on = true;
-      if (list.indexOf(p2.knight) < 0 || p2.knight === p1k) { var pickIdx = -1; for (var i = 0; i < list.length; i++) if (list[i] !== p1k) { pickIdx = list[i]; break; } if (pickIdx >= 0) p2.knight = pickIdx; else if (list.length) p2.knight = list[0]; }
     } else {
-      var at = list.indexOf(p2.knight), moved = false;
-      for (var step = 1; step <= list.length; step++) {
-        var cand = list[(at + step) % list.length];
-        if (step === list.length && cand === p1k) break;
-        if (cand !== p1k) { if (step === list.length) { p2.on = false; moved = true; break; } if (cand !== p2.knight) { p2.knight = cand; moved = true; break; } }
-        else if (step === list.length) { p2.on = false; moved = true; break; }
+      /* Select screen: Off -> first other unlocked knight -> ... -> last other knight -> Off. */
+      var cands = list.filter(function (k) { return k !== p1k; });
+      if (!p2.on) {
+        if (cands.length) { p2.on = true; p2.knight = cands[0]; } else p2.on = false;
+      } else if (!cands.length) {
+        p2.on = false;
+      } else {
+        var at = cands.indexOf(p2.knight);
+        if (at < 0) p2.knight = cands[0];
+        else if (at >= cands.length - 1) p2.on = false;
+        else p2.knight = cands[at + 1];
       }
-      if (!moved) p2.on = false;
     }
     saveProfile(); syncP2UI();
     if (S.screen === "map") renderMap(); if (S.screen === "select") markSelect();

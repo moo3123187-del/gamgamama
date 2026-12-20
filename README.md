@@ -18,7 +18,7 @@ those genres with original names, art, code and synthesized Web Audio sound. Eac
 how-to-play screens, touch controls and a local progress save (localStorage).
 
 - **Blockreach**: Survival and Creative modes, health, hunger, armour, XP, farming, smelting,
-  chests, 25 mob types, 25 advancements, four villagers with trading, enchanting, brewing and
+  chests, 12 mob types plus the Pale Wyrm dragon, 25 advancements, four villagers with trading, enchanting, brewing and
   potions, fishing, levers/pistons/lamps, slabs and stairs, rain, the Emberdepths and Pale Void
   dimensions and a dragon boss.
 - **Hollowroot**: ten regions, NPCs with housing, shops and a healer, mana, armour sets, trinkets,

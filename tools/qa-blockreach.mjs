@@ -14,6 +14,8 @@ const shotdir = args.shotdir || 'verification';
 fs.mkdirSync(shotdir, { recursive: true });
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const DBG = !!process.env.QA_DEBUG;
+const dbg = (...a) => { if (DBG) console.log('  [dbg]', ...a); };
 const results = [];
 function check(name, ok, detail) {
   results.push({ name, ok: !!ok, detail: detail === undefined ? '' : String(detail) });
@@ -85,15 +87,18 @@ async function runDesktop(browser) {
     // Moving the cursor while the pointer is locked turns the camera, so aim after the move and keep re-aiming while held.
     await page.mouse.move(590, 380); await wait(60);
     await api((t) => { window.__blockreach.lookAt(t[0] + 0.5, t[1] + 0.5, t[2] + 0.5); }, tgt); await wait(120);
+    if (DBG) dbg('hold start', JSON.stringify(tgt), JSON.stringify(await api(() => { const b = window.__blockreach; return { mode: b.mode, locked: b.state.locked, tgt: b.target && b.target.blockName, hp: b.state.hp }; })));
     await page.mouse.down({ button: 'left' });
     const t0 = Date.now(); let gone = false;
     while (Date.now() - t0 < maxMs) {
       await wait(350);
       gone = await api((t) => window.__blockreach.getBlock(t[0], t[1], t[2]) === 0, tgt);
+      if (DBG) dbg(' poll', Date.now() - t0, gone ? 'gone' : 'still');
       if (gone) break;
       await api((t) => { window.__blockreach.lookAt(t[0] + 0.5, t[1] + 0.5, t[2] + 0.5); }, tgt);
     }
     await page.mouse.up({ button: 'left' }); await wait(200);
+    if (DBG) dbg('hold end gone=' + gone);
     return gone;
   };
   const tele = async (x, y, z) => { await api((a) => { const b = window.__blockreach; b.teleport(a[0], a[1], a[2]); }, [x, y, z]); await wait(220); };
@@ -229,6 +234,7 @@ async function runDesktop(browser) {
       }, id);
       if (!found) break;
       const tgt = found.t;
+      if (DBG) dbg('mineBlockNamed', id, 'try', tries, 'target', JSON.stringify(tgt));
       await tele(found.s[0], found.s[1], found.s[2]);
       await aim(tgt[0] + 0.5, tgt[1] + 0.5, tgt[2] + 0.5);
       await wait(200);
@@ -273,7 +279,7 @@ async function runDesktop(browser) {
   await closeAny();
   // place the workbench with real right click on the ground in front
   await api(() => {
-    const b = window.__blockreach, s = b.state; b.give('cobblestone', 24); b.give('coal', 8); b.give('raw_iron', 4);
+    const b = window.__blockreach;
     const slot = b.state.hotbar.indexOf('workbench'); if (slot >= 0) b.selectSlot(slot);
     b.teleport(47.5, 26.5, 52.5);
     const w = b.world(); const gy = window.BRWorld.groundY(w, 47, 54); b.teleport(47.5, gy + 1.02, 52.5);
@@ -343,6 +349,7 @@ async function runDesktop(browser) {
         return best;
       }, bid);
       if (!t) break;
+      if (DBG) dbg('mineIdNear', bid, 'try', tries, 'mined', mined, 'target', JSON.stringify(t.t));
       await tele(t.s[0], t.s[1], t.s[2]);
       await api((a) => window.__blockreach.lookAt(a[0] + 0.5, a[1] + 0.5, a[2] + 0.5), t.t);
       await wait(260);
@@ -353,22 +360,25 @@ async function runDesktop(browser) {
     }
     return mined >= n;
   }
-  await mineIdNear(11, 3, 2600); // IRON ore
+  // a wooden pickaxe mines coal and stone but NOT iron ore (iron needs a stone pickaxe, like the classic)
+  await mineIdNear(10, 5, 2600); // COAL
   s = await state();
-  check('iron ore mined with wooden pick', (s.inv.raw_iron || 0) >= 3, 'raw_iron=' + (s.inv.raw_iron || 0));
-  await mineIdNear(10, 3, 2600); // COAL
+  check('coal ore mined with the wooden pick', (s.inv.coal || 0) >= 4, 'coal=' + (s.inv.coal || 0));
+  const minedBeforeCobble = (await state()).stats.mined;
+  await mineIdNear(3, 12, 2200); // STONE (drops cobblestone, like the classic)
   s = await state();
-  check('coal ore mined', (s.inv.coal || 0) >= 4, 'coal=' + (s.inv.coal || 0));
-  await mineIdNear(4, 10, 2200); // COBBLE
-  s = await state();
-  check('stone mined into cobblestone', (s.inv.cobblestone || 0) >= 8, 'cobble=' + (s.inv.cobblestone || 0));
+  check('stone mined into cobblestone', s.stats.mined - minedBeforeCobble >= 10 && (s.inv.cobblestone || 0) >= 8, 'mined=' + (s.stats.mined - minedBeforeCobble) + ' cobble=' + (s.inv.cobblestone || 0));
   const minedBeforeStone = (await state()).stats.mined;
-  await mineIdNear(3, 4, 2600); // STONE (drops cobblestone, like the classic)
+  const cobbleBeforeStone = (await state()).inv.cobblestone || 0;
+  await mineIdNear(3, 4, 2600); // STONE again: the count must grow from real breaks
   s = await state();
-  check('stone blocks mined into cobblestone', s.stats.mined - minedBeforeStone >= 3 && (s.inv.cobblestone || 0) >= 8, 'mined=' + (s.stats.mined - minedBeforeStone) + ' cobble=' + (s.inv.cobblestone || 0));
+  check('more stone blocks mined into cobblestone', s.stats.mined - minedBeforeStone >= 3 && (s.inv.cobblestone || 0) > cobbleBeforeStone, 'mined=' + (s.stats.mined - minedBeforeStone) + ' cobble=' + cobbleBeforeStone + '->' + (s.inv.cobblestone || 0));
+  check('no free iron: raw iron is still 0 before the stone pickaxe', (s.inv.raw_iron || 0) === 0, 'raw_iron=' + (s.inv.raw_iron || 0));
 
   // craft furnace + stone pickaxe at the workbench (teleport back to the village workbench to shorten travel)
   await tele(31.5, 28.02, 45.5); // inside village hut with furnace + workbench nearby
+  // top up building stone for the furnace, pick, sword and voidstone portal (the mining checks above ran without gifts)
+  await api(() => { const b = window.__blockreach; b.give('cobblestone', 24); b.give('coal', 4); });
   await keyPress(page, 'KeyE'); await wait(350);
   await craftUI('sticks'); await craftUI('sticks');
   const madeFurnace = await craftUI('furnace');
@@ -376,6 +386,13 @@ async function runDesktop(browser) {
   s = await state();
   check('craft furnace and stone pickaxe (real clicks)', madeFurnace && madeStonePick && (s.inv.furnace || 0) >= 1 && (s.inv.pick_stone || 0) >= 1, JSON.stringify({ furnace: s.inv.furnace, pick_stone: s.inv.pick_stone }));
   await closeAny();
+
+  // the new stone pickaxe can now mine iron ore for real
+  await api(() => { const b = window.__blockreach; const sl = b.state.hotbar.indexOf('pick_stone'); if (sl >= 0) b.selectSlot(sl); });
+  await mineIdNear(11, 3, 2600); // IRON ore
+  s = await state();
+  check('iron ore mined with the stone pickaxe (no free iron)', (s.inv.raw_iron || 0) >= 3, 'raw_iron=' + (s.inv.raw_iron || 0));
+  await tele(31.5, 28.02, 45.5); // back to the village furnace
 
   // smelt iron + charcoal at the village furnace through the real Smelt UI
   // (crafting above may have used every log, so top up the raw logs the charcoal recipe needs)
@@ -676,6 +693,94 @@ async function runDesktop(browser) {
     }
   }
 
+  // --- slabs & stairs, redstone-lite (lever -> lamp), rain, and world-edit persistence ---
+  const buildSpot = await api(() => {
+    const b = window.__blockreach, W = window.BRWorld, w = b.world();
+    function ok4(x, z) {
+      const gy = W.groundY(w, x, z); if (gy == null || gy < 2) return null;
+      for (let dz = 0; dz < 2; dz++) for (let dx = 0; dx < 4; dx++) {
+        if (W.groundY(w, x + dx, z + dz) !== gy) return null;
+        for (let y = gy + 1; y <= gy + 3; y++) if (b.getBlock(x + dx, y, z + dz) !== 0) return null;
+      }
+      return gy;
+    }
+    for (let z = 62; z >= 36; z--) for (let x = 38; x <= 58; x++) {
+      if (Math.abs(x - 48) < 5 && Math.abs(z - 50) < 5) continue;
+      const gy = ok4(x, z); if (gy != null && b.getBlock(x, gy, z) === 1) return { x, z, gy };
+    }
+    return null;
+  });
+  let placedBlocks = [], qaCells = null;
+  if (!buildSpot) check('flat grass build spot found near spawn', false);
+  else {
+    const gy = buildSpot.gy, bz = buildSpot.z;
+    qaCells = { slab: [buildSpot.x, gy + 1, bz], lamp: [buildSpot.x + 1, gy + 1, bz], lever: [buildSpot.x + 2, gy + 1, bz], stairs: [buildSpot.x + 3, gy + 1, bz] };
+    const STAIRS = [B.STONE_STAIRS_N, B.STONE_STAIRS_E, B.STONE_STAIRS_S, B.STONE_STAIRS_W];
+    // stand behind a front-row cell, aim at the top of the ground block below it and right-click (real mouse + pack clicks)
+    const placeOnGround = async (item, cellX, wantIds) => {
+      // the materials for the build were crafted/mined during play; top up the specific block items (test setup only)
+      await api((id) => { const b = window.__blockreach; if ((b.state.inv[id] || 0) < 1) b.give(id, 1); }, item);
+      const held = await holdItem(item);
+      if (!held) { dbg('placeOnGround: could not hold', item); return false; }
+      let done = false;
+      for (let k = 0; k < 5 && !done; k++) {
+        await api((a) => {
+          const b = window.__blockreach;
+          b.teleport(a[0] + 0.6, a[1] + 0.02, a[3]);
+          b.lookAt(a[0] + 0.35, a[1] + 0.62, a[3] - 0.9);
+        }, [cellX, gy, 0, bz + 1.5]);
+        await page.mouse.move(590, 380); await wait(80);
+        await api((a) => { window.__blockreach.lookAt(a[0] + 0.35, a[1] + 0.62, a[2] + 0.62); }, [cellX, gy, bz]);
+        await wait(380);
+        await clickAt(page, 590, 380, { button: 'right' }); await wait(420);
+        done = await api((a) => a[3].indexOf(window.__blockreach.getBlock(a[0], a[1], a[2])) >= 0, [cellX, gy + 1, bz, wantIds]);
+      }
+      return done;
+    };
+    const slabOk = await placeOnGround('stone_slab', buildSpot.x, [B.STONE_SLAB]);
+    check('stone slab placed with real right click', slabOk);
+    await api((c) => { window.__blockreach.teleport(c[0] + 0.5, c[1] + 0.9, c[2] + 0.5); }, qaCells.slab);
+    await wait(1100);
+    const sy = (await state()).player.y;
+    check('player stands on the slab at half-block height', Math.abs(sy - (gy + 1.5)) < 0.12, 'y=' + sy.toFixed(2) + ' want ' + (gy + 1.5));
+    const lampOk = await placeOnGround('lamp', buildSpot.x + 1, [B.LAMP_OFF]);
+    check('lamp placed with real right click', lampOk);
+    const leverOk = await placeOnGround('lever', buildSpot.x + 2, [B.LEVER_OFF]);
+    check('lever placed with real right click', leverOk);
+    if (lampOk && leverOk) {
+      // hold an empty slot so right-click flips the lever instead of placing another block
+      await api(() => { const b = window.__blockreach, h = b.state.hotbar; for (let i = 0; i < h.length; i++) if (!h[i]) { b.selectSlot(i); break; } });
+      const flip = async () => {
+        await api((a) => {
+          const b = window.__blockreach;
+          b.teleport(a[0] + 0.6, a[1] + 0.02, a[2] + 0.9);
+          b.lookAt(a[0] + 0.5, a[1] + 0.32, a[2]);
+        }, [buildSpot.x + 2, gy + 1, bz]);
+        await page.mouse.move(590, 380); await wait(80);
+        await api((a) => { window.__blockreach.lookAt(a[0] + 0.5, a[1] + 0.32, a[2] + 0.5); }, [buildSpot.x + 2, gy + 1, bz]);
+        await wait(380);
+        await clickAt(page, 590, 380, { button: 'right' }); await wait(420);
+      };
+      await flip();
+      s = await state();
+      let lb = await api((c) => [window.__blockreach.getBlock(c.lamp[0], c.lamp[1], c.lamp[2]), window.__blockreach.getBlock(c.lever[0], c.lever[1], c.lever[2])], qaCells);
+      check('flipping the lever lights the lamp (engineer advancement)', lb[0] === B.LAMP_ON && lb[1] === B.LEVER_ON && s.adv.includes('engineer'), JSON.stringify(lb) + ' engineer=' + s.adv.includes('engineer'));
+      await flip();
+      lb = await api((c) => [window.__blockreach.getBlock(c.lamp[0], c.lamp[1], c.lamp[2]), window.__blockreach.getBlock(c.lever[0], c.lever[1], c.lever[2])], qaCells);
+      check('flipping the lever back turns the lamp off', lb[0] === B.LAMP_OFF && lb[1] === B.LEVER_OFF, JSON.stringify(lb));
+    }
+    const stairsOk = await placeOnGround('stone_stairs_n', buildSpot.x + 3, STAIRS);
+    const stBlock = await api((c) => window.__blockreach.getBlock(c[0], c[1], c[2]), qaCells.stairs);
+    check('stone stairs placed with real right click', stairsOk && STAIRS.indexOf(stBlock) >= 0, 'block=' + stBlock);
+    const rainNow = await api(() => window.__blockreach.setWeather(true));
+    await wait(500);
+    check('rain starts and the game keeps playing', rainNow === true && (await state()).mode === 'playing', 'rain=' + rainNow);
+    await api((c) => { window.__qaCells = [c.slab, c.lamp, c.lever, c.stairs]; }, qaCells);
+    placedBlocks = await api(() => window.__qaCells.map((c) => window.__blockreach.getBlock(c[0], c[1], c[2])));
+    const edCount = await api(() => window.__blockreach.state.editsCount);
+    check('placed blocks are recorded as world edits', edCount > 4 && placedBlocks[0] === B.STONE_SLAB, 'edits=' + edCount + ' blocks=' + JSON.stringify(placedBlocks));
+  }
+
   // --- pause, Save & Quit, reload, Continue (saves check) ---
   await api(() => { const b = window.__blockreach; const sl = b.state.hotbar.indexOf('potion_strength'); });
   await keyPress(page, 'Escape'); await wait(350);
@@ -683,12 +788,16 @@ async function runDesktop(browser) {
   await clickSel(page, '#quitBtn'); await wait(900);
   const titleState = await api(() => ({ mode: window.__blockreach.mode, cont: !document.getElementById('btnContinue').classList.contains('hidden'), line: document.getElementById('titleSaveLine').textContent }));
   check('Save & Quit returns to title with a save', titleState.mode === 'title' && titleState.cont, titleState.line);
-  const before = await api(() => { const sv = JSON.parse(localStorage.getItem('arcade.blockreach.v1')); return { adv: sv.adv.length, inv: Object.keys(sv.inv).length, ench: Object.keys(sv.enchants || {}).length, dims: Object.keys(sv.dims || {}), day: sv.day, flags: sv.flags }; });
+  const before = await api(() => { const sv = JSON.parse(localStorage.getItem('arcade.blockreach.v1')); return { adv: sv.adv.length, inv: Object.keys(sv.inv).length, ench: Object.keys(sv.enchants || {}).length, dims: Object.keys(sv.dims || {}), day: sv.day, flags: sv.flags, edits: ((sv.dims || {}).overworld || {}).edits ? sv.dims.overworld.edits.length : -1, raining: !!sv.raining }; });
+  check('save file keeps the world edits and rain', before.edits > 4 && before.raining === true, 'edits=' + before.edits + ' raining=' + before.raining);
   await page.reload({ waitUntil: 'load' }); await wait(2600);
   await clickSel(page, '#btnContinue'); await wait(3300);
   s = await state();
-  const after = await api(() => { const b = window.__blockreach; return { adv: b.state.adv.length, inv: Object.keys(b.state.inv).length, ench: Object.keys(b.enchants).length, mode: b.state.mode, dragonDead: b.state.flags.dragon, villagers: b.villagers.length }; });
+  const after = await api((cells) => { const b = window.__blockreach; return { adv: b.state.adv.length, inv: Object.keys(b.state.inv).length, ench: Object.keys(b.enchants).length, mode: b.state.mode, dragonDead: b.state.flags.dragon, villagers: b.villagers.length, edits: b.state.editsCount, rain: b.rain, cells: cells.map((c) => b.getBlock(c[0], c[1], c[2])) }; }, qaCells ? [qaCells.slab, qaCells.lamp, qaCells.lever, qaCells.stairs] : []);
   check('reload + Continue restores the saved world', s.mode === 'playing' && after.dragonDead === true && after.villagers === 4 && after.adv === before.adv && after.inv === before.inv && after.ench === before.ench, JSON.stringify({ before, after }));
+  check('reload + Continue keeps placed blocks (slab, lamp, lever, stairs) and world edits', after.edits === before.edits && after.edits > 4 && JSON.stringify(after.cells) === JSON.stringify(placedBlocks), 'edits ' + before.edits + ' -> ' + after.edits + ' cells ' + JSON.stringify(after.cells) + ' want ' + JSON.stringify(placedBlocks));
+  check('reload + Continue keeps the rain', after.rain === true, 'rain=' + after.rain);
+  await api(() => window.__blockreach.setWeather(false)); await wait(200);
 
   // pause menu -> Advancements screen
   await keyPress(page, 'Escape'); await wait(300);

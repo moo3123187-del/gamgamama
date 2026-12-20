@@ -3,44 +3,45 @@ PASS title has Boss Rush button
 PASS intro cutscene opens
 PASS cutscene Space advances to knight select
 PASS select: Player 2 joins via button — 2P: Marigold (tap to change)
+PASS select: P2 button can leave (Off) and rejoin as Marigold — 2P: Tide (tap to change) > 2P: Bramble (tap to change) > Player 2: Off > 2P: Marigold (tap to change)
 PASS new adventure opens the map
 PASS shop lists new companions (Dusk Bat, Clockwork Bee) — 10 pets
 PASS shop lists new weapons — 19 rows
 PASS real shop purchases apply to hero — gold left 595, pets bat
 PASS camp training upgrade bought with real click — vitality 1
 PASS map button leaves and rejoins Player 2 — p2 knight 1
-PASS audio context is running and making sound — {"state":"running","started":144,"created":144,"muted":null,"icon":"♪"}
+PASS audio context is running and making sound — {"state":"running","started":150,"created":150,"muted":null,"icon":"♪"}
 PASS stage 1 starts in co-op with both knights — p1 200 p2 150
-PASS P2 moves with arrow keys — 150 -> 271
+PASS P2 moves with arrow keys — 150 -> 261
 PASS P2 blocks with Right Shift and casts with Slash — block=true mana 96 -> 89
-PASS P2 dodges (Right Ctrl) and jumps (Enter) — state dodge z 98
+PASS P2 dodges (Right Ctrl) and jumps (Enter) — state dodge z 82
 PASS spellblade: spell then melee carries the element
 PASS juggle: heavy launch followed by an air hit — launched=true
-PASS zone 1 cleared with real keyboard combat (P1 + P2) — kos 5, combo 13, hp 111/121
+PASS zone 1 cleared with real keyboard combat (P1 + P2) — kos 5, combo 13, hp 110/121
 PASS walking right with D advances to zone 2 — zone 1
 PASS P2 is knocked down and revived by P1 standing close — downed=true hp=61 screen playing
 PASS stage 1 boss lair reached — boss hp 560
-PASS stage 1 boss beaten with real attacks -> results screen — rank A time 32.80103199999973
-PASS sound effects fire during combat (oscillators started) — started 144 -> 1376
+PASS stage 1 boss beaten with real attacks -> results screen — rank A time 29.659111999999467
+PASS sound effects fire during combat (oscillators started) — started 150 -> 1257
 PASS save survives reload (Continue button) — Continue · Cinder · 1/12
-PASS continue restores cleared stage and unlock — unlocked 1 gold 2065
+PASS continue restores cleared stage and unlock — unlocked 1 gold 2057
 PASS Escape pauses and Save & Quit returns to title
 PASS mute button toggles sound and persists — {"before":{"txt":"♪","ls":null,"pressed":"false"},"on":{"txt":"✕","ls":"true","pressed":"true"},"persisted":{"txt":"✕","ls":"true","pressed":"true"},"off":{"txt":"♪","ls":"false","pressed":"false"}}
-PASS stage 2 cleared with real boss fight — rank A xp +108 coins 96 retries 0
-PASS stage 3 cleared with real boss fight — rank B xp +128 coins 100 retries 0
+PASS stage 2 cleared with real boss fight — rank A xp +108 coins 93 retries 0
+PASS stage 3 cleared with real boss fight — rank A xp +130 coins 108 retries 0
 PASS princess card shown after stage 3 — Princess Poppy
-PASS stage 4 cleared with real boss fight — rank A xp +154 coins 112 retries 0
-PASS stage 5 cleared with real boss fight — rank A xp +182 coins 132 retries 0
-PASS stage 6 cleared with real boss fight — rank A xp +210 coins 150 retries 0
+PASS stage 4 cleared with real boss fight — rank A xp +154 coins 120 retries 0
+PASS stage 5 cleared with real boss fight — rank A xp +182 coins 136 retries 0
+PASS stage 6 cleared with real boss fight — rank A xp +210 coins 142 retries 0
 PASS princess card shown after stage 6 — Princess Rosalind
-PASS stage 7 cleared with real boss fight — rank A xp +234 coins 154 retries 0
-PASS stage 8 cleared with real boss fight — rank A xp +260 coins 178 retries 0
-PASS stage 9 cleared with real boss fight — rank A xp +286 coins 190 retries 0
+PASS stage 7 cleared with real boss fight — rank A xp +234 coins 152 retries 0
+PASS stage 8 cleared with real boss fight — rank A xp +260 coins 184 retries 0
+PASS stage 9 cleared with real boss fight — rank A xp +286 coins 182 retries 0
 PASS princess card shown after stage 9 — Princess Isolde
-PASS stage 10 cleared with real boss fight — rank A xp +312 coins 202 retries 0
-PASS stage 11 cleared with real boss fight — rank A xp +336 coins 216 retries 0
+PASS stage 10 cleared with real boss fight — rank A xp +312 coins 194 retries 0
+PASS stage 11 cleared with real boss fight — rank A xp +338 coins 216 retries 0
 PASS princess card shown after stage 11 — Princess Celeste
-PASS stage 12 cleared with real boss fight — rank A xp +360 coins 220 retries 0
+PASS stage 12 cleared with real boss fight — rank S xp +364 coins 232 retries 0
 PASS ending cutscene plays and victory screen appears — slides 1 / 3,  THE CROWN IS BROKEN Lord Maledict falls. The Sun Crystal floats home to Castle Evercrown,
 PASS campaign completion saved — wins in save: 1
 PASS boss rush: all 12 champions in sequence -> results — taxman,treant,mirewitch,hydra,scorpion,boarbaron,yeti,rimeknight,golem,griffin,regent,wizard | BOSS RUSH · ALL CHAMPIONS
@@ -51,7 +52,8 @@ PASS desktop run: no page errors — []
 PASS phone: touch UI shown with both HUDs, no overlaps or off-screen HUD — {"overlaps":[],"off":[],"touch":true,"p2":true}
 PASS phone: virtual stick moves the knight — 200 -> 416
 PASS phone: LIGHT/HEAVY/BOLT/BURST/ULT buttons all act — tLight:ok tHeavy:ok tMagic:ok tBurst:ok tUlt:ok
-PASS phone: BLOCK hold, DODGE and JUMP buttons work — block=block dodge=dodge jumpZ=82
+PASS phone: BLOCK hold, DODGE and JUMP buttons work — block=block dodge=dodge jumpZ=87
 PASS phone run: no page errors — []
 
-ALL PASS (55 checks)
+ALL PASS (56 checks)
+EXIT 0

@@ -123,6 +123,12 @@ await sleep(120);
 const p2Label = await page.$eval('#p2Toggle', e => e.textContent);
 const coopAfterToggle = (await ST(page)).coop;
 ok('select: Player 2 joins via button', coopAfterToggle && /Marigold/.test(p2Label), p2Label);
+// keep clicking: P2 must cycle through the other unlocked knights, reach Off, and join again
+let offSeen = false, cycleTxt = [];
+for (let i = 0; i < 8 && !offSeen; i++) { await realClick(page, '#p2Toggle'); await sleep(110); const t = await page.$eval('#p2Toggle', e => e.textContent); cycleTxt.push(t); if (/off/i.test(t)) offSeen = true; }
+await realClick(page, '#p2Toggle'); await sleep(110);
+const p2Rejoined = (await ST(page)).coop && /Marigold/.test(await page.$eval('#p2Toggle', e => e.textContent));
+ok('select: P2 button can leave (Off) and rejoin as Marigold', offSeen && p2Rejoined, cycleTxt.join(' > ') + ' > ' + (await page.$eval('#p2Toggle', e => e.textContent)));
 await realClick(page, '#confirmKnight');
 await waitScreen(page, 'map', 3000, 'map');
 ok('new adventure opens the map', true);

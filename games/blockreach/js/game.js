@@ -63,7 +63,7 @@
   var armor = { head: null, chest: null, legs: null, feet: null }, armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }, toolUse = {};
   var chests = {}, openChest = null, adv = {}, smelts = [], dragon = null, projectiles = [], portalT = 0, portalCd = 0, lastOverworld = null, deathCause = "", victoryT = -1;
   var newMode = "survival", invTab = "craft", craftFilter = "all", lastSpaceTap = 0, hungerDrain = 0, starveT = 0, drownT = 0, lavaT = 0, cropCoords = [];
-  var quality = "high", lowRes = 1, pDirty = false, skyPaintKey = "", mobGeoCache = {}, prewarmed = false;
+  var quality = "high", pDirty = false, skyPaintKey = "", mobGeoCache = {}, prewarmed = false;
   var keys = {}, lmb = false, mouseDown = false, dragButton = -1, drag = null, isLocked = false, ignoreLockLoss = false;
   var touch = { moveX: 0, moveY: 0, stickId: null, lookId: null, lookX: 0, lookY: 0, jump: false, mine: false };
   var target = null, mining = { key: "", progress: 0, time: 1, block: 0 }, swing = 0, equipDip = 0, attackCd = 0, placeCd = 0, warnT = 0, warnKey = "";
@@ -452,10 +452,9 @@
   }
 
   function lowPixelRatio(w, h) {
-    /* Low quality draws 100k-150k canvas pixels (scaled down further if frames stay slow). */
+    /* Low quality draws about 150k canvas pixels (about 0.41x on a 1180x760 desktop, 0.67x on a phone). */
     var dpr = window.devicePixelRatio || 1;
-    var px = Math.max(100000, 150000 * lowRes);
-    return Math.min(dpr, Math.sqrt(px / Math.max(1, w * h)));
+    return Math.min(dpr, Math.sqrt(150000 / Math.max(1, w * h)));
   }
   function onResize() {
     if (!renderer) return;
@@ -466,7 +465,7 @@
     if (viewCamera) { viewCamera.aspect = w / h; viewCamera.updateProjectionMatrix(); }
   }
   function applyQuality(q) {
-    quality = q === "low" ? "low" : "high"; lowRes = 1;
+    quality = q === "low" ? "low" : "high";
     document.body.classList.toggle("q-low", quality === "low");
     document.body.classList.toggle("q-high", quality === "high");
     try { localStorage.setItem(QUALITY_KEY, quality); } catch (e) {}
@@ -759,6 +758,7 @@
     if (!dims[name]) dims[name] = WD.generate(world.seed >>> 0, name === "overworld" ? undefined : name);
     return dims[name];
   }
+  function savedEdits(v) { return Array.isArray(v) ? v : (v && Array.isArray(v.edits) ? v.edits : null); }
   function buildWorld(seed, editsByDim) {
     clearMobs(true); clearParticles(); clearFloatTexts(); clearProjectiles();
     var sd = (seed >>> 0) || 1;
@@ -767,9 +767,11 @@
       dims.overworld = WD.load(sd, editsByDim, undefined);
     } else {
       var ed = editsByDim || {};
-      dims.overworld = (ed.overworld && ed.overworld.length) ? WD.load(sd, ed.overworld, undefined) : WD.generate(sd);
-      if (ed.ember) dims.ember = WD.load(sd, ed.ember, "ember");
-      if (ed.void) dims.void = WD.load(sd, ed.void, "void");
+      /* v2 saves wrap each dimension's edit list as { edits: [...] }; older saves pass the list directly. */
+      var ovE = savedEdits(ed.overworld), emE = savedEdits(ed.ember), voE = savedEdits(ed.void);
+      dims.overworld = (ovE && ovE.length) ? WD.load(sd, ovE, undefined) : WD.generate(sd);
+      if (emE && emE.length) dims.ember = WD.load(sd, emE, "ember");
+      if (voE && voE.length) dims.void = WD.load(sd, voE, "void");
     }
     mountWorld(dims.overworld);
   }
@@ -4071,7 +4073,6 @@
       if (perfAcc > 3.2) {
         var avgFps = perfFrames / perfAcc; perfAcc = 0; perfFrames = 0;
         if (!perfDropped && QS.get("adaptive") !== "0" && !QS.get("quality") && avgFps < 25 && quality === "high") { perfDropped = true; applyQuality("low"); }
-        else if (quality === "low" && QS.get("adaptive") !== "0" && avgFps < 32 && lowRes > 0.61) { lowRes = Math.max(0.6, lowRes - 0.2); onResize(); }
       }
       updateClock(dt); updateLookKeys(dt); updatePlayerPhysics(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; renderAll(false); return; }
