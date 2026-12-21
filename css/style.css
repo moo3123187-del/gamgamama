@@ -324,3 +324,12 @@ main{max-width:1180px; margin:0 auto; padding:0 clamp(12px,3vw,32px) 60px}
 }
 @media (prefers-reduced-motion: reduce){ .web-spinner{animation:none} }
 .player-dot{margin:0 3px; vertical-align:middle}
+
+/* Hidden browser: reader-only pages, toast, notice. No framed HTML. */
+.btn.off{opacity:.35; pointer-events:none}
+a.btn{text-decoration:none}
+.web-toast{position:absolute; left:50%; bottom:26px; transform:translateX(-50%); max-width:90vw; width:max-content; background:#16223a; border:1px solid #35507d; color:var(--fg); padding:10px 16px; border-radius:10px; font-size:13px; line-height:1.4; box-shadow:0 8px 24px rgba(0,0,0,.45); z-index:5; text-align:center}
+.web-toast.hidden{display:none}
+.web-notice{max-width:840px; margin:0 auto 16px; background:#1a2740; border:1px solid #35507d; color:#d6e4ff; border-radius:10px; padding:10px 14px; font-size:13px; line-height:1.5}
+.web-article-actions a.btn{color:var(--fg)}
+.web-article-actions a.btn:hover{text-decoration:none}

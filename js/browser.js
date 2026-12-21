@@ -1,10 +1,11 @@
 /* Unblocked Arcade — hidden browser.
    A small web browser that lives inside the hub. The site itself fetches the
    search results and the readable page text, then draws them in this overlay.
+   Pages are never loaded in a frame, so Chrome never shows its "blocked" page.
    Adult sites and adult searches are blocked.
 
    Open it with Ctrl+Shift+B (or Cmd+Shift+B), or with the small dot in the footer.
-   Type "about:blank" in the address bar to show the start page.
+   Type "about:blank" (or "about.blank") in the address bar to show the start page.
    The "about:blank" button opens the whole hub in a new about:blank tab. */
 (function () {
   "use strict";
@@ -12,25 +13,26 @@
   var web = document.getElementById("web");
   if (!web) return;
   var docEl = document.getElementById("webDoc");
-  var frameEl = document.getElementById("webFrame");
   var urlEl = document.getElementById("webUrl");
   var formEl = document.getElementById("webForm");
   var statusEl = document.getElementById("webStatus");
   var lockEl = document.getElementById("webLock");
-  var directBtn = document.getElementById("webDirect");
+  var openEl = document.getElementById("webOpen");
   var backBtn = document.getElementById("webBack");
   var fwdBtn = document.getElementById("webFwd");
   var dotBtn = document.getElementById("browserDot");
   var dotBtn2 = document.getElementById("browserDot2");
+  var toastEl = document.getElementById("webToast");
+  var toastTimer = null;
 
   var READER = "https://r.jina.ai/";
   var opened = false;
-  var direct = false;
   var stack = [];          /* history entries: start | search | page | blocked */
   var at = -1;
   var seq = 0;             /* cancels stale async answers */
   var currentUrl = "";
   var currentTitle = "";
+  var openUrl = "";        /* address for the Open ↗ button */
 
   /* ------------------------------------------------------------ adult filter */
   /* Well-known adult domains. Sub-domains are covered by suffix match. */
@@ -44,7 +46,7 @@
     "nhentai.net", "hanime.tv", "rule34.xxx", "rule34.paheal.net", "gelbooru.com", "e621.net",
     "sankakucomplex.com", "danbooru.donmai.us", "yande.re", "fakku.net", "javhd.com",
     "javbus.com", "javmost.com", "literotica.com", "xhamster.desi", "xvideos.es", "porn.com",
-    "pornhd.com", "youporn.com", "xnxx.tv", "redtube.net", "spankbang.org", "hqporner.to",
+    "pornhd.com", "xnxx.tv", "redtube.net", "spankbang.org", "hqporner.to",
     "thumbzilla.com", "xtube.com", "tube8.com", "porntrex.com", "pornone.com", "sex.com",
     "pornpics.com", "sexvid.xxx", "ixxx.com", "nuvid.com", "iceporn.com", "hellporno.com",
     "empflix.com", "pornhublive.com", "camster.com", "sexcams.com", "livecamrips.com"
@@ -86,10 +88,8 @@
     try { var u = new URL(url); path = (u.pathname || "") + (u.search || ""); } catch (e) {}
     var hay = (host + path).toLowerCase();
     for (i = 0; i < HOST_TOKENS.length; i++) {
-      var re = new RegExp("(^|[^a-z0-9])" + HOST_TOKENS[i] + "([^a-z0-9]|$)");
+      var re = new RegExp("(^|[^a-z0-9])" + HOST_TOKENS[i] + "([0-9]*)([^a-z0-9]|$)");
       if (re.test(hay)) return true;
-      var re2 = new RegExp("(^|[^a-z0-9])" + HOST_TOKENS[i] + "[0-9]*([^a-z0-9]|$)");
-      if (re2.test(hay)) return true;
     }
     return false;
   }
@@ -126,6 +126,9 @@
   function clip(s, n) {
     s = String(s || "");
     return s.length > n ? s.slice(0, n - 1) + "…" : s;
+  }
+  function plainLen(md) {
+    return String(md || "").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[#*_>`|\-\[\]()]/g, " ").replace(/\s+/g, " ").trim().length;
   }
   function b64urlDecode(v) {
     try {
@@ -221,7 +224,7 @@
   }
   function splitRow(line) {
     var t = line.trim().replace(/^\|/, "").replace(/\|$/, "");
-    var cells = [], cur = "", esc2 = false;
+    var cells = [], cur = "";
     for (var i = 0; i < t.length; i++) {
       var c = t.charAt(i);
       if (c === "\\" && i + 1 < t.length) { cur += t.charAt(++i); continue; }
@@ -450,8 +453,9 @@
   }
 
   /* ------------------------------------------------------------ page reader */
+  var WALL_RE = /(just a moment\.\.\.|checking your browser|enable javascript and cookies to continue|you've been blocked by network security|attention required! \| cloudflare|access denied|target url returned error 40[13]|unusual traffic|google\.com\/sorry|are you a robot|verify you are human|complete the following challenge|bots use duckduckgo|robot check|ddos-guard|please enable cookies|before you continue to google)/i;
   function parseReader(text, reqUrl) {
-    var body = String(text || ""), title = "", src = reqUrl, published = "", error = "";
+    var body = String(text || ""), title = "", src = reqUrl, published = "", warnings = "";
     var cut = body.indexOf("Markdown Content:");
     if (cut >= 0) {
       var head = body.slice(0, cut);
@@ -460,21 +464,27 @@
       var s = (head.match(/^URL Source:\s*(\S+)/m) || [])[1];
       if (s) src = safeUrl(s, reqUrl) || reqUrl;
       published = ((head.match(/^Published Time:\s*(.*)$/m) || [])[1] || "").trim();
+      var wm = head.match(/^Warning:\s*(.*)$/gm);
+      if (wm) warnings = wm.join(" ");
+      if (/google\.[a-z.]+\/sorry/i.test(head)) {
+        return { error: "Google refused the reader with a bot check. Use the search box on the start page, or open Google in a new tab." };
+      }
+      if (WALL_RE.test(head) || WALL_RE.test(body.slice(0, 600))) {
+        return { error: "This site refused the reader (bot check or sign-in wall). Try again in a moment, or open it in a new tab." };
+      }
     } else {
       var t = body.trim();
       if (t.charAt(0) === "{") {
         try {
           var j = JSON.parse(t);
-          error = j.readableMessage || j.message || "";
-          if (j.code === 429) error = "The reader is busy (rate limit). Wait a minute and try again.";
-          else if (!error) error = "The reader could not open this page.";
-          return { error: error };
-        } catch (e) {}
+          var e = j.readableMessage || j.message || "";
+          if (j.code === 429) return { error: "The reader is busy (rate limit). Wait a minute and try again." };
+          return { error: e || "The reader could not open this page." };
+        } catch (e2) {}
       }
       if (!t) return { error: "The page returned no text." };
       body = t;
     }
-    if (/complete the following challenge|bots use DuckDuckGo/i.test(body)) return { error: "The page asked for a bot check. Try Site view, or open a different site." };
     title = cleanMd(title);
     var lines = body.split(/\r?\n/), first = -1;
     for (var i = 0; i < lines.length; i++) { if (lines[i].trim()) { first = i; break; } }
@@ -482,14 +492,24 @@
       var hm = lines[first].match(/^#\s+(.*)$/);
       if (hm && cleanMd(hm[1]).toLowerCase() === title.toLowerCase()) lines.splice(first, 1);
     }
-    return { title: title, url: src, published: published, html: mdToHtml(lines.join("\n"), src) };
+    body = lines.join("\n");
+    var len = plainLen(body);
+    var note = "";
+    if (len < 40) return { error: (warnings ? "This site did not send a readable page. " : "This site did not send a readable page. ") + "It may need scripts or a login. Open it in a new tab if you need the full site." };
+    if (len < 700) note = "Only a little text could be read from this site. It may need scripts or a login; open it in a new tab for the full site.";
+    else if (/maybe not yet fully loaded|cached snapshot/i.test(warnings)) note = "The reader used a cached copy of this page. Reload in a moment for the newest text.";
+    return { title: title, url: src, published: published, note: note, html: mdToHtml(body, src) };
   }
 
   /* ------------------------------------------------------------ history */
   function updateNav() {
     if (backBtn) { backBtn.disabled = at <= 0; backBtn.className = "btn ghost small" + (at <= 0 ? " off" : ""); }
     if (fwdBtn) { fwdBtn.disabled = at >= stack.length - 1; fwdBtn.className = "btn ghost small" + (at >= stack.length - 1 ? " off" : ""); }
-    if (lockEl) lockEl.textContent = direct ? "🌐" : (currentUrl ? "🔒" : "🔎");
+    if (lockEl) lockEl.textContent = currentUrl ? "🔒" : "🔎";
+    if (openEl) {
+      if (openUrl) { openEl.href = openUrl; openEl.className = "btn ghost small"; openEl.removeAttribute("tabindex"); openEl.setAttribute("aria-disabled", "false"); }
+      else { openEl.href = "#"; openEl.className = "btn ghost small off"; openEl.setAttribute("tabindex", "-1"); openEl.setAttribute("aria-disabled", "true"); }
+    }
   }
   function pushEntry(e) {
     stack = stack.slice(0, at + 1);
@@ -506,9 +526,10 @@
     }
     return "";
   }
+  var ABOUT_RE = /^about[:.](\/{0,2})?(blank|home|newtab|start)\/?$/i;
   function entryFor(input) {
     var s = String(input == null ? "" : input).replace(/^\s+|\s+$/g, "");
-    if (!s || /^about:blank\/?$/i.test(s)) return { type: "start" };
+    if (!s || ABOUT_RE.test(s)) return { type: "start" };
     var u = urlFromInput(s);
     if (u) return isBlockedUrl(u) ? { type: "blocked", input: u, url: u } : { type: "page", url: u };
     if (isAdultText(s)) return { type: "blocked", input: s };
@@ -517,22 +538,22 @@
 
   /* ------------------------------------------------------------ rendering */
   function setStatus(t) { if (statusEl) statusEl.textContent = t || ""; }
-  function showDoc() { docEl.className = "web-doc"; if (frameEl) { frameEl.className = "web-frame hidden"; frameEl.removeAttribute("src"); } }
-  function hideDoc() { docEl.className = "web-doc hidden"; if (frameEl) frameEl.className = "web-frame"; }
-  function updateDirectBtn() {
-    if (!directBtn) return;
-    directBtn.setAttribute("aria-pressed", direct ? "true" : "false");
-    directBtn.textContent = direct ? "Reader view" : "Site view";
-    directBtn.title = direct ? "Back to the clean reader view" : "Show the real site in a frame. Many sites block this; Reader view always works.";
+  function showToast(msg, ms) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.className = "web-toast";
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { if (toastEl) toastEl.className = "web-toast hidden"; }, ms || 3200);
   }
   function renderLoading(msg) {
     currentTitle = msg;
+    openUrl = "";
     docEl.innerHTML = '<div class="web-loading"><div class="web-spinner" aria-hidden="true"></div><p>' + esc(msg) + "</p></div>";
   }
   function renderStart() {
     var h = '<div class="web-start">' +
       '<div class="web-logo"><span aria-hidden="true">🧭</span> <b>Browse</b></div>' +
-      '<p class="web-tag">Search and read the web inside the hub. Adult sites and adult searches are blocked.</p>' +
+      '<p class="web-tag">Search and read the web inside the hub. Pages open as clean text. Adult sites and adult searches are blocked.</p>' +
       '<form id="webStartForm" class="web-startform" autocomplete="off">' +
         '<input id="webStartInput" type="text" inputmode="search" enterkeyhint="search" placeholder="Search the web" aria-label="Search the web" autocomplete="off" spellcheck="false">' +
         '<button class="btn" type="submit">Search</button>' +
@@ -562,8 +583,7 @@
     var sf = document.getElementById("webStartForm");
     if (sf) sf.addEventListener("submit", function (e) {
       e.preventDefault();
-      var v = si ? si.value : "";
-      navigate(v);
+      navigate(si ? si.value : "");
     });
   }
   function renderResults(q, list, source) {
@@ -588,41 +608,44 @@
     var h = '<article class="web-article"><div class="web-article-head">' +
       '<div class="web-crumb">' + esc(host) + (page.published ? " · " + esc(page.published.replace(/T.*$/, "")) : "") + "</div>" +
       "<h1>" + esc(page.title || host) + "</h1>" +
-      '<div class="web-article-actions"><button type="button" class="btn ghost small" data-web-action="direct">Site view</button>' +
-      '<button type="button" class="btn ghost small" data-web-action="copyurl">Copy address</button></div>' +
-      "</div>" + (page.html || '<p class="muted">This page has no readable text.</p>') + "</article>";
+      '<div class="web-article-actions">' +
+      '<a class="btn ghost small" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Open in new tab ↗</a>' +
+      '<button type="button" class="btn ghost small" data-web-action="copyurl">Copy address</button>' +
+      '<button type="button" class="btn ghost small" data-web-action="retry">Reload</button>' +
+      "</div></div>" +
+      (page.note ? '<div class="web-notice">' + esc(page.note) + "</div>" : "") +
+      (page.html || '<p class="muted">This page has no readable text.</p>') + "</article>";
     docEl.innerHTML = h;
     docEl.scrollTop = 0;
   }
   function renderBlocked(what) {
     docEl.className = "web-doc";
-    if (frameEl) { frameEl.className = "web-frame hidden"; frameEl.removeAttribute("src"); }
     docEl.innerHTML = '<div class="web-block"><div class="web-blockmark" aria-hidden="true">⛔</div><h1>Blocked</h1>' +
       "<p>Adult content is not allowed in this browser. Search for something else or open another site.</p>" +
       '<p class="muted">' + esc(clip(what, 140)) + "</p>" +
       '<button type="button" class="btn small" data-web-action="home">Back to the start page</button></div>';
     docEl.scrollTop = 0;
     setStatus("Blocked · adult content filter");
-    currentUrl = ""; currentTitle = "Blocked";
+    currentUrl = ""; currentTitle = "Blocked"; openUrl = "";
     updateNav();
   }
   function renderError(url, msg) {
-    docEl.innerHTML = '<div class="web-block"><div class="web-blockmark" aria-hidden="true">⚠️</div><h1>Page did not load</h1>' +
+    var safe = safeUrl(url) || "";
+    var openLink = safe ? '<a class="btn ghost small" href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a>' : "";
+    docEl.innerHTML = '<div class="web-block"><div class="web-blockmark" aria-hidden="true">⚠️</div><h1>Page did not open</h1>' +
       "<p>" + esc(msg) + "</p><p class=\"muted\">" + esc(url) + "</p>" +
-      '<div class="web-errbtns"><button type="button" class="btn small" data-web-action="retry">Try again</button>' +
-      '<button type="button" class="btn ghost small" data-web-action="direct">Open with Site view</button></div></div>';
+      '<div class="web-errbtns"><button type="button" class="btn small" data-web-action="retry">Try again</button>' + openLink +
+      '<button type="button" class="btn ghost small" data-web-action="home">Start page</button></div>' +
+      '<p class="web-tip">This browser reads text inside the hub, so it never shows a browser error page. Sites that need a login or scripts can still be opened in a new tab.</p></div>';
     docEl.scrollTop = 0;
-    setStatus("Page did not load");
-  }
-  function renderDirectNote() {
-    docEl.innerHTML = '<div class="web-loading"><div class="web-spinner" aria-hidden="true"></div><p>Loading the real site in a frame…</p></div>';
+    setStatus("Page did not open · " + hostOf(url));
+    currentUrl = ""; currentTitle = "Page did not open"; openUrl = safe;
+    updateNav();
   }
 
   /* ------------------------------------------------------------ actions */
   function loadReader(entry) {
     var my = ++seq;
-    direct = false; updateDirectBtn();
-    showDoc();
     currentUrl = ""; currentTitle = "";
     renderLoading("Reading " + hostOf(entry.url) + "…");
     setStatus("Loading " + hostOf(entry.url) + "…");
@@ -633,55 +656,43 @@
       if (err) {
         var msg = err === 429 ? "The reader is busy (rate limit). Wait a minute, then try again." :
           err === "timeout" ? "The page took too long to answer. Try again." :
-          "The page could not be loaded. Check the address, or try Site view.";
-        setStatus("Page did not load");
+          "This site could not be reached by the reader. It may be offline or block robots. Try again in a moment, or open it in a new tab.";
         renderError(entry.url, msg);
         return;
       }
       var page = parseReader(text, entry.url);
-      if (page.error) { setStatus("Page did not load"); renderError(entry.url, page.error); return; }
+      if (page.error) { renderError(entry.url, page.error); return; }
       currentUrl = page.url || entry.url;
       currentTitle = page.title || hostOf(currentUrl);
       entry.title = currentTitle;
       urlEl.value = currentUrl;
+      openUrl = currentUrl;
       renderPage(page, currentUrl);
       setStatus("Reader view · " + hostOf(currentUrl) + " · adult sites are blocked");
       updateNav();
     });
   }
-  function loadDirect(entry) {
-    var my = ++seq;
-    direct = true; updateDirectBtn();
-    urlEl.value = entry.url;
-    hideDoc();
-    renderDirectNote();
-    setStatus("Site view · " + hostOf(entry.url) + " · if the frame stays blank, the site refuses frames: switch back to Reader view");
-    try { frameEl.src = entry.url; } catch (e) { renderError(entry.url, "The frame could not open this address."); }
-    updateNav();
-    try { frameEl.focus(); } catch (e) {}
-    return my;
-  }
   function run(entry) {
     if (!entry) return;
     if (entry.type === "start") {
-      seq++; direct = false; updateDirectBtn(); showDoc();
+      seq++;
       renderStart();
       urlEl.value = "about:blank";
-      currentUrl = ""; currentTitle = "Start";
+      currentUrl = ""; currentTitle = "Start"; openUrl = "";
       setStatus("about:blank · start page");
       updateNav();
       return;
     }
     if (entry.type === "blocked") {
-      seq++; direct = false; updateDirectBtn(); showDoc();
+      seq++;
       urlEl.value = entry.input || "";
       renderBlocked(entry.input || "");
       return;
     }
     if (entry.type === "search") {
       var my = ++seq;
-      direct = false; updateDirectBtn(); showDoc();
       currentUrl = ""; currentTitle = "Search: " + entry.query;
+      openUrl = "https://duckduckgo.com/?q=" + encodeURIComponent(entry.query);
       urlEl.value = entry.query;
       renderLoading("Searching for “" + clip(entry.query, 80) + "”…");
       setStatus("Searching…");
@@ -695,40 +706,20 @@
       return;
     }
     if (entry.type === "page") {
-      if (direct) loadDirect(entry); else loadReader(entry);
+      loadReader(entry);
       return;
     }
   }
   function navigate(input, opts) {
     opts = opts || {};
     var e = entryFor(input);
-    if (e.type === "page" && opts.fromLink) {
-      /* links inside a page: drop the #fragment for the fetch, keep it on the address */
-      e.url = e.url.replace(/#.*$/, "");
-    }
-    if (e.type === "blocked") {
-      if (opts.push !== false) pushEntry(e);
-      run(e);
-      return;
-    }
+    if (e.type === "page" && opts.fromLink) e.url = e.url.replace(/#.*$/, "");
     if (opts.push !== false) pushEntry(e);
     run(e);
   }
   function back() { if (at > 0) { at--; updateNav(); run(stack[at]); } }
   function fwd() { if (at < stack.length - 1) { at++; updateNav(); run(stack[at]); } }
   function reload() { if (stack[at]) run(stack[at]); }
-  function setDirect(on) {
-    on = !!on;
-    var e = stack[at];
-    if (on) {
-      if (!e || e.type !== "page" || !e.url) { setStatus("Site view works on a web page. Open a result or type an address first."); return; }
-      loadDirect(e);
-    } else {
-      direct = false; updateDirectBtn();
-      if (e && e.type === "page") { seq++; run(e); }
-      else { showDoc(); updateNav(); }
-    }
-  }
 
   /* ------------------------------------------------------------ about:blank tab */
   function hubBase() {
@@ -765,13 +756,18 @@
   function openCloaked() {
     var win = null;
     try { win = window.open("about:blank", "_blank"); } catch (e) {}
-    if (!win) { setStatus("The browser blocked the new tab. Allow pop-ups for this site, then try again."); return false; }
+    if (!win) {
+      showToast("Your browser blocked the new tab. Allow pop-ups for this site, then tap about:blank again.", 5200);
+      setStatus("New tab blocked by the browser · allow pop-ups and try again");
+      return false;
+    }
     try {
       win.document.title = "about:blank";
       win.document.body.style.cssText = "background:#080b13;color:#e9eefb;font:16px system-ui;padding:24px";
       win.document.body.textContent = "Opening…";
     } catch (e) {}
     var base = hubBase();
+    showToast("Opened the hub in an about:blank tab.", 3200);
     request(base, 15000, function (err, html) {
       if (err || !html) {
         try { win.document.body.textContent = "The hub could not be loaded. Check the connection and try again."; } catch (e) {}
@@ -779,7 +775,7 @@
       }
       writeCloaked(win, html, base);
     });
-    setStatus("Opening the hub in an about:blank tab…");
+    setStatus("Opened an about:blank tab with the hub");
     return true;
   }
 
@@ -826,14 +822,14 @@
     forward: fwd,
     reload: reload,
     search: function (q) { navigate(q); },
-    setDirect: setDirect,
     openCloaked: openCloaked,
     isBlockedUrl: isBlockedUrl,
     isBlockedQuery: isAdultText,
     getState: function () {
       return {
-        opened: opened, direct: direct, at: at, depth: stack.length,
+        opened: opened, at: at, depth: stack.length,
         url: currentUrl, title: currentTitle, input: urlEl ? urlEl.value : "",
+        openUrl: openUrl,
         status: statusEl ? statusEl.textContent : "",
         entry: stack[at] ? { type: stack[at].type, url: stack[at].url || "", query: stack[at].query || "" } : null
       };
@@ -851,10 +847,10 @@
   if (urlEl) urlEl.addEventListener("focus", function () { try { urlEl.select(); } catch (e) {} });
   document.getElementById("webClose").addEventListener("click", closeBrowser);
   document.getElementById("webReload").addEventListener("click", reload);
-  document.getElementById("webHome").addEventListener("click", function () { navigate("", { push: false }); });
+  document.getElementById("webHome").addEventListener("click", function () { navigate("", { push: true }); });
   backBtn.addEventListener("click", back);
   fwdBtn.addEventListener("click", fwd);
-  if (directBtn) directBtn.addEventListener("click", function () { setDirect(!direct); });
+  if (openEl) openEl.addEventListener("click", function (e) { if (!openUrl) { e.preventDefault(); return; } });
   document.getElementById("webBlank").addEventListener("click", function () { openCloaked(); });
   if (dotBtn) dotBtn.addEventListener("click", function (e) { e.preventDefault(); openBrowser(true); });
   if (dotBtn2) dotBtn2.addEventListener("click", function (e) { e.preventDefault(); openBrowser(true); });
@@ -867,13 +863,12 @@
         if (act) {
           e.preventDefault();
           if (act === "cloak") openCloaked();
-          else if (act === "direct") setDirect(true);
           else if (act === "retry") reload();
           else if (act === "home") navigate("", { push: true });
           else if (act === "copyurl") {
             try {
               if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(currentUrl);
-              setStatus("Address copied · " + clip(currentUrl, 90));
+              showToast("Address copied · " + clip(currentUrl, 90), 2400);
             } catch (err) { setStatus(currentUrl); }
           }
           return;

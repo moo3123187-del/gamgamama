@@ -92,7 +92,7 @@ await shot(page, 'blocked');
 await typeIn(page, '#webUrl', 'https://www.pornhub.com/');
 await sleep(600);
 check(await page.evaluate(() => /Blocked/.test(document.getElementById('webDoc').textContent) && /pornhub/i.test(document.getElementById('webDoc').textContent)), 'adult address shows the blocked page');
-check(await page.evaluate(() => document.getElementById('webFrame').classList.contains('hidden') && !document.getElementById('webFrame').getAttribute('src')), 'blocked addresses never reach the frame');
+check(await page.evaluate(() => document.querySelectorAll('#web iframe, #webFrame').length === 0), 'the browser never puts web sites in a frame');
 
 /* home → start page, then a real search */
 await page.click('#webHome'); await sleep(300);
@@ -175,30 +175,57 @@ if (linkInfo) {
 await typeIn(page, '#webUrl', 'example.com');
 const exOk = await waitFor(() => page.evaluate(() => { const h = document.querySelector('.web-article h1'); return !!h && /Example Domain/i.test(h.textContent); }), 70000);
 check(exOk && await page.evaluate(() => /documentation/i.test(document.getElementById('webDoc').textContent)), 'typing a domain opens it in the reader', 'example.com → Example Domain');
-const exUrl = await page.evaluate(() => document.getElementById('webUrl').value);
-check(exUrl === 'https://example.com/', 'address bar normalises the domain to https', exUrl);
+const exInfo = await page.evaluate(() => ({ url: document.getElementById('webUrl').value, open: document.getElementById('webOpen').getAttribute('href'), target: document.getElementById('webOpen').getAttribute('target'), off: document.getElementById('webOpen').classList.contains('off'), newTab: (document.querySelector('.web-article-actions a[target="_blank"]') || {}).getAttribute ? document.querySelector('.web-article-actions a[target="_blank"]').getAttribute('href') : '', iframes: document.querySelectorAll('#web iframe').length, chromeBlock: /blocked by chrome|refused to connect/i.test(document.body.textContent) }));
+check(exInfo.url === 'https://example.com/', 'address bar normalises the domain to https', exInfo.url);
+check(exInfo.open === 'https://example.com/' && exInfo.target === '_blank' && !exInfo.off, 'Open ↗ points at the current page for a new tab', exInfo.open);
+check(exInfo.newTab === 'https://example.com/', 'the article has its own Open in new tab link', exInfo.newTab);
+check(exInfo.iframes === 0 && !exInfo.chromeBlock, 'no frame and no Chrome blocked page');
 await shot(page, 'example');
 
-/* Site view frame */
-await page.click('#webDirect');
-await sleep(4000);
-const cdp = await page.createCDPSession();
-const ftree = await cdp.send('Page.getFrameTree');
-function collectFrames(node, acc) { acc.push(node.frame.url); (node.childFrames || []).forEach(c => collectFrames(c, acc)); return acc; }
-const frameUrls = collectFrames(ftree.frameTree, []);
-const directUi = await page.evaluate(() => ({ frameVisible: !document.getElementById('webFrame').classList.contains('hidden'), docHidden: document.getElementById('webDoc').classList.contains('hidden'), pressed: document.getElementById('webDirect').getAttribute('aria-pressed'), src: document.getElementById('webFrame').getAttribute('src') }));
-check(directUi.frameVisible && directUi.docHidden && /example\.com/.test(directUi.src || ''), 'Site view opens the real page in a frame', directUi.src);
-check(frameUrls.some(u => /example\.com/.test(u)), 'the Site view frame requested the real site', frameUrls.join(' | ').slice(0, 150));
-await shot(page, 'site');
-await page.click('#webDirect');
-const readerBack = await waitFor(() => page.evaluate(() => { const h = document.querySelector('.web-article h1'); return !!h && !document.getElementById('webDoc').classList.contains('hidden'); }), 70000);
-check(readerBack, 'Site view toggles back to Reader view');
+/* frame-blocked sites (they send X-Frame-Options) now read inside the hub */
+await typeIn(page, '#webUrl', 'https://en.wikipedia.org/wiki/Rocket');
+const wikiOk = await waitFor(() => page.evaluate(() => { const h = document.querySelector('.web-article h1'); return !!h && /^Rocket$/i.test(h.textContent.trim()) && document.getElementById('webDoc').textContent.length > 2000 && !document.querySelector('.web-loading'); }), 70000);
+const wikiInfo = await page.evaluate(() => ({ len: document.getElementById('webDoc').textContent.length, status: document.getElementById('webStatus').textContent, chromeBlock: /blocked by chrome|refused to connect/i.test(document.querySelector('#web').textContent), imgs: document.querySelectorAll('.web-img').length }));
+check(wikiOk && wikiInfo.len > 2000, 'Wikipedia (a frame-blocked site) opens in the reader', wikiInfo.len + ' chars · ' + wikiInfo.imgs + ' images');
+check(!wikiInfo.chromeBlock, 'Wikipedia shows no Chrome blocked message');
+await shot(page, 'wikipedia');
+
+await typeIn(page, '#webUrl', 'https://www.bbc.com/news');
+const bbcOk = await waitFor(() => page.evaluate(() => { const a = document.querySelector('.web-article'); return !!a && a.querySelector('h1') && /BBC/i.test(a.querySelector('h1').textContent) && document.getElementById('webDoc').textContent.length > 800 && !document.querySelector('.web-loading'); }), 70000);
+const bbcInfo = await page.evaluate(() => ({ title: (document.querySelector('.web-article h1') || {}).textContent || '', len: document.getElementById('webDoc').textContent.length, chromeBlock: /blocked by chrome|refused to connect/i.test(document.getElementById('web').textContent), iframes: document.querySelectorAll('#web iframe').length }));
+check(bbcOk, 'BBC News opens in the reader', bbcInfo.title.slice(0, 60) + ' · ' + bbcInfo.len + ' chars');
+check(!bbcInfo.chromeBlock && bbcInfo.iframes === 0, 'BBC News shows no Chrome blocked message');
 
 /* back history still works */
 await page.click('#webBack');
-await sleep(300);
-const backAfterDirect = await page.evaluate(() => window.__hiddenBrowser.getState());
-check(backAfterDirect.at >= 1 && backAfterDirect.entry && backAfterDirect.entry.type === 'page', 'Back button keeps working after Site view', JSON.stringify(backAfterDirect.entry));
+const backAfterBbc = await waitFor(() => page.evaluate(() => { const h = document.querySelector('.web-article h1'); return !!h && /^Rocket$/i.test(h.textContent.trim()) && !document.querySelector('.web-loading'); }), 70000);
+const backState = await page.evaluate(() => window.__hiddenBrowser.getState());
+check(backAfterBbc && backState.entry && backState.entry.type === 'page', 'Back returns to the previous page', JSON.stringify(backState.entry));
+
+/* a site that puts up a bot wall shows a friendly note, never a Chrome error */
+await typeIn(page, '#webUrl', 'https://www.reddit.com/');
+const wallOk = await waitFor(() => page.evaluate(() => { const d = document.getElementById('webDoc'); return (!!d.querySelector('.web-block') && /did not open/i.test(d.textContent)) || (!!d.querySelector('.web-article h1') && !document.querySelector('.web-loading')); }), 70000);
+const wallInfo = await page.evaluate(() => ({ block: !!document.querySelector('.web-block'), title: (document.querySelector('.web-block h1') || document.querySelector('.web-article h1') || {}).textContent || '', msg: document.getElementById('webDoc').textContent.slice(0, 160), newTab: !!document.querySelector('.web-errbtns a[target="_blank"]'), chromeBlock: /blocked by chrome|refused to connect/i.test(document.getElementById('web').textContent), iframes: document.querySelectorAll('#web iframe').length }));
+check(wallOk, 'reddit.com gives a page or a friendly note', wallInfo.title + ' · ' + wallInfo.msg.slice(0, 70));
+check(!wallInfo.chromeBlock && wallInfo.iframes === 0, 'reddit.com shows no Chrome blocked message');
+if (wallInfo.block) check(wallInfo.newTab, 'the friendly note offers Open in a new tab');
+await shot(page, 'wall');
+
+/* a domain that does not exist */
+await typeIn(page, '#webUrl', 'https://no-such-site-zz9x7q.example/');
+const badOk = await waitFor(() => page.evaluate(() => { const b = document.querySelector('.web-block'); return !!b && /did not open/i.test(b.textContent); }), 60000);
+const badInfo = await page.evaluate(() => ({ btns: [...document.querySelectorAll('.web-errbtns .btn')].map(b => b.textContent.trim()), chromeBlock: /blocked by chrome|refused to connect/i.test(document.getElementById('web').textContent), iframes: document.querySelectorAll('#web iframe').length }));
+check(badOk && badInfo.btns.some(t => /Try again/i.test(t)) && badInfo.btns.some(t => /Open in a new tab/i.test(t)), 'a missing site shows Try again and Open in a new tab', badInfo.btns.join(' | '));
+check(!badInfo.chromeBlock && badInfo.iframes === 0, 'a missing site shows no Chrome blocked page');
+
+/* back to the start page and about:blank accept both spellings */
+await page.click('#webHome'); await sleep(300);
+const homeState = await page.evaluate(() => ({ form: !!document.getElementById('webStartForm'), openOff: document.getElementById('webOpen').classList.contains('off') }));
+check(homeState.form && homeState.openOff, 'Home returns to the start page and disables Open ↗', JSON.stringify(homeState));
+await typeIn(page, '#webUrl', 'about.blank');
+await sleep(500);
+const abDot = await page.evaluate(() => ({ form: !!document.getElementById('webStartForm'), val: document.getElementById('webUrl').value, status: document.getElementById('webStatus').textContent }));
+check(abDot.form && abDot.val === 'about:blank' && /about:blank/.test(abDot.status), 'typing about.blank shows the start page', JSON.stringify(abDot));
 
 /* about:blank typed in the address bar */
 await typeIn(page, '#webUrl', 'about:blank');

@@ -95,21 +95,24 @@ game player bar. It has its own address bar, Back and Forward buttons and a star
 - **Search**: type words in the address bar or on the start page. The hub fetches DuckDuckGo
   Lite results through the free r.jina.ai reader and draws them inside the overlay. If that
   fails, it falls back to the Wikipedia search API and the DuckDuckGo Instant Answer API.
-- **Reader view**: a result or a typed address opens as a clean article inside the hub
-  (title, headings, links, lists, tables, images). Links open in the reader, and Back returns
-  to the last page.
-- **Site view**: the Site view button loads the real site in a frame. Many big sites refuse
-  to be framed (X-Frame-Options or CSP); Reader view always works.
+- **Reader view**: every page opens as a clean article inside the hub (title, headings,
+  links, lists, tables, images). Links open in the reader, and Back returns to the last page.
+  The browser never puts a web site in a frame, so Chrome never shows its "blocked" page.
+- **Open in new tab**: the Open ↗ button (and the link on each article) opens the current
+  page in a normal new tab for sites that need scripts or a login.
+- **Blocked sites**: when a site refuses the reader (bot check, sign-in wall, no text), the
+  browser shows a short note with Try again, Open in a new tab and Start page buttons.
 - **Adult filter**: a built-in block list refuses adult domains (for example pornhub.com,
   xvideos.com, onlyfans.com, nhentai.net), adult address tokens and adult searches. Search
-  results from adult domains are removed. Blocked pages never reach the frame.
-- **about:blank**: type `about:blank` to show the start page. The `about:blank` button opens
-  the whole hub in a new tab whose address bar stays `about:blank` (the tab title is the
-  normal hub title). If a game is open, the new tab opens with that game. The address bar
-  stays `about:blank` while a game runs in the tab.
+  results from adult domains are removed.
+- **about:blank**: type `about:blank` or `about.blank` to show the start page. The
+  `about:blank` button opens the whole hub in a new tab whose address bar stays `about:blank`
+  (the tab title is the normal hub title). If a game is open, the new tab opens with that
+  game. The address bar stays `about:blank` while a game runs in the tab. If the browser
+  blocks the new tab, a visible note asks you to allow pop-ups for this site.
 - The browser has no server of its own. Search and page reading call the public r.jina.ai
-  reader, DuckDuckGo and Wikipedia directly from your browser. Heavy or scripted sites do not
-  render like they do in a full browser; use Site view for sites that allow frames.
+  reader, DuckDuckGo and Wikipedia directly from your browser. Sites that need scripts or a
+  login show a short note instead; open those in a new tab.
 
 QA: `node tools/qa-browser.mjs` (log in `tools/qa-browser.log`).
 

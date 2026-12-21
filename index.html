@@ -8,11 +8,11 @@
 <title>Unblocked Arcade — 851 free browser games</title>
 <meta name="description" content="851 browser games in one place. No install, no login, no ads. Arcade, puzzle, cooking, strategy, sports, cards and more.">
 <link rel="preload" href="js/games-data.js?v=2f118d74" as="script">
-<link rel="stylesheet" href="css/style.css?v=843-web">
+<link rel="stylesheet" href="css/style.css?v=844-web">
 <style>html{background:#080b13}</style>
 <script src="js/games-data.js?v=2f118d74" defer></script>
 <script src="js/app.js?v=843-guard" defer></script>
-<script src="js/browser.js?v=2" defer></script>
+<script src="js/browser.js?v=3" defer></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>">
 </head>
 <body>
@@ -117,16 +117,16 @@
       <button id="webGo" class="btn small" type="submit">Go</button>
     </form>
     <div class="web-actions">
-      <button id="webDirect" class="btn ghost small" type="button" title="Show the real site in a frame. Many sites block this; Reader view always works." aria-pressed="false">Site view</button>
+      <a id="webOpen" class="btn ghost small off" href="#" target="_blank" rel="noopener noreferrer" title="Open the current page in a new tab">Open ↗</a>
       <button id="webBlank" class="btn ghost small" type="button" title="Open the game hub in a new about:blank tab">about:blank</button>
       <button id="webClose" class="btn ghost small" type="button" title="Close (Esc)" aria-label="Close browser">✕</button>
     </div>
   </div>
   <div class="web-status" id="webStatus" aria-live="polite"></div>
   <div class="web-body">
-    <iframe id="webFrame" class="web-frame hidden" title="Web page" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
     <div id="webDoc" class="web-doc" tabindex="0"></div>
   </div>
+  <div id="webToast" class="web-toast hidden" role="status"></div>
 </div>
 
 </body>
