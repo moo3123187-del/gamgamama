@@ -1,4 +1,4 @@
-/* Ironwake — bestiary stats, hitboxes, movement and AI for the three-episode campaign. */
+/* Ironwake — bestiary stats, hitboxes, movement and AI for the four-episode campaign. */
 (function () {
   "use strict";
   var IW = window.IW = window.IW || {};
@@ -51,7 +51,27 @@
     warlord: { name: "The Warlord", model: "warlord", ai: "warlord", boss: true, hp: 1500, speed: 1.45, radius: 1.6, gap: 2.15, score: 4000, spawnDur: 1.5, color: 0xff5a2a, blood: 0xff8a40,
       enrageAt: 0.45, zones: [[1.3, 1.25, false, 0], [2.7, 1.35, false, 0], [4.4, 0.62, true, 0.35], [5.2, 0.48, false, 0]], drops: [["medkit", 1], ["rockets", 1], ["cells", 1]] },
     overmind: { name: "The Overmind", model: "overmind", ai: "overmind", boss: true, hp: 2000, speed: 2.2, radius: 1.75, gap: 2.3, score: 6000, spawnDur: 1.6, color: 0xff6ad0, blood: 0xff7ad0,
-      enrageAt: 0.5, zones: [[3.7, 1.45, true, 0.35], [3.2, 2.1, false, 0], [1.6, 1.6, false, 0]], drops: [["medkit", 1], ["cells", 1], ["shells", 1]] }
+      enrageAt: 0.5, zones: [[3.7, 1.45, true, 0.35], [3.2, 2.1, false, 0], [1.6, 1.6, false, 0]], drops: [["medkit", 1], ["cells", 1], ["shells", 1]] },
+    ghoul: { name: "Rime Ghoul", model: "fiend", ai: "charger", hp: 120, speed: 4.8, radius: 0.56, gap: 1.45, score: 260, spawnDur: 0.5, color: 0x9fe8ff, blood: 0x9fe8ff,
+      meleeDmg: 15, chargeDmg: 24, windup: 0.3, zones: [[1.15, 0.62, false, 0], [1.8, 0.42, true, 0]], drops: [["stim", 0.25], ["fuel", 0.2]] },
+    shard: { name: "Shardling", model: "skull", ai: "skull", hp: 34, speed: 5.8, radius: 0.34, gap: 1.15, score: 120, spawnDur: 0.38, color: 0xc8f4ff, blood: 0xc8f4ff, fly: true,
+      meleeDmg: 10, windup: 0.26, zones: [[1.55, 0.5, false, 0]], drops: [["fuel", 0.14], ["stim", 0.05]] },
+    acolyte: { name: "Glass Acolyte", model: "fiend", ai: "caster", hp: 160, speed: 3.0, radius: 0.62, gap: 1.75, score: 360, spawnDur: 0.66, color: 0x8fe6ff, blood: 0x9fe8ff,
+      keepDist: 9, losRange: 25, windup: 0.6, orbDmg: 16, orbSpeed: 9.8, orbKind: "frost", orbCount: 2, castY: 1.95, castFwd: 0.6, castCd: 2.3,
+      zones: [[1.2, 0.6, false, 0], [2.0, 0.42, true, 0]], drops: [["cells", 0.3], ["fuel", 0.25], ["stim", 0.15]] },
+    hailgun: { name: "Hailgunner", model: "soldier", ai: "gunner", hp: 300, speed: 2.2, radius: 0.74, gap: 1.8, score: 700, spawnDur: 0.82, color: 0xbfefff, blood: 0x9fe8ff, heavy: true,
+      keepDist: 11, losRange: 28, windup: 0.58, burstN: 6, burstGap: 0.08, burstDmg: 5, shotCd: 2.2, shotSpread: 0.06, muzzleY: 1.8, muzzleFwd: 0.85,
+      zones: [[1.45, 0.86, false, 0], [2.25, 0.5, true, 0]], drops: [["bullets", 0.4], ["fuel", 0.35], ["armor", 0.2]] },
+    wisp: { name: "Frost Wisp", model: "gazer", ai: "gazer", hp: 140, speed: 2.4, radius: 0.58, gap: 1.7, score: 380, spawnDur: 0.62, color: 0xbfefff, blood: 0xc8f4ff, fly: true,
+      keepDist: 10, losRange: 27, windup: 0.55, orbDmg: 12, orbSpeed: 9.8, orbKind: "frost", orbCount: 3, castY: 1.9, castFwd: 0.6, castCd: 2.5, summonType: "shard", summonCap: 4,
+      zones: [[2.0, 0.4, true, 0.1], [1.95, 0.9, false, 0]], drops: [["cells", 0.45], ["fuel", 0.3]] },
+    sentinel: { name: "Vault Sentinel", model: "mortar", ai: "mortar", hp: 360, speed: 1.4, radius: 0.76, gap: 1.9, score: 780, spawnDur: 0.9, color: 0x9fe8ff, blood: 0x9fe8ff, heavy: true,
+      keepDist: 13, losRange: 30, windup: 0.68, orbDmg: 26, orbSpeed: 12.5, orbKind: "frost", orbCount: 1, castY: 2.9, castFwd: 0.8, castCd: 2.5, meleeDmg: 22, slamCd: 2.4,
+      zones: [[1.9, 1.0, false, 0], [3.2, 0.5, true, 0]], drops: [["rockets", 0.4], ["fuel", 0.35], ["medkit", 0.2]] },
+    glazier: { name: "The Glazier", model: "boss", ai: "boss", boss: true, hp: 1300, speed: 1.3, radius: 1.45, gap: 1.9, score: 3500, spawnDur: 1.45, color: 0x9fe8ff, blood: 0xc8f4ff,
+      enrageAt: 0.45, orbKind: "glaze", summonType: "shard", zones: [[1.5, 1.3, false, 0], [3.0, 1.62, false, 0], [4.2, 0.56, true, 0.2]], drops: [["medkit", 1], ["fuel", 1], ["cells", 1]] },
+    architect: { name: "The Architect", model: "overmind", ai: "overmind", boss: true, hp: 2600, speed: 2.0, radius: 1.8, gap: 2.35, score: 8000, spawnDur: 1.65, color: 0xaef0ff, blood: 0xc8f4ff,
+      enrageAt: 0.5, orbKind: "glaze", summonTypes: ["shard", "acolyte", "ghoul"], zones: [[3.7, 1.5, true, 0.35], [3.2, 2.15, false, 0], [1.6, 1.65, false, 0]], drops: [["medkit", 1], ["cells", 1], ["fuel", 1]] }
   };
   E.STATS = STATS;
   E.NAMES = {};
@@ -165,6 +185,7 @@
     this.anim = { armL: null, armR: null, elbL: null, elbR: null, lean: null, armLZ: null, armRZ: null };
     this.dormant = !st.boss;
     this.fightT = 0; this.fightTarget = null;
+    this.chillT = 0; this._baseMul = this.speedMul; this.stunnedT = 0;
     this.root.position.set(x, -0.5, z); this.root.scale.setScalar(0.01); this.root.rotation.y = this.yaw;
     ctx.scene.add(this.root);
   }
@@ -195,16 +216,16 @@
   Enemy.prototype.takeDamage = function (amount, dirx, dirz, crit, ctx) {
     if (this.dead || this.state === "spawn") return 0;
     var st = this.stats;
-    // The Forgeheart only takes full damage through its exposed core.
+    // The Forgeheart and the Glazier only take full damage through an exposed core.
     var dmg = amount;
-    if (this.type === "boss" && !this.exposedCore) dmg *= crit ? 0.62 : 0.4;
+    if ((this.type === "boss" || this.type === "glazier") && !this.exposedCore) dmg *= crit ? 0.62 : 0.4;
     else if (crit) dmg = amount * 1.5;
-    // Warlord and Overmind take reduced damage from bodyshots, full from crit spots
-    else if ((this.type === "warlord" || this.type === "overmind") && !crit) dmg = amount * 0.8;
+    // Warlord, Overmind and Architect take reduced damage from bodyshots, full from crit spots
+    else if ((this.type === "warlord" || this.type === "overmind" || this.type === "architect") && !crit) dmg = amount * 0.8;
     dmg = Math.max(1, Math.round(dmg));
     this.hp -= dmg;
     this.flashT = 0.12; this.wasFlash = true; this.setFlash(true);
-    if (this.type === "boss" && crit && this.exposedCore) ctx.sfx && ctx.sfx("bossCoreHit");
+    if ((this.type === "boss" || this.type === "glazier") && crit && this.exposedCore) ctx.sfx && ctx.sfx("bossCoreHit");
     if (st.boss) {
       if (!this.enraged && this.hp > 0 && this.hp <= this.maxHp * (st.enrageAt || 0.45)) {
         this.enraged = true; this.exposedCore = false; this.state = "enrage"; this.stateT = 0;
@@ -300,6 +321,12 @@
     if (this.flashT > 0) {
       this.flashT -= dt;
       if (this.flashT <= 0 && this.wasFlash) { this.wasFlash = false; this.setFlash(false); }
+    }
+    /* chilled enemies (Rime projector, Thumper shock, frost orbs) slow down while the cold lasts */
+    if (this.chillT > 0) {
+      this.chillT -= dt;
+      if (this.chillT <= 0) { this.chillT = 0; this.speedMul = this._baseMul || this.speedMul; }
+      else { this.speedMul = (this._baseMul || 1) * (this.stats.boss ? 0.72 : 0.45); }
     }
     if (this.fightT > 0) {
       this.fightT -= dt;
@@ -624,8 +651,9 @@
     if (this.state === "chase") {
       this.face(p.x, p.z, dt, 6);
       this.walkT += dt; this.strafeT += dt;
-      var skulls = 0; for (var i = 0; i < ctx.enemies.length; i++) { var o = ctx.enemies[i]; if (o && !o.dead && o.type === "skull") skulls++; }
-      if (this.summonCd <= 0 && skulls < 4) { this.state = "summon"; this.stateT = 0; ctx.sfx && ctx.sfx("gazerCast"); return; }
+      var sumT = st.summonType || "skull", summonCap = st.summonCap || 4, skulls = 0;
+      for (var i = 0; i < ctx.enemies.length; i++) { var o = ctx.enemies[i]; if (o && !o.dead && o.type === sumT) skulls++; }
+      if (this.summonCd <= 0 && skulls < summonCap) { this.state = "summon"; this.stateT = 0; ctx.sfx && ctx.sfx("gazerCast"); return; }
       var mx = 0, mz = 0;
       if (!los || dist > st.keepDist + 2) { mx = ux; mz = uz; }
       else if (dist < st.keepDist - 3.5) { mx = -ux; mz = -uz; }
@@ -647,7 +675,7 @@
     } else if (this.state === "summon") {
       this.stateT += dt;
       if (this.stateT >= 0.55) {
-        ctx.summonAdds && ctx.summonAdds(this, 2, "skull");
+        ctx.summonAdds && ctx.summonAdds(this, 2, sumT);
         this.summonCd = rnd(5.5, 7.5); this.state = "recover"; this.stateT = 0; this.recoverDur = 0.35;
       }
     } else if (this.state === "recover") {
@@ -693,7 +721,8 @@
 
   /* -------------------------------------------------------------- the Forgeheart */
   Enemy.prototype.fireBossVolley = function (ctx) {
-    this.fireOrb(ctx, "boss", 9.2, 15, this.enraged ? 7 : 5, 0.16);
+    var st = this.stats;
+    this.fireOrb(ctx, st.orbKind || "boss", 9.2, 15, this.enraged ? 7 : 5, 0.16);
   };
   Enemy.prototype.updateBoss = function (dt, ctx) {
     var p = ctx.player, dx = p.x - this.x, dz = p.z - this.z, dist = Math.sqrt(dx * dx + dz * dz) || 0.001;
@@ -741,7 +770,7 @@
       if (this.stateT >= this.exposeDur) { E.setExposedCore(this, false); this.state = "chase"; this.stateT = 0; this.actionCd = this.enraged ? 0.5 : 0.9; }
     } else if (this.state === "summon") {
       this.stateT += dt; this.face(p.x, p.z, dt, 5);
-      if (this.stateT >= 0.62) { ctx.summonAdds && ctx.summonAdds(this, this.enraged ? 3 : 2, "imp"); this.summonCount++; this.state = "summonRec"; this.stateT = 0; }
+      if (this.stateT >= 0.62) { ctx.summonAdds && ctx.summonAdds(this, this.enraged ? 3 : 2, st.summonType || "imp"); this.summonCount++; this.state = "summonRec"; this.stateT = 0; }
     } else if (this.state === "summonRec") {
       this.stateT += dt;
       if (this.stateT >= 0.5) { this.state = "chase"; this.stateT = 0; this.actionCd = this.enraged ? 0.7 : 1.1; }
@@ -838,18 +867,18 @@
     } else if (this.state === "volleyWind") {
       this.stateT += dt; this.face(p.x, p.z, dt, 5);
       if (this.stateT >= 0.55) {
-        this.fireOrb(ctx, "boss", 9.6, 14, this.enraged ? 7 : 5, 0.19);
+        this.fireOrb(ctx, st.orbKind || "boss", 9.6, 14, this.enraged ? 7 : 5, 0.19);
         ctx.sfx && ctx.sfx("orbFire");
         this.state = "volleyRec"; this.stateT = 0;
       }
     } else if (this.state === "volleyRec") {
       this.stateT += dt;
-      if (this.pendingVolley > 0) { this.pendingT -= dt; if (this.pendingT <= 0) { this.pendingVolley--; this.fireOrb(ctx, "boss", 9.6, 14, this.enraged ? 7 : 5, 0.19); ctx.sfx && ctx.sfx("orbFire"); } }
+      if (this.pendingVolley > 0) { this.pendingT -= dt; if (this.pendingT <= 0) { this.pendingVolley--; this.fireOrb(ctx, st.orbKind || "boss", 9.6, 14, this.enraged ? 7 : 5, 0.19); ctx.sfx && ctx.sfx("orbFire"); } }
       if (this.stateT >= 0.6) { this.state = "chase"; this.stateT = 0; this.actionCd = this.enraged ? 0.65 : 1.1; }
     } else if (this.state === "summon") {
       this.stateT += dt; this.face(p.x, p.z, dt, 4);
       if (this.stateT >= 0.56) {
-        var n = this.enraged ? 4 : 3, types = ["brood", "skull", "imp"];
+        var n = this.enraged ? 4 : 3, types = st.summonTypes || ["brood", "skull", "imp"];
         ctx.summonAdds && ctx.summonAdds(this, n, types[this.summonCount % types.length]);
         this.summonCount++; this.state = "summonRec"; this.stateT = 0;
       }
@@ -872,7 +901,7 @@
   Enemy.prototype.updateDead = function (dt, ctx) {
     this.deadT += dt;
     var st = this.stats, big = !!st.boss || !!st.heavy;
-    if (this.type === "gazer" || this.type === "skull") {
+    if (this.type === "gazer" || this.type === "skull" || this.type === "shard" || this.type === "wisp") {
       this.root.position.set(this.x + this.kx * this.deadT * 0.4, Math.max(-0.3, 0.4 - this.deadT * 2.2), this.z + this.kz * this.deadT * 0.4);
       this.root.rotation.z += dt * 2.6;
       if (this.deadT > 0.5) this.root.scale.setScalar(Math.max(0.02, 1 - (this.deadT - 0.5) / 0.55));

@@ -233,29 +233,241 @@
       id: "batteryLarge", name: "Capacitor Bank", short: "Capacitor Bank", kind: "Power", stack: true,
       dry: 0.24, fuel: 0, cost: 480, h: 0.8, tech: "exploration", ec: 900,
       desc: "A double-height bank of cells. Stores a lot of charge."
+    },
+    /* ---- Expansion set: more tanks, engines, boosters, station parts, planes and surface gear ---- */
+    wren: {
+      id: "wren", name: "Wren T25", short: "Wren T25", kind: "Tank", stack: true,
+      dry: 0.05, fuel: 0.22, cost: 45, h: 0.65, tech: "basic",
+      desc: "A pocket tank for trim burns, tiny probes and upper stages."
+    },
+    kite: {
+      id: "kite", name: "Kite Engine", short: "Kite Engine", kind: "Engine", stack: true,
+      dry: 0.22, fuel: 0, cost: 420, thrust: 42, isp: 300, h: 1.1, tech: "basic",
+      desc: "A tiny vacuum-rated engine for small upper stages."
+    },
+    thistle: {
+      id: "thistle", name: "Thistle Kick Motor", short: "Thistle Kick", kind: "Booster", radial: true,
+      dry: 0.22, fuel: 1.1, cost: 360, thrust: 88, isp: 232, h: 1.8, tech: "basic",
+      desc: "A little strap-on solid motor for a kick at liftoff or a circularisation burn."
+    },
+    kestrelT: {
+      id: "kestrelT", name: "Kestrel T300", short: "Kestrel T300", kind: "Tank", stack: true,
+      dry: 0.45, fuel: 3.2, cost: 360, h: 3.4, tech: "rocketry",
+      desc: "A tall middle-weight tank with a broad waist. A good core stage on its own."
+    },
+    skua: {
+      id: "skua", name: "Skua Engine", short: "Skua Engine", kind: "Engine", stack: true,
+      dry: 0.72, fuel: 0, cost: 1450, thrust: 132, isp: 348, h: 1.7, tech: "rocketry",
+      desc: "A dependable mid-stage engine with a silver heat blanket."
+    },
+    longtank: {
+      id: "longtank", name: "Needle T600", short: "Needle T600", kind: "Tank", stack: true,
+      dry: 0.9, fuel: 6.5, cost: 640, h: 5.8, tech: "heavy",
+      desc: "A long slim tank. Good for tall cores and lifting bodies."
+    },
+    cormorant: {
+      id: "cormorant", name: "Cormorant T1200", short: "Cormorant T1200", kind: "Tank", stack: true,
+      dry: 1.8, fuel: 14.0, cost: 1240, h: 5.4, tech: "heavy",
+      desc: "A wide heavy-lift tank with a dark orange belly band."
+    },
+    gannet: {
+      id: "gannet", name: "Gannet Heavy Engine", short: "Gannet Engine", kind: "Engine", stack: true,
+      dry: 1.7, fuel: 0, cost: 2300, thrust: 290, isp: 322, h: 2.0, tech: "heavy",
+      desc: "A big bell engine for heavy cores. Loud, thirsty and very strong."
+    },
+    colossus: {
+      id: "colossus", name: "Colossus Engine", short: "Colossus Engine", kind: "Engine", stack: true,
+      dry: 3.6, fuel: 0, cost: 5000, thrust: 700, isp: 336, h: 2.8, tech: "heavy",
+      desc: "Five bells on one mount. The engine that lifts a Titan stack."
+    },
+    cedar: {
+      id: "cedar", name: "Cedar SRB", short: "Cedar SRB", kind: "Booster", radial: true,
+      dry: 1.3, fuel: 7.6, cost: 1850, thrust: 410, isp: 218, h: 5.0, tech: "heavy",
+      desc: "A tall red-striped solid booster for heavy first stages."
+    },
+    redwood: {
+      id: "redwood", name: "Redwood Heavy SRB", short: "Redwood SRB", kind: "Booster", radial: true,
+      dry: 2.3, fuel: 13.5, cost: 3000, thrust: 650, isp: 220, h: 6.2, tech: "heavy",
+      desc: "The biggest solid booster on the shelf. Pair it with a Colossus core."
+    },
+    clampHeavy: {
+      id: "clampHeavy", name: "Heavy Ring Decoupler", short: "Heavy Ring", kind: "Stage", stack: true,
+      dry: 0.32, fuel: 0, cost: 420, h: 0.85, tech: "heavy", decoupler: true,
+      desc: "A wide decoupler ring with four separation pistons. Splits a heavy stack."
+    },
+    adapter2: {
+      id: "adapter2", name: "Wide Adapter", short: "Wide Adapter", kind: "Structure", stack: true,
+      dry: 0.28, fuel: 0, cost: 160, h: 1.1, tech: "heavy",
+      desc: "A broad shoulder that steps from a heavy tank down to a smaller engine or cab."
+    },
+    noseHeavy: {
+      id: "noseHeavy", name: "Heavy Nose Cone", short: "Heavy Nose", kind: "Aero", stack: true,
+      dry: 0.24, fuel: 0, cost: 240, h: 1.4, tech: "heavy",
+      desc: "A wide pointed nose cone for heavy stacks and big boosters."
+    },
+    fairingBig: {
+      id: "fairingBig", name: "Wide Payload Fairing", short: "Wide Fairing", kind: "Aero", stack: true,
+      dry: 0.42, fuel: 0, cost: 460, h: 2.0, tech: "heavy", fairing: true,
+      desc: "A broad clamshell fairing that trims drag around a bulky payload."
+    },
+    titan: {
+      id: "titan", name: "Titan T3200", short: "Titan T3200", kind: "Tank", stack: true,
+      dry: 4.0, fuel: 35.0, cost: 2500, h: 7.2, tech: "deepspace",
+      desc: "A towering silver core tank for deep-space stacks and multi-stage lifters."
+    },
+    torch: {
+      id: "torch", name: "Torch Aerospike", short: "Torch Spike", kind: "Engine", stack: true,
+      dry: 1.0, fuel: 0, cost: 2100, thrust: 165, isp: 356, h: 1.5, tech: "propulsion",
+      desc: "A plug nozzle that keeps its efficiency from the pad all the way to vacuum."
+    },
+    atom: {
+      id: "atom", name: "Nimbus Nuclear Engine", short: "Nimbus Nuclear", kind: "Engine", stack: true,
+      dry: 3.1, fuel: 0, cost: 4800, thrust: 235, isp: 720, h: 2.6, tech: "propulsion",
+      desc: "A closed-cycle thermal rocket. Heavy, but no chemical engine comes close in vacuum."
+    },
+    ion: {
+      id: "ion", name: "Glow Ion Drive", short: "Glow Ion", kind: "Engine", stack: true,
+      dry: 0.32, fuel: 0, cost: 2700, thrust: 11, isp: 2600, h: 1.0, tech: "propulsion",
+      desc: "A tiny blue thruster that sips fuel. It takes patience and a lot of time warp."
+    },
+    puff: {
+      id: "puff", name: "Puff OMS Engine", short: "Puff OMS", kind: "Engine", stack: true,
+      dry: 0.14, fuel: 0, cost: 580, thrust: 28, isp: 302, h: 0.9, tech: "orbital",
+      desc: "A small orbital manoeuvring engine for docking and trim burns."
+    },
+    squirt: {
+      id: "squirt", name: "Squirt Service Tank", short: "Squirt Tank", kind: "Tank", stack: true,
+      dry: 0.07, fuel: 0.32, cost: 140, h: 0.7, tech: "orbital",
+      desc: "A slim service module tank sized for small orbital engines."
+    },
+    reaction2: {
+      id: "reaction2", name: "Gimbal Ring", short: "Gimbal Ring", kind: "Control", stack: true,
+      dry: 0.32, fuel: 0, cost: 520, h: 0.8, tech: "orbital",
+      desc: "A heavy-duty flywheel and gimbal collar for big stacks that need steady hands."
+    },
+    rcsBig: {
+      id: "rcsBig", name: "Quad RCS Block", short: "Quad RCS", kind: "Control", radial: true,
+      dry: 0.16, fuel: 0, cost: 380, h: 0.7, tech: "orbital", rcs: true,
+      desc: "Four thruster quads in one block. Plenty of control for a station module."
+    },
+    truss: {
+      id: "truss", name: "Open Truss", short: "Open Truss", kind: "Structure", stack: true,
+      dry: 0.18, fuel: 0, cost: 180, h: 1.6, tech: "orbital",
+      desc: "A light lattice girder. Looks like a space station and weighs almost nothing."
+    },
+    airlock: {
+      id: "airlock", name: "Airlock Node", short: "Airlock Node", kind: "Structure", stack: true,
+      dry: 0.9, fuel: 0, cost: 1200, h: 1.9, tech: "orbital", ec: 80,
+      desc: "A short cylindrical node with hatches on every side. A tidy hub for a station."
+    },
+    hub: {
+      id: "hub", name: "Station Hub", short: "Station Hub", kind: "Structure", stack: true,
+      dry: 1.5, fuel: 0, cost: 1600, h: 2.2, tech: "orbital", docking: true, ec: 220,
+      desc: "A six-port station core with a docking collar. Dock here to build a station."
+    },
+    hab: {
+      id: "hab", name: "Longhab Module", short: "Longhab", kind: "Command", stack: true,
+      dry: 2.7, fuel: 0, cost: 2700, h: 3.6, ec: 260, crew: 2, tech: "orbital",
+      desc: "A long habitation module with two bunks, a galley and a wide porthole. Two crew seats."
+    },
+    cupola: {
+      id: "cupola", name: "Lookout Cupola", short: "Cupola", kind: "Command", stack: true,
+      dry: 1.1, fuel: 0, cost: 1500, h: 1.8, ec: 120, crew: 1, tech: "orbital",
+      desc: "A seven-window observation dome. One crew seat and the best view in orbit."
+    },
+    /* ---- aeronautics ---- */
+    delta: {
+      id: "delta", name: "Delta Wing", short: "Delta Wing", kind: "Aero", radial: true,
+      dry: 0.13, fuel: 0, cost: 300, h: 1.6, tech: "aeronautics", wing: true, lift: 1.6,
+      desc: "A broad delta wing. Lots of lift for spaceplanes that fly through thick air."
+    },
+    canard: {
+      id: "canard", name: "Canard Fin", short: "Canard", kind: "Aero", radial: true,
+      dry: 0.04, fuel: 0, cost: 90, h: 0.8, tech: "aeronautics",
+      desc: "A small forward fin for trimming a plane in the upper air."
+    },
+    tail: {
+      id: "tail", name: "Tall Tail Fin", short: "Tail Fin", kind: "Aero", radial: true,
+      dry: 0.08, fuel: 0, cost: 160, h: 1.8, tech: "aeronautics",
+      desc: "A tall swept tail fin with a painted tip. Keeps a plane pointed where it is going."
+    },
+    /* ---- surface operations ---- */
+    heatshield3: {
+      id: "heatshield3", name: "Bulwark Ablator", short: "Bulwark Shield", kind: "Thermal", stack: true,
+      dry: 0.9, fuel: 0, cost: 880, h: 0.7, tech: "surface", heatShield: true, ablator: 900,
+      desc: "A huge layered heat shield for heavy capsules returning from deep space."
+    },
+    legsHeavy: {
+      id: "legsHeavy", name: "Heavy Strut Legs", short: "Heavy Legs", kind: "Aero", radial: true,
+      dry: 0.28, fuel: 0, cost: 460, h: 1.3, tech: "surface", legs: true,
+      desc: "Wide-tread landing legs with long struts. They hold up a heavy lander."
+    },
+    ridge: {
+      id: "ridge", name: "Ridge Rover", short: "Ridge Rover", kind: "Rover", stack: true,
+      dry: 0.8, fuel: 0, cost: 1350, h: 1.0, tech: "surface", rover: true, science: "rover",
+      desc: "A long six-wheel rover with a sensor mast. Deploy it on a surface and log Rover Surveys."
+    },
+    seismo: {
+      id: "seismo", name: "Seismometer", short: "Seismometer", kind: "Science", stack: true,
+      dry: 0.12, fuel: 0, cost: 520, h: 0.6, tech: "surface", science: "seismo",
+      desc: "Listens for tremors in the ground. Must be set down on a surface."
+    },
+    drill: {
+      id: "drill", name: "Core Drill", short: "Core Drill", kind: "Science", stack: true,
+      dry: 0.5, fuel: 0, cost: 900, h: 1.2, tech: "surface", science: "drill",
+      desc: "A rotary drill that pulls a core sample from the ground under a lander."
+    },
+    spectro: {
+      id: "spectro", name: "Spectrometer", short: "Spectrometer", kind: "Science", stack: true,
+      dry: 0.09, fuel: 0, cost: 420, h: 0.6, tech: "science", science: "spectro",
+      desc: "Splits incoming light into a rainbow and reads what the air and rocks are made of."
+    },
+    /* ---- deep space ---- */
+    reactor: {
+      id: "reactor", name: "Fission Cell", short: "Fission Cell", kind: "Power", stack: true,
+      dry: 0.9, fuel: 0, cost: 2200, h: 0.95, tech: "deepspace", ec: 2400, gen: 1.6,
+      desc: "A sealed radioisotope cell. Stores a huge charge and tops it up on long nights."
+    },
+    solarHuge: {
+      id: "solarHuge", name: "Starwing Array", short: "Starwing Array", kind: "Power", radial: true,
+      dry: 0.26, fuel: 0, cost: 1100, h: 1.4, tech: "deepspace", gen: 12.0,
+      desc: "Four long solar wings on a rotating mast. Recharges big batteries in a hurry."
+    },
+    antennaBig: {
+      id: "antennaBig", name: "Deep Space Dish", short: "Deep Dish", kind: "Utility", stack: true,
+      dry: 0.35, fuel: 0, cost: 900, h: 1.2, tech: "deepspace", antenna: true,
+      desc: "A huge mesh dish. Transmits science from the far side of the system."
     }
   };
 
   var PART_ORDER = [
-    "pod", "lander", "cabin", "probe",
-    "finch", "dove", "sparrow", "albatross", "pelican", "aurora", "taper", "nose",
-    "pip", "tern", "skipper", "heron", "gale", "osprey", "alder", "birch",
-    "chute", "clamp", "separator", "fin", "legs", "rcs", "reaction", "battery", "solar",
-    "antenna", "docking", "heatshield", "heatshield2", "thermo", "baro", "goo", "materials", "telescope", "magnet",
-    "rover", "wing", "jet", "fairing", "ladder", "solarLarge", "batteryLarge"
+    "pod", "lander", "cabin", "probe", "cupola", "hab",
+    "finch", "wren", "dove", "sparrow", "kestrelT", "albatross", "pelican", "longtank", "cormorant", "aurora", "titan", "squirt",
+    "taper", "adapter2", "nose", "noseHeavy", "truss", "airlock", "hub",
+    "pip", "kite", "tern", "skua", "skipper", "heron", "puff", "gale", "gannet", "osprey", "colossus", "torch", "atom", "ion", "jet",
+    "alder", "thistle", "birch", "cedar", "redwood",
+    "chute", "clamp", "clampHeavy", "separator", "fin", "canard", "tail", "delta", "wing", "legs", "legsHeavy", "rcs", "rcsBig", "reaction", "reaction2",
+    "battery", "batteryLarge", "reactor", "solar", "solarLarge", "solarHuge", "antenna", "antennaBig", "docking",
+    "heatshield", "heatshield2", "heatshield3", "thermo", "baro", "goo", "materials", "spectro", "telescope", "magnet", "seismo", "drill",
+    "rover", "ridge", "fairing", "fairingBig", "ladder"
   ];
 
   /* ============================================================ TECH TREE */
   var TECHS = [
-    { id: "basic", name: "Start", cost: 0, row: 0, col: 0, icon: "▲", desc: "The first shed, the first pod and a small engine.", parts: ["pod", "finch", "dove", "sparrow", "pip", "alder", "chute", "clamp", "fin", "taper"] },
+    { id: "basic", name: "Start", cost: 0, row: 0, col: 0, icon: "▲", desc: "The first shed, the first pod and a small engine. Also the Wren pocket tank, Kite engine and Thistle kick motor.", parts: ["pod", "finch", "dove", "sparrow", "pip", "alder", "chute", "clamp", "fin", "taper", "wren", "kite", "thistle"] },
     { id: "survivability", name: "Survivability", cost: 20, row: 0, col: 1, icon: "🛡", desc: "Bring the crew home: nose cones, legs and a heat shield.", parts: ["nose", "legs", "heatshield"] },
-    { id: "rocketry", name: "Rocketry", cost: 35, row: 0, col: 2, icon: "🔥", desc: "Bigger tanks, stronger engines and solid boosters.", parts: ["albatross", "pelican", "tern", "skipper", "birch", "separator"] },
+    { id: "rocketry", name: "Rocketry", cost: 35, row: 0, col: 2, icon: "🔥", desc: "Bigger tanks, stronger engines and solid boosters, plus the Kestrel T300 tank and Skua engine.", parts: ["albatross", "pelican", "tern", "skipper", "birch", "separator", "kestrelT", "skua"] },
     { id: "electrics", name: "Electrics", cost: 35, row: 1, col: 1, icon: "⚡", desc: "Probe cores, batteries, solar wings, reaction wheels and a dish.", parts: ["probe", "battery", "solar", "reaction", "antenna"] },
-    { id: "science", name: "Field Science", cost: 50, row: 1, col: 2, icon: "🔬", desc: "Instruments that turn new places into science points.", parts: ["thermo", "baro", "goo", "telescope"] },
+    { id: "science", name: "Field Science", cost: 50, row: 1, col: 2, icon: "🔬", desc: "Instruments that turn new places into science points, including the Spectrometer.", parts: ["thermo", "baro", "goo", "telescope", "spectro"] },
     { id: "advanced", name: "Advanced Systems", cost: 80, row: 2, col: 2, icon: "🛰", desc: "Vacuum engines, landers, docking ports and heavy instruments.", parts: ["heron", "lander", "cabin", "gale", "materials", "magnet", "rcs", "docking"] },
     { id: "interplanetary", name: "Interplanetary", cost: 120, row: 2, col: 3, icon: "🌍", desc: "The heavy Aurora tank and Osprey engine for trips across the system.", parts: ["aurora", "osprey"] },
-    { id: "aeronautics", name: "Aeronautics", cost: 60, row: 0, col: 3, icon: "✈", desc: "Wings, a payload fairing and the Zephyr jet engine for flying inside an atmosphere.", parts: ["fairing", "wing", "jet"] },
-    { id: "exploration", name: "Exploration", cost: 90, row: 1, col: 3, icon: "🛞", desc: "A rover, a heavy ablative shield, ladders and big power packs for surface work.", parts: ["rover", "heatshield2", "ladder", "solarLarge", "batteryLarge"] }
+    { id: "aeronautics", name: "Aeronautics", cost: 60, row: 0, col: 3, icon: "✈", desc: "Wings, a payload fairing and the Zephyr jet engine for flying inside an atmosphere, plus Delta wings, Canard fins and a Tall Tail Fin.", parts: ["fairing", "wing", "jet", "delta", "canard", "tail"] },
+    { id: "exploration", name: "Exploration", cost: 90, row: 1, col: 3, icon: "🛞", desc: "A rover, a heavy ablative shield, ladders and big power packs for surface work.", parts: ["rover", "heatshield2", "ladder", "solarLarge", "batteryLarge"] },
+    { id: "heavy", name: "Heavy Lift", cost: 130, row: 3, col: 3, icon: "🏗", desc: "Wide tanks, giant engines, big solid boosters and heavy decouplers for lifting mass off Verdant.", parts: ["longtank", "cormorant", "gannet", "colossus", "cedar", "redwood", "clampHeavy", "adapter2", "noseHeavy", "fairingBig"] },
+    { id: "propulsion", name: "Advanced Propulsion", cost: 150, row: 3, col: 2, icon: "⚛", desc: "Aerospike, nuclear thermal and ion engines for efficient travel between worlds.", parts: ["torch", "atom", "ion"] },
+    { id: "orbital", name: "Orbital Construction", cost: 110, row: 4, col: 2, icon: "🛰", desc: "Station hubs, hab modules, a cupola, an airlock, trusses and small OMS engines for building in orbit.", parts: ["puff", "squirt", "reaction2", "rcsBig", "truss", "airlock", "hub", "hab", "cupola"] },
+    { id: "surface", name: "Surface Operations", cost: 120, row: 4, col: 3, icon: "⛏", desc: "A heavy ablator, strut legs, the Ridge Rover, a seismometer and a core drill for long stays on the ground.", parts: ["heatshield3", "legsHeavy", "ridge", "seismo", "drill"] },
+    { id: "deepspace", name: "Deep Space", cost: 170, row: 5, col: 3, icon: "🌌", desc: "The Titan tank, a fission cell, huge solar wings and a deep space dish for the outer worlds.", parts: ["titan", "reactor", "solarHuge", "antennaBig"] }
   ];
   var BASE_TECH = ["basic"];
   function techParts(techId) {
@@ -325,6 +537,48 @@
       biomes: ["Frost Plains", "Blue Crevasse", "Ring Dust"]
     },
     {
+      id: "kiln", name: "Kiln", radius: 180000, g: 2.6, parent: "solace", orbit: 62000000, angle0: 1.15, soi: 620000,
+      atmo: 0, rho0: 0, scaleH: 1, landable: true, landMax: 8, sciMult: 2.8,
+      col: "#d6643a", col2: "#7a2e22", glow: "rgba(255,140,90,.3)",
+      desc: "A scorched inner planet that hugs Solace. Black glass plains, glowing lava tubes and no air. A hard place to land, a rich place to study.",
+      biomes: ["Scorch Plains", "Lava Tubes", "Obsidian Sea", "Sunward Rim"]
+    },
+    {
+      id: "willow", name: "Willow", radius: 26000, g: 0.55, parent: "verdant", orbit: 1220000, angle0: 4.1, soi: 70000,
+      atmo: 0, rho0: 0, scaleH: 1, landable: true, landMax: 6, sciMult: 1.7,
+      col: "#cfd6de", col2: "#8e9aae", glow: "rgba(210,225,245,.25)",
+      desc: "A small pale moon inside Cinder's orbit. Very low gravity, glassy craters and bright ice caps.",
+      biomes: ["Pale Rilles", "Glass Craters", "Ice Cap"]
+    },
+    {
+      id: "mire", name: "Mire", radius: 50000, g: 0.95, parent: "ember", orbit: 1100000, angle0: 3.4, soi: 130000,
+      atmo: 16000, rho0: 0.08, scaleH: 4200, landable: true, landMax: 7, sciMult: 2.4,
+      col: "#8fbf7f", col2: "#4f7a5a", glow: "rgba(170,230,170,.25)",
+      desc: "A damp green moon of Ember with a thin misty sky, reed flats and tall salt spires. The mist slows a landing.",
+      biomes: ["Reed Flats", "Mist Basins", "Salt Spires"]
+    },
+    {
+      id: "aurelia", name: "Aurelia", radius: 78000, g: 1.3, parent: "halcyon", orbit: 1650000, angle0: 0.4, soi: 200000,
+      atmo: 22000, rho0: 0.14, scaleH: 5200, landable: true, landMax: 8, sciMult: 2.7,
+      col: "#e8b06a", col2: "#a3683a", glow: "rgba(255,200,130,.3)",
+      desc: "A warm amber moon deep inside Halcyon's sphere. Thick golden haze, storm terraces and glassy coasts.",
+      biomes: ["Amber Dunes", "Storm Terrace", "Glass Coast"]
+    },
+    {
+      id: "nemeris", name: "Nemeris", radius: 520000, g: 11.5, parent: "solace", orbit: 148000000, angle0: -0.55, soi: 2600000,
+      atmo: 0, rho0: 0, scaleH: 1, landable: false, landMax: 0, sciMult: 4.0,
+      col: "#6fb6d6", col2: "#2c5d86", glow: "rgba(130,200,240,.3)", ring: true,
+      desc: "A blue ice giant on the outer lane around Solace. No surface to land on, but its moon Sable circles inside the rings.",
+      biomes: ["Cloud Tops", "Methane Storm", "Blue Terminator"]
+    },
+    {
+      id: "sable", name: "Sable", radius: 48000, g: 0.75, parent: "nemeris", orbit: 1900000, angle0: 2.2, soi: 120000,
+      atmo: 0, rho0: 0, scaleH: 1, landable: true, landMax: 7, sciMult: 3.2,
+      col: "#a9b8d6", col2: "#5e6f96", glow: "rgba(190,205,240,.25)",
+      desc: "The dark moon of Nemeris. Frozen night plains, dry fjords and a bright polar rift that catches the distant sun.",
+      biomes: ["Night Plains", "Dry Fjords", "Polar Rift"]
+    },
+    {
       id: "solace", name: "Solace", star: true, radius: 16000000, g: 0, mu: 0, orbit: 0, angle0: 0, soi: 0,
       atmo: 0, rho0: 0, scaleH: 1, landable: false, landMax: 0, sciMult: 0,
       col: "#ffd27a", col2: "#fff2c8", glow: "rgba(255,210,120,.35)",
@@ -374,6 +628,9 @@
   /* ============================================================ EXPERIMENTS */
   var EXPERIMENTS = [
     { id: "crew", name: "Crew Report", icon: "🎙", base: 12, part: null, crew: true, desc: "Ask the cadets what they see out of the porthole." },
+    { id: "spectro", name: "Spectrometry", icon: "🌈", base: 15, part: "spectro", desc: "Split the local light into a spectrum and read what the air and rocks contain." },
+    { id: "seismo", name: "Seismic Reading", icon: "〰", base: 24, part: "seismo", ground: true, desc: "Listen for tremors in the ground. Needs the ship landed on a surface." },
+    { id: "drill", name: "Core Sample", icon: "⛏", base: 30, part: "drill", ground: true, desc: "Drill out a core and log the layers under the landing site." },
     { id: "eva", name: "EVA Report", icon: "🧑‍🚀", base: 16, part: null, eva: true, desc: "Record a report while floating outside the ship." },
     { id: "sample", name: "Surface Sample", icon: "🪨", base: 25, part: null, eva: true, ground: true, desc: "Pick up a rock or a handful of ice while on the surface." },
     { id: "thermo", name: "Temperature", icon: "🌡", base: 14, part: "thermo", desc: "Log the local temperature." },
@@ -507,10 +764,36 @@
     { id: "orbit_scoria", name: "Scoria Orbit", reward: 5500, sci: 18, rep: 6, type: "orbit", body: "scoria", pe: 12000, hold: 3, goal: "Hold orbit around Scoria, Ember's little moon (periapsis above 12 km).", detail: "Scoria circles Ember every 420 km. Follow Ember, then hop across to its rusty moon." },
     { id: "land_scoria", name: "Scoria Bootprints", reward: 6500, sci: 22, rep: 8, type: "land", body: "scoria", crewed: true, flag: true, goal: "Land a crewed pod on Scoria, Ember's moon, and plant the flag.", detail: "A low-gravity rusty moon close to Ember. A good place to test a lander before Ember itself." },
     { id: "flyby_tessaly", name: "Tessaly Flyby", reward: 8000, sci: 26, rep: 10, type: "flyby", body: "tessaly", goal: "Reach Tessaly, the icy moon inside Halcyon's rings.", detail: "Tessaly circles Halcyon at 2 Mm, deep inside the giant's sphere of influence." },
-    { id: "land_tessaly", name: "Tessaly Landing", reward: 11000, sci: 34, rep: 16, type: "land", body: "tessaly", crewed: true, flag: true, goal: "Land a crewed pod on the icy moon Tessaly.", detail: "Dive into Halcyon's sphere, brake on the ringside and touch down softly on Tessaly." }
+    { id: "land_tessaly", name: "Tessaly Landing", reward: 11000, sci: 34, rep: 16, type: "land", body: "tessaly", crewed: true, flag: true, goal: "Land a crewed pod on the icy moon Tessaly.", detail: "Dive into Halcyon's sphere, brake on the ringside and touch down softly on Tessaly." },
+    { id: "orbit_willow", name: "Willow Orbit", reward: 5200, sci: 16, rep: 6, type: "orbit", body: "willow", pe: 6000, hold: 3, goal: "Hold orbit around Willow, Verdant's inner moon (periapsis above 6 km).", detail: "Willow circles Verdant every 60 Mm, closer in than Cinder. It is tiny and its gravity is very weak." },
+    { id: "land_willow", name: "Willow Footprints", reward: 6800, sci: 20, rep: 8, type: "land", body: "willow", crewed: true, flag: true, goal: "Land a crewed pod on Willow and plant the flag.", detail: "A tiny pale moon with almost no gravity. Touch down gently and plant a flag." },
+    { id: "flyby_kiln", name: "Kiln Flyby", reward: 11000, sci: 30, rep: 12, type: "flyby", body: "kiln", goal: "Reach Kiln, the scorched inner planet.", detail: "Kiln circles Solace on the inside lane, 24 Mm sunward of Verdant. It is small, hot and fast." },
+    { id: "orbit_kiln", name: "Kiln Orbit", reward: 9500, sci: 24, rep: 10, type: "orbit", body: "kiln", pe: 40000, hold: 3, goal: "Hold orbit around Kiln (periapsis above 40 km).", detail: "Kiln is heavy and close to the star. Arrive with fuel to brake hard." },
+    { id: "land_kiln", name: "Kiln Bootprints", reward: 13000, sci: 34, rep: 14, type: "land", body: "kiln", crewed: true, flag: true, goal: "Land a crewed pod on Kiln and plant the flag.", detail: "Kiln pulls at 2.6 g. Bring landing legs, a heat shield for the descent and plenty of delta-v." },
+    { id: "science_kiln", name: "Kiln Field Study", reward: 12000, sci: 26, rep: 10, type: "science", body: "kiln", amount: 60, goal: "Recover 60 science from Kiln in one flight.", detail: "Bring instruments to Kiln, run them in different situations and recover the data on Verdant." },
+    { id: "orbit_mire", name: "Mire Orbit", reward: 6000, sci: 18, rep: 6, type: "orbit", body: "mire", pe: 12000, hold: 3, goal: "Hold orbit around Mire, Ember's green moon (periapsis above 12 km).", detail: "Mire circles Ember at 1.1 Mm. Its thin mist slows arrivals, so come in shallow." },
+    { id: "land_mire", name: "Mire Footprints", reward: 8000, sci: 24, rep: 8, type: "land", body: "mire", crewed: true, flag: true, goal: "Land a crewed pod on Mire and plant the flag.", detail: "A damp green world with a thin sky. Bring a chute or a steady landing burn." },
+    { id: "flyby_aurelia", name: "Aurelia Flyby", reward: 9000, sci: 26, rep: 10, type: "flyby", body: "aurelia", goal: "Reach Aurelia, the amber moon inside Halcyon's sphere.", detail: "Aurelia circles Halcyon at 1.65 Mm, closer in than Tessaly." },
+    { id: "land_aurelia", name: "Aurelia Landing", reward: 12000, sci: 32, rep: 14, type: "land", body: "aurelia", crewed: true, flag: true, goal: "Land a crewed pod on Aurelia and plant the flag.", detail: "Amber haze and storm terraces. Its air is thick enough for a chute." },
+    { id: "flyby_sable", name: "Sable Flyby", reward: 10000, sci: 28, rep: 12, type: "flyby", body: "sable", goal: "Reach Sable, the dark moon of Nemeris.", detail: "Sable circles the ice giant Nemeris at 1.9 Mm, deep inside its blue rings." },
+    { id: "land_sable", name: "Sable Landing", reward: 14000, sci: 36, rep: 16, type: "land", body: "sable", crewed: true, flag: true, goal: "Land a crewed pod on Sable and plant the flag.", detail: "The far moon of the far giant. Cold, dark and a long way from home. Bring the biggest tanks you have." }
   ];
   var SIDE_BY_ID = {};
   SIDE.forEach(function (c) { SIDE_BY_ID[c.id] = c; });
+
+  /* ============================================================ EPILOGUE CONTRACTS (after the campaign) */
+  var EPILOGUE = [
+    { id: "ep_willow", name: "Epilogue · Willow", reward: 16000, sci: 30, rep: 14, type: "land", body: "willow", crewed: true, goal: "After the campaign: land a crewed pod on Willow.", detail: "The little inner moon is still waiting for a flag." },
+    { id: "ep_kiln", name: "Epilogue · Kiln", reward: 20000, sci: 40, rep: 18, type: "land", body: "kiln", crewed: true, goal: "After the campaign: land a crewed pod on Kiln.", detail: "The hottest world in the system needs a careful descent." },
+    { id: "ep_mire", name: "Epilogue · Mire", reward: 18000, sci: 34, rep: 16, type: "land", body: "mire", crewed: true, goal: "After the campaign: land a crewed pod on Mire.", detail: "Ember's misty moon is a good stop on the way to the outer lanes." },
+    { id: "ep_aurelia", name: "Epilogue · Aurelia", reward: 19000, sci: 38, rep: 16, type: "land", body: "aurelia", crewed: true, goal: "After the campaign: land a crewed pod on Aurelia.", detail: "A warm amber moon deep in Halcyon's gravity well." },
+    { id: "ep_sable", name: "Epilogue · Sable", reward: 22000, sci: 42, rep: 18, type: "land", body: "sable", crewed: true, goal: "After the campaign: land a crewed pod on Sable.", detail: "The far side of the system. Bring the Titan tank and a nuclear engine." },
+    { id: "ep_nemeris", name: "Epilogue · Nemeris", reward: 17000, sci: 36, rep: 16, type: "flyby", body: "nemeris", goal: "After the campaign: reach the ice giant Nemeris.", detail: "Circle the outer lane around Solace and dive into Nemeris's blue sphere of influence." },
+    { id: "ep_orbit_nemeris", name: "Epilogue · Nemeris Orbit", reward: 21000, sci: 44, rep: 20, type: "orbit", body: "nemeris", pe: 150000, hold: 3, goal: "After the campaign: hold orbit around Nemeris (periapsis above 150 km).", detail: "A gas giant orbit takes a lot of speed to hold. Come with delta-v to spare." },
+    { id: "ep_kiln_study", name: "Epilogue · Kiln Deep Study", reward: 24000, sci: 48, rep: 22, type: "science", body: "kiln", amount: 80, goal: "After the campaign: recover 80 science from Kiln in one flight.", detail: "A full instrument load, recovered from the hot world itself." }
+  ];
+  var EPILOGUE_BY_ID = {};
+  EPILOGUE.forEach(function (c) { EPILOGUE_BY_ID[c.id] = c; });
 
   /* ============================================================ MILESTONES */
   var MILESTONES = [
@@ -528,6 +811,17 @@
     { id: "land_cinder", name: "Landed on Cinder", sci: 8, rep: 2, desc: "Touch Cinder." },
     { id: "land_moss", name: "Landed on Moss", sci: 8, rep: 2, desc: "Touch Moss." },
     { id: "land_ember", name: "Landed on Ember", sci: 12, rep: 4, desc: "Touch Ember." },
+    { id: "flyby_kiln", name: "Reached Kiln SOI", sci: 7, rep: 2, desc: "Reach Kiln's sphere." },
+    { id: "flyby_willow", name: "Reached Willow SOI", sci: 4, rep: 1, desc: "Reach Willow's sphere." },
+    { id: "flyby_mire", name: "Reached Mire SOI", sci: 5, rep: 1, desc: "Reach Mire's sphere." },
+    { id: "flyby_aurelia", name: "Reached Aurelia SOI", sci: 6, rep: 2, desc: "Reach Aurelia's sphere." },
+    { id: "flyby_nemeris", name: "Reached Nemeris SOI", sci: 8, rep: 3, desc: "Reach Nemeris's sphere." },
+    { id: "flyby_sable", name: "Reached Sable SOI", sci: 7, rep: 2, desc: "Reach Sable's sphere." },
+    { id: "land_willow", name: "Landed on Willow", sci: 6, rep: 2, desc: "Touch Willow." },
+    { id: "land_kiln", name: "Landed on Kiln", sci: 10, rep: 3, desc: "Touch Kiln." },
+    { id: "land_mire", name: "Landed on Mire", sci: 8, rep: 2, desc: "Touch Mire." },
+    { id: "land_aurelia", name: "Landed on Aurelia", sci: 9, rep: 3, desc: "Touch Aurelia." },
+    { id: "land_sable", name: "Landed on Sable", sci: 11, rep: 3, desc: "Touch Sable." },
     { id: "flag", name: "Flag planted", sci: 4, rep: 1, desc: "Plant a flag on another world." },
     { id: "return", name: "Returned from space", sci: 5, rep: 1, desc: "Come home from above 70 km." },
     { id: "returned_orbit", name: "Orbit and return", sci: 6, rep: 2, desc: "Orbit Verdant and land safely." },
@@ -545,7 +839,7 @@
   var STORY_CARDS = [
     { eyebrow: "VERDANT SPACE AGENCY · YEAR ONE", title: "A shed, a dream and a little blue world", body: "The Starlift Program has three cadets, a second-hand launch pad and a one-seat pod called Kestrel. The neighbours say Verdant's moons are too far. Prove them wrong." },
     { eyebrow: "MISSION CONTROL", title: "The quiet between worlds", body: "Cinder is close and grey. Moss is farther, green and strange. Beyond both, the red dunes of Ember turn under a thin sky. Every one of them is waiting for a flag." },
-    { eyebrow: "ASTROLOGY DESK", title: "One star, many circles", body: "Verdant, Ember and the golden giant Halcyon each circle Solace on their own lane. Cinder and Moss circle Verdant. Ember keeps its rusty moon Scoria, and icy Tessaly hides inside Halcyon's rings." }
+    { eyebrow: "ASTROLOGY DESK", title: "One star, many circles", body: "Verdant, Ember, Kiln, the golden giant Halcyon and the blue giant Nemeris each circle Solace on their own lane. Cinder, Moss and Willow circle Verdant. Ember keeps Scoria and misty Mire, Halcyon keeps icy Tessaly and amber Aurelia, and dark Sable circles Nemeris. Every world is waiting for a flag." }
   ];
 
   /* ============================================================ TUTORIALS */
@@ -766,7 +1060,7 @@
     BODIES: BODIES, BODY: BODY, bodyById: bodyById, bodyPos: bodyPos, bodyVel: bodyVel, systemPos: systemPos, systemVel: systemVel,
     EXPERIMENTS: EXPERIMENTS, EXP: EXP, scienceValue: scienceValue, situationFor: situationFor, biomeFor: biomeFor,
     SITUATION_LABEL: SITUATION_LABEL, SITUATION_MULT: SITUATION_MULT,
-    STORY: STORY, STORY_BY_ID: STORY_BY_ID, SIDE: SIDE, SIDE_BY_ID: SIDE_BY_ID, MILESTONES: MILESTONES,
+    STORY: STORY, STORY_BY_ID: STORY_BY_ID, SIDE: SIDE, SIDE_BY_ID: SIDE_BY_ID, EPILOGUE: EPILOGUE, EPILOGUE_BY_ID: EPILOGUE_BY_ID, MILESTONES: MILESTONES,
     CREW_NAMES: CREW_NAMES, STORY_CARDS: STORY_CARDS, TUTORIALS: TUTORIALS,
     cloneDesign: cloneDesign, starterDesign: starterDesign, orbitDesign: orbitDesign, landerDesign: landerDesign, heavyDesign: heavyDesign, roverDesign: roverDesign,
     isUnlocked: isUnlocked, computeStages: computeStages, designStats: designStats

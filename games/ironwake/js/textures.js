@@ -218,6 +218,85 @@
       }
       speck(g, S, r, 80, ["#0a0a0c", "#514d48", "#b36a28"], 1, 1);
     },
+    wallCryo: function (g, S) {
+      var r = rng(131);
+      fill(g, "#283a4c", S);
+      var gr = g.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, "#1c2c3e"); gr.addColorStop(0.4, "#4c6c86"); gr.addColorStop(0.72, "#34506a"); gr.addColorStop(1, "#162432");
+      g.fillStyle = gr; g.fillRect(0, 0, S, S);
+      // riveted vertical plates
+      for (var x = 0; x < S; x += 16) {
+        g.fillStyle = "rgba(0,0,0,0.5)"; g.fillRect(x, 0, 1, S);
+        g.fillStyle = "rgba(200,240,255,0.22)"; g.fillRect(x + 1, 0, 1, S);
+        for (var y = 5; y < S; y += 13) rivet(g, x + 3, y, "#7a9ab4", "#d6f2ff");
+      }
+      // frozen vent slits with cyan glow
+      for (var v = 0; v < 3; v++) {
+        var vx = 6 + v * 20, vy = 33;
+        g.fillStyle = "#08131c"; g.fillRect(vx, vy, 12, 5);
+        g.fillStyle = "#6fdcff"; g.fillRect(vx + 1, vy + 1, 10, 3);
+        g.fillStyle = "#e2fbff"; g.fillRect(vx + 2, vy + 2, 8, 1);
+        g.fillStyle = "rgba(110,220,255,0.18)"; g.fillRect(vx - 2, vy - 2, 16, 9);
+      }
+      // horizontal support beam with rime along the top edge
+      g.fillStyle = "#0d1924"; g.fillRect(0, 22, S, 8);
+      g.fillStyle = "#5d7e98"; g.fillRect(0, 23, S, 2);
+      g.fillStyle = "#d8f4ff"; g.fillRect(0, 22, S, 1);
+      for (var rx = 6; rx < S; rx += 11) rivet(g, rx, 25, "#93b3c9", "#effcff");
+      // icicles hanging under the beam
+      for (var ic = 2; ic < S; ic += 9) {
+        var il = 3 + ((r() * 7) | 0);
+        g.fillStyle = "rgba(196,238,255,0.8)"; g.beginPath(); g.moveTo(ic, 30); g.lineTo(ic + 2, 30); g.lineTo(ic + 1, 30 + il); g.closePath(); g.fill();
+      }
+      // frost blooms in the corners
+      for (var fb = 0; fb < 8; fb++) {
+        var fx2 = (r() * S) | 0, fy = (r() * S) | 0, fr = 3 + r() * 7;
+        var rg = g.createRadialGradient(fx2, fy, 0, fx2, fy, fr); rg.addColorStop(0, "rgba(210,244,255,0.45)"); rg.addColorStop(1, "rgba(180,230,255,0)");
+        g.fillStyle = rg; g.fillRect(fx2 - fr, fy - fr, fr * 2, fr * 2);
+      }
+      speck(g, S, r, 100, ["#0c1722", "#6a8ba4", "#b8e6fa", "#4a6a84"], 1, 1);
+      scratches(g, r, 9, ["#d4f0ff", "#0a141d"], 7);
+    },
+    floorCryo: function (g, S) {
+      var r = rng(149);
+      fill(g, "#16222e", S);
+      for (var py = 0; py < 2; py++) for (var px = 0; px < 2; px++) {
+        var x = px * 32, y = py * 32;
+        g.fillStyle = (px + py) % 2 ? "#2c4256" : "#263a4c"; g.fillRect(x + 1, y + 1, 30, 30);
+        g.fillStyle = "rgba(214,244,255,0.14)"; g.fillRect(x + 1, y + 1, 30, 1); g.fillRect(x + 1, y + 1, 1, 30);
+        g.fillStyle = "rgba(0,0,0,0.6)"; g.fillRect(x + 1, y + 31, 30, 1); g.fillRect(x + 31, y + 1, 1, 30);
+        // crystal inlay
+        g.strokeStyle = "rgba(120,226,255,0.55)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 16, y + 6); g.lineTo(x + 25, y + 16); g.lineTo(x + 16, y + 26); g.lineTo(x + 7, y + 16); g.closePath(); g.stroke();
+        g.fillStyle = "rgba(190,246,255,0.85)"; g.fillRect(x + 15, y + 15, 2, 2);
+        rivet(g, x + 4, y + 4, "#6f93ad", "#d8f4ff"); rivet(g, x + 26, y + 26, "#6f93ad", "#d8f4ff");
+      }
+      // pale frost drifts
+      for (var k = 0; k < 5; k++) {
+        var ox = (r() * 56) | 0, oy = (r() * 56) | 0, rad = 4 + ((r() * 6) | 0);
+        var rg = g.createRadialGradient(ox, oy, 0, ox, oy, rad); rg.addColorStop(0, "rgba(200,238,255,0.35)"); rg.addColorStop(1, "rgba(150,220,255,0)");
+        g.fillStyle = rg; g.fillRect(ox - rad, oy - rad, rad * 2, rad * 2);
+      }
+      speck(g, S, r, 90, ["#08121a", "#55748c", "#a8e0f4", "#20364a"], 1, 1);
+    },
+    frost: function (g, S) {
+      var r = rng(163);
+      fill(g, "#9fe4f4", S);
+      // dark water channels under cracked ice
+      for (var i = 0; i < 9; i++) {
+        var x = r() * S, y = r() * S, a = r() * 6.28;
+        g.strokeStyle = "rgba(20,60,84,0.8)"; g.lineWidth = 1 + ((r() * 2) | 0);
+        g.beginPath(); g.moveTo(x, y);
+        for (var k = 0; k < 4; k++) { x += Math.cos(a) * (4 + r() * 6); y += Math.sin(a) * (4 + r() * 6); a += (r() - 0.5) * 1.8; g.lineTo(x, y); }
+        g.stroke();
+      }
+      // bright cyan veins
+      for (var v = 0; v < 6; v++) {
+        var vx = r() * S, vy = r() * S;
+        g.strokeStyle = "rgba(110,226,255,0.9)"; g.lineWidth = 1; g.beginPath(); g.moveTo(vx, vy);
+        g.lineTo(vx + (r() - 0.5) * 16, vy + (r() - 0.5) * 16); g.stroke();
+      }
+      speck(g, S, r, 130, ["#ffffff", "#4a90aa", "#c8f6ff", "#1c4a62"], 1, 2);
+      scratches(g, r, 8, ["#f0fdff", "#2a6a86"], 6);
+    },
     hazard: function (g, S) {
       var r = rng(97);
       fill(g, "#d39a24", S);
@@ -562,6 +641,9 @@
     floorFoundry: { map: "floorFoundry", roughness: 0.78, metalness: 0.42 },
     floorOssuary: { map: "floorOssuary", roughness: 0.84, metalness: 0.12 },
     floorReactor: { map: "floorReactor", roughness: 0.64, metalness: 0.46 },
+    wallCryo: { map: "wallCryo", roughness: 0.58, metalness: 0.42 },
+    floorCryo: { map: "floorCryo", roughness: 0.5, metalness: 0.48 },
+    frost: { map: "frost", roughness: 0.32, metalness: 0.08, emissive: 0x2ad0ff, emissiveIntensity: 0.8 },
     hazard: { map: "hazard", roughness: 0.8, metalness: 0.18 },
     trim: { map: "trim", roughness: 0.7, metalness: 0.5 },
     ceiling: { map: "ceiling", roughness: 0.95, metalness: 0.2 },

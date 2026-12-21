@@ -1,4 +1,4 @@
-/* Ironwake — campaign data: three episodes, fifteen levels, difficulty and story.
+/* Ironwake — campaign data: four episodes, twenty levels, difficulty and story.
    Levels are assembled from a seeded room chain so every mission has keycard doors,
    secret rooms, an exit switch, pickups and placed monsters. */
 (function () {
@@ -19,7 +19,7 @@
   function ri(r, a, b) { return a + Math.floor(r() * (b - a + 1)); }
 
   /* ------------------------------------------------------------ episodes */
-  L.EPISODE_COUNT = 3;
+  L.EPISODE_COUNT = 4;
   L.LEVELS_PER_EP = 5;
   L.EPISODES = [
     {
@@ -51,6 +51,16 @@
         "At the heart of the citadel sits the Overmind: a brain grown around a machine, directing every corpse in the foundry and every beast on the bridge.",
         "Kill it. Reach the gate switch. And close the burning gate behind you, even if you have to seal yourself in with the dead."
       ]
+    },
+    {
+      id: "ep4", name: "EPISODE IV", title: "The Glass Winter", theme: "cryo",
+      blurb: "Below the closed gate a cold signal wakes. Descend into the glass vault and break the mind that dreamed the furnace.",
+      story: [
+        "The burning gate is shut, but the cold has been waiting. Under the closed gate a vault older than the foundry hums with a signal that is not heat and not life.",
+        "The lift drops past frozen coolant lakes into the Glass Winter: a buried archive of blue ice and broken machines, where the first engineers found the thing they called the black furnace.",
+        "The dead here do not burn. They are glass and rime and frost, and they keep the vault's last orders: guard the engine, wake the Glazier, protect the Architect.",
+        "Break the Glazier at the white cenote. Then reach the heart of the engine and end the mind that dreamed the gate. This time, close the door behind you and leave the cold to its sleep."
+      ]
     }
   ];
 
@@ -64,25 +74,28 @@
   ];
 
   /* ------------------------------------------------------------ story text */
-  L.ENDING_TITLE = "The gate is closed";
+  L.ENDING_TITLE = "The engine sleeps";
   L.ENDING_TEXT = [
-    "The Overmind bursts like a furnace door and the whole citadel shudders. Above you the burning gate folds in on itself, pulling the heat back into the hole it came from.",
-    "The foundry goes quiet for the first time in three days. On Crucible Moon the smelters cool. In the colony the bone pumps stop. On the iron bridge, the Warlord's rockets go dark.",
-    "You walk out through the cinder shore with one clip left and nothing behind you that still moves. The Starlift Command log will call it a containment action.",
+    "The Architect comes apart like a frozen lake and the glass winter lets out one long, cracking breath. Every frozen soldier in the vault drops where it stands.",
+    "Above you the burning gate is still shut. Below you the engine that dreamed it slows, ticks, and goes still. The signal that called the dead up through the foundry is finally quiet.",
+    "You ride the lift back through the cold forge and the glass archive. On Crucible Moon the smelters are cooling. In the colony the bone pumps have stopped. Nothing follows you up.",
+    "You walk out into the pale morning with a frostbitten rifle and nothing behind you that still moves. The Starlift Command log will call it a containment action.",
     "You call it finishing the job."
   ];
 
   L.EPISODE_OUTRO = [
     "EPISODE I CLEARED — The Forgeheart cools to scrap. The lift rattles down into the ashen colony, and whatever waited below has heard you coming.",
     "EPISODE II CLEARED — The Warlord topples off the iron bridge. The road into the burning country stands open, and the heat on the other side is alive.",
-    "EPISODE III CLEARED — The Overmind bursts and the burning gate folds shut behind you."
+    "EPISODE III CLEARED — The Overmind bursts and the burning gate folds shut behind you. Then, far below the gate, a cold bell begins to ring.",
+    "EPISODE IV CLEARED — The Architect shatters and the glass winter goes dark. The engine sleeps."
   ];
   L.CREDITS = [
     "IRONWAKE — an original retro first-person shooter.",
     "Design, code, levels, monsters, weapons and textures: made in code for this site.",
     "Music and sound effects: synthesized live in your browser with Web Audio. No audio files.",
-    "Starring: the last marine on Crucible Moon, nine weapons and a foundry full of bad ideas.",
-    "No sprites, sounds or maps from any other game were used. Every sector is generated from the seeds in this file.",
+    "Starring: the last marine on Crucible Moon, thirteen weapons and a foundry full of bad ideas.",
+    "Four episodes, twenty sectors and four secret sectors. Every sector is generated from the seeds in this file.",
+    "No sprites, sounds or maps from any other game were used.",
     "Thank you for closing the gate."
   ];
 
@@ -127,6 +140,18 @@
   var HELL_1 = P(REACTOR, { hazard: "lava", bg: 0x160606, fog: 0x1c0705, fogNear: 11, fogFar: 68, hemiSky: 0xff9a70, hemiGround: 0x2c0c0c, hemiInt: 1.02, dir: 0xffc8a8, dirInt: 1.08, ambient: 0x6a2a20, ambientInt: 0.62, accentA: 0xff5a2a, accentB: 0xffc266, light: 0xff8040 });
   var HELL_2 = P(HELL_1, { wall: "wallOssuary", floorA: "floorReactor", floorB: "floorReactor", bg: 0x1a0805, fog: 0x220906, fogFar: 62, accentA: 0xff6a2a, light: 0xff8a48 });
   var HELL_3 = P(REACTOR, { hazard: "lava", bg: 0x1c0605, fog: 0x260805, fogNear: 10, fogFar: 64, hemiSky: 0xffa070, hemiGround: 0x300a0a, hemiInt: 1.05, dir: 0xffd0b0, dirInt: 1.1, ambient: 0x742c20, ambientInt: 0.66, accentA: 0xff4a22, accentB: 0xffd27a, light: 0xff7438 });
+  var CRYO = {
+    wall: "wallCryo", floorA: "floorCryo", floorB: "floorCryo", hazard: "frost",
+    trim: "trim", ceiling: "ceiling", accentA: 0x8fe6ff, accentB: 0xbfefff,
+    bg: 0x07131e, fog: 0x07131e, fogNear: 11, fogFar: 68,
+    hemiSky: 0xc2e8ff, hemiGround: 0x16283a, hemiInt: 0.96,
+    dir: 0xe2f4ff, dirInt: 1.02, dirPos: [0.35, 1, 0.3], ambient: 0x2c4c64, ambientInt: 0.56,
+    light: 0x9fe2ff
+  };
+  var CRYO_1 = P(CRYO, { bg: 0x061019, fog: 0x061019, near: 10, accentA: 0x8fe6ff });
+  var CRYO_2 = P(CRYO, { wall: "wallReactor", bg: 0x0a1622, fog: 0x0a1622, hemiSky: 0xb6e2ff, ambient: 0x34506a, accentA: 0xaeeaff, light: 0xa8e6ff });
+  var CRYO_3 = P(CRYO, { bg: 0x0c1a26, fog: 0x0c1a26, fogNear: 10, fogFar: 62, hemiSky: 0xd6f0ff, hemiGround: 0x1e3246, hemiInt: 1.04, dir: 0xf0faff, dirInt: 1.1, ambient: 0x3a5c78, ambientInt: 0.62, accentA: 0x6fdcff, accentB: 0xffffff, light: 0xc2eeff });
+  var CRYO_VAULT = P(CRYO, { bg: 0x050d16, fog: 0x050d16, fogNear: 9, fogFar: 58, hemiSky: 0xa8d8ff, ambient: 0x223e58, accentA: 0x6fdcff, light: 0x8ad8ff });
 
   /* ------------------------------------------------------------ tables */
   var LEVELS = [
@@ -144,13 +169,19 @@
     { name: "Halls of Ash", objective: "Cut through the halls of ash and take the red key to the inner gate.", pal: HELL_2, keys: ["blue", "yellow", "red"], pool: ["demon", "spectre", "gazer", "brood", "knight", "mortar"] },
     { name: "The Bone Throne", objective: "Break the bone throne and reach the inner gate switch.", pal: HELL_3, keys: ["blue", "yellow", "red"], pool: ["skull", "gazer", "knight", "gunner", "mortar", "spectre", "demon"] },
     { name: "Infernal Foundry", objective: "Cross the infernal foundry and use the switch at the heart of the gate.", pal: HELL_2, keys: ["blue", "yellow", "red"], pool: ["knight", "gunner", "mortar", "brood", "spectre", "demon", "imp"] },
-    { name: "Heart of the Gate", objective: "Destroy The Overmind. The gate switch unlocks when it falls.", pal: HELL_3, keys: ["blue", "yellow", "red"], pool: ["knight", "gunner", "mortar", "spectre", "brood"], boss: "overmind" }
+    { name: "Heart of the Gate", objective: "Destroy The Overmind. The gate switch unlocks when it falls.", pal: HELL_3, keys: ["blue", "yellow", "red"], pool: ["knight", "gunner", "mortar", "spectre", "brood"], boss: "overmind" },
+    { name: "Frostgate Landing", objective: "Climb out of the frozen dock, take the blue key and use the lift switch.", pal: CRYO_1, keys: ["blue"], pool: ["ghoul", "ghoul", "shard", "acolyte", "shard", "hailgun"] },
+    { name: "The Glass Archive", objective: "Push through the glass archive, take the blue and yellow keys and reach the reading-room switch.", pal: CRYO_2, keys: ["blue", "yellow"], pool: ["ghoul", "shard", "acolyte", "wisp", "hailgun", "ghoul", "shard"] },
+    { name: "The Cold Forge", objective: "Break the cold forge, take the red key to the vault door and use the inner switch.", pal: CRYO_3, keys: ["blue", "yellow", "red"], pool: ["acolyte", "ghoul", "shard", "wisp", "sentinel", "hailgun", "ghoul"] },
+    { name: "White Cenote", objective: "Cross the white cenote and destroy The Glazier. Its fall unlocks the last switch.", pal: CRYO_1, keys: ["blue", "yellow", "red"], pool: ["shard", "ghoul", "acolyte", "wisp", "hailgun", "sentinel"], boss: "glazier" },
+    { name: "Heart of the Engine", objective: "Destroy The Architect. The vault switch unlocks when it falls.", pal: CRYO_3, keys: ["blue", "yellow", "red"], pool: ["shard", "ghoul", "acolyte", "wisp", "sentinel", "hailgun", "ghoul"], boss: "architect" }
   ];
-  /* Secret sectors (E1M9, E2M9, E3M9). Reached through a hidden gate behind a secret wall in E#M3. */
-  LEVELS[15] = { name: "The Black Vault", objective: "Secret sector: break the vault, take the blue and yellow keys and use the hidden exit gate.", pal: FOUNDRY_DEEP, keys: ["blue", "yellow"], pool: ["rifleman", "trooper", "imp", "demon", "spectre", "gazer", "gunner", "knight"], secret: true };
-  LEVELS[16] = { name: "The Drowned Nursery", objective: "Secret sector: purge the drowned nursery and use the hidden exit gate.", pal: OSSUARY_TOXIC, keys: ["blue", "yellow"], pool: ["imp", "demon", "spectre", "skull", "gazer", "gunner", "mortar", "knight"], secret: true };
-  LEVELS[17] = { name: "Cinder Cloister", objective: "Secret sector: break the cinder cloister and use the hidden exit gate.", pal: HELL_2, keys: ["blue", "yellow", "red"], pool: ["demon", "spectre", "knight", "gunner", "mortar", "gazer", "brood", "skull"], secret: true };
-  var THEMES = ["foundry", "foundry", "ossuary", "foundry", "reactor", "colony", "colony", "ossuary", "colony", "colony", "hell", "hell", "hell", "hell", "hell", "foundry", "ossuary", "hell"];
+  /* Secret sectors (E1M9..E4M9). Reached through a hidden gate behind a secret wall in E#M3. */
+  LEVELS[20] = { name: "The Black Vault", objective: "Secret sector: break the vault, take the blue and yellow keys and use the hidden exit gate.", pal: FOUNDRY_DEEP, keys: ["blue", "yellow"], pool: ["rifleman", "trooper", "imp", "demon", "spectre", "gazer", "gunner", "knight"], secret: true };
+  LEVELS[21] = { name: "The Drowned Nursery", objective: "Secret sector: purge the drowned nursery and use the hidden exit gate.", pal: OSSUARY_TOXIC, keys: ["blue", "yellow"], pool: ["imp", "demon", "spectre", "skull", "gazer", "gunner", "mortar", "knight"], secret: true };
+  LEVELS[22] = { name: "Cinder Cloister", objective: "Secret sector: break the cinder cloister and use the hidden exit gate.", pal: HELL_2, keys: ["blue", "yellow", "red"], pool: ["demon", "spectre", "knight", "gunner", "mortar", "gazer", "brood", "skull"], secret: true };
+  LEVELS[23] = { name: "The Silent Greenhouse", objective: "Secret sector: thaw the silent greenhouse and use the hidden exit gate.", pal: CRYO_VAULT, keys: ["blue", "yellow", "red"], pool: ["acolyte", "shard", "ghoul", "wisp", "hailgun", "sentinel", "knight", "gazer"], secret: true };
+  var THEMES = ["foundry", "foundry", "ossuary", "foundry", "reactor", "colony", "colony", "ossuary", "colony", "colony", "hell", "hell", "hell", "hell", "hell", "cryo", "cryo", "cryo", "cryo", "cryo", "foundry", "ossuary", "hell", "cryo"];
   var ROSTERS = [
     ["rifleman", "rifleman", "imp", "trooper", "rifleman"],
     ["rifleman", "trooper", "imp", "demon", "rifleman", "imp"],
@@ -167,21 +198,27 @@
     ["skull", "gazer", "knight", "gunner", "mortar", "spectre", "demon"],
     ["knight", "gunner", "mortar", "brood", "spectre", "demon", "imp"],
     ["knight", "gunner", "mortar", "spectre", "brood"],
+    ["ghoul", "ghoul", "shard", "acolyte", "shard", "hailgun"],
+    ["ghoul", "shard", "acolyte", "wisp", "hailgun", "ghoul", "shard"],
+    ["acolyte", "ghoul", "shard", "wisp", "sentinel", "hailgun", "ghoul"],
+    ["shard", "ghoul", "acolyte", "wisp", "hailgun", "sentinel", "ghoul"],
+    ["shard", "ghoul", "acolyte", "wisp", "sentinel", "hailgun"],
     ["rifleman", "trooper", "imp", "demon", "spectre", "gunner", "gazer"],
     ["imp", "demon", "spectre", "skull", "gazer", "knight", "mortar", "gunner"],
-    ["demon", "spectre", "knight", "gunner", "mortar", "gazer", "brood", "skull"]
+    ["demon", "spectre", "knight", "gunner", "mortar", "gazer", "brood", "skull"],
+    ["acolyte", "shard", "ghoul", "wisp", "hailgun", "sentinel", "knight", "gazer"]
   ];
 
-  /* Campaign structure: 15 regular sectors plus three secret sectors. */
-  L.REGULAR_COUNT = 15;
-  L.SECRET_START = 15;
-  L.SECRET_OF = { 2: 15, 7: 16, 12: 17 };
-  L.secretForEpisode = function (ep) { return 15 + ep; };
-  L.nextAfter = function (g) { if (g >= 15) return (g - 15) * 5 + 3; if (g >= L.REGULAR_COUNT - 1) return null; return g + 1; };
-  L.arsenalIndex = function (g) { return g >= 15 ? 8 : g; };
+  /* Campaign structure: 20 regular sectors plus four secret sectors. */
+  L.REGULAR_COUNT = 20;
+  L.SECRET_START = 20;
+  L.SECRET_OF = { 2: 20, 7: 21, 12: 22, 17: 23 };
+  L.secretForEpisode = function (ep) { return L.SECRET_START + ep; };
+  L.nextAfter = function (g) { if (g >= L.SECRET_START) return (g - L.SECRET_START) * 5 + 3; if (g >= L.REGULAR_COUNT - 1) return null; return g + 1; };
+  L.arsenalIndex = function (g) { return g >= L.SECRET_START ? 99 : g; };
 
-  /* Weapons found in the first seven levels; everything after that starts with the full arsenal. */
-  var WEAPON_FINDS = ["breacher", "vulcan", "hammer", "ion", "twin", "ripper", "sunfire"];
+  /* Weapons found in the first eleven levels; everything after that starts with the full arsenal. */
+  var WEAPON_FINDS = ["breacher", "vulcan", "hammer", "ion", "twin", "ripper", "sunfire", "rail", "rime", "thumper", "arc"];
   L.WEAPON_FINDS = WEAPON_FINDS;
   L.weaponAtLevel = function (g) { return g >= 1 && g <= WEAPON_FINDS.length ? WEAPON_FINDS[g - 1] : null; };
   L.baselineWeapons = function (g) {
@@ -189,18 +226,20 @@
     for (i = 0; i < WEAPON_FINDS.length; i++) if (i + 1 < g) out.push(WEAPON_FINDS[i]);
     return out;
   };
-  L.bossName = function (type) { return type === "warlord" ? "THE WARLORD" : type === "overmind" ? "THE OVERMIND" : "THE FORGEHEART"; };
+  L.bossName = function (type) { return type === "warlord" ? "THE WARLORD" : type === "overmind" ? "THE OVERMIND" : type === "glazier" ? "THE GLAZIER" : type === "architect" ? "THE ARCHITECT" : "THE FORGEHEART"; };
   L.bossTip = function (type) {
     if (type === "warlord") return "It fires rocket salvos and stomps shockwaves. Jump the ring, keep moving and hit it hard when it reloads.";
     if (type === "overmind") return "It spits plasma fans, summons skulls and guards with shields. Break the fodder, stay off the shockwaves and unload everything.";
+    if (type === "glazier") return "It lobs frost fans and calls shardlings. Jump the cold ring, hit the exposed core and keep moving.";
+    if (type === "architect") return "It teleports frost fans around the hall and wakes the frozen dead. Break its summons, dodge the rings and unload into the core.";
     return "Wait for the ground slam, jump the shockwave, then empty your guns into the exposed core.";
   };
 
   /* ------------------------------------------------------------ level builder */
   function makeDef(g) {
-    var secretLv = g >= 15;
-    var ep = secretLv ? g - 15 : Math.floor(g / 5), li = secretLv ? 9 : g % 5;
-    var effG = secretLv ? 8 : g;   /* arsenal tier for secret sectors: everything unlocked */
+    var secretLv = g >= L.SECRET_START;
+    var ep = secretLv ? g - L.SECRET_START : Math.floor(g / 5), li = secretLv ? 9 : g % 5;
+    var effG = secretLv ? 99 : g;   /* arsenal tier for secret sectors: everything unlocked */
     var T = LEVELS[g], r = mulberry(9173 + ep * 1013 + li * 7919);
     var cols = 39, rows = 30;
     var grid = new Uint8Array(cols * rows);
@@ -301,7 +340,7 @@
     markCell(startC, startR); markCell(startC + 1, startR); markCell(startC, startR + 1); markCell(startC, startR - 1);
 
     var secretRooms = [];
-    var wantSecrets = 1 + (g >= 3 ? 1 : 0) + (ep >= 1 ? 1 : 0);
+    var wantSecrets = 1 + (g >= 3 ? 1 : 0) + (ep >= 1 ? 1 : 0) + (ep >= 3 ? 1 : 0);
     function trySecret(roomIdx) {
       var rm = rooms[roomIdx];
       var sides = [0, 1, 2, 3];
@@ -396,8 +435,8 @@
     if (effG >= 4) addPickup("megaarmor", freeCell(rooms[6], 1));
     /* small bonus orbs and the new special items */
     for (i = 0; i < 4; i++) addPickup(i % 2 ? "armorbonus" : "healthbonus", freeCell(rooms[[1, 3, 5, 7][i]], 1));
-    if (g === 2 || g === 7 || g === 12 || secretLv) addPickup("map", freeCell(rooms[5], 1));
-    if (g === 1 || g === 6 || g === 11 || secretLv) addPickup("backpack", freeCell(rooms[4], 1));
+    if (g === 2 || g === 7 || g === 12 || g === 17 || secretLv) addPickup("map", freeCell(rooms[5], 1));
+    if (g === 1 || g === 6 || g === 11 || g === 16 || secretLv) addPickup("backpack", freeCell(rooms[4], 1));
     if (g % 3 === 0 || secretLv) addPickup("soulorb", freeCell(rooms[2], 1));
 
     // ammo
@@ -409,13 +448,14 @@
       addPickup("shells", freeCell(rooms[1], 1)); addPickup("shells", freeCell(rooms[4], 1));
       addPickup("shells", freeCell(rooms[7], 1));
     }
-    if (hasW("hammer")) { addPickup("rockets", freeCell(rooms[3], 1)); addPickup("rockets", freeCell(rooms[6], 1)); }
-    if (hasW("ion") || hasW("sunfire")) { addPickup("cells", freeCell(rooms[4], 1)); addPickup("cells", freeCell(rooms[6], 1)); addPickup("cells", freeCell(rooms[7], 1)); }
+    if (hasW("hammer") || hasW("thumper")) { addPickup("rockets", freeCell(rooms[3], 1)); addPickup("rockets", freeCell(rooms[6], 1)); }
+    if (hasW("ion") || hasW("sunfire") || hasW("rail") || hasW("arc")) { addPickup("cells", freeCell(rooms[4], 1)); addPickup("cells", freeCell(rooms[6], 1)); addPickup("cells", freeCell(rooms[7], 1)); }
+    if (hasW("rime")) { addPickup("fuel", freeCell(rooms[2], 1)); addPickup("fuel", freeCell(rooms[5], 1)); addPickup("fuel", freeCell(rooms[7], 1)); }
 
     // hazards: one or two rooms with a damaging pool
-    var hasHazard = (ep === 1 || ep === 2);
+    var hasHazard = (ep === 1 || ep === 2 || ep === 3);
     if (hasHazard) {
-      var hzRooms = ep === 1 ? [3, 5] : [2, 5, 6];
+      var hzRooms = ep === 1 ? [3, 5] : ep === 2 ? [2, 5, 6] : [3, 5];
       for (i = 0; i < hzRooms.length; i++) {
         var hr = rooms[hzRooms[i]], hw = Math.min(2, hr.x1 - hr.x0 - 2), hh = Math.min(2, hr.z1 - hr.z0 - 2);
         if (hw < 1 || hh < 1) continue;
@@ -430,12 +470,15 @@
     // powerups
     if (T.boss) addPickup("invuln", freeCell(rooms[7], 1));
     if (hasHazard) addPickup("hazmat", freeCell(rooms[2], 1));
-    if (g === 2 || g === 6 || g === 9 || g === 12 || secretLv) addPickup("berserk", freeCell(rooms[4], 1));
-    if (g === 0 || g === 5 || secretLv) addPickup("supercharge", freeCell(rooms[5], 1));
+    if (g === 2 || g === 6 || g === 9 || g === 12 || g === 16 || g === 18 || secretLv) addPickup("berserk", freeCell(rooms[4], 1));
+    if (g === 0 || g === 5 || g === 15 || secretLv) addPickup("supercharge", freeCell(rooms[5], 1));
     if (secretLv) addPickup("megaarmor", freeCell(rooms[7], 1));
+    /* new support pickups: nano repair (regeneration) and the pulse scanner (enemy radar) */
+    if (g % 2 === 1 || ep >= 3 || secretLv) addPickup("regen", freeCell(rooms[5], 1));
+    if (ep >= 1 || g % 3 === 1 || secretLv) addPickup("radar", freeCell(rooms[6], 1));
 
     // secret stashes
-    var secretBonus = ["supercharge", "megaarmor", "invuln", "berserk", "rockets", "cells", "shells", "bullets"];
+    var secretBonus = ["supercharge", "megaarmor", "invuln", "berserk", "rockets", "cells", "shells", "bullets", "regen", "radar", "fuel"];
     for (i = 0; i < secretRooms.length; i++) {
       var sr = secretRooms[i];
       var bonus = secretBonus[(i + g) % secretBonus.length];
@@ -451,6 +494,19 @@
       var alt = null;
       for (var ai = 0; ai < sr.cells.length; ai++) { var ac = sr.cells[ai]; if (!occupied[occKey(ac[0], ac[1])]) { alt = { c: ac[0], r: ac[1] }; break; } }
       addPickup(i % 2 ? "shells" : "cells", alt);
+    }
+
+    /* ---------- jump pads: launch the player up and forward ---------- */
+    var jumpPads = [];
+    if (g >= 1) {
+      var jpRooms = [2, 6, 4, 7, 1, 3, 5, 0];
+      for (i = 0; i < jpRooms.length && jumpPads.length < 2; i++) {
+        var jp = freeCell(rooms[jpRooms[i]], 1);
+        if (jp) {
+          jumpPads.push({ c: jp.c, r: jp.r, power: jumpPads.length === 0 ? 10.2 : 9.4, push: jumpPads.length === 0 ? 5.8 : 4.8 });
+          occupied[occKey(jp.c, jp.r)] = 1;
+        }
+      }
     }
 
     /* ---------- teleporter pairs ---------- */
@@ -531,7 +587,7 @@
 
     /* ---------- props, lights ---------- */
     var props = [], lights = [], pal = T.pal;
-    var propTypes = ep === 0 ? ["crate", "barrel", "crucible", "crate", "barrel"] : ep === 1 ? ["crate", "barrel", "vat", "barrel", "brazier"] : ["brazier", "barrel", "crucible", "barrel", "crate"];
+    var propTypes = ep === 0 ? ["crate", "barrel", "crucible", "crate", "barrel"] : ep === 1 ? ["crate", "barrel", "vat", "barrel", "brazier"] : ep === 2 ? ["brazier", "barrel", "crucible", "barrel", "crate"] : ["brazier", "crate", "vat", "barrel", "brazier"];
     rooms.forEach(function (rm, qi) {
       // ceiling lights
       var lx = (rm.x0 + rm.x1) / 2 + 0.5, lz = (rm.z0 + rm.z1) / 2 + 0.5;
@@ -554,12 +610,12 @@
         var pr = { type: pt, x: cn[0], z: cn[1] };
         if (pt === "crate") { pr.scale = 0.85 + r() * 0.25; if (r() < 0.3) pr.stack = 2; }
         if (pt === "barrel") pr.light = false;
-        if (pt === "brazier") pr.color = ep === 2 ? 0xff7030 : 0x6cf0c0;
+        if (pt === "brazier") pr.color = ep === 2 ? 0xff7030 : ep === 3 ? 0x7fe6ff : 0x6cf0c0;
         props.push(pr);
       }
       if (qi === 8 && T.boss) {
-        props.push({ type: "brazier", x: rm.x0 + 0.9, z: rm.z0 + 0.9, color: 0xff8a3a });
-        props.push({ type: "brazier", x: rm.x1 + 0.1, z: rm.z0 + 0.9, color: 0xff8a3a });
+        props.push({ type: "brazier", x: rm.x0 + 0.9, z: rm.z0 + 0.9, color: ep === 3 ? 0x7fe6ff : 0xff8a3a });
+        props.push({ type: "brazier", x: rm.x1 + 0.1, z: rm.z0 + 0.9, color: ep === 3 ? 0x7fe6ff : 0xff8a3a });
       }
     });
 
@@ -580,16 +636,16 @@
       boss: boss, bossReq: !!T.boss, par: secretLv ? 105 : Math.round(120 + effG * 14),
       doors: doors, keyList: T.keys.slice(),
       palette: pal, lights: lights, props: props, pickups: pickups, enemies: enemies,
-      secretExit: secretExit, teleporters: teleporters, crushers: crushers,
-      hasHazard: hasHazard, hazardName: ep === 2 ? "lava" : "toxic",
+      secretExit: secretExit, teleporters: teleporters, crushers: crushers, jumpPads: jumpPads,
+      hasHazard: hasHazard, hazardName: ep === 2 ? "lava" : ep === 3 ? "frost" : "toxic",
       secretsTotal: secretRooms.length, secretAreas: secretRooms.map(function (sr) { return { cells: sr.cells.slice(), doorC: sr.doorC, doorR: sr.doorR }; }), grid: grid
     };
   }
 
   L.defs = [];
-  for (var gi = 0; gi < 18; gi++) L.defs.push(makeDef(gi));
+  for (var gi = 0; gi < 24; gi++) L.defs.push(makeDef(gi));
   L.count = L.defs.length;
-  L.episodeOf = function (g) { return Math.floor(g / 5); };
-  L.levelInEpisode = function (g) { return g % 5; };
-  L.episodeTitle = function (g) { return L.EPISODES[Math.floor(g / 5)].title; };
+  L.episodeOf = function (g) { return g >= L.SECRET_START ? g - L.SECRET_START : Math.floor(g / 5); };
+  L.levelInEpisode = function (g) { return g >= L.SECRET_START ? 9 : g % 5; };
+  L.episodeTitle = function (g) { return L.EPISODES[L.episodeOf(g)].title; };
 })();

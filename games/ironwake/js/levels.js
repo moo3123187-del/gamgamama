@@ -433,6 +433,26 @@
       return false;
     }
 
+    /* ---------- jump pads: cyan chevron plates that launch you up and forward ---------- */
+    var jumpList = [];
+    (def.jumpPads || []).forEach(function (jp, ji) {
+      var jctr = cellCenter(jp.c, jp.r);
+      var jg = new THREE.Group(); jg.position.set(jctr.x, 0, jctr.z);
+      var jm = T.std({ color: 0x63e6ff, emissive: 0x4ad0ff, emissiveIntensity: 1.9, roughness: 0.35, metalness: 0.35 }); jm.userData = { owned: true }; ownedMats.push(jm);
+      var jring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.09, 6, 20), jm); jring.rotation.x = Math.PI / 2; jring.position.y = 0.07; jg.add(jring);
+      var jdisc = new THREE.Mesh(new THREE.CircleGeometry(0.7, 18), jm); jdisc.rotation.x = -Math.PI / 2; jdisc.position.y = 0.045; jg.add(jdisc);
+      for (var jk = 0; jk < 2; jk++) {
+        var jch = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.4, 3), jm); jch.rotation.x = Math.PI / 2; jch.position.set(0, 0.09, -0.2 + jk * 0.38); jch.scale.set(1.35, 1, 0.22); jg.add(jch);
+      }
+      var jsp = T.sprite(0x63e6ff, 2.6, 0.32); jsp.position.y = 0.8; jsp.material.userData = { owned: true }; ownedMats.push(jsp.material); jg.add(jsp);
+      group.add(jg);
+      jumpList.push({ x: jctr.x, z: jctr.z, c: jp.c, r: jp.r, power: jp.power || 10, push: jp.push || 5, mat: jm, sprite: jsp, phase: ji * 1.1, kick: 0 });
+    });
+    function jumpPadAt(x, z) {
+      for (var i = 0; i < jumpList.length; i++) { var j = jumpList[i]; if (Math.hypot(x - j.x, z - j.z) < 0.86) return j; }
+      return null;
+    }
+
     /* ---------- secret exit pad ---------- */
     var secretExit = null;
     if (def.secretExit) {
@@ -472,7 +492,7 @@
       exitOpen: false, time: 0,
       isFloorCell: isFloorCell, isRawFloorCell: rawFloor, cellCenter: cellCenter, edgeToWorld: edgeToWorld,
       doors: doorList, secretsTotal: def.secretsTotal || 0, keyList: (def.keyList || []).slice(), secretAreas: secretAreas,
-      teleporters: teleList, telePads: telePads, teleporterAt: teleporterAt, onTelePad: onTelePad, secretExitPad: secretExit, crushers: crushers, crusherAt: crusherAt,
+      teleporters: teleList, telePads: telePads, teleporterAt: teleporterAt, onTelePad: onTelePad, jumpPads: jumpList, jumpPadAt: jumpPadAt, secretExitPad: secretExit, crushers: crushers, crusherAt: crusherAt,
       doorAtCell: function (c, r) { return doorAt[c + "," + r] || null; },
       tryOpenAt: tryOpenAt,
       openAllDoors: function () { for (var di = 0; di < doorList.length; di++) openDoor(doorList[di]); },
@@ -504,6 +524,8 @@
     var t = level.time;
     // scroll flowing surfaces
     var lava = T.get("lava"), toxic = T.get("toxic"), energy = T.get("energy"), rune = T.get("runeGlow"), hazardTex = null;
+    var frost = T.get("frost");
+    if (frost) { frost.offset.x = (t * 0.02) % 1; frost.offset.y = (t * 0.03) % 1; }
     if (lava) { lava.offset.x = (t * 0.035) % 1; lava.offset.y = (t * 0.05) % 1; }
     if (toxic) { toxic.offset.x = (t * 0.04) % 1; toxic.offset.y = (t * 0.022) % 1; }
     if (energy) { energy.offset.x = (t * 0.16) % 1; energy.offset.y = (t * 0.11) % 1; }
@@ -546,6 +568,12 @@
       var se = level.secretExitPad, sp2 = 0.5 + 0.5 * Math.sin(t * 4.2);
       se.mat.emissiveIntensity = 1.5 + 0.8 * sp2;
       if (se.sprite && se.sprite.material) se.sprite.material.opacity = 0.28 + 0.2 * sp2;
+    }
+    for (var jpi = 0; jpi < (level.jumpPads || []).length; jpi++) {
+      var jpd = level.jumpPads[jpi], jpPulse = 0.5 + 0.5 * Math.sin(t * 6 + jpd.phase);
+      jpd.kick = Math.max(0, (jpd.kick || 0) - dt * 2.6);
+      jpd.mat.emissiveIntensity = 1.4 + 1.0 * jpPulse + jpd.kick * 2.2;
+      if (jpd.sprite && jpd.sprite.material) jpd.sprite.material.opacity = 0.2 + 0.2 * jpPulse + jpd.kick * 0.4;
     }
   };
 })();

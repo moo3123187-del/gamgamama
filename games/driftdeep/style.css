@@ -470,6 +470,12 @@ body.in-intro #hud *,body.in-intro #touch *{pointer-events:none!important}
 .o2-bar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#28b6d3,#7deeff);transition:width .15s linear,background .25s}
 .o2-ticks{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(25% - 1.5px),rgba(2,18,32,.45) calc(25% - 1.5px),rgba(2,18,32,.45) 25%)}
 .o2-bot{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:10px;font-weight:750;letter-spacing:.1em;color:rgba(204,232,246,.72)}
+.surf-chip{display:flex;align-items:center;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(140,232,255,.13);font-size:9.5px;font-weight:800;letter-spacing:.09em;color:rgba(204,232,246,.86);white-space:nowrap;overflow:hidden}
+.surf-chip i{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px rgba(255,196,107,.7)}
+.surf-chip.below i{background:#6fe9ff;box-shadow:0 0 8px rgba(120,235,255,.6)}
+.surf-chip span{flex:0 0 auto}
+.surf-chip b{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;text-align:right;color:#f1fbff}
+.surf-pick{display:inline-block}
 #airTxt{color:var(--mint);text-align:right}
 .o2-card.low{border-color:rgba(255,120,100,.5);box-shadow:0 0 0 1px rgba(255,120,100,.18),0 14px 34px -20px rgba(0,0,0,.85)}
 .o2-card.low #o2Txt{color:#ff9e89}
@@ -686,6 +692,7 @@ body.touch-mode .obj-foot{font-size:10.6px}
   body.touch-mode .o2-card{padding:7px 10px 6px;border-radius:13px}
   body.touch-mode .o2-top{margin-bottom:4px}
   body.touch-mode .o2-bot{margin-top:4px;font-size:8.5px}
+  body.touch-mode .surf-chip{margin-top:4px;padding-top:4px;font-size:8.5px;gap:4px}
   body.touch-mode #o2Txt{font-size:15px;min-width:40px}
   body.touch-mode .hud-bl{bottom:154px;left:10px;width:172px;padding:7px 9px;border-radius:12px;gap:5px}
   body.touch-mode .hud-br{bottom:154px;right:10px}
@@ -910,7 +917,7 @@ body.touch-mode .veh-card{top:114px}
   body.touch-mode .hud-bl{bottom:150px;width:174px}
   body.touch-mode .hud-br{bottom:150px}
   body.touch-mode .veh-card{top:116px;right:8px;width:158px}
-  body.touch-mode .radio-box{top:258px;width:calc(100vw - 18px);padding:8px 11px}
+  body.touch-mode .radio-box{top:280px;width:calc(100vw - 18px);padding:8px 11px}
   body.touch-mode .radio-box b{font-size:13px}
   body.touch-mode .radio-box p{font-size:11px;line-height:1.42}
   body.touch-mode .build-panel{top:96px;width:calc(100vw - 14px)}

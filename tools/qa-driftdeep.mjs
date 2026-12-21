@@ -158,6 +158,44 @@ async function desktopRun(browser) {
   const yaw1 = (await getState(page)).yaw;
   check(Math.abs(yaw1 - yaw0) > 0.05, 'mouse drag turns the view', { yaw0, yaw1 });
 
+  // --- above water: surface air, Launch Cay walking, jumping, HUD clock, day/night
+  await page.evaluate(() => __driftdeep.heal());
+  await keyHold(page, 'Space', 1500);
+  const upState = await getState(page);
+  check(upState.airSource === 'SURFACE AIR' && upState.pos.y > -1.7, 'holding Space swims up to the surface and refills air', { y: upState.pos.y, air: upState.airSource });
+  await page.evaluate(() => __driftdeep.goto('pad')); await sleep(520);
+  let padState = await getState(page);
+  padState = Object.assign({}, padState, await page.evaluate(() => ({ surfInfo: __driftdeep.surfInfo(), hud: { depth: document.getElementById('depthTxt').textContent, clock: document.getElementById('surfClock').textContent, zone: document.getElementById('surfZone').textContent, chip: !document.getElementById('surfChip').classList.contains('hidden'), chipShown: document.getElementById('surfChip').getBoundingClientRect().height > 3 } })));
+  check(padState.onLand === true && padState.surfInfo && padState.surfInfo.onLand && /LAUNCH CAY/.test(padState.surfInfo.island), 'the diver stands on dry land at Launch Cay', padState.surfInfo);
+  check(padState.airSource === 'SURFACE AIR' && padState.pos.y > 0.5, 'air refills above water on land', { y: padState.pos.y, air: padState.airSource });
+  check(/ABOVE WATER/.test(padState.hud.depth) && /DAY \d+ · \d\d:\d\d/.test(padState.hud.clock) && /LAUNCH CAY/.test(padState.hud.zone) && padState.hud.chipShown, 'HUD shows ABOVE WATER, the day clock and the island name', padState.hud);
+  check(/Rocket pad \(0\/4 parts\)/i.test(padState.promptText), 'Launch Cay pad prompt shows 0/4 rocket parts', padState.promptText);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, 'dd5-surface-day.png') });
+  const land0 = padState.pos;
+  await keyHold(page, 'KeyW', 650);
+  const land1 = (await getState(page)).pos;
+  check(Math.hypot(land1.x - land0.x, land1.z - land0.z) > 1.0 && (await getState(page)).onLand, 'W walks on the island sand', { a: land0, b: land1 });
+  await page.keyboard.down('Space'); await sleep(160); await page.keyboard.up('Space'); await sleep(170);
+  const jumpY = (await getState(page)).pos.y;
+  check(jumpY > land1.y + 0.2, 'Space jumps on land', { before: land1.y, jumpY });
+  await sleep(950);
+  const landEnd = await getState(page);
+  check(landEnd.onLand && Math.abs(landEnd.pos.y - (landEnd.surf.ground + 1.62)) < 0.2, 'the diver lands back on the sand', { y: landEnd.pos.y, ground: landEnd.surf.ground });
+  // day -> night -> day again
+  await page.evaluate(() => __driftdeep.setClock(0.95)); await sleep(900);
+  const nightS = await getState(page);
+  const nightHud = await page.$eval('#surfClock', el => el.textContent);
+  check(nightS.surf && nightS.surf.night > 0.6 && /22:\d\d/.test(nightHud), 'night falls above water and the clock shows 22:xx', { night: nightS.surf && nightS.surf.night, clock: nightHud });
+  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, 'dd5-surface-night.png') });
+  await page.evaluate(() => __driftdeep.setClock(0.36)); await sleep(700);
+  const dayS = await getState(page);
+  check(dayS.surf && dayS.surf.night < 0.2 && /DAY \d+ · 08:\d\d/.test(await page.$eval('#surfClock', el => el.textContent)), 'morning returns above water', dayS.surf);
+  await page.evaluate(() => __driftdeep.heal());
+  await page.evaluate(() => __driftdeep.goto('islesignal')); await sleep(450);
+  const isleS = await getState(page);
+  check(isleS.onLand && isleS.surf && /SIGNAL ISLE/.test(isleS.surf.island) && /relay/i.test(isleS.promptText), 'Signal Isle relay site is reachable on foot', { isle: isleS.surf && isleS.surf.island, prompt: isleS.promptText });
+  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, 'dd5-island-signal.png') });
+
   // --- stage 0: two energy cells with real E presses
   await page.evaluate(() => __driftdeep.gotoCell('cargo')); await sleep(320);
   let prompt = (await getState(page)).promptText;
@@ -235,6 +273,42 @@ async function desktopRun(browser) {
   let sb = await story(page);
   check(sb.stage >= 4 && sb.bp.builder && sb.bp.skiff && sb.bp.rig, 'all 3 camps give blueprints and advance to stage 4', sb.bp);
   await dismissRadios(page, 4);
+
+  // --- above-water story chain: Gull Atoll, Signal Isle, Wreck Beach, Tower Rock
+  const isleStops = [
+    { id: 'islegull', flag: 'gull', bp: 'tank2', prompt: /supply crate/i, name: 'Gull Atoll supply crate', want: 'Twin-Cell Tank blueprint' },
+    { id: 'islesignal', flag: 'relay', bp: null, prompt: /relay/i, name: 'Signal Isle relay terminal' },
+    { id: 'islewreck', flag: 'wreck', bp: 'seaglide2', prompt: /Vantage bow/i, name: 'Wreck Beach salvage terminal', want: 'Dart Seaglide blueprint' },
+    { id: 'isletower', flag: 'survey', bp: 'suit2', prompt: /survey mast/i, name: 'Tower Rock survey mast', want: 'Abyssal Pressure Suit blueprint' }
+  ];
+  for (const stop of isleStops) {
+    await page.evaluate(i => __driftdeep.goto(i), stop.id); await sleep(480);
+    await page.evaluate(() => __driftdeep.heal());
+    const stt = await getState(page);
+    check(stt.onLand && stop.prompt.test(stt.promptText), 'island stop reachable: ' + stop.name, { prompt: stt.promptText, island: stt.surf && stt.surf.island });
+    await press(page, 'KeyE');
+    await sleep(420);
+    check(!!(await story(page)).flags[stop.flag], 'E reads ' + stop.name);
+    if (stop.bp) check((await story(page)).bp[stop.bp] === true, stop.want + ' unlocked', (await story(page)).bp);
+    if (stop.id === 'islesignal') { check((await story(page)).stage >= 5, 'Signal Isle relay advances the story to stage 5', (await story(page)).stage); }
+    if (stop.id === 'islewreck') { check((await story(page)).stage >= 6, 'Wreck Beach advances the story to stage 6', (await story(page)).stage); }
+    if (stop.id === 'isletower') { check((await story(page)).stage >= 7, 'Tower Rock advances the story to stage 7', (await story(page)).stage); }
+    await dismissRadios(page, 2);
+  }
+  sb = await story(page);
+  check(sb.stage >= 7 && sb.bp.tank2 && sb.bp.seaglide2 && sb.bp.suit2, 'four island sites read and three blueprints unlocked', { stage: sb.stage, bp: sb.bp });
+
+  // --- island pickups and a new ore node
+  const surfNodes = await page.evaluate(() => __driftdeep.getSurf());
+  const fiberNode = surfNodes.find(n => n.res === 'fiber');
+  await page.evaluate(id => __driftdeep.gotoSurf(id), fiberNode.id); await sleep(450);
+  prompt = (await getState(page)).promptText;
+  check(/Beach Fiber/i.test(prompt), 'island pickup prompt offers Beach Fiber', prompt);
+  const fiber0 = (await getState(page)).resources.fiber || 0;
+  await press(page, 'KeyE'); await sleep(250);
+  const fiber1 = (await getState(page)).resources.fiber || 0;
+  check(fiber1 === fiber0 + 1, 'E collects Beach Fiber on the island', { fiber0, fiber1 });
+  check(await collectNodes('nickel', 1) === 1, 'gathered Nickel Ore at a deep node');
 
   // --- blueprint fragments: beacon (2)
   await page.evaluate(() => __driftdeep.gotoFrag('frag-beacon-1')); await sleep(350);
@@ -507,18 +581,61 @@ async function desktopRun(browser) {
   const foodC1 = (await extras(page)).items.food;
   check(/SUNFIN/i.test(popTxt) || foodC1 === Math.min(9, foodC0 + 1), 'slashing a Sunfin school catches a meal', { popTxt, foodC0, foodC1 });
 
-  // --- suit, vault, bloom, panacea
+  // --- suit, vault, then the three deep Warden sites
   await grant(page, { kelp: 3, copper: 2, quartz: 2 });
   check(await openFabUi(page), 'open fabricator for suit');
   check(await fabClick(page, 'suit') === 'clicked', 'craft Reinforced Dive Suit');
   await closeFabUi(page);
+  check((await getState(page)).crush === 72, 'Reinforced Suit raises the crush limit to 72 m', (await getState(page)).crush);
   await page.evaluate(() => __driftdeep.goto('vault')); await sleep(380);
   await page.evaluate(() => __driftdeep.heal());
   prompt = (await getState(page)).promptText;
   check(/Precursor terminal/i.test(prompt), 'vault terminal prompt', prompt);
   await press(page, 'KeyE');
-  check(await waitFor(page, () => { const s = __driftdeep.getState(); const st = __driftdeep.storyState(); return st.flags.vault && st.infected && st.bp.rocket && st.stage >= 5; }, 2500), 'vault read: infected, rocket blueprint, stage 5');
+  check(await waitFor(page, () => { const st = __driftdeep.storyState(); return st.flags.vault && st.infected && st.stage >= 8; }, 2500), 'vault read: infected and story advances to stage 8');
+  check((await story(page)).bp.rocket !== true, 'rocket blueprint is not given by the vault any more');
   await dismissRadios(page, 3);
+  const stages = await page.evaluate(() => __driftdeep.getStages());
+  check(stages.length >= 14, 'the story has at least 14 stages', stages.length);
+
+  // --- Sunken City lab (needs the suit2 blueprint from Tower Rock)
+  await grant(page, { nickel: 3, quartz: 3, kelp: 3, fiber: 2 });
+  check(await openFabUi(page), 'open fabricator for Abyssal Pressure Suit');
+  check(await fabClick(page, 'suit2') === 'clicked', 'craft Abyssal Pressure Suit');
+  await closeFabUi(page);
+  check((await getState(page)).crush === 128, 'Abyssal Pressure Suit raises the crush limit to 128 m', (await getState(page)).crush);
+  await page.evaluate(() => __driftdeep.goto('sunkenlab')); await sleep(420);
+  await page.evaluate(() => __driftdeep.heal());
+  prompt = (await getState(page)).promptText;
+  check(/Warden lab terminal/i.test(prompt), 'Sunken City Warden lab prompt', prompt);
+  check(/SUNKEN CITY/.test((await getState(page)).zoneName), 'Sunken City zone reached', (await getState(page)).zoneName);
+  await press(page, 'KeyE');
+  check(await waitFor(page, () => { const st = __driftdeep.storyState(); return st.flags.lab && st.bp.suit3 && st.stage >= 9; }, 2500), 'Sunken City lab gives the Aegis Warden Suit blueprint and stage 9');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, 'dd5-sunken-city.png') });
+  await dismissRadios(page, 3);
+  await grant(page, { ion: 3, nickel: 5, crystal: 3, sulfur: 2 });
+  check(await openFabUi(page), 'open fabricator for Aegis Warden Suit');
+  check(await fabClick(page, 'suit3') === 'clicked', 'craft Aegis Warden Suit');
+  await closeFabUi(page);
+  check((await getState(page)).crush === 999, 'Aegis Warden Suit removes the crush limit', (await getState(page)).crush);
+
+  // --- Glass Reef lens, Whalefall core, Ember Hollow Bloom
+  await page.evaluate(() => __driftdeep.goto('glassobs')); await sleep(420);
+  await page.evaluate(() => __driftdeep.heal());
+  prompt = (await getState(page)).promptText;
+  check(/Warden observatory terminal/i.test(prompt), 'Glass Reef observatory prompt', prompt);
+  await press(page, 'KeyE');
+  check(await waitFor(page, () => { const st = __driftdeep.storyState(); return st.flags.lens && st.stage >= 10; }, 2500), 'Glass Reef gives the Warden Lens and stage 10');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, 'dd5-glass-reef.png') });
+  await dismissRadios(page, 2);
+  await page.evaluate(() => __driftdeep.goto('whalecore')); await sleep(420);
+  await page.evaluate(() => __driftdeep.heal());
+  prompt = (await getState(page)).promptText;
+  check(/Warden reactor terminal/i.test(prompt), 'Whalefall Basin reactor prompt', prompt);
+  await press(page, 'KeyE');
+  check(await waitFor(page, () => { const st = __driftdeep.storyState(); return st.flags.core && st.stage >= 11; }, 2500), 'Whalefall Basin gives the Reactor Core and stage 11');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, 'dd5-whalefall.png') });
+  await dismissRadios(page, 2);
   await page.evaluate(() => __driftdeep.goto('bloom')); await sleep(380);
   await page.evaluate(() => __driftdeep.heal());
   prompt = (await getState(page)).promptText;
@@ -526,15 +643,24 @@ async function desktopRun(browser) {
   await press(page, 'KeyE');
   check(await waitFor(page, () => !!__driftdeep.storyState().flags.bloom, 2500), 'Bloom sample collected');
   await dismissRadios(page, 3);
-  await grant(page, { crystal: 2, lumen: 2, bio: 2 });
+  await grant(page, { crystal: 2, lumen: 2, bio: 2, ion: 1 });
   check(await openFabUi(page), 'open fabricator for Panacea');
-  check(await fabClick(page, 'panacea') === 'clicked', 'craft Panacea');
+  check(await fabClick(page, 'panacea') === 'clicked', 'craft Panacea from sample, lens, core and ion');
   await closeFabUi(page);
-  check(await waitFor(page, () => { const st = __driftdeep.storyState(); return st.flags.cured && !st.infected && st.stage >= 6; }, 2500), 'Panacea cures the Bloom and advances to stage 6');
+  check(await waitFor(page, () => { const st = __driftdeep.storyState(); return st.flags.cured && !st.infected && st.stage >= 12; }, 2500), 'Panacea cures the Bloom and advances to stage 12');
   await dismissRadios(page, 3);
 
-  // --- rocket parts & launch
-  await grant(page, { scrap: 14, quartz: 8, copper: 8, crystal: 9, lumen: 3, salt: 3, bio: 3 });
+  // --- the Atlas in Abyss Gate unlocks the rocket
+  await page.evaluate(() => __driftdeep.goto('abyssatlas')); await sleep(420);
+  await page.evaluate(() => __driftdeep.heal());
+  prompt = (await getState(page)).promptText;
+  check(/Atlas terminal/i.test(prompt), 'Abyss Gate Atlas prompt', prompt);
+  await press(page, 'KeyE');
+  check(await waitFor(page, () => { const st = __driftdeep.storyState(); return st.flags.atlas && st.bp.rocket && st.stage >= 13; }, 2500), 'Atlas gives the Escape Rocket blueprint and stage 13');
+  await dismissRadios(page, 3);
+
+  // --- rocket parts (new ores) & launch from Launch Cay
+  await grant(page, { scrap: 14, quartz: 8, copper: 8, crystal: 9, lumen: 3, salt: 3, bio: 3, nickel: 5, sulfur: 7, ion: 3 });
   check(await openFabUi(page), 'open fabricator for rocket parts');
   for (const id of ['rocketHull', 'rocketDrive', 'rocketFuel', 'rocketCore']) {
     const r = await fabClick(page, id);
@@ -542,9 +668,12 @@ async function desktopRun(browser) {
   }
   check((await page.evaluate(() => __driftdeep.storyState().rocket)) === 4, 'all 4 rocket parts built');
   await closeFabUi(page);
-  await page.evaluate(() => __driftdeep.goto('pad')); await sleep(380);
+  await page.evaluate(() => __driftdeep.goto('pad')); await sleep(450);
   prompt = (await getState(page)).promptText;
-  check(/LAUNCH/i.test(prompt), 'pad prompt offers launch', prompt);
+  check(/LAUNCH/i.test(prompt), 'Launch Cay pad prompt offers launch', prompt);
+  padState = await getState(page);
+  check(padState.onLand && padState.surf && /LAUNCH CAY/.test(padState.surf.island), 'the launch pad is on Launch Cay above water', padState.surf);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, 'dd5-surface-pad.png') });
   await press(page, 'KeyE');
   check(await waitFor(page, () => __driftdeep.launchState().launching, 2000), 'launch starts');
   check(await waitFor(page, () => __driftdeep.mode === 'victory' && __driftdeep.launchState().victory, 9000), 'launch cinematic ends on victory screen');
@@ -636,6 +765,22 @@ async function phoneRun(browser) {
   await touchEvent('touchEnd', []); await sleep(200);
   const yawB = (await getState(page)).yaw;
   check(Math.abs(yawB - yawA) > 0.05, 'touch drag looks around', { yawA, yawB });
+
+  // above water on phone: island HUD, overlap, touch USE on the Gull Atoll crate, touch jump
+  await page.evaluate(() => __driftdeep.goto('islegull')); await sleep(550);
+  ov = await page.evaluate(overlapReport);
+  check(ov.overlaps.length === 0, 'phone HUD has no overlaps on an island', ov);
+  const phIsle = await getState(page);
+  check(phIsle.onLand && phIsle.surf && phIsle.surf.above && /GULL ATOLL/.test(phIsle.surf.island), 'phone diver stands on Gull Atoll', phIsle.surf);
+  await tapEl('#tUse'); await sleep(450);
+  check(!!(await story(page)).flags.gull, 'touch USE opens the Gull Atoll supply crate');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOT_DIR, 'dd5-phone-island.png') });
+  const py0 = (await getState(page)).pos.y;
+  const riseBtn = await page.$eval('#tRise', el => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+  await touchEvent('touchStart', [[riseBtn.x, riseBtn.y, 5]]); await sleep(180); await touchEvent('touchEnd', []); await sleep(190);
+  const pyJump = (await getState(page)).pos.y;
+  check(pyJump > py0 + 0.12, 'touch RISE jumps on land', { before: py0, after: pyJump });
+  await sleep(900);
 
   // touch USE on a node
   const nodes = await page.evaluate(() => __driftdeep.getNodes());

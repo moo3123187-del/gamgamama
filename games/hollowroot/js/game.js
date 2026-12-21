@@ -39,7 +39,7 @@
     npcPanel: $("npcPanel"), npcClose: $("npcClose"), npcPortrait: $("npcPortrait"), npcRole: $("npcRole"), npcName: $("npcName"), npcLine: $("npcLine"), npcCoins: $("npcCoins"), npcActions: $("npcActions"), npcShop: $("npcShop"),
     mapPanel: $("mapPanel"), mapClose: $("mapClose"), mapCanvas: $("mapCanvas"), invEquip: $("invEquip"), equipSum: $("equipSum"), equipNote: $("equipNote"), bloodMoon: $("bloodMoon")
   };
-  const DEFAULT_FLAGS = { woodGathered: false, craftedBench: false, craftedCopperPick: false, npcMoved: false, eyeDead: false, wormDead: false, guardianDead: false, reachedUnderworld: false, hardmode: false, hardmodeGear: false, mechEye: false, mechSkull: false, mechWorm: false, golemDead: false, heartTaken: false, bossDead: false, invasionDone: false, bloodMoonDone: false, meteorLanded: false };
+  const DEFAULT_FLAGS = { woodGathered: false, craftedBench: false, craftedCopperPick: false, npcMoved: false, eyeDead: false, wormDead: false, guardianDead: false, reachedUnderworld: false, hardmode: false, hardmodeGear: false, mechEye: false, mechSkull: false, mechWorm: false, golemDead: false, heartTaken: false, bossDead: false, invasionDone: false, bloodMoonDone: false, meteorLanded: false, moorSeen: false, widowDead: false, pearlGear: false, mirelMoved: false, cinderSeen: false, cinderhornDead: false, ashwrightMoved: false, aetherGear: false, mistDone: false, emberfallDone: false, seraphDead: false, stargazerMoved: false };
 
   /* ---------------------------------------------------------------- state */
   const S = {
@@ -135,11 +135,12 @@
   function activeSetBonus() { for (const k in SETS) if (setCount(k) === 3) return Object.assign({ key: k }, SETS[k]); return null; }
   function maxHpOf() { const sb = activeSetBonus(); return (P ? P.maxHp : 100) + (sb && sb.hp ? sb.hp : 0); }
   function npcHoused(id) { if (!npcs) return false; for (const n of npcs) if (n.id === id) return true; return false; }
-  function maxManaOf() { const sb = activeSetBonus(); return (P ? P.maxMana : 20) + (sb && sb.mana ? sb.mana : 0) + (npcHoused("wizard") ? 10 : 0); }
-  function defenseOf() { let d = 0; for (const s of equipList()) { const it = ITEMS[S.equip[s]]; if (it && it.def) d += it.def; } const sb = activeSetBonus(); if (sb && sb.def) d += sb.def; if (P && P.buffs && P.buffs.iron > 0) d += 8; return d; }
+  function maxManaOf() { const sb = activeSetBonus(); return (P ? P.maxMana : 20) + (sb && sb.mana ? sb.mana : 0) + (npcHoused("wizard") ? 10 : 0) + (npcHoused("stargazer") ? 20 : 0) + (hasAcc("well") ? 40 : 0); }
+  function defenseOf() { let d = 0; for (const s of equipList()) { const it = ITEMS[S.equip[s]]; if (it && it.def) d += it.def; } const sb = activeSetBonus(); if (sb && sb.def) d += sb.def; if (P && P.buffs && P.buffs.iron > 0) d += 8; if (P && P.buffs && P.buffs.aegis > 0) d += 12; return d; }
+  function hasHook2() { for (const s of ["acc1", "acc2", "acc3"]) { const it = ITEMS[S.equip[s]]; if (it && it.hook2) return true; } return false; }
   function speedMul() { let m = 1; if (hasAcc("boots")) m += 0.14; const sb = activeSetBonus(); if (sb && sb.speed) m += sb.speed; if (P && P.buffs && P.buffs.swift > 0) m += 0.25; return m; }
-  function critChance() { let c = 0.13; if (hasAcc("charm")) c += 0.08; const sb = activeSetBonus(); if (sb && sb.crit) c += sb.crit; if (npcHoused("tinkerer")) c += 0.06; return c; }
-  function damageMul() { const sb = activeSetBonus(); return 1 + (sb && sb.dmg ? sb.dmg : 0) + (P && P.buffs && P.buffs.might > 0 ? 0.18 : 0); }
+  function critChance() { let c = 0.13; if (hasAcc("charm")) c += 0.08; const sb = activeSetBonus(); if (sb && sb.crit) c += sb.crit; if (npcHoused("tinkerer")) c += 0.06; if (npcHoused("ashwright")) c += 0.08; return c; }
+  function damageMul() { const sb = activeSetBonus(); return 1 + (sb && sb.dmg ? sb.dmg : 0) + (hasAcc("ember") ? 0.16 : 0) + (P && P.buffs && P.buffs.might > 0 ? 0.18 : 0); }
   function hasOwl() { return hasAcc("owl") || !!(P && P.buffs && P.buffs.owl > 0); }
   function equipItem(id) {
     const it = ITEMS[id]; if (!it || itemCount(id) <= 0) return false;
@@ -367,6 +368,8 @@
     if (rid === "workbench") setFlag("craftedBench");
     if (rid === "pick_copper") setFlag("craftedCopperPick");
     if (r.out === "azure_bar" || r.out === "amber_bar" || r.out === "lumen_bar" || /^(azure|amber|lumen)_/.test(r.out)) setFlag("hardmodeGear");
+    if (r.out === "pearl_bar" || /^pearl_/.test(r.out)) setFlag("pearlGear");
+    if (r.out === "aether_bar" || /^aether_/.test(r.out)) setFlag("aetherGear");
     AU.sfx("craft");
     setInvHint("Crafted " + out.name + (r.n > 1 ? " ×" + r.n : "") + "!");
     showToast("Crafted " + out.name + (r.n > 1 ? " ×" + r.n : ""), "gold");
@@ -413,7 +416,7 @@
       player: { x: Math.round(P.x * 10) / 10, y: Math.round(P.y * 10) / 10, hp: Math.max(1, Math.round(P.hp)), maxHp: P.maxHp || 100, mana: Math.round(P.mana || 0), maxMana: P.maxMana || 20, buffs: pbuffs },
       inv: Object.assign({}, S.inv), hotbar: S.hotbar.slice(), sel: S.sel, edits, coins: S.coins,
       equip: Object.assign({}, S.equip), flags: Object.assign({}, S.flags), stats: Object.assign({}, S.stats), boss,
-      minions: S.minions.map(function (m) { return m.kind; }), levers: Object.assign({}, S.levers), devices: Object.assign({}, S.devices), anglerN: S.anglerN || 0, meteorSpots: (S.meteorSpots || []).slice(-6),
+      minions: S.minions.map(function (m) { return m.kind; }), levers: Object.assign({}, S.levers), devices: Object.assign({}, S.devices), timers: Object.assign({}, S.timers || {}), plates: Object.assign({}, S.plates || {}), anglerN: S.anglerN || 0, meteorSpots: (S.meteorSpots || []).slice(-6),
       npcs: npcs.map(function (n) { return { id: n.id, x: Math.round(n.x), y: Math.round(n.y), homeX: n.homeX, homeY: n.homeY }; })
     };
   }
@@ -507,6 +510,12 @@
     else if (type === "wraith") { e.w = 18; e.h = 20; e.hp = 86; e.maxHp = 86; e.onGround = false; e.hard = true; }
     else if (type === "mossback") { e.w = 16; e.h = 12; e.hp = 9999; e.maxHp = 9999; e.invuln = true; }
     else if (type === "raider") { e.w = 18; e.h = 26; e.hp = 64; e.maxHp = 64; e.raider = true; }
+    else if (type === "bogling") { e.w = 18; e.h = 14; e.hp = 46; e.maxHp = 46; }
+    else if (type === "reedspitter") { e.w = 18; e.h = 24; e.hp = 58; e.maxHp = 58; }
+    else if (type === "glowmoth") { e.w = 16; e.h = 12; e.hp = 38; e.maxHp = 38; e.onGround = false; }
+    else if (type === "cinderling") { e.w = 16; e.h = 14; e.hp = 64; e.maxHp = 64; }
+    else if (type === "ashwing") { e.w = 18; e.h = 14; e.hp = 56; e.maxHp = 56; e.onGround = false; }
+    else if (type === "slagbeast") { e.w = 26; e.h = 22; e.hp = 118; e.maxHp = 118; e.state = "walk"; }
     if (opt.hp) { e.hp = opt.hp; e.maxHp = opt.hp; }
     if (opt.dir) e.dir = opt.dir;
     if (opt.hard) { e.hard = true; e.hp = Math.round(e.hp * 1.6 + 10); e.maxHp = e.hp; }
@@ -577,10 +586,13 @@
     if (id === "tinkerer") return "Bars, bones and fiddly bits. Show me what you need.";
     if (id === "wizard") return "Hardmode has loosened old seals. I sell what wakes them.";
     if (id === "angler") return "The lake is generous today. Bring me three fish and I'll make it worth your while.";
+    if (id === "mirel") return "Reeds, fresh fish and a good aegis brew — the marsh provides for those who ask.";
+    if (id === "ashwright") return "Cinder glass, slag bricks and scales. If it came out of a hot place, I can shape it.";
+    if (id === "stargazer") return "I chart the fallen stars. Bring a Glass Feather at night, once Cinderhorn is ash.";
     return "The grove is kind to those who dig in.";
   }
   function healCostNow() { const base = (NPCS.healer && NPCS.healer.healCost) || 15; return Math.max(5, base - (npcHoused("healer") ? 5 : 0)); }
-  function shopPrice(s) { let p = s.price; if (S.npc && S.npc.id === "merchant" && npcHoused("merchant")) p = Math.max(1, Math.round(p * 0.9)); return p; }
+  function shopPrice(s) { let p = s.price; if (S.npc && (S.npc.id === "merchant" || S.npc.id === "mirel") && npcHoused(S.npc.id)) p = Math.max(1, Math.round(p * 0.9)); return p; }
   function anglerTurnIn() {
     if (!S.npc || S.npc.id !== "angler") return false;
     const have = S.anglerN || 0; if (have < 3) { AU.sfx("deny"); showToast("Pike wants 3 fish — you have " + have + ".", "bad"); return false; }
@@ -622,7 +634,7 @@
           const below = HW.getTile(world, ax, feetTy + 1), ahead = HW.getTile(world, ax, bodyTy);
           const solidBelow = TILES[below] && TILES[below].solid;
           const solidAhead = TILES[ahead] && TILES[ahead].solid;
-          if (!solidBelow || solidAhead || below === T.WATER || below === T.LAVA) { n.vx = 0; n.targetX = n.x; n.t = rand(0.7, 1.6); }
+          if (!solidBelow || solidAhead || waterTileId(below) || below === T.LAVA) { n.vx = 0; n.targetX = n.x; n.t = rand(0.7, 1.6); }
         }
       }
       n.walkT = (n.walkT || 0) + dt * Math.abs(n.vx) * 0.16;
@@ -649,6 +661,7 @@
       const np = makeNpc(id, house.x, house.y, house.x, house.y);
       npcs.push(np);
       setFlag("npcMoved");
+      if (id === "mirel") setFlag("mirelMoved"); else if (id === "ashwright") setFlag("ashwrightMoved"); else if (id === "stargazer") setFlag("stargazerMoved");
       showToast(def.name + " moved into the grove!", "gold");
       AU.sfx("npc");
       burst(np.x, np.y - 16, 16, ["#ffe27a", "#9fe08a", "#fff3c4"], { speed: 80, up: 40, life: 0.7, size: 2.4, grav: -40, glow: true });
@@ -763,7 +776,7 @@
     if (nearHeart()) return { kind: (S.flags.hardmode || S.forceFinalBoss) ? "heart" : "heartDormant" };
     if (nearCampfire() && !(S.boss && !S.boss.dead)) return { kind: "rest" };
     const it = selItem(), id = selId();
-    if (it && itemCount(id) > 0 && (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp || it.rod || it.summonStaff || it.sentryRod || it.crate || it.fillBottle || it.eventItem === "invasion")) return { kind: "use" };
+    if (it && itemCount(id) > 0 && (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp || it.rod || it.summonStaff || it.sentryRod || it.crate || it.fillBottle || it.eventItem === "invasion" || it.eventItem === "emberfall")) return { kind: "use" };
     return null;
   }
 
@@ -783,6 +796,7 @@
         let col = null;
         if (id === T.AIR) { if (!world.skyOpen[ty * W + tx] && ty > 30) col = "#141d26"; else continue; }
         else if (id === T.WATER) col = "#2b6f9a";
+        else if (id === T.BOG) col = "#35685c";
         else if (id === T.LAVA) col = "#e05818";
         else if (TILES[id] && TILES[id].solid) {
           if (id === T.GRASS) col = "#4f9a54";
@@ -814,6 +828,13 @@
           else if (id === T.AMBER_ORE) col = "#ffb84a";
           else if (id === T.LUMEN_ORE) col = "#fff08a";
           else if (id === T.METEOR) col = "#c9a6ff";
+          else if (id === T.MIRE_GRASS) col = "#5a7a40";
+          else if (id === T.MIRE_MUD) col = "#4a3f2c";
+          else if (id === T.CINDER_ROCK) col = "#4a3c3a";
+          else if (id === T.GLASS_SAND) col = "#c8b07a";
+          else if (id === T.EMBER_VENT) col = "#ff7a2a";
+          else if (id === T.PEARL_ORE) col = "#d8ecf4";
+          else if (id === T.AETHER_ORE) col = "#6fd0f0";
           else col = "#3c3c44";
         }
         else if (id === T.CHEST) col = "#ffd05a";
@@ -825,6 +846,11 @@
     // markers
     for (const n of npcs) { c.fillStyle = "#8fd077"; c.fillRect(Math.round(n.x / TILE * sxM) - 1, Math.round(n.y / TILE * syM) - 2, 3, 3); }
     for (const k in (world.chests || {})) { const p = k.split(","); c.fillStyle = "#ffe27a"; c.fillRect(Math.round((+p[0]) * sxM), Math.round((+p[1]) * syM), 2, 2); }
+    if (world.regions) {
+      const mo = world.regions.moor, ci = world.regions.cinder;
+      if (mo && mo.pools) for (const pl of mo.pools) { c.fillStyle = "#6fe0b0"; c.fillRect(Math.round(pl.x * sxM) - 1, Math.round(world.surface[pl.x] * syM) - 3, 3, 3); }
+      if (ci && ci.vents) for (const v of ci.vents) { c.fillStyle = "#ff8a3c"; c.fillRect(Math.round(v.x * sxM) - 1, Math.round(v.y * syM) - 3, 3, 3); }
+    }
     if (P) {
       const mx = P.x / TILE * sxM, my = P.y / TILE * syM;
       c.fillStyle = "#ffe27a"; c.fillRect(Math.round(mx) - 2, Math.round(my) - 3, 4, 4);
@@ -1101,7 +1127,10 @@
     npcs.push(makeNpc("wayfarer", wfSp.x, wfSp.y, wfSp.x, wfSp.y));
     if (Array.isArray(sv.npcs)) for (const sn of sv.npcs) { if (!NPCS[sn.id] || sn.id === "wayfarer") continue; const np = makeNpc(sn.id, sn.x, sn.y, sn.homeX, sn.homeY); npcs.push(np); }
     if (sv.levers && typeof sv.levers === "object") for (const lk in sv.levers) { const p = lk.split(","); if (HW.getTile(world, +p[0], +p[1]) === T.LEVER) S.levers[lk] = !!sv.levers[lk]; }
-    if (sv.devices && typeof sv.devices === "object") for (const dk in sv.devices) { const p = dk.split(","), id = HW.getTile(world, +p[0], +p[1]); if (id === T.LAMP_OFF || id === T.LAMP_ON || id === T.SPIKE_OFF || id === T.SPIKE_ON) S.devices[dk] = true; }
+    if (sv.devices && typeof sv.devices === "object") for (const dk in sv.devices) { const p = dk.split(","), id = HW.getTile(world, +p[0], +p[1]); if (id === T.LAMP_OFF || id === T.LAMP_ON || id === T.SPIKE_OFF || id === T.SPIKE_ON || id === T.DART_OFF || id === T.DART_ON) S.devices[dk] = true; }
+    S.timers = {}; S.plates = {};
+    if (sv.timers && typeof sv.timers === "object") for (const tk2 in sv.timers) { const p = tk2.split(","); if (HW.getTile(world, +p[0], +p[1]) === T.TIMER_RELAY) S.timers[tk2] = !!sv.timers[tk2]; }
+    if (sv.plates && typeof sv.plates === "object") for (const pk2 in sv.plates) { const p = pk2.split(","); if (HW.getTile(world, +p[0], +p[1]) === T.PLATE) S.plates[pk2] = false; }
     S.anglerN = Math.max(0, sv.anglerN | 0);
     if (Array.isArray(sv.meteorSpots)) S.meteorSpots = sv.meteorSpots.filter(function (m) { return m && isFinite(m.tx) && isFinite(m.ty); }).slice(-6);
     if (sv.player && sv.player.buffs && typeof sv.player.buffs === "object") for (const bk in sv.player.buffs) if (sv.player.buffs[bk] > 0) P.buffs[bk] = Math.min(600, sv.player.buffs[bk]);
@@ -1189,7 +1218,8 @@
     if (o.x < minX) { o.x = minX; if (o.vx < 0) o.vx = 0; }
     if (o.x > maxX) { o.x = maxX; if (o.vx > 0) o.vx = 0; }
   }
-  function inWaterAt(x, y) { return HW.getTile(world, Math.floor(x / TILE), Math.floor(y / TILE)) === T.WATER; }
+  function waterTileId(id) { return id === T.WATER || id === T.BOG; }
+  function inWaterAt(x, y) { return waterTileId(HW.getTile(world, Math.floor(x / TILE), Math.floor(y / TILE))); }
   function inLavaAt(x, y) { return HW.getTile(world, Math.floor(x / TILE), Math.floor(y / TILE)) === T.LAVA; }
 
   function updatePlayer(dt) {
@@ -1203,11 +1233,11 @@
     if (P.attackCd > 0) P.attackCd -= dt; if (P.attackT > 0) P.attackT -= dt;
     // buffs, mana regeneration and passive healing
     for (const bk in P.buffs) { if (P.buffs[bk] > 0) { P.buffs[bk] -= dt; if (P.buffs[bk] <= 0) delete P.buffs[bk]; } }
-    const mmNow = maxManaOf(); if (P.mana < mmNow) P.mana = Math.min(mmNow, P.mana + dt * 2.6 * (P.buffs.mregen > 0 ? 3 : 1));
+    const mmNow = maxManaOf(); if (P.mana < mmNow) P.mana = Math.min(mmNow, P.mana + dt * 2.6 * (P.buffs.mregen > 0 ? 3 : 1) * (hasAcc("well") ? 1.6 : 1));
     P.regenT = (P.regenT || 0) + dt;
     if (P.regenT >= 1) {
       P.regenT -= 1;
-      if (P.hp > 0 && P.hp < maxHpOf() && (hasAcc("regen") || (P.buffs && P.buffs.regen > 0))) P.hp = Math.min(maxHpOf(), P.hp + 1);
+      if (P.hp > 0 && P.hp < maxHpOf() && (hasAcc("regen") || (activeSetBonus() && activeSetBonus().regen) || (P.buffs && P.buffs.regen > 0))) P.hp = Math.min(maxHpOf(), P.hp + 1);
     }
     if (jumpPressed) { P.jumpBuf = 0.13; jumpPressed = false; }
     if (P.onGround) P.coyote = 0.11; else if (P.coyote > 0) P.coyote -= dt;
@@ -1225,7 +1255,7 @@
       if (P.vy > 90) P.vy = 90;
     }
     // horizontal steering
-    const speed = (P.inWater ? 80 : P.inLava ? 46 : MOVE) * speedMul();
+    const speed = (P.inWater ? 80 + (hasAcc("fins") ? 34 : 0) : P.inLava ? 46 : MOVE) * speedMul();
     const accel = P.inWater ? 700 : (P.onGround ? 1500 : 980);
     if (dir !== 0) {
       if (Math.abs(P.vx) <= speed || Math.sign(P.vx) !== dir) P.vx = clamp(P.vx + dir * accel * dt, -speed, speed);
@@ -1248,18 +1278,18 @@
       } else P.jumpBuf -= dt;
     }
     if (P.inWater) {
-      if (jumpHeld) { P.vy -= 560 * dt; if (P.vy < -108) P.vy = -108; }
+      if (jumpHeld) { P.vy -= 560 * dt; const upCap = hasAcc("fins") ? -136 : -108; if (P.vy < upCap) P.vy = upCap; }
       else { P.vy += 275 * dt; if (P.vy > 98) P.vy = 98; }
       if (keys.KeyS || keys.ArrowDown || (stick.active && stick.y > 0.6)) { P.vy += 360 * dt; if (P.vy > 128) P.vy = 128; }
     } else {
       if (!jumpHeld && P.vy < -130 && !P.cutJump) { P.vy *= 0.56; P.cutJump = true; }
       P.vy += GRAV * dt; if (P.vy > MAXFALL) P.vy = MAXFALL;
-      if (P.buffs.feather > 0 && P.vy > 150) P.vy = 150;
+      if ((P.buffs.feather > 0 || hasAcc("feather")) && P.vy > 150) P.vy = 150;
     }
     if (P.hookT > 0) {
       P.hookT -= dt;
       const hx = P.hookX - P.x, hy = P.hookY - (P.y - 12), hd = Math.hypot(hx, hy) || 1;
-      if (hd > 20 && P.hookT > 0) { P.vx = (hx / hd) * 340; P.vy = (hy / hd) * 340 - 30; P.onGround = false; P.cutJump = true; }
+      if (hd > 20 && P.hookT > 0) { const hs = hasHook2() ? 400 : 340; P.vx = (hx / hd) * hs; P.vy = (hy / hd) * hs - 30; P.onGround = false; P.cutJump = true; }
       else P.hookT = 0;
     }
     const prevGround = P.onGround;
@@ -1339,7 +1369,7 @@
       return;
     }
     setWorldTile(tx, ty, T.AIR, true);
-    if (id === T.WIRE || id === T.LEVER || id === T.LAMP_OFF || id === T.LAMP_ON || id === T.SPIKE_OFF || id === T.SPIKE_ON) { unregisterDevice(tx, ty, id); recomputeWiring(false); }
+    if (id === T.WIRE || id === T.LEVER || id === T.LAMP_OFF || id === T.LAMP_ON || id === T.SPIKE_OFF || id === T.SPIKE_ON || id === T.DART_OFF || id === T.DART_ON || id === T.TIMER_RELAY || id === T.PLATE) { unregisterDevice(tx, ty, id); recomputeWiring(false); }
     if (id === T.BLIGHT_ORB) {
       S.stats.orbs = (S.stats.orbs || 0) + 1;
       AU.sfx("orb"); cam.shake = Math.max(cam.shake, 6);
@@ -1368,6 +1398,7 @@
     if (id === T.CRYSTAL) return ["#7ce0f7", "#d9fcff", "#48a8c9"];
     if (id === T.BRICK) return ["#b46750", "#d88f71", "#6a3a30"];
     if (id === T.TORCH || id === T.LANTERN) return ["#ffcf5c", "#ff9d38", "#8b5c34"];
+    if (id === T.BOG) return ["#8fc0a8", "#4a7a6a"];
     if (id === T.WATER) return ["#8fdcf3", "#4aa7d8"];
     if (id === T.BLIGHT || id === T.BLIGHTSTONE) return ["#523c62", "#8a4fd0", "#2a2033"];
     if (id === T.CHEST || id === T.CHEST_OPEN) return ["#b9824a", "#e0b04a", "#5c3a1e"];
@@ -1459,7 +1490,7 @@
     }
     setWorldTile(tx, ty, id, true);
     registerDevice(tx, ty, id);
-    if (id === T.WIRE || id === T.LEVER) recomputeWiring(false);
+    if (id === T.WIRE || id === T.LEVER || id === T.TIMER_RELAY || id === T.PLATE) recomputeWiring(false);
     consume(selId(), 1);
     S.stats.blocksPlaced = (S.stats.blocksPlaced || 0) + 1;
     burst(tx * TILE + 8, ty * TILE + 6, 6, tileBurstColors(id), { speed: 60, life: 0.32, size: 2.0, grav: 220, angle: -Math.PI / 2, spread: 1.4 });
@@ -1483,6 +1514,7 @@
     if (it.crate) return openCrate();
     if (it.fillBottle) return fillBottle();
     if (it.eventItem === "invasion") return useRaiderHorn();
+    if (it.eventItem === "emberfall") return useEmberHorn();
     if (it.kind === "bow") return shootBow();
     if (it.kind === "staff") return castStaff();
     if (it.summon) return trySummon(it.summon);
@@ -1546,7 +1578,7 @@
     consume("arrow", 1);
     const aim = aimAngle(), cx = Math.cos(aim), cyy = Math.sin(aim);
     P.facing = cx >= 0 ? 1 : -1; P.attackT = 0.24; P.attackCd = 0.44 * (P.buffs.haste > 0 ? 0.8 : 1); P.swingAim = aim; P.swingDir = P.facing;
-    const dmg = Math.max(1, Math.round(it.weapon * damageMul()));
+    const dmg = Math.max(1, Math.round(it.weapon * damageMul() * (hasAcc("quiver") ? 1.25 : 1)));
     projectiles.push({ type: "arrow", friendly: true, x: P.x + cx * 12, y: P.y - 13 + cyy * 8, vx: cx * 520, vy: cyy * 520 - 26, dmg: dmg, life: 1.7, grav: 380, tip: it.c2, trail: it.c1 });
     AU.sfx("bow"); S.hitstop = Math.max(S.hitstop, 0.012);
     if (isPlaying()) showItemName();
@@ -1561,10 +1593,10 @@
     const aim = aimAngle(), cx = Math.cos(aim), cyy = Math.sin(aim);
     P.facing = cx >= 0 ? 1 : -1; P.attackT = 0.24; P.attackCd = 0.46 * (P.buffs.haste > 0 ? 0.8 : 1); P.swingAim = aim; P.swingDir = P.facing;
     const elem = it.elem || "ember";
-    const col = elem === "ember" ? "#ffb544" : elem === "frost" ? "#9ad8ff" : elem === "amber" ? "#ffd05a" : "#fff6c0";
+    const col = elem === "ember" ? "#ffb544" : elem === "frost" ? "#9ad8ff" : elem === "amber" ? "#ffd05a" : elem === "mire" ? "#b8e08a" : elem === "cinder" ? "#ff9a4a" : elem === "aether" ? "#8fe0ff" : "#fff6c0";
     const sp = elem === "amber" ? 380 : 520;
     const dmg = Math.max(1, Math.round(it.weapon * damageMul()));
-    projectiles.push({ type: "bolt", friendly: true, x: P.x + cx * 14, y: P.y - 13 + cyy * 8, vx: cx * sp, vy: cyy * sp, dmg: dmg, life: 1.5, grav: 0, col: col, r: elem === "amber" ? 8 : 5.4, aoe: elem === "amber" ? 54 : 0, pierce: elem === "lumen" ? 2 : elem === "frost" ? 1 : 0, hitList: [] });
+    projectiles.push({ type: "bolt", friendly: true, x: P.x + cx * 14, y: P.y - 13 + cyy * 8, vx: cx * sp, vy: cyy * sp, dmg: dmg, life: 1.5, grav: 0, col: col, r: elem === "amber" ? 8 : 5.4, aoe: elem === "amber" ? 54 : elem === "cinder" ? 38 : 0, pierce: elem === "lumen" ? 2 : elem === "frost" ? 1 : 0, hitList: [] });
     AU.sfx("magic"); burst(P.x + cx * 16, P.y - 13 + cyy * 10, 6, [col, "#ffffff"], { speed: 90, life: 0.3, size: 2.2, glow: true, angle: aim, spread: 0.7 });
     if (isPlaying()) showItemName();
     return true;
@@ -1574,12 +1606,12 @@
     if (!hasAcc("hook")) return denyMsg("Equip a Root Hook trinket first");
     if (P.hookT > 0) return false;
     const cy = P.y - 12, aim = aimAngle(), cx = Math.cos(aim), sy = Math.sin(aim);
-    const maxD = 11 * TILE; let hitX = 0, hitY = 0, found = false;
+    const maxD = (hasHook2() ? 17 : 11) * TILE; let hitX = 0, hitY = 0, found = false;
     for (let d = 10; d <= maxD; d += 5) {
       const x = P.x + cx * d, y = cy + sy * d, id = HW.getTile(world, Math.floor(x / TILE), Math.floor(y / TILE));
       if (TILES[id] && TILES[id].solid && id !== T.THORN) { hitX = x - cx * 6; hitY = y - sy * 6; found = true; break; }
     }
-    if (found) { P.hookX = hitX; P.hookY = hitY; P.hookT = 0.30; } else { P.hookX = P.x + cx * maxD; P.hookY = cy + sy * maxD; P.hookT = 0.18; }
+    if (found) { P.hookX = hitX; P.hookY = hitY; P.hookT = hasHook2() ? 0.36 : 0.30; } else { P.hookX = P.x + cx * maxD; P.hookY = cy + sy * maxD; P.hookT = 0.18; }
     P.facing = cx >= 0 ? 1 : -1; AU.sfx("bow"); return found;
   }
   function nearLava() {
@@ -1627,7 +1659,7 @@
     const it = selItem();
     if (it) {
       if (it.place != null) { const c = cursorTile(); attemptPlace(c.tx, c.ty); return; }
-      if (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp || it.rod || it.summonStaff || it.sentryRod || it.crate || it.fillBottle || it.eventItem === "invasion") { useSelected(); return; }
+      if (it.summon || it.kind === "bow" || it.kind === "staff" || it.heal || it.manaRestore || it.buff || it.lifeUp || it.manaUp || it.rod || it.summonStaff || it.sentryRod || it.crate || it.fillBottle || it.eventItem === "invasion" || it.eventItem === "emberfall") { useSelected(); return; }
     }
     const inter = currentInteraction();
     if (inter) { if (inter.kind === "npc") openNpc(inter.npc); else if (inter.kind === "chest") openChest(inter.tx, inter.ty); else if (inter.kind === "heart") takeHeart(); else if (inter.kind === "lever") toggleLever(inter.tx, inter.ty); }
@@ -1703,7 +1735,7 @@
     }
     if (S.boss && !S.boss.dead) {
       const B = S.boss;
-      const pts = B.kind === "worm" && B.segs ? B.segs : [{ x: B.x, y: B.y - (B.kind === "golem" || B.kind === "warden" ? 48 : 0) }];
+      const pts = B.kind === "worm" && B.segs ? B.segs : [{ x: B.x, y: B.y - (B.kind === "golem" || B.kind === "warden" || B.kind === "cinderhorn" ? 48 : B.kind === "widow" ? 24 : 0) }];
       for (const pt of pts) { const d = (pt.x - x) * (pt.x - x) + (pt.y - y) * (pt.y - y); if (d < bd) { bd = d; best = { boss: true, pt: pt, x: pt.x, y: pt.y, lash: B.lash > 0 }; } }
     }
     return best;
@@ -1811,7 +1843,7 @@
   function nearWaterTile() {
     if (!P || !world) return false;
     const ptx = Math.floor(P.x / TILE), pty = Math.floor((P.y - 12) / TILE);
-    for (let dy = -5; dy <= 5; dy++) for (let dx = -6; dx <= 6; dx++) if (HW.getTile(world, ptx + dx, pty + dy) === T.WATER) return true;
+    for (let dy = -5; dy <= 5; dy++) for (let dx = -6; dx <= 6; dx++) if (waterTileId(HW.getTile(world, ptx + dx, pty + dy))) return true;
     return false;
   }
   function findFishSpot() {
@@ -1821,7 +1853,7 @@
     let best = null, bd = 1e9;
     for (let dy = -8; dy <= 8; dy++) for (let dx = -13; dx <= 13; dx++) {
       const tx = ptx + dx, ty = pty + dy;
-      if (!HW.inb(tx, ty) || HW.getTile(world, tx, ty) !== T.WATER) continue;
+      if (!HW.inb(tx, ty) || !waterTileId(HW.getTile(world, tx, ty))) continue;
       const above = HW.getTile(world, tx, ty - 1);
       if (above !== T.AIR && above !== T.TORCH && above !== T.WIRE) continue;
       const wx = tx * TILE + 8, wy = ty * TILE;
@@ -1840,7 +1872,7 @@
     if (P.attackCd > 0) return false;
     const spot = findFishSpot();
     if (!spot) return denyMsg("Cast toward water — stand beside a lake or pool");
-    const angler = npcHoused("angler");
+    const angler = npcHoused("angler") || npcHoused("mirel");
     const wait = rand(1.7, 4.0) * (it.luck ? 0.66 : 1) * (angler ? 0.82 : 1);
     S.fish = { state: "wait", t: 0, wait: wait, biteT: 1.05, x: spot.x, y: spot.y, rod: it.luck ? "lumen" : "reed" };
     P.facing = spot.x >= P.x ? 1 : -1; P.attackT = 0.25; P.attackCd = 0.4; P.swingAim = Math.atan2(spot.y - (P.y - 12), spot.x - P.x); P.swingDir = P.facing;
@@ -1855,7 +1887,7 @@
     if (Math.hypot(f.x - P.x, f.y - (P.y - 8)) > 13.5 * TILE) { S.fish = null; showToast("The line slipped free."); return; }
     f.t += dt;
     const tile = HW.getTile(world, Math.floor(f.x / TILE), Math.floor(f.y / TILE));
-    if (tile !== T.WATER) { S.fish = null; showToast("The water is gone — line reeled in."); return; }
+    if (!waterTileId(tile)) { S.fish = null; showToast("The water is gone — line reeled in."); return; }
     if (f.state === "wait") {
       if (Math.random() < dt * 2.2) burst(f.x + rand(-4, 4), f.y + 1, 1, ["#cfefff", "#8fd8f5"], { speed: 16, life: 0.5, size: 1.6, grav: 40 });
       if (f.t >= f.wait) {
@@ -1868,8 +1900,10 @@
       if (f.t >= f.biteT) { S.fish = null; showToast("It got away…"); }
     }
   }
-  function rollCatch(luck, angler) {
+  function rollCatch(luck, angler, region) {
     const table = [["junk_boot", 8], ["junk_weed", 10], ["fish_riverfin", 34], ["fish_duskpike", 19], ["fish_mudjaw", 10], ["fish_glowfin", 9], ["crate_fish", 7 + luck * 4], ["fish_star", 2 + luck * 2], ["scale_ancient", 1 + luck * 1.5]];
+    if (region === "moor") table.push(["fish_moorfin", 28], ["fish_pearlscale", 8 + luck * 5]);
+    else if (region === "cinderwaste") table.push(["fish_embercarp", 24], ["fish_cinderfin", 10 + luck * 5]);
     let total = 0; for (const t of table) total += t[1] * (angler && t[0] !== "junk_boot" ? 1.1 : 1);
     let r = Math.random() * total;
     for (const t of table) { r -= t[1] * (angler && t[0] !== "junk_boot" ? 1.1 : 1); if (r <= 0) return t[0]; }
@@ -1877,7 +1911,7 @@
   }
   function catchFish() {
     const f = S.fish; if (!f || f.state !== "bite") return false;
-    const id = rollCatch(f.rod === "lumen" ? 1 : 0, npcHoused("angler"));
+    const id = rollCatch(f.rod === "lumen" ? 1 : 0, npcHoused("angler") || npcHoused("mirel"), HC.regionAt(world, P.x, P.y - 8));
     S.fish = null; P.attackT = 0.26; P.attackCd = 0.3;
     addItem(id, 1, false);
     S.stats.fish = (S.stats.fish || 0) + 1; S.anglerN = (S.anglerN || 0) + 1;
@@ -1940,9 +1974,12 @@
     if (!world) return;
     const powered = new Set(), q = [];
     const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-    for (const k in S.levers) {
-      if (!S.levers[k]) continue;
-      const p = parseKey(k); if (HW.getTile(world, p.tx, p.ty) !== T.LEVER) continue;
+    S.timers = S.timers || {}; S.plates = S.plates || {};
+    const srcs = [];
+    for (const k in S.levers) if (S.levers[k]) { const p = parseKey(k); if (HW.getTile(world, p.tx, p.ty) === T.LEVER) srcs.push(p); }
+    for (const k in S.timers) if (S.timers[k]) { const p = parseKey(k); if (HW.getTile(world, p.tx, p.ty) === T.TIMER_RELAY) srcs.push(p); }
+    for (const k in S.plates) if (S.plates[k]) { const p = parseKey(k); if (HW.getTile(world, p.tx, p.ty) === T.PLATE) srcs.push(p); }
+    for (const p of srcs) {
       for (const d of D8) {
         const nx = p.tx + d[0], ny = p.ty + d[1];
         if (HW.getTile(world, nx, ny) === T.WIRE) { const nk = tileKey(nx, ny); if (!powered.has(nk)) { powered.add(nk); q.push([nx, ny, 0]); } }
@@ -1958,29 +1995,37 @@
         powered.add(nk); q.push([nx, ny, cur[2] + 1]);
       }
     }
-    let lamps = 0, spikes = 0;
+    let lamps = 0, spikes = 0, darts = 0;
     for (const k in S.devices) {
       const p = parseKey(k), id = HW.getTile(world, p.tx, p.ty);
-      if (id !== T.LAMP_OFF && id !== T.LAMP_ON && id !== T.SPIKE_OFF && id !== T.SPIKE_ON) { delete S.devices[k]; continue; }
+      if (id !== T.LAMP_OFF && id !== T.LAMP_ON && id !== T.SPIKE_OFF && id !== T.SPIKE_ON && id !== T.DART_OFF && id !== T.DART_ON) { delete S.devices[k]; continue; }
       let on = powered.has(k);
       if (!on) for (const d of D8) { if (powered.has(tileKey(p.tx + d[0], p.ty + d[1]))) { on = true; break; } }
       if (id === T.LAMP_OFF && on) { setWorldTile(p.tx, p.ty, T.LAMP_ON, true); lamps++; }
       else if (id === T.LAMP_ON && !on) { setWorldTile(p.tx, p.ty, T.LAMP_OFF, true); lamps++; }
       else if (id === T.SPIKE_OFF && on) { setWorldTile(p.tx, p.ty, T.SPIKE_ON, true); spikes++; }
       else if (id === T.SPIKE_ON && !on) { setWorldTile(p.tx, p.ty, T.SPIKE_OFF, true); spikes++; }
+      else if (id === T.DART_OFF && on) { setWorldTile(p.tx, p.ty, T.DART_ON, true); darts++; }
+      else if (id === T.DART_ON && !on) { setWorldTile(p.tx, p.ty, T.DART_OFF, true); darts++; }
     }
+    if (darts && announce && isPlaying()) showToast("Dart traps click and arm.", "bad");
     if (lamps) { computeLightNow(); if (isPlaying()) AU.sfx("equip"); if (announce && isPlaying()) showToast(lamps > 0 && !spikes ? "Wires hum — lamps flicker on." : "The mechanism clicks and shifts.", "gold"); }
     if (spikes && announce && isPlaying()) showToast("Spike traps arm with a sharp click.", "bad");
     if (spikes && !lamps && isPlaying()) AU.sfx("place");
   }
   function registerDevice(tx, ty, id) {
-    if (id === T.LAMP_OFF || id === T.LAMP_ON || id === T.SPIKE_OFF || id === T.SPIKE_ON) S.devices[tileKey(tx, ty)] = true;
-    if (id === T.LEVER) { const k = tileKey(tx, ty); if (!(k in S.levers)) S.levers[k] = false; }
+    const k = tileKey(tx, ty);
+    if (id === T.LAMP_OFF || id === T.LAMP_ON || id === T.SPIKE_OFF || id === T.SPIKE_ON || id === T.DART_OFF || id === T.DART_ON) S.devices[k] = true;
+    if (id === T.LEVER) { if (!(k in S.levers)) S.levers[k] = false; }
+    if (id === T.TIMER_RELAY) { S.timers = S.timers || {}; if (!(k in S.timers)) S.timers[k] = false; }
+    if (id === T.PLATE) { S.plates = S.plates || {}; if (!(k in S.plates)) S.plates[k] = false; }
   }
   function unregisterDevice(tx, ty, oldId) {
     const k = tileKey(tx, ty);
     if (oldId === T.LEVER) delete S.levers[k];
-    if (oldId === T.LAMP_OFF || oldId === T.LAMP_ON || oldId === T.SPIKE_OFF || oldId === T.SPIKE_ON) delete S.devices[k];
+    if (oldId === T.LAMP_OFF || oldId === T.LAMP_ON || oldId === T.SPIKE_OFF || oldId === T.SPIKE_ON || oldId === T.DART_OFF || oldId === T.DART_ON) delete S.devices[k];
+    if (oldId === T.TIMER_RELAY && S.timers) delete S.timers[k];
+    if (oldId === T.PLATE && S.plates) delete S.plates[k];
   }
   function updateSpikes(dt) {
     if (!P || P.dead || !world) return;
@@ -1996,6 +2041,68 @@
       e.spikeCd = 0.42; e.flash = 0.12; e.hp -= 16;
       addNumber(e.x, e.y - e.h - 6, 16, "#ffd0c8"); burst(e.x, e.y - 6, 6, ["#ffb0a0", "#e8eef2"], { speed: 90, life: 0.3, size: 2.2, grav: 200 }); AU.sfx("hit");
       if (e.hp <= 0) killEnemy(i, e, 0);
+    }
+  }
+
+  /* Expansion II mechanisms: timer relays, pressure plates, dart traps and ember vents. */
+  function updateMechanisms(dt) {
+    if (!P || !world) return;
+    S.timers = S.timers || {}; S.plates = S.plates || {}; S.dartCds = S.dartCds || {};
+    if (!S._timerT) S._timerT = 0;
+    S._timerT += dt;
+    if (S._timerT >= 1.5) {
+      S._timerT = 0; let changed = false;
+      for (const k in S.timers) {
+        const p = parseKey(k);
+        if (HW.getTile(world, p.tx, p.ty) !== T.TIMER_RELAY) { delete S.timers[k]; continue; }
+        S.timers[k] = !S.timers[k]; changed = true;
+      }
+      if (changed) { recomputeWiring(false); if (isPlaying()) AU.sfx("click", { vol: 0.04, f: 520 }); }
+    }
+    /* pressure plates react to the player and to foes standing on them */
+    {
+      const active = {};
+      const ptx = Math.floor(P.x / TILE), pty = Math.floor((P.y - 2) / TILE);
+      if (HW.getTile(world, ptx, pty) === T.PLATE) active[ptx + "," + pty] = true;
+      for (const e of enemies) {
+        if (e.dead) continue;
+        const ex = Math.floor(e.x / TILE), ey = Math.floor((e.y - 2) / TILE);
+        if (HW.getTile(world, ex, ey) === T.PLATE) active[ex + "," + ey] = true;
+      }
+      let changed = false;
+      for (const k in S.plates) if (!active[k]) { S.plates[k] = false; changed = true; }
+      for (const k in active) if (!S.plates[k]) { S.plates[k] = true; changed = true; }
+      if (changed) recomputeWiring(false);
+    }
+    /* powered dart traps shoot at nearby foes */
+    for (const k in S.devices) {
+      const p = parseKey(k);
+      if (HW.getTile(world, p.tx, p.ty) !== T.DART_ON) continue;
+      S.dartCds[k] = (S.dartCds[k] || 0) - dt;
+      if (S.dartCds[k] > 0) continue;
+      const x = p.tx * TILE + 8, y = p.ty * TILE + 8;
+      const near = foeInRange(x, y, 320);
+      if (!near) continue;
+      const dx = near.x - x, dy = (near.y - 4) - y, d = Math.hypot(dx, dy) || 1;
+      projectiles.push({ type: "shot", friendly: true, x: x, y: y, vx: (dx / d) * 520, vy: (dy / d) * 520, dmg: 24, life: 1.1, grav: 0, col: "#e8eef2", r: 3.6 });
+      S.dartCds[k] = 1.05; AU.sfx("bow", { vol: 0.05 });
+    }
+    /* ember vents flare under anyone standing on them */
+    S.ventT = (S.ventT || 0) + dt;
+    if (S.ventT > 0.55) {
+      S.ventT = 0;
+      const pt = Math.floor(P.x / TILE), pty2 = Math.floor((P.y - 2) / TILE);
+      if (HW.getTile(world, pt, pty2) === T.EMBER_VENT && P.iframes <= 0) {
+        hurtPlayer(12, P.x, 130);
+        burst(P.x, P.y - 4, 10, ["#ffb544", "#ff6a1c", "#fff3c4"], { speed: 110, up: 70, life: 0.4, size: 2.4, grav: 120, glow: true });
+      }
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i]; if (e.dead || e.type === "mossback") continue;
+        const ex = Math.floor(e.x / TILE), ey = Math.floor((e.y - 2) / TILE);
+        if (HW.getTile(world, ex, ey) !== T.EMBER_VENT) continue;
+        e.hp -= 14; e.flash = 0.12; addNumber(e.x, e.y - e.h - 6, 14, "#ffd0a0");
+        if (e.hp <= 0) killEnemy(i, e, 0);
+      }
     }
   }
 
@@ -2096,9 +2203,57 @@
     setFlag("meteorLanded"); S.lightDirty = true; savePending = true;
     return true;
   }
+  function useEmberHorn() {
+    if (!isPlaying() || P.dead) return false;
+    if (S.emberfall) return denyMsg("An Emberfall is already under way");
+    const ptxE = clamp(Math.floor(P.x / TILE), 0, W - 1);
+    if (Math.floor(P.y / TILE) > world.surface[ptxE] + 5) return denyMsg("Blow the Emberfall Horn under open sky");
+    if (itemCount("storm_call") <= 0) return false;
+    S.emberfall = { t: 16, next: 0.4, left: 8 };
+    consume("storm_call", 1); AU.sfx("bossRoar"); cam.shake = Math.max(cam.shake, 8);
+    showToast("The Emberfall Horn sounds — fire rocks fall from the sky!", "bad");
+    if (isPlaying()) { renderHotbar(); showItemName(); }
+    savePending = true;
+    return true;
+  }
   function updateEvents(dt) {
     if (!P || !world || !isPlaying()) return;
     const pal = HArt.palette(S.tod);
+    /* Mistfall weather rolls in every fifth day */
+    const ptxW = clamp(Math.floor(P.x / TILE), 0, W - 1);
+    const aboveGround = Math.floor((P.y - 2) / TILE) <= world.surface[ptxW] + 3;
+    if (!S.mistfall && S.day % 5 === 3 && S.tod > 0.34 && S.tod < 0.5 && S.mistDoneDay !== S.day) {
+      S.mistDoneDay = S.day; S.mistfall = { t: 22, spawnT: 1.2 }; S.mistfallSeen = false;
+      showToast("A pale Mistfall rolls over the grove.", "gold");
+    }
+    if (S.mistfall) {
+      S.mistfall.t -= dt; S.mistfall.spawnT -= dt;
+      if (aboveGround) S.mistfallSeen = true;
+      if (S.mistfall.spawnT <= 0) {
+        S.mistfall.spawnT = 1.6;
+        if (aboveGround && enemies.length < 14) {
+          const txm = clamp(ptxW + (Math.random() < 0.5 ? -1 : 1) * Math.floor(rand(9, 15)), 8, W - 9);
+          spawnFoe("glowmoth", txm * TILE + 8, P.y - rand(60, 140), false, rand(0.5, 1.4));
+        }
+      }
+      if (S.mistfall.t <= 0) { if (S.mistfallSeen) setFlag("mistDone"); S.mistfall = null; showToast("The mist thins. The grove smells of rain and reeds."); }
+    }
+    /* Emberfall: fire rocks and cinderlings rain down until the timer runs out */
+    if (S.emberfall) {
+      const E = S.emberfall; E.t -= dt; E.next -= dt;
+      if (E.next <= 0 && E.left > 0) {
+        E.next = 1.25; E.left--;
+        const txe = clamp(ptxW + Math.floor(rand(-14, 14)), 8, W - 9);
+        let gy = null;
+        for (let y2 = Math.max(6, Math.floor(P.y / TILE) - 14); y2 < Math.min(H - 5, Math.floor(P.y / TILE) + 8); y2++) {
+          if (TILES[HW.getTile(world, txe, y2)].solid && HW.getTile(world, txe, y2 - 1) === T.AIR) { gy = y2; break; }
+        }
+        if (gy != null) projectiles.push({ type: "rock", x: txe * TILE + 8, y: gy * TILE - 520, vx: 0, vy: 330, r: 8, dmg: 18, life: 6, grav: 260, col: "#ff9a4a" });
+        spawnFoe("cinderling", txe * TILE + 8, (gy != null ? gy : Math.floor(P.y / TILE)) * TILE - 2, false, rand(0.4, 1.2));
+        cam.shake = Math.max(cam.shake, 4);
+      }
+      if (E.t <= 0 && E.left <= 0) { S.emberfall = null; setFlag("emberfallDone"); showToast("The Emberfall passes. The grove is scorched but standing.", "gold"); }
+    }
     if (S.tod >= 0.78 && S.tod < 0.99 && pal.night > 0.42 && S.nightSeenDay !== S.day) {
       S.nightSeenDay = S.day;
       if (bloodMoonScheduled(S.day)) {
@@ -2127,6 +2282,8 @@
     if (!P || !world || !isPlaying() || P.dead) return;
     const reg = HC.regionAt(world, P.x, P.y - 8);
     if (reg === "underworld" && !S.flags.reachedUnderworld) setFlag("reachedUnderworld");
+    if (reg === "moor" && !S.flags.moorSeen) setFlag("moorSeen");
+    if (reg === "cinderwaste" && !S.flags.cinderSeen) setFlag("cinderSeen");
     if (!S.boss && !S.flags.guardianDead && reg === "dungeon") {
       const dng = world.regions && world.regions.dungeon, v = dng && dng.vault;
       const tx = Math.floor(P.x / TILE), ty = Math.floor((P.y - 12) / TILE);
@@ -2140,6 +2297,7 @@
   function resetSystems() {
     S.minions = []; S.sentries = []; S.fish = null; S.levers = {}; S.devices = {}; S.anglerN = 0;
     S.invasion = null; S.invasionDay = 0; S.invasionAnnounced = false; S.bloodMoonDay = 0; S.nightSeenDay = 0; S.meteorT = 0; S.meteorSpots = [];
+    S.timers = {}; S.plates = {}; S.dartCds = {}; S._timerT = 0; S.ventT = 0; S.mistfall = null; S.emberfall = null; S.mistDoneDay = 0; S.mistfallSeen = false;
     setBloodMoonUI(false);
   }
 
@@ -2209,7 +2367,7 @@
     if (e.dead || e.invuln) return;
     e.hp -= dmg; e.flash = 0.14; e.hitStun = Math.max(e.hitStun, 0.2);
     const dir = Math.sign(e.x - P.x) || (Math.cos(aim) >= 0 ? 1 : -1);
-    if (e.type === "duskwing" || e.type === "hornet" || e.type === "imp" || e.type === "wraith") { e.vx = Math.cos(aim) * 170 + dir * 40; e.vy = Math.sin(aim) * 100 - 30; e.state = "hurt"; e.t = 0.25; }
+    if (e.type === "duskwing" || e.type === "hornet" || e.type === "imp" || e.type === "wraith" || e.type === "glowmoth" || e.type === "ashwing") { e.vx = Math.cos(aim) * 170 + dir * 40; e.vy = Math.sin(aim) * 100 - 30; e.state = "hurt"; e.t = 0.25; }
     else { e.vx = dir * (crit ? 230 : 150); e.vy = -140; e.onGround = false; }
     addNumber(e.x, e.y - e.h - 6, dmg, crit ? "#ffe27a" : "#fff3d4", crit);
     burst(e.x, e.y - e.h * 0.55, crit ? 11 : 6, ["#fff3c4", "#ffd76a", "#a9e08c"], { speed: 130, life: 0.36, size: 2.4, grav: 220, angle: aim, spread: 1.2 });
@@ -2220,6 +2378,7 @@
   function killEnemy(index, e, aim) {
     if (e.dead) return;
     e.dead = true; e.deadT = 0.42; S.stats.kills++;
+    if (hasAcc("vamp") && P && P.hp > 0 && P.hp < maxHpOf()) P.hp = Math.min(maxHpOf(), P.hp + 2);
     const x = e.x, y = e.y - e.h * 0.5;
     if (e.raider) {
       if (S.invasion) S.invasion.killed = (S.invasion.killed || 0) + 1;
@@ -2253,7 +2412,7 @@
       cam.shake = Math.max(cam.shake, 5); S.hitstop = Math.max(S.hitstop, 0.07);
     } else {
       burst(x, y, 16, ["#ffd76a", "#ff9c5c", "#f0e0c0", "#9a948a"], { speed: 140, life: 0.55, size: 2.6, grav: 300 });
-      const pools = { walker: ["gel", "herb_frost", "apple"], skeleton: ["bone", "arrow", "coin"], hornet: ["honey", "herb", "coin"], eater: ["dusk_ore", "gel", "herb_night"], antlion: ["sand", "arrow", "coin"], imp: ["ash", "herb_ember", "hellstone"], burner: ["ash", "herb_ember", "iron"], wraith: ["crystal", "herb_night", "coin"] };
+      const pools = { walker: ["gel", "herb_frost", "apple"], skeleton: ["bone", "arrow", "coin"], hornet: ["honey", "herb", "coin"], eater: ["dusk_ore", "gel", "herb_night"], antlion: ["sand", "arrow", "coin"], imp: ["ash", "herb_ember", "hellstone"], burner: ["ash", "herb_ember", "iron"], wraith: ["crystal", "herb_night", "coin"], bogling: ["reed", "gel", "herb_mire"], reedspitter: ["reed", "arrow", "herb_mire"], glowmoth: ["moth_dust", "coin", "herb_mire"], cinderling: ["ash", "cinder_shard", "herb_cinder"], ashwing: ["herb_cinder", "moth_dust", "coin"], slagbeast: ["cinder_rock", "iron", "cinder_shard"] };
       const pool = pools[e.type] || ["apple", "herb", "gel"];
       if (e.type !== "mossback") {
         spawnDrop("coin", 1 + Math.floor(Math.random() * (e.hard ? 3 : 2)), x, y);
@@ -2263,13 +2422,14 @@
     addNumber(x, y - 22, "+", "#9fe08a");
     AU.sfx("enemyDie");
   }
+  function isGroundBoss(B) { return B.kind === "golem" || B.kind === "warden" || B.kind === "widow" || B.kind === "cinderhorn"; }
   function bossNameOf(B) { return (BOSSES[B.variant] && BOSSES[B.variant].name) || B.name || "THE WARDEN"; }
   function hitBoss(dmg, crit, aim, pt) {
     const B = S.boss; if (!B || B.dead) return;
     if (B.state === "intro") dmg = Math.max(1, Math.round(dmg * 0.35));
     B.hp = Math.max(0, B.hp - dmg); B.flash = 0.16;
     if (pt) pt.flash = 0.16;
-    const ground = B.kind === "golem" || B.kind === "warden";
+    const ground = isGroundBoss(B);
     const hx = pt ? pt.x : B.x, hy = pt ? pt.y : (B.y - (ground ? 60 : 0));
     addNumber(hx + rand(-10, 10), hy - 10, dmg, crit ? "#ffe27a" : "#fff3d4", true);
     burst(hx, hy, crit ? 12 : 7, ["#ffd76a", "#ff9c38", "#fff3c4", "#8a5a32"], { speed: 135, life: 0.45, size: 2.6, grav: 220, angle: aim || 0, spread: 1.3 });
@@ -2282,7 +2442,7 @@
     const B = S.boss; if (!B || B.dead || B.enraged) return;
     B.enraged = true; D.bossBar.classList.add("enraged"); elText(D.bossPhase, "ENRAGED"); AU.enraged = true;
     AU.sfx("bossRoar"); cam.shake = Math.max(cam.shake, 12); S.hitstop = Math.max(S.hitstop, 0.09);
-    const ground = B.kind === "golem" || B.kind === "warden";
+    const ground = isGroundBoss(B);
     burst(B.x, B.y - (ground ? 50 : 0), 26, ["#ff6a3c", "#ffb544", "#ffe39a"], { speed: 190, life: 0.7, size: 3.0, grav: -20, glow: true });
     const nm = bossNameOf(B); const short = nm.replace(/^THE\s+/i, "");
     showToast((short.charAt(0) + short.slice(1).toLowerCase()) + " is enraged!", "bad");
@@ -2296,7 +2456,7 @@
     if (def.flag) setFlag(def.flag);
     projectiles = [];
     cam.shake = 18; S.hitstop = 0.2; AU.sfx("bossDie"); AU.enraged = false; AU.setScene("none");
-    const ground = B.kind === "golem" || B.kind === "warden";
+    const ground = isGroundBoss(B);
     const ex = B.x, ey = B.y - (ground ? 50 : 0);
     for (let i = 0; i < 4; i++) burst(ex + rand(-24, 24), ey + rand(-20, 36), 18, ["#ffd76a", "#ff9c38", "#4f8b58", "#fff3c4"], { speed: 200, life: 0.9, size: 3.2, grav: 160, glow: i % 2 === 0 });
     const dropN = B.variant === "warden" ? 10 : 6 + Math.floor((def.hp || 400) / 300);
@@ -2327,6 +2487,9 @@
       else if (B.variant === "prime") spawnDrop("amber_bar", 3, ex, ey);
       else if (B.variant === "ironworm") spawnDrop("amber_bar", 2, ex, ey);
       else if (B.variant === "golem") { spawnDrop("lumen_bar", 3, ex, ey); spawnDrop("acc_charm", 1, ex, ey); }
+      else if (B.variant === "widow") { spawnDrop("sword_fen", 1, ex, ey); spawnDrop("widow_silk", 4, ex, ey); spawnDrop("pearl_bar", 2, ex, ey); spawnDrop("acc_magnet", 1, ex, ey); }
+      else if (B.variant === "cinderhorn") { spawnDrop("sword_cinder", 1, ex, ey); spawnDrop("cinder_scale", 4, ex, ey); spawnDrop("aether_ore", 2, ex, ey); spawnDrop("acc_ember", 1, ex, ey); }
+      else if (B.variant === "seraph") { spawnDrop("sword_seraph", 1, ex, ey); spawnDrop("seraph_plume", 3, ex, ey); spawnDrop("aether_bar", 3, ex, ey); spawnDrop("acc_well", 1, ex, ey); }
       S.boss = B;
     }
     D.bossBar.classList.add("hidden");
@@ -2334,7 +2497,7 @@
   }
   function hurtPlayer(dmg, sourceX, knock) {
     if (!isPlaying() || P.dead || P.iframes > 0 || S.god) return false;
-    dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.66, defenseOf() * 0.021))));
+    dmg = Math.max(1, Math.round(dmg * (1 - Math.min(0.66, defenseOf() * 0.021)) * (P.buffs && P.buffs.aegis > 0 ? 0.94 : 1)));
     P.hp -= dmg; P.iframes = 0.9; P.hurtT = 0.28; hurtFlashV = 0.9; resetCombo();
     let dir = sourceX == null ? -P.facing : Math.sign(P.x - sourceX); if (!dir) dir = P.facing > 0 ? -1 : 1;
     P.vx = dir * (knock == null ? 155 : knock); P.vy = P.inWater ? -90 : -178;
@@ -2342,6 +2505,8 @@
     addNumber(P.x, P.y - 30, "-" + dmg, "#ff9d8c");
     burst(P.x, P.y - 14, 8, ["#ff8d7c", "#ffd0b8", "#d84c4c"], { speed: 110, life: 0.4, size: 2.4, grav: 250 });
     cam.shake = Math.max(cam.shake, 7); AU.sfx("hurt"); S.hitstop = Math.max(S.hitstop, 0.035);
+    const refl = (hasAcc("thorns") ? 8 : 0) + (P.buffs && P.buffs.thorns > 0 ? 14 : 0);
+    if (refl > 0 && sourceX != null) { const foe = foeInRange(P.x, P.y - 14, 120); if (foe) { addNumber(foe.x, foe.y - 16, refl, "#ffd0a0"); damageFoe(foe, refl, 0); } }
     if (P.hp <= 0) { P.hp = 0; die(); }
     return true;
   }
@@ -2386,8 +2551,9 @@
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i]; d.age += dt; d.delay -= dt;
       const px = P.x, py = P.y - 11, dx = px - d.x, dy = py - d.y, dist = Math.hypot(dx, dy) || 1;
-      if (d.delay <= 0 && dist < 82 && isPlaying()) {
-        const sp = 250 + (82 - dist) * 3.5;
+      const reach = hasAcc("magnet") ? 142 : 82;
+      if (d.delay <= 0 && dist < reach && isPlaying()) {
+        const sp = 250 + (reach - dist) * 3.2;
         d.x += (dx / dist) * sp * dt; d.y += (dy / dist) * sp * dt; d.vx = 0; d.vy = 0; d.onGround = false;
       } else {
         let nx = d.x + d.vx * dt;
@@ -2419,7 +2585,7 @@
     if (e.dead) return false;
     return P.x + P.w / 2 > e.x - e.w * 0.42 && P.x - P.w / 2 < e.x + e.w * 0.42 && P.y > e.y - e.h - 2 && P.y - P.h < e.y - 2;
   }
-  const EXTRA_ENEMY_TYPES = ["walker", "skeleton", "hornet", "eater", "antlion", "imp", "burner", "wraith", "raider"];
+  const EXTRA_ENEMY_TYPES = ["walker", "skeleton", "hornet", "eater", "antlion", "imp", "burner", "wraith", "raider", "bogling", "reedspitter", "glowmoth", "cinderling", "ashwing", "slagbeast"];
   function enemyShoot(e, angle, speed, opt) {
     opt = opt || {};
     projectiles.push({
@@ -2429,7 +2595,7 @@
     });
   }
   function updateExtraEnemy(e, i, dt, dx, dy, dist, aggro) {
-    const flying = e.type === "hornet" || e.type === "eater" || e.type === "imp" || e.type === "burner" || e.type === "wraith";
+    const flying = e.type === "hornet" || e.type === "eater" || e.type === "imp" || e.type === "burner" || e.type === "wraith" || e.type === "glowmoth" || e.type === "ashwing";
     if (flying) {
       e.phase += dt; e.facing = dx >= 0 ? 1 : -1;
       if (e.hitStun > 0) {
@@ -2446,6 +2612,8 @@
       else if (e.type === "imp") { sp = 68; wantX = P.x + (e.x < P.x ? -150 : 150); wantY = P.y - 70 + Math.sin(S.animT * 2 + e.phase) * 20; }
       else if (e.type === "burner") { sp = 56; wantX = P.x + (e.x < P.x ? -170 : 170); wantY = P.y - 84 + Math.sin(S.animT * 2 + e.phase) * 16; }
       else if (e.type === "wraith") { sp = 112; wantY = P.y - 28 + Math.sin(S.animT * 3 + e.phase) * 20; }
+      else if (e.type === "glowmoth") { sp = 84; wantX = P.x + Math.sin(S.animT * 1.3 + e.phase) * 58; wantY = P.y - 44 + Math.sin(S.animT * 3.1 + e.phase) * 22; }
+      else if (e.type === "ashwing") { sp = 98; wantX = P.x + (e.x < P.x ? -150 : 150); wantY = P.y - 64 + Math.sin(S.animT * 2.4 + e.phase) * 26; }
       if (aggro) {
         const ddx = wantX - e.x, ddy = wantY - e.y, dd = Math.hypot(ddx, ddy) || 1;
         e.vx += ((ddx / dd) * sp - e.vx) * Math.min(1, dt * 2.2);
@@ -2455,12 +2623,17 @@
           for (let k = 0; k < n; k++) enemyShoot(e, base + (k - (n - 1) / 2) * 0.2, e.type === "burner" ? 175 : 190, { dmg: e.type === "burner" ? 11 : 9, col: e.type === "burner" ? "#ffb544" : "#ff9a4a", grav: 0, type: "shot", r: 5 });
           e.attackCd = e.type === "burner" ? 1.9 : 2.2; if (dist < 300) AU.sfx("bossSpit");
         }
+        if (e.type === "ashwing" && e.attackCd <= 0 && dist < 360) {
+          const base = Math.atan2((P.y - 12) - (e.y - e.h * 0.6), P.x - e.x);
+          enemyShoot(e, base, 205, { dmg: e.hard ? 13 : 11, col: "#ff9a4a", grav: 20, type: "shot", r: 4.4 });
+          e.attackCd = e.hard ? 1.7 : 2.1; if (dist < 320) AU.sfx("bossSpit");
+        }
       } else { e.vx = Math.cos(S.animT * 0.8 + e.phase) * 22; e.vy = Math.sin(S.animT * 1.3 + e.phase) * 16; }
       const nx = e.x + e.vx * dt, ny = e.y + e.vy * dt;
       if (tileAtPointSolid(nx, e.y)) e.vx *= -0.5; else e.x = nx;
       if (tileAtPointSolid(e.x, ny)) e.vy *= -0.5; else e.y = ny;
       if (isPlaying() && !P.dead && overlapsPlayer(e)) {
-        if (hurtPlayer(e.type === "imp" || e.type === "burner" ? 10 : 12, e.x, 150)) burst(e.x, e.y - 8, 6, ["#ffb544", "#fff3c4"], { speed: 90, life: 0.35, size: 2.2, grav: 140 });
+        if (hurtPlayer(e.type === "imp" || e.type === "burner" ? 10 : e.type === "glowmoth" ? 8 : 12, e.x, 150)) burst(e.x, e.y - 8, 6, ["#ffb544", "#fff3c4"], { speed: 90, life: 0.35, size: 2.2, grav: 140 });
         if (e.type === "wraith" && Math.random() < 0.5) e.x += (Math.random() < 0.5 ? -1 : 1) * 70;
       }
       if (isPlaying() && dist > 720) enemies.splice(i, 1);
@@ -2491,6 +2664,25 @@
           enemyShoot(e, base, 240, { dmg: 10, col: "#d8b46a", grav: 420, type: "rock", r: 6 });
           e.attackCd = 2.1; if (dist < 330) AU.sfx("rock");
         }
+      } else if (e.type === "bogling") {
+        if (e.onGround) {
+          e.squash = Math.min(1, (e.squash || 0) + dt * 8); e.vx *= Math.exp(-8 * dt);
+          if (e.attackCd <= 0 && Math.abs(dx) < 190) { e.vx = e.dir * 118 * spd; e.vy = -262; e.onGround = false; e.attackCd = rand(0.9, 1.35); if (dist < 240) AU.sfx("jumpEnemy"); }
+        }
+      } else if (e.type === "reedspitter") {
+        if (Math.abs(dx) < 130) e.vx = -e.dir * 44; else if (Math.abs(dx) > 230) e.vx = e.dir * 50 * spd; else e.vx *= Math.exp(-6 * dt);
+        if (e.attackCd <= 0 && Math.abs(dy) < 110 && Math.abs(dx) < 350) {
+          const base = Math.atan2((P.y - 10) - (e.y - 18), P.x - e.x);
+          enemyShoot(e, base, 215, { dmg: e.hard ? 12 : 10, col: "#b8e08a", grav: 70, type: "shot", r: 4.6 });
+          e.attackCd = e.hard ? 1.6 : 2.0; if (dist < 300) AU.sfx("bow", { vol: 0.05 });
+        }
+      } else if (e.type === "cinderling") {
+        if (Math.abs(dx) > 2) e.vx = e.dir * 92 * spd; else e.vx *= Math.exp(-8 * dt);
+        if (e.onGround && Math.abs(dx) < 30 && Math.abs(dy) < 40) { e.vy = -205; e.vx += e.dir * 60; e.onGround = false; }
+      } else if (e.type === "slagbeast") {
+        if (e.state !== "charge" && Math.abs(dx) < 170 && Math.abs(dy) < 60) { e.state = "charge"; e.t = 0.7; e.dir = dx >= 0 ? 1 : -1; }
+        if (e.state === "charge") { e.vx = e.dir * 128 * spd; if (e.t <= 0 || Math.abs(dx) < 14) e.state = "walk"; }
+        else if (Math.abs(dx) > 6) e.vx = e.dir * 42;
       } else {
         if (Math.abs(dx) > 4) e.vx = e.dir * 62 * spd; else e.vx *= Math.exp(-8 * dt);
         if (e.onGround && Math.abs(dx) > 18) {
@@ -2504,7 +2696,7 @@
     e.facing = e.dir;
     collideMove(e, dt, true);
     if (aggro && overlapsPlayer(e) && e.type !== "antlion") {
-      if (hurtPlayer(e.type === "walker" ? 11 : e.type === "raider" ? 12 : 8, e.x, 150)) burst(e.x, e.y - 16, 6, ["#a94a3a", "#e4dcc4"], { speed: 90, life: 0.35, size: 2.2, grav: 180 });
+      if (hurtPlayer(e.type === "walker" || e.type === "cinderling" ? 11 : e.type === "raider" ? 12 : e.type === "bogling" ? 10 : e.type === "slagbeast" ? 14 : 8, e.x, 150)) burst(e.x, e.y - 16, 6, ["#a94a3a", "#e4dcc4"], { speed: 90, life: 0.35, size: 2.2, grav: 180 });
     }
     if (isPlaying() && dist > 900) enemies.splice(i, 1);
   }
@@ -2637,7 +2829,7 @@
     opts = opts || {};
     const variant = BOSSES[key] ? key : "warden";
     const def = BOSSES[variant];
-    const isFly = def.kind === "eye" || def.kind === "skull" || def.kind === "maw";
+    const isFly = def.kind === "eye" || def.kind === "skull" || def.kind === "maw" || def.kind === "seraph";
     const px = P ? P.x : world.spawn.x, py = P ? P.y : world.spawn.y;
     const side = P && P.facing > 0 ? 1 : -1;
     let bx, by, floorY = null, arenaL, arenaR;
@@ -2647,7 +2839,7 @@
       bx = clamp((world.sx + 5) * TILE + 8, arenaL + 44, arenaR - 44);
       if (P && Math.abs(P.x - bx) < 62) bx = clamp((world.sx - 6) * TILE, arenaL + 44, arenaR - 44);
       by = floorY;
-    } else if (def.kind === "golem") {
+    } else if (def.kind === "golem" || def.kind === "widow" || def.kind === "cinderhorn") {
       bx = clamp(px + side * 230, 10 * TILE, (W - 10) * TILE);
       floorY = groundYAt(bx, py) || py;
       by = floorY;
@@ -2666,8 +2858,8 @@
     const hp = opts.hp || def.hp;
     const B = {
       variant: variant, kind: def.kind, name: def.name, x: bx, y: by,
-      w: def.kind === "maw" ? 74 : def.kind === "worm" ? 34 : def.kind === "eye" ? (def.twin ? 66 : 58) : def.kind === "skull" ? 58 : 72,
-      h: def.kind === "maw" ? 128 : def.kind === "worm" ? 28 : def.kind === "eye" ? 56 : def.kind === "skull" ? 58 : 92,
+      w: def.kind === "maw" ? 74 : def.kind === "worm" ? 34 : def.kind === "eye" ? (def.twin ? 66 : 58) : def.kind === "skull" ? 58 : def.kind === "widow" ? 56 : def.kind === "cinderhorn" ? 70 : def.kind === "seraph" ? 64 : 72,
+      h: def.kind === "maw" ? 128 : def.kind === "worm" ? 28 : def.kind === "eye" ? 56 : def.kind === "skull" ? 58 : def.kind === "widow" ? 48 : def.kind === "cinderhorn" ? 60 : def.kind === "seraph" ? 62 : 92,
       hp: hp, maxHp: hp, state: "intro", t: 0, facing: P && P.x < bx ? -1 : 1, flash: 0, enraged: false, attackIdx: 0, dead: false,
       arenaL: arenaL, arenaR: arenaR, floorY: floorY || py, vx: 0, vy: 0, twin: !!def.twin, prime: !!def.prime, iron: !!def.iron,
       lookX: 0, lookY: 0, cd: 0.6, dirX: 1, dirY: 1, phase: rand(0, TAU), segs: null, speed: def.speed || 1, dmg: def.dmg || 16, victory: false
@@ -2821,6 +3013,170 @@
     }
     B.x = clamp(B.x, B.arenaL, B.arenaR); B.y = clamp(B.y, 30, Math.max(90, B.floorY - 40));
   }
+  /* Expansion II bosses: the Reed Widow (marsh), Cinderhorn (waste) and the Glass Seraph (night sky). */
+  function updateWidowBoss(B, dt, alive, lx, ly, ll) {
+    const enr = B.enraged, sm = (enr ? 1.22 : 1) * (B.speed || 1);
+    const webCol = "#d8c8ff";
+    switch (B.state) {
+      case "idle": {
+        const tx = clamp(P.x + (P.x < B.x ? 1 : -1) * 150 + Math.sin(S.animT * 1.4 + B.phase) * 40, B.arenaL + 40, B.arenaR - 40);
+        B.x += clamp(tx - B.x, -120 * sm * dt, 120 * sm * dt);
+        B.vx = 0; B.facing = P.x < B.x ? -1 : 1;
+        if (B.t > (enr ? 0.6 : 0.95) && alive) {
+          const roll = B.attackIdx % 4; B.attackIdx++;
+          if (roll === 0 || roll === 2) { B.state = "leapTele"; B.t = 0; B.aimX = lx; AU.sfx("bossLunge"); }
+          else if (roll === 1) { B.state = "webTele"; B.t = 0; }
+          else { B.state = "brood"; B.t = 0; }
+        }
+        break; }
+      case "leapTele":
+        B.vx = 0;
+        if (Math.random() < dt * 22) burst(B.x + rand(-24, 24), B.y - 6, 1, [webCol, "#8a6ad8"], { speed: 60, up: 40, life: 0.4, size: 2.2, grav: 120, glow: true });
+        if (B.t > 0.48 / sm) {
+          B.state = "leap"; B.t = 0; B.onGround = false;
+          B.vx = clamp((P.x - B.x) / 0.72, -360, 360) * sm; B.vy = -330; AU.sfx("swingHeavy");
+        }
+        break;
+      case "leap": {
+        B.vy += 900 * dt; B.x += B.vx * dt; B.y += B.vy * dt;
+        if (B.y >= B.floorY) {
+          B.y = B.floorY; B.vy = 0; B.vx = 0; B.state = "recover"; B.t = 0;
+          cam.shake = Math.max(cam.shake, 9); AU.sfx("bossSlam");
+          const n = enr ? 8 : 6, sp = 170 * sm;
+          for (let i = 0; i < n; i++) { const a = Math.PI + (i / (n - 1)) * Math.PI; projectiles.push({ type: "shot", x: B.x + Math.cos(a) * 20, y: B.y - 10, vx: Math.cos(a) * sp, vy: -Math.abs(Math.sin(a)) * sp * 0.85, r: 5, dmg: Math.round((B.dmg || 20) * 0.55), life: 2.4, grav: 420, col: webCol }); }
+          burst(B.x, B.y - 6, 14, ["#c8b896", webCol, "#8a6ad8"], { speed: 130, life: 0.55, size: 2.6, grav: 240, angle: -Math.PI / 2, spread: 1.3 });
+        }
+        break; }
+      case "webTele": B.vx = 0; if (B.t > 0.42 / sm) { B.state = "web"; B.t = 0; B.cd = 0; } break;
+      case "web": {
+        B.cd -= dt;
+        if (B.cd <= 0) {
+          const n = enr ? 5 : 3, base = Math.atan2(ly, lx);
+          for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.2; projectiles.push({ type: "shot", x: B.x + Math.cos(a) * 22, y: B.y - 30 + Math.sin(a) * 12, vx: Math.cos(a) * 235 * sm, vy: Math.sin(a) * 235 * sm, r: 5, dmg: Math.round((B.dmg || 20) * 0.5), life: 2.6, grav: 0, col: webCol }); }
+          AU.sfx("bossSpit"); B.cd = 0.24;
+        }
+        if (B.t > 0.72) { B.state = "recover"; B.t = 0; }
+        break; }
+      case "brood": {
+        B.vx = 0;
+        if (B.t > 0.5) {
+          const n = enr ? 3 : 2;
+          for (let i = 0; i < n; i++) { const e = makeEnemy("bogling", B.x + rand(-70, 70), B.y - 6); if (S.flags.hardmode) { e.hard = true; e.hp = Math.round(e.hp * 1.4); e.maxHp = e.hp; } enemies.push(e); }
+          burst(B.x, B.y - 20, 16, [webCol, "#8a6ad8", "#ffffff"], { speed: 110, life: 0.5, size: 2.4, grav: 120, glow: true });
+          B.state = "recover"; B.t = 0;
+        }
+        break; }
+      case "recover": B.vx = 0; if (B.t > (enr ? 0.32 : 0.48)) { B.state = "idle"; B.t = 0; } break;
+      default: B.state = "idle"; B.t = 0;
+    }
+    B.x = clamp(B.x, B.arenaL, B.arenaR);
+    if (B.state !== "leap") B.y = B.floorY || B.y;
+    if (alive && B.state !== "leap" && Math.abs(P.x - B.x) < 30 && Math.abs(P.y - B.y) < 70) hurtPlayer(Math.round((B.dmg || 20) * 0.5), B.x, 160);
+  }
+  function updateCinderhornBoss(B, dt, alive, lx, ly, ll) {
+    const enr = B.enraged, sm = (enr ? 1.18 : 1) * (B.speed || 1);
+    const fire = "#ffb04a";
+    switch (B.state) {
+      case "idle": {
+        B.vx = 0;
+        const tx = clamp(P.x + (P.x > B.x ? -1 : 1) * 190, B.arenaL + 46, B.arenaR - 46);
+        B.x += clamp(tx - B.x, -70 * sm * dt, 70 * sm * dt);
+        B.facing = P.x < B.x ? -1 : 1;
+        if (B.t > (enr ? 0.62 : 0.95) && alive) {
+          const roll = B.attackIdx % 4; B.attackIdx++;
+          if (roll === 0 || roll === 3) { B.state = "chargeTele"; B.t = 0; B.facing = P.x < B.x ? -1 : 1; AU.sfx("bossRoar"); }
+          else if (roll === 1) { B.state = "rainTele"; B.t = 0; }
+          else { B.state = "slamTele"; B.t = 0; }
+        }
+        break; }
+      case "chargeTele":
+        B.vx = 0;
+        if (Math.random() < dt * 26) burst(B.x + rand(-26, 26), B.y - 6, 1, [fire, "#ff6a1c", "#6a5048"], { speed: 70, up: 40, life: 0.4, size: 2.4, grav: 140, glow: true });
+        if (B.t > 0.52 / sm) { B.state = "charge"; B.t = 0; B.dvx = B.facing * 470 * sm; AU.sfx("bossLunge"); }
+        break;
+      case "charge": {
+        B.x += B.dvx * dt;
+        if (Math.random() < dt * 40) burst(B.x, B.y - 10, 2, [fire, "#6a5048", "#ff6a1c"], { speed: 80, up: 50, life: 0.45, size: 2.6, grav: 200, glow: true });
+        if (alive && Math.abs(P.x - B.x) < 46 && Math.abs(P.y - B.y) < 70) hurtPlayer(B.dmg, B.x, 260);
+        const hitWall = B.x <= B.arenaL + 30 || B.x >= B.arenaR - 30;
+        if (hitWall || B.t > 1.15) {
+          B.x = clamp(B.x, B.arenaL + 30, B.arenaR - 30);
+          B.state = hitWall ? "stunned" : "recover"; B.t = 0; B.vx = 0;
+          if (hitWall) { cam.shake = Math.max(cam.shake, 12); AU.sfx("bossSlam"); burst(B.x, B.y - 18, 16, [fire, "#6a5048", "#ffe0a0"], { speed: 160, life: 0.6, size: 2.8, grav: 260, angle: -Math.PI / 2, spread: 1.4 }); }
+        }
+        break; }
+      case "stunned": B.vx = 0; if (B.t > (enr ? 0.7 : 1.0)) { B.state = "idle"; B.t = 0; } break;
+      case "slamTele": B.vx = 0; if (B.t > 0.55 / sm) { B.t = 0; doBossSlam(B); B.state = "recover"; } break;
+      case "rainTele": B.vx = 0; if (B.t > 0.62 / sm) {
+          B.state = "recover"; B.t = 0;
+          const n = enr ? 9 : 7;
+          for (let i = 0; i < n; i++) {
+            const tx = clamp(P.x + rand(-260, 260), B.arenaL - 60, B.arenaR + 60);
+            projectiles.push({ type: "rock", x: tx, y: Math.min(B.y - 360, P.y - 330) - rand(0, 80), vx: rand(-18, 18), vy: 250, r: 8, dmg: Math.round((B.dmg || 28) * 0.6), life: 5, grav: 300, col: fire });
+          }
+          AU.sfx("bossRoar"); showToast("Cinderhorn calls fire from the sky!", "bad");
+        } break;
+      case "recover": B.vx = 0; if (B.t > (enr ? 0.36 : 0.55)) { B.state = "idle"; B.t = 0; } break;
+      default: B.state = "idle"; B.t = 0;
+    }
+    B.x = clamp(B.x, B.arenaL + 30, B.arenaR - 30);
+    B.y = B.floorY || B.y;
+    if (alive && B.state !== "charge" && Math.abs(P.x - B.x) < 38 && Math.abs(P.y - B.y) < 70) hurtPlayer(Math.round((B.dmg || 28) * 0.4), B.x, 190);
+  }
+  function updateSeraphBoss(B, dt, alive, lx, ly, ll) {
+    const enr = B.enraged, sm = (enr ? 1.22 : 1) * (B.speed || 1);
+    switch (B.state) {
+      case "idle": {
+        const tx = clamp(P.x + (P.x > B.x ? 1 : -1) * 170, B.arenaL, B.arenaR);
+        const ty = clamp(P.y - 130 + Math.sin(S.animT * 1.5 + B.phase) * 24, 40, Math.max(100, B.floorY - 80));
+        B.x += clamp(tx - B.x, -150 * sm * dt, 150 * sm * dt);
+        B.y += clamp(ty - B.y, -120 * sm * dt, 120 * sm * dt);
+        B.facing = P.x < B.x ? -1 : 1;
+        if (B.t > (enr ? 0.62 : 0.92) && alive) {
+          const roll = B.attackIdx % 4; B.attackIdx++;
+          if (roll === 0) { B.state = "ringTele"; B.t = 0; }
+          else if (roll === 1) { B.state = "diveTele"; B.t = 0; B.aimX = lx / (ll || 1); B.aimY = ly / (ll || 1); AU.sfx("bossLunge"); }
+          else if (roll === 2) { B.state = "lanceTele"; B.t = 0; }
+          else { B.state = "blink"; B.t = 0; AU.sfx("summon"); }
+        }
+        break; }
+      case "blink": if (B.t > 0.3) {
+          B.x = clamp(P.x + (Math.random() < 0.5 ? -1 : 1) * rand(140, 200), B.arenaL, B.arenaR);
+          B.y = clamp(P.y - rand(100, 170), 40, Math.max(110, B.floorY - 70));
+          burst(B.x, B.y, 16, ["#9ad8ff", "#ffffff", "#4a9ab8"], { speed: 130, life: 0.5, size: 2.4, grav: 0, glow: true });
+          B.state = "ring"; B.t = 0; B.cd = 0;
+        } break;
+      case "ringTele": if (B.t > 0.45 / sm) { B.state = "ring"; B.t = 0; B.cd = 0; } break;
+      case "ring": {
+        B.cd -= dt;
+        if (B.cd <= 0) {
+          const n = enr ? 14 : 10, off = S.animT * 1.7;
+          for (let i = 0; i < n; i++) { const a = off + (i / n) * Math.PI * 2; projectiles.push({ type: "shot", x: B.x + Math.cos(a) * 18, y: B.y + Math.sin(a) * 18, vx: Math.cos(a) * 175 * sm, vy: Math.sin(a) * 175 * sm, r: 4.6, dmg: Math.round((B.dmg || 30) * 0.42), life: 2.8, grav: 0, col: "#bfe6ff" }); }
+          AU.sfx("bossSpit"); B.cd = 0.42;
+        }
+        if (B.t > 1.05) { B.state = "recover"; B.t = 0; }
+        break; }
+      case "lanceTele": if (B.t > 0.45 / sm) {
+          B.state = "recover"; B.t = 0;
+          const base = Math.atan2(ly, lx), n = enr ? 5 : 3;
+          for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * 0.16; projectiles.push({ type: "shot", x: B.x + Math.cos(a) * 20, y: B.y + Math.sin(a) * 20, vx: Math.cos(a) * 330 * sm, vy: Math.sin(a) * 330 * sm, r: 6, dmg: Math.round((B.dmg || 30) * 0.6), life: 2.4, grav: 0, col: "#ffffff" }); }
+          AU.sfx("bossSpit");
+        } break;
+      case "diveTele":
+        if (Math.random() < dt * 24) burst(B.x + rand(-22, 22), B.y + rand(-18, 18), 1, ["#9ad8ff", "#ffffff"], { speed: 60, life: 0.4, size: 2.2, grav: 0, glow: true });
+        if (B.t > 0.46 / sm) { B.state = "dive"; B.t = 0; B.dvx = B.aimX * 440 * sm; B.dvy = B.aimY * 440 * sm; AU.sfx("swingHeavy"); }
+        break;
+      case "dive": {
+        B.x += B.dvx * dt; B.y += B.dvy * dt;
+        if (Math.random() < dt * 36) burst(B.x, B.y, 1, ["#9ad8ff", "#ffffff"], { speed: 40, life: 0.4, size: 2.4, grav: 0, glow: true });
+        if (alive && Math.hypot(P.x - B.x, (P.y - 12) - B.y) < 36) hurtPlayer(B.dmg, B.x, 220);
+        if (B.t > 0.6 || B.y < 20 || B.y > B.floorY - 30 || B.x < B.arenaL || B.x > B.arenaR) { B.state = "recover"; B.t = 0; }
+        break; }
+      case "recover": if (B.t > (enr ? 0.36 : 0.6)) { B.state = "idle"; B.t = 0; } break;
+      default: B.state = "idle"; B.t = 0;
+    }
+    B.x = clamp(B.x, B.arenaL, B.arenaR); B.y = clamp(B.y, 24, Math.max(90, B.floorY - 44));
+  }
   function updateWormBoss(B, dt, alive, lx, ly, ll) {
     const enr = B.enraged, sm = (enr ? 1.25 : 1) * (B.speed || 1);
     const head = B.segs[0];
@@ -2947,12 +3303,15 @@
       if (B.t > 0.95) { B.state = "idle"; B.t = 0; }
       return;
     }
-    const lx = P.x - B.x, ly = (P.y - 12) - (B.kind === "golem" || B.kind === "warden" ? B.y - 50 : B.y), ll = Math.hypot(lx, ly) || 1;
+    const lx = P.x - B.x, ly = (P.y - 12) - (B.kind === "golem" || B.kind === "warden" ? B.y - 50 : B.kind === "cinderhorn" ? B.y - 34 : B.kind === "widow" ? B.y - 26 : B.y), ll = Math.hypot(lx, ly) || 1;
     B.lookX = lx / ll; B.lookY = ly / ll;
     if (B.kind === "eye") updateEyeBoss(B, dt, alive, lx, ly, ll);
     else if (B.kind === "skull") updateSkullBoss(B, dt, alive, lx, ly, ll);
     else if (B.kind === "worm") updateWormBoss(B, dt, alive, lx, ly, ll);
     else if (B.kind === "maw") updateMawBoss(B, dt, alive, lx, ly, ll);
+    else if (B.kind === "widow") updateWidowBoss(B, dt, alive, lx, ly, ll);
+    else if (B.kind === "cinderhorn") updateCinderhornBoss(B, dt, alive, lx, ly, ll);
+    else if (B.kind === "seraph") updateSeraphBoss(B, dt, alive, lx, ly, ll);
     else updateGroundBoss(B, dt, alive);
     D.bossFill.style.width = Math.max(0, B.hp / B.maxHp * 100).toFixed(1) + "%";
   }
@@ -2984,7 +3343,7 @@
           const Bb = S.boss;
           let pts;
           if (Bb.kind === "worm") pts = Bb.segs || [];
-          else pts = [{ x: Bb.x, y: Bb.y - (Bb.kind === "golem" || Bb.kind === "warden" ? 48 : 0), r: Bb.kind === "golem" || Bb.kind === "warden" ? 42 : Bb.kind === "maw" ? 42 : 30 }];
+          else pts = [{ x: Bb.x, y: Bb.y - (Bb.kind === "golem" || Bb.kind === "warden" || Bb.kind === "cinderhorn" ? 48 : Bb.kind === "widow" ? 24 : 0), r: Bb.kind === "golem" || Bb.kind === "warden" || Bb.kind === "cinderhorn" ? 42 : Bb.kind === "maw" ? 42 : Bb.kind === "widow" ? 32 : 30 }];
           for (const pt of pts) {
             if (p.hitList && p.hitList.indexOf(pt) >= 0) continue;
             if (Math.hypot(p.x - pt.x, p.y - pt.y) < (pt.r || 24) + 4) {
@@ -3030,12 +3389,12 @@
   }
   function BbDist(B, p) {
     if (B.kind === "worm" && B.segs) { let best = 1e9; for (const s of B.segs) best = Math.min(best, Math.hypot(p.x - s.x, p.y - s.y) - s.r); return best; }
-    const gy = B.kind === "golem" || B.kind === "warden" ? B.y - 50 : B.y;
+    const gy = isGroundBoss(B) ? B.y - (B.kind === "widow" ? 26 : B.kind === "cinderhorn" ? 34 : 50) : B.y;
     return Math.hypot(p.x - B.x, p.y - gy);
   }
 
   /* ---------------------------------------------------------------- natural spawning */
-  function flyingType(type) { return type === "duskwing" || type === "hornet" || type === "eater" || type === "imp" || type === "burner" || type === "wraith"; }
+  function flyingType(type) { return type === "duskwing" || type === "hornet" || type === "eater" || type === "imp" || type === "burner" || type === "wraith" || type === "glowmoth" || type === "ashwing"; }
   function spawnFoe(type, x, y, hard, t) {
     const e = makeEnemy(type, x, y);
     if (hard && type !== "duskwing" && type !== "wraith") { e.hard = true; e.hp = Math.round(e.hp * 1.55 + 8); e.maxHp = e.hp; }
@@ -3067,6 +3426,8 @@
       if (reg === "dungeon") return r < 0.6 ? "skeleton" : "wraith";
       if (reg === "temple" || reg === "jungle") return r < 0.4 ? "hornet" : r < 0.7 ? "eater" : "antlion";
       if (reg === "blight") return r < 0.48 ? "eater" : r < 0.74 ? "husk" : "duskwing";
+      if (reg === "moor") return r < 0.34 ? "bogling" : r < 0.6 ? "reedspitter" : r < 0.82 ? "glowmoth" : "husk";
+      if (reg === "cinderwaste") return r < 0.3 ? "cinderling" : r < 0.56 ? "slagbeast" : r < 0.8 ? "ashwing" : "skeleton";
       if (reg === "snow") return r < 0.42 ? "walker" : r < 0.72 ? "duskwing" : "skeleton";
       if (reg === "desert") return r < 0.44 ? "antlion" : r < 0.72 ? "walker" : "skeleton";
       if (deep) return r < 0.32 ? "bramble" : r < 0.58 ? "duskwing" : r < 0.76 ? "husk" : r < 0.9 ? "skeleton" : "hornet";
@@ -3085,7 +3446,7 @@
             const reg = HC.regionAt(world, tx * TILE + 8, ty2 * TILE);
             let type = pickHard(regionType(reg === pRegion ? reg : (reg || pRegion), depthHere > 24));
             if (flyingType(type) && HW.isSolid(world, tx, ty2 - 3)) type = reg === "underworld" ? "imp" : "bramble";
-            if ((type === "bramble" || type === "walker" || type === "antlion" || type === "skeleton") && below === T.WATER) break;
+            if ((type === "bramble" || type === "walker" || type === "antlion" || type === "skeleton" || type === "bogling" || type === "reedspitter" || type === "cinderling" || type === "slagbeast") && waterTileId(below)) break;
             if (type === "bramble" && Math.abs(tx - world.caveX) < 4 && ty2 > world.yMouth + 12 && ty2 < world.yShrine) break;
             if (type === "husk" && depthHere < 16) type = "bramble";
             const y = flyingType(type) ? (ty2 - 2) * TILE + 8 : (ty2 + 1) * TILE;
@@ -3099,7 +3460,7 @@
         if (Math.abs(spot.x - world.spawn.x) < 150 && night < 0.45 && !hard) continue;
         if (Math.abs(tx - world.lakeX) > world.lakeR + 3) {
           const below = HW.getTile(world, spot.tx, spot.ty);
-          if (below === T.WATER) continue;
+          if (waterTileId(below)) continue;
           const reg = HC.regionAt(world, spot.x, spot.y - 8);
           let type;
           if (night > 0.42) {
@@ -3107,6 +3468,8 @@
             if (reg === "snow") type = r < 0.5 ? "walker" : r < 0.8 ? "skeleton" : "duskwing";
             else if (reg === "desert") type = r < 0.45 ? "antlion" : r < 0.75 ? "skeleton" : "walker";
             else if (reg === "blight") type = r < 0.5 ? "eater" : r < 0.8 ? "walker" : "duskwing";
+            else if (reg === "moor") type = r < 0.4 ? "glowmoth" : r < 0.74 ? "bogling" : "walker";
+            else if (reg === "cinderwaste") type = r < 0.38 ? "ashwing" : r < 0.72 ? "cinderling" : "slagbeast";
             else type = r < 0.34 ? "duskwing" : r < 0.78 ? "walker" : "skeleton";
             type = pickHard(type);
           } else {
@@ -3114,6 +3477,8 @@
             if (reg === "desert") day = Math.random() < 0.5 ? "antlion" : "walker";
             else if (reg === "snow") day = Math.random() < 0.5 ? "walker" : "duskwing";
             else if (reg === "blight") day = Math.random() < 0.55 ? "eater" : "walker";
+            else if (reg === "moor") day = Math.random() < 0.45 ? "bogling" : Math.random() < 0.72 ? "reedspitter" : "bramble";
+            else if (reg === "cinderwaste") day = Math.random() < 0.45 ? "cinderling" : Math.random() < 0.74 ? "slagbeast" : "ashwing";
             else if (hard) day = Math.random() < 0.4 ? "skeleton" : Math.random() < 0.5 ? "walker" : "bramble";
             type = pickHard(day);
           }
@@ -3175,7 +3540,7 @@
     updateMining(dt);
     updateNpcs(dt); checkNpcHousing(dt);
     updateEvents(dt); updateWorldTriggers(); updateFishing(dt); updateMinions(dt); updateSentries(dt);
-    updateDrops(dt); updateEnemies(dt); updateBoss(dt); updateProjectiles(dt); updateSpikes(dt); updateParticles(dt); updateSpawning(dt);
+    updateDrops(dt); updateEnemies(dt); updateBoss(dt); updateProjectiles(dt); updateSpikes(dt); updateMechanisms(dt); updateParticles(dt); updateSpawning(dt);
     updateCamera(dt, false);
     // first-time hints and night warning
     const pal = HArt.palette(S.tod);
@@ -3280,6 +3645,12 @@
       case "burner": HArt.drawBurner(g, e, t); break;
       case "wraith": HArt.drawWraith(g, e, t); break;
       case "raider": HArt.drawRaider(g, e, t); break;
+      case "bogling": HArt.drawBogling(g, e, t); break;
+      case "reedspitter": HArt.drawReedspitter(g, e, t); break;
+      case "glowmoth": HArt.drawGlowmoth(g, e, t); break;
+      case "cinderling": HArt.drawCinderling(g, e, t); break;
+      case "ashwing": HArt.drawAshwing(g, e, t); break;
+      case "slagbeast": HArt.drawSlagbeast(g, e, t); break;
       default: HArt.drawBramble(g, e, t); break;
     }
   }
@@ -3293,6 +3664,9 @@
     else if (B.kind === "worm") { if (B.segs) for (let i = B.segs.length - 1; i >= 0; i--) HArt.drawWormSeg(g, B.segs[i], i, B, t); }
     else if (B.kind === "maw") HArt.drawMawBoss(g, B, t);
     else if (B.kind === "golem") HArt.drawGolemBoss(g, B, t);
+    else if (B.kind === "widow") HArt.drawWidowBoss(g, B, t);
+    else if (B.kind === "cinderhorn") HArt.drawCinderhornBoss(g, B, t);
+    else if (B.kind === "seraph") HArt.drawSeraphBoss(g, B, t);
     else HArt.drawBoss(g, B, t);
   }
 
@@ -3743,6 +4117,11 @@
       if (Math.abs(ecx - world.heart.x) < 17 * TILE && ecy > (world.yShrine - 9) * TILE) caveAmt = Math.max(caveAmt, clamp((ecy - (world.yShrine - 9) * TILE) / (4 * TILE), 0, 1));
     }
     HArt.drawBackground(ctx, VW, VH, bg, S.tod, t, ecx, horizonY, caveAmt);
+    if (!titleMode && P && world) {
+      const ctxS = clamp(Math.floor(ecx / TILE), 0, W - 1);
+      const regFx = HC.regionAt(world, ecx, (world.surface[ctxS] - 1) * TILE);
+      HArt.drawRegionFx(ctx, VW, VH, regFx, t, S.tod, ecx, horizonY, caveAmt, S.mistfall, S.emberfall);
+    }
     // draw world into transparent scene buffer
     sctx.setTransform(DPR, 0, 0, DPR, 0, 0); sctx.clearRect(0, 0, VW, VH); sctx.globalAlpha = 1; sctx.globalCompositeOperation = "source-over";
     drawWorldScene(sctx, titleMode);
@@ -4222,7 +4601,10 @@
       setBuffs(o) { if (P && o) for (const k in o) P.buffs[k] = o[k]; return P ? Object.assign({}, P.buffs) : {}; },
       startFish() { if (P) P.attackCd = 0; return fishUse(ITEMS.fishing_rod); },
       reelFish() { return S.fish && S.fish.state === "bite" ? catchFish() : false; },
-      spawnMinion(kind) { return summonMinion(kind || "thornling"); }
+      spawnMinion(kind) { return summonMinion(kind || "thornling"); },
+      useSelected() { return useSelected(); },
+      mech() { return { timers: Object.assign({}, S.timers || {}), plates: Object.assign({}, S.plates || {}), emberfall: S.emberfall ? Object.assign({}, S.emberfall) : null, mistfall: S.mistfall ? Object.assign({}, S.mistfall) : null }; },
+      regionNow() { return world && P ? HC.regionAt(world, P.x, P.y - 8) : null; }
     };
     window.__hollowroot = dbg;
   }

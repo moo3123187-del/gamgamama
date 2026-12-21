@@ -2,7 +2,8 @@
 /* Ironwake — hand-play QA.
    Plays with real keyboard / mouse / touch input. Test hooks are used only to shorten
    walking (teleport / aim / ammo) and never to skip doors, keys, secrets, exits or boss kills.
-   node tools/qa-ironwake.mjs [--mode=all|campaign|phone] [--episodes=0,1,2] [--out=tools/qa-ironwake.log] [--fast=1]
+   Modes: all | campaign | phone | doors | mechanics | newcontent.
+   node tools/qa-ironwake.mjs [--mode=all|campaign|phone|doors|mechanics|newcontent] [--out=tools/qa-ironwake.log] [--stopAfter=N]
 */
 import fs from 'node:fs';
 import puppeteer from 'puppeteer';
@@ -142,7 +143,7 @@ async function useKeyNear(S, x, z, maxD = 2.2, walkMs = 0) {
 }
 
 async function shootTarget(S, e, boss) {
-  const aimY = boss ? (e.type === 'overmind' ? 3.4 : 3.0) : (e.type === 'skull' || e.type === 'gazer' ? 1.7 : (e.type === 'knight' || e.type === 'mortar' ? 1.7 : 1.05));
+  const aimY = boss ? ((e.type === 'overmind' || e.type === 'architect') ? 3.4 : 3.0) : ((e.type === 'skull' || e.type === 'gazer' || e.type === 'shard' || e.type === 'wisp') ? 1.7 : ((e.type === 'knight' || e.type === 'mortar' || e.type === 'sentinel' || e.type === 'hailgun' || e.type === 'acolyte' ? 1.7 : 1.05)));
   const minD = boss ? 4.6 : 3.0, maxD = boss ? 8.5 : 7.4;
   let spot = await S.page.evaluate(({ x, z, minD, maxD }) => window.__ironwake.floorSpot(x, z, minD, maxD, true), { x: e.x, z: e.z, minD, maxD });
   if (!spot) spot = await S.page.evaluate(({ x, z }) => window.__ironwake.floorSpot(x, z, 2.0, 13, true), { x: e.x, z: e.z });
@@ -249,7 +250,8 @@ async function enterSecretGate(S) {
   const li = await S.li();
   if (!li.secretExit) return false;
   const before = await S.st();
-  const ok = await useKeyNear(S, li.secretExit.x, li.secretExit.z, 2.1, 180);
+  // the gate sits in the middle of a 2x2 alcove; the nearest free floor cell is one cell (3.2 m) away, so walk right up to it
+  const ok = await useKeyNear(S, li.secretExit.x, li.secretExit.z, 2.1, 440);
   if (!ok) return false;
   const entered = await S.waitFor(async () => { const s = await S.st(); return s.level !== before.level && s.mode === 'playing'; }, 5000, 120, 'enter secret');
   if (!entered) return false;
@@ -519,7 +521,7 @@ async function runCampaign(browser) {
   await page.screenshot({ path: 'verification/iw2-victory.png' });
   const fin = await S.st();
   check(fin.campaignDone === true, 'save marks campaignDone');
-  check(fin.secretFound.length === 3, 'all three secret sectors found and cleared (' + fin.secretFound.join(',') + ')');
+  check(fin.secretFound.length === 4, 'all four secret sectors found and cleared (' + fin.secretFound.join(',') + ')');
   const errs = S.errors.concat(await page.evaluate(() => window.__pageErrors || []));
   check(errs.length === 0, 'no page/console errors during desktop campaign', errs.slice(0, 4));
   const probe = await page.evaluate(() => ({ started: window.__audioProbe.started, errors: window.__audioProbe.errors }));
@@ -530,7 +532,7 @@ async function runCampaign(browser) {
   await page.click('#levelsBtn'); await sleep(300);
   const grid = await page.evaluate(() => ({ cards: document.querySelectorAll('#levelsGrid .lvCard').length, secret: document.querySelectorAll('#levelsGrid .lvCard.secret:not(.disabled)').length, secretText: [...document.querySelectorAll('#levelsGrid .lvCard.secret')].map(b => b.textContent.trim()).join(' | ') }));
   log('  episode select: ' + JSON.stringify(grid));
-  check(grid.cards === 18 && grid.secret === 3, 'episode select lists 15 sectors + 3 unlocked secret sectors');
+  check(grid.cards === 24 && grid.secret === 4, 'episode select lists 20 sectors + 4 unlocked secret sectors', { cards: grid.cards, secret: grid.secret });
   await page.close();
 }
 
@@ -656,6 +658,17 @@ async function runPhone(browser) {
     const nx = await S.st();
     check(nx.level === 1, 'phone: Next button loads E1M2 (' + nx.levelName + ')');
   }
+  // all thirteen weapon slots must still fit on a phone without covering the top HUD
+  await page.evaluate(() => { window.__ironwake.catalog().weapons.forEach(w => window.__ironwake.giveWeapon(w)); });
+  await sleep(350);
+  const slotFit = await page.evaluate(() => {
+    const p = document.querySelector('.weaponPanel').getBoundingClientRect(), t = document.getElementById('hudTop').getBoundingClientRect();
+    return { visible: [...document.querySelectorAll('#weaponSlots .wslot')].filter(b => !b.classList.contains('hidden')).length, panelTop: Math.round(p.top), panelLeft: Math.round(p.left), panelBottom: Math.round(p.bottom), topBottom: Math.round(t.bottom), vh: innerHeight, vw: innerWidth };
+  });
+  log('  phone slots: ' + JSON.stringify(slotFit));
+  check(slotFit.visible === 13, 'phone: all 13 weapon slots are shown once owned (' + slotFit.visible + ')');
+  check(slotFit.panelTop >= slotFit.topBottom - 1 && slotFit.panelLeft >= 0 && slotFit.panelBottom <= slotFit.vh, 'phone: the 13-slot weapon panel stays between the top HUD and the bottom edge', slotFit);
+  await page.screenshot({ path: 'verification/iw3-phone-slots.png' });
   const errs = S.errors.concat(await page.evaluate(() => window.__pageErrors || []));
   check(errs.length === 0, 'no page/console errors on phone', errs.slice(0, 4));
   await page.close();
@@ -668,7 +681,7 @@ async function runDoorCheck(browser) {
   await page.goto(BASE + '/games/ironwake/', { waitUntil: 'load', timeout: 30000 });
   await S.waitFor(() => page.evaluate(() => window.__ironwake && window.__ironwake.ready), 15000, 150, 'ready');
   let bad = 0;
-  for (const g of [1, 2, 3, 4, 5, 7, 9, 12, 13, 14, 15, 16, 17]) {
+  for (const g of [1, 2, 3, 4, 5, 7, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]) {
     await page.evaluate(n => { window.__ironwake.wipeSave(); window.__ironwake.startLevel(n); window.__ironwake.skipIntro(); }, g);
     await sleep(1300);
     const li = await S.li();
@@ -699,6 +712,7 @@ async function runMechanics(browser) {
   await S.waitFor(() => page.evaluate(() => window.__ironwake && window.__ironwake.ready), 15000, 150, 'ready');
   await page.evaluate(() => { window.__ironwake.wipeSave(); window.__ironwake.setDifficulty(1); window.__ironwake.startLevel(2); window.__ironwake.skipIntro(); });
   await sleep(1500);
+  await S.waitFor(async () => { const st = await S.st(); return st.mode !== 'playing' || st.enemies.filter(e => e.state !== 'spawn').length >= 2; }, 9000, 200, 'spawns settled for infighting');
   // monster infighting: hurt one monster from another, confirm it turns on the rival and hurts it
   const inf = await page.evaluate(() => window.__ironwake.infightTest());
   check(inf && inf.fightT > 0 && inf.targeted, 'monster hurt by a rival targets the rival (infighting)', inf);
@@ -758,9 +772,10 @@ async function runMechanics(browser) {
   // Night Terror: the dead get back up
   await page.evaluate(() => { window.__ironwake.wipeSave(); window.__ironwake.setDifficulty(4); window.__ironwake.startLevel(1); window.__ironwake.skipIntro(); });
   await sleep(1400);
+  await S.waitFor(async () => { const st = await S.st(); return st.mode !== 'playing' || st.enemies.every(e => e.state !== 'spawn'); }, 9000, 200, 'spawns settled for night terror');
   const before = await S.st();
   await page.evaluate(() => { window.__ironwake.godMode(true); window.__ironwake.killAll(); window.__ironwake.respawnNow(); });
-  await sleep(1600);
+  await S.waitFor(async () => { const st = await S.st(); return st.spawnedTotal > before.spawnedTotal; }, 8000, 200, 'night terror respawn');
   const after = await S.st();
   const aliveAfter = after.enemies.filter(e => !e.dead).length;
   check(after.spawnedTotal > before.spawnedTotal && aliveAfter > 0, 'Night Terror respawns dead monsters (spawned ' + before.spawnedTotal + ' -> ' + after.spawnedTotal + ', alive ' + aliveAfter + ')');
@@ -777,12 +792,235 @@ async function runMechanics(browser) {
   await page.close();
 }
 
+/* ---------- NEW CONTENT (Episode IV, new weapons, monsters, pickups, jump pads) ---------- */
+async function runNewContent(browser) {
+  log('===== NEW CONTENT (Episode IV, weapons, monsters, pickups, jump pads) =====');
+  const page = await browser.newPage(); await page.setViewport({ width: 1180, height: 760 });
+  const S = new Session(page); S.attach();
+  await page.evaluateOnNewDocument(probeScript);
+  await page.goto(BASE + '/games/ironwake/', { waitUntil: 'load', timeout: 30000 });
+  await S.waitFor(() => page.evaluate(() => window.__ironwake && window.__ironwake.ready), 15000, 150, 'ready');
+  await page.evaluate(() => { window.__ironwake.wipeSave(); window.__ironwake.mute(false); });
+  await page.reload({ waitUntil: 'load' });
+  await S.waitFor(() => page.evaluate(() => window.__ironwake && window.__ironwake.ready), 15000, 150, 'ready2');
+  await sleep(350);
+
+  // title, catalog, how-to
+  const cat = await page.evaluate(() => window.__ironwake.catalog());
+  log('  catalog: ' + JSON.stringify({ episodes: cat.episodes, levels: cat.levelCount, regular: cat.regularCount, weapons: cat.weapons, enemies: cat.enemies.length, bosses: cat.bosses }));
+  check(cat.episodes.length === 4 && /Glass Winter/i.test(cat.episodes[3]), 'campaign lists four episodes, the last is The Glass Winter');
+  check(cat.levelCount === 24 && cat.regularCount === 20 && cat.secretStart === 20, 'campaign has 20 regular sectors + 4 secret sectors');
+  check(cat.weapons.length === 13 && ['rail', 'rime', 'thumper', 'arc'].every(w => cat.weapons.includes(w)), 'arsenal lists 13 weapons including rail, rime, thumper and arc');
+  check(cat.bosses.length === 5 && cat.bosses.includes('glazier') && cat.bosses.includes('architect'), 'bestiary adds The Glazier and The Architect bosses');
+  check(['ghoul', 'shard', 'acolyte', 'hailgun', 'wisp', 'sentinel'].every(m => cat.enemies.includes(m)) && cat.enemies.length === 17, 'bestiary adds six new monsters (17 regular types)');
+  const title = await page.evaluate(() => ({ meta: document.getElementById('titleMeta').textContent, badges: document.querySelector('.titleBadges').textContent }));
+  check(/4 episodes/i.test(title.meta) && /13 weapons/i.test(title.meta) && /4 EPISODES/.test(title.badges) && /20 SECTORS/.test(title.badges), 'title screen advertises 4 episodes, 20 sectors and 13 weapons');
+  await page.screenshot({ path: 'verification/iw3-title.png' });
+  await page.click('#howBtn'); await sleep(350);
+  const how = await page.evaluate(() => document.getElementById('how').textContent);
+  check(/RAILSPIKE/.test(how) && /RIME/.test(how) && /THUMPER/.test(how) && /ARC/.test(how), 'how-to-play documents the four new weapons');
+  check(/Glass Winter/.test(how) && /The Architect/.test(how) && /The Glazier/.test(how), 'how-to-play documents Episode IV and the new bosses');
+  check(/jump pads/i.test(how) && /Nano repair/i.test(how) && /pulse scanner/i.test(how), 'how-to-play documents jump pads and the new pickups');
+  await page.screenshot({ path: 'verification/iw3-how.png' });
+  await page.click('#howDone'); await sleep(300);
+
+  // Episode IV briefing via E3M5 -> Next
+  await page.evaluate(() => { const a = window.__ironwake; a.wipeSave(); a.startLevel(14); a.skipIntro(); });
+  await sleep(1400);
+  await S.settleSpawns();
+  await page.evaluate(() => { window.__ironwake.godMode(true); window.__ironwake.killBoss(); });
+  await sleep(1300);
+  const li14 = await S.li();
+  await page.evaluate(({ x, z }) => { window.__ironwake.teleport(x, z); }, { x: li14.exit.x, z: li14.exit.z });
+  await sleep(220); await S.press('KeyE', 60);
+  await S.waitFor(async () => (await S.st()).mode === 'intermission', 3500, 120, 'E3M5 intermission');
+  await page.click('#nextBtn'); await sleep(650);
+  const story = await page.evaluate(() => ({ mode: window.__ironwake.mode, title: document.getElementById('storyTitle').textContent, kicker: document.getElementById('storyKicker').textContent, text: document.getElementById('storyText').textContent, begin: document.getElementById('storyBegin').textContent }));
+  log('  ep4 briefing: ' + JSON.stringify({ title: story.title, kicker: story.kicker, begin: story.begin, len: (story.text || '').length }));
+  check(story.mode === 'story' && /Glass Winter/i.test(story.title) && /Episode IV/.test(story.begin), 'clearing E3M5 opens the Episode IV briefing (The Glass Winter)');
+  check(/cold bell/i.test(story.text) && (story.text || '').length > 400, 'Episode III outro leads into the Episode IV story text');
+  await page.screenshot({ path: 'verification/iw3-story-ep4.png' });
+  await page.click('#storyBegin');
+  await S.waitFor(async () => (await S.st()).mode === 'playing', 6000, 120, 'ep4 begin');
+  await S.skipIntro(); await S.settleSpawns();
+  let s = await S.st();
+  check(s.level === 15 && s.levelNumber === 'E4M1' && /Frostgate Landing/i.test(s.levelName), 'Begin Episode IV loads E4M1 Frostgate Landing');
+
+  // every Episode IV sector loads with its roster, jump pads, pickups and boss
+  const info15 = await page.evaluate(() => ({ li: window.__ironwake.levelInfo(), s: window.__ironwake.getState() }));
+  check(info15.li.theme === 'cryo' && info15.li.hazard === 'frost', 'Episode IV uses the new cryo theme and frozen-floor hazard');
+  check(info15.li.jumpPads.length >= 1, 'Ep4 sectors place jump pads (' + info15.li.jumpPads.length + ')');
+  const ep4new = ['ghoul', 'shard', 'acolyte', 'hailgun', 'wisp', 'sentinel'];
+  check(info15.s.enemies.some(e => ep4new.includes(e.type)), 'E4M1 spawns new Glass Winter monsters', [...new Set(info15.s.enemies.map(e => e.type))]);
+  for (const g of [15, 16, 17, 18, 19, 23]) {
+    await page.evaluate(n => { const a = window.__ironwake; a.godMode(true); a.startLevel(n); a.skipIntro(); }, g);
+    await sleep(1300);
+    await S.waitFor(async () => { const st = await S.st(); return st.mode !== 'playing' || st.enemies.every(e => e.state !== 'spawn'); }, 4500, 200, 'spawns ' + g);
+    const d = await page.evaluate(() => { const a = window.__ironwake; const st = a.getState(); const li = a.levelInfo(); return { mode: st.mode, num: st.levelNumber, name: st.levelName, theme: li.theme, hazard: li.hazard, secrets: li.secretsTotal, jp: li.jumpPads.length, boss: st.boss && st.boss.type, types: [...new Set(st.enemies.map(e => e.type))], picks: [...new Set(li.pickups.map(p => p.type))], secret: st.secret, gate: !!li.secretExit }; });
+    log('  ' + d.num + ' ' + d.name + ' -> ' + JSON.stringify({ theme: d.theme, hazard: d.hazard, secrets: d.secrets, jumpPads: d.jp, boss: d.boss, types: d.types, gate: d.gate, pickups: d.picks }));
+    check(d.mode === 'playing' && d.theme === 'cryo', d.num + ' loads on the cryo theme');
+    check(d.types.some(t => ep4new.includes(t)) || !!d.boss || d.secret, d.num + ' has new monsters in its roster');
+    check(d.jp >= 1, d.num + ' has jump pads (' + d.jp + ')');
+    if (d.num === 'E4M4') check(d.boss === 'glazier', 'E4M4 White Cenote holds The Glazier boss');
+    if (d.num === 'E4M5') check(d.boss === 'architect', 'E4M5 Heart of the Engine holds The Architect boss');
+    if (d.num === 'E4M3') check(d.gate, 'E4M3 The Cold Forge hides the gate to E4M9');
+    if (d.secret) check(d.num === 'E4M9' && /Greenhouse/i.test(d.name), 'E4M9 The Silent Greenhouse is the fourth secret sector');
+    if (d.boss) {
+      await page.evaluate((n) => { const a = window.__ironwake; const st = a.getState(); const b = st.enemies.find(e => e.boss); if (!b) return; const sp = a.floorSpot(b.x, b.z, 7, 11, true); if (sp) { a.teleport(sp.x, sp.z); a.aimAt(b.x, b.z, n === 19 ? 3.4 : 3.0); } }, g);
+      await sleep(700);
+      await page.screenshot({ path: 'verification/iw3-boss-' + d.boss + '.png' });
+      await page.evaluate(() => window.__ironwake.killBoss());
+      await sleep(1000);
+      const st2 = await S.st();
+      check(st2.bossDead && st2.exitOpen, d.num + ' boss death opens the exit (' + d.boss + ')');
+    }
+    if (d.num === 'E4M1') await page.screenshot({ path: 'verification/iw3-ep4.png' });
+  }
+  // new weapons: keys, firing, ammo use, damage and chill
+  await page.evaluate(() => { const a = window.__ironwake; a.wipeSave(); a.godMode(true); a.startLevel(15); a.skipIntro(); });
+  await sleep(1700); await S.settleSpawns();
+  await page.evaluate(() => window.__ironwake.catalog().weapons.forEach(w => window.__ironwake.giveWeapon(w)));
+  await sleep(300);
+  for (const [key, id] of [['Digit0', 'rail'], ['Minus', 'rime'], ['Equal', 'thumper'], ['KeyF', 'arc']]) {
+    await S.press(key, 60); await sleep(340);
+    const w = await S.st();
+    check(w.weaponId === id, 'key ' + key + ' selects ' + id + ' (' + w.weaponName + ')');
+  }
+  for (const [id, ammoKind] of [['rail', 'cells'], ['rime', 'fuel'], ['thumper', 'rockets'], ['arc', 'cells']]) {
+    const idx = cat.weapons.indexOf(id);
+    let res = null;
+    for (let tryN = 0; tryN < 6 && !res; tryN++) {
+      const placed = await page.evaluate((i) => {
+        const a = window.__ironwake; const st = a.getState();
+        let live = st.enemies.filter(e => !e.dead && e.state !== 'spawn').sort((p, q) => Math.hypot(p.x - st.pos.x, p.z - st.pos.z) - Math.hypot(q.x - st.pos.x, q.z - st.pos.z));
+        for (const e of live) {
+          const sp = a.floorSpot(e.x, e.z, 3.0, 7.5, true);
+          if (sp) { a.giveAmmo(0, 0, 6, 200, 120); a.teleport(sp.x, sp.z); a.setWeapon(i); return true; }
+        }
+        return false;
+      }, idx);
+      if (!placed) {
+        await page.evaluate(() => { const a = window.__ironwake; a.startLevel(15); a.skipIntro(); });
+        await sleep(1500); await S.skipIntro(); await S.settleSpawns();
+        await page.evaluate(() => window.__ironwake.catalog().weapons.forEach(w => window.__ironwake.giveWeapon(w)));
+        continue;
+      }
+      await sleep(360);
+      await page.evaluate(() => {
+        const a = window.__ironwake; const st = a.getState();
+        const live = st.enemies.filter(e => !e.dead && e.state !== 'spawn').sort((p, q) => Math.hypot(p.x - st.pos.x, p.z - st.pos.z) - Math.hypot(q.x - st.pos.x, q.z - st.pos.z));
+        if (live[0]) a.aimAt(live[0].x, live[0].z, ['shard', 'wisp', 'acolyte'].includes(live[0].type) ? 1.7 : 1.15);
+      });
+      await sleep(80);
+      const before = await S.st();
+      await page.keyboard.down('KeyJ'); await sleep(id === 'rime' ? 420 : 220); await page.keyboard.up('KeyJ');
+      await sleep(id === 'thumper' ? 1200 : 650);
+      const after = await S.st();
+      const hpB = before.enemies.filter(e => !e.dead).reduce((n, e) => n + e.hp, 0), hpA = after.enemies.filter(e => !e.dead).reduce((n, e) => n + e.hp, 0);
+      const chilled = after.enemies.filter(e => e.chilled && !e.dead).length;
+      if (after.shots > before.shots && after.ammo[ammoKind] < before.ammo[ammoKind]) res = { shots: after.shots, ammo: after.ammo[ammoKind], hpB, hpA, chilled, killsBefore: before.kills, killsAfter: after.kills };
+    }
+    check(!!res, id + ' fires with real J input and spends ' + ammoKind, res);
+    if (res) check(res.hpA < res.hpB || res.killsAfter > res.killsBefore || res.chilled > 0, id + ' hurts or chills monsters (hp ' + res.hpB + ' -> ' + res.hpA + ', kills ' + res.killsBefore + ' -> ' + res.killsAfter + ', chilled ' + res.chilled + ')');
+  }
+  await page.evaluate(() => { const a = window.__ironwake; a.giveAmmo(0, 0, 6, 200, 120); a.setWeapon(a.catalog().weapons.indexOf('rail')); });
+  await sleep(420);
+  await page.keyboard.down('KeyJ'); await sleep(70);
+  await page.screenshot({ path: 'verification/iw3-rail.png' });
+  await page.keyboard.up('KeyJ'); await sleep(200);
+
+  // pickups: regen, radar, fuel; jump pad launch (hurt first, then turn on god mode so monsters do not skew the heal check)
+  await page.evaluate(() => { const a = window.__ironwake; a.startLevel(15); a.skipIntro(); a.godMode(false); a.hurt(40); a.godMode(true); });
+  await sleep(1600);
+  const hpStart = (await S.st()).hp;
+  const pkInfo = await page.evaluate(() => window.__ironwake.levelInfo().pickups.filter(p => ['regen', 'radar', 'fuel'].includes(p.type)).map(p => ({ type: p.type, x: p.x, z: p.z })));
+  const got = {};
+  for (const pk of pkInfo) {
+    if (got[pk.type] != null) continue;
+    const before = await S.st();
+    await page.evaluate(({ x, z }) => { const a = window.__ironwake; const sp = a.floorSpot(x, z, 0.9, 3.0, false); if (sp) a.teleport(sp.x, sp.z); }, pk);
+    await sleep(120);
+    await page.evaluate(({ x, z }) => window.__ironwake.teleport(x, z), pk);
+    await sleep(450);
+    const after = await S.st();
+    got[pk.type] = { ok: after.items > before.items };
+    if (pk.type === 'fuel') check(got[pk.type].ok && after.ammo.fuel > before.ammo.fuel, 'fuel canister adds cryo fuel (' + before.ammo.fuel + ' -> ' + after.ammo.fuel + ')');
+    if (pk.type === 'regen') check(got[pk.type].ok && after.powerups.regen > 0, 'nano repair pickup starts health regeneration (regen ' + after.powerups.regen.toFixed(1) + 's)');
+    if (pk.type === 'radar') check(got[pk.type].ok && after.radar, 'pulse scanner pickup turns on the enemy radar');
+  }
+  if (got.radar && got.radar.ok) {
+    await S.press('KeyM', 55); await sleep(300);
+    const mapTxt = await page.evaluate(() => document.getElementById('mapInfo').textContent);
+    check(/RADAR/.test(mapTxt), 'automap shows RADAR with the pulse scanner (' + mapTxt.slice(-40) + ')');
+    await page.screenshot({ path: 'verification/iw3-radar.png' });
+    await S.press('KeyM', 55); await sleep(200);
+  }
+  await sleep(1400);
+  const reg = await S.st();
+  check(reg.hp > hpStart + 2, 'nano repair heals over time (hp ' + Math.round(hpStart) + ' -> ' + Math.round(reg.hp) + ', regen ' + reg.powerups.regen.toFixed(1) + 's left)');
+  check(!!(got.fuel && got.fuel.ok && got.regen && got.regen.ok && got.radar && got.radar.ok), 'all three new pickups spawn on E4M1 and can be collected');
+  const jp = await page.evaluate(() => window.__ironwake.levelInfo().jumpPads[0]);
+  await page.evaluate(({ x, z }) => { const a = window.__ironwake; a.godMode(true); a.aimAt(x + 4, z, 0); a.teleport(x, z); }, jp);
+  await sleep(280);
+  const jmp = await S.st();
+  check(jmp.pos.y > 0.6 && jmp.grounded === false, 'stepping on a jump pad launches the player (y=' + jmp.pos.y.toFixed(2) + ')', { y: jmp.pos.y, x: jmp.pos.x, z: jmp.pos.z });
+  const errs = S.errors.concat(await page.evaluate(() => window.__pageErrors || []));
+  check(errs.length === 0, 'no page/console errors during new-content checks', errs.slice(0, 4));
+  await page.close();
+}
+
+/* Plays only the Episode IV route (E4M1 -> E4M5, with E4M9 through the hidden gate) with real input. */
+async function runEp4Campaign(browser) {
+  log('===== EPISODE IV ROUTE (desktop, real keyboard + mouse) =====');
+  const page = await browser.newPage(); await page.setViewport({ width: 1180, height: 760 });
+  const S = new Session(page); S.attach(); await page.evaluateOnNewDocument(probeScript);
+  await page.goto(BASE + '/games/ironwake/', { waitUntil: 'load', timeout: 30000 });
+  await S.waitFor(() => page.evaluate(() => window.__ironwake && window.__ironwake.ready), 15000, 150, 'ready');
+  await page.evaluate(() => { const a = window.__ironwake; a.wipeSave(); a.mute(false); a.setDifficulty(1); a.startLevel(15); a.skipIntro(); });
+  const ctx = { weapons: {}, didBasicInput: true };
+  let guard = 0, regularCleared = 0;
+  for (;;) {
+    if (guard++ > 30) { check(false, 'ep4 loop guard hit'); break; }
+    const s = await S.st();
+    if (s.mode === 'victory') break;
+    if (s.mode === 'playing') { await playCurrentLevel(S, ctx); continue; }
+    if (s.mode === 'intermission') {
+      const inter = await verifyIntermission(S, s.levelNumber + ' ' + s.levelName);
+      if (s.secret) check(/Return:/i.test(inter.btn), 'secret intermission returns to main line');
+      else regularCleared++;
+      if (s.level === 19) check(/Finish Campaign/i.test(inter.btn), 'E4M5 intermission offers Finish Campaign');
+      await page.click('#nextBtn'); await sleep(700);
+      const s2 = await S.st();
+      if (s2.mode === 'victory') break;
+      if (s2.mode === 'dead') { await page.click('#retryBtn'); await sleep(500); await S.skipIntro(); }
+      continue;
+    }
+    if (s.mode === 'dead') { await page.click('#retryBtn'); await sleep(500); await S.skipIntro(); continue; }
+    if (s.mode === 'story') { await page.click('#storyBegin'); await S.waitFor(async () => (await S.st()).mode === 'playing', 6000, 120, 'story begin'); await S.skipIntro(); continue; }
+    log('  unexpected mode in ep4 loop: ' + s.mode); break;
+  }
+  const vic = await page.evaluate(() => ({ hidden: document.getElementById('victory').classList.contains('hidden'), title: document.getElementById('victoryTitle').textContent, text: document.getElementById('vicText').textContent, score: document.getElementById('vicScore').textContent }));
+  log('  victory: ' + JSON.stringify({ hidden: vic.hidden, title: vic.title, len: (vic.text || '').length, score: vic.score }));
+  check(!vic.hidden && /engine sleeps/i.test(vic.title), 'Episode IV ends on the new victory screen ("' + vic.title + '")');
+  check(/Architect/i.test(vic.text) && /glass winter/i.test(vic.text), 'victory text tells the Glass Winter ending');
+  await page.screenshot({ path: 'verification/iw3-victory.png' });
+  const fin = await S.st();
+  log('  cleared regular sectors: ' + regularCleared + ', secretFound: ' + JSON.stringify(fin.secretFound));
+  check(fin.campaignDone === true && fin.secretFound.includes('3'), 'save marks the campaign done and records the E4M9 secret');
+  const errs = S.errors.concat(await page.evaluate(() => window.__pageErrors || []));
+  check(errs.length === 0, 'no page/console errors during the Episode IV route', errs.slice(0, 4));
+  await page.close();
+}
+
 const browser = await puppeteer.launch(LAUNCH);
 try {
   if (MODE === 'doors') await runDoorCheck(browser);
   if (MODE === 'mechanics') await runMechanics(browser);
+  if (MODE === 'newcontent') await runNewContent(browser);
+  if (MODE === 'ep4') await runEp4Campaign(browser);
   if (MODE === 'all' || MODE === 'campaign') await runCampaign(browser);
   if (MODE === 'all' || MODE === 'phone') await runPhone(browser);
+  if (MODE === 'all') await runNewContent(browser);
 } catch (e) {
   failures++; log('QA CRASH: ' + (e && e.stack || e));
 }

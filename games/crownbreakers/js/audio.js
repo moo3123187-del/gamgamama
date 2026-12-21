@@ -78,6 +78,12 @@
   TRACKS.arena = genTrack(140, 57, [[0, 4, 7], [7, 11, 14], [5, 9, 12], [0, 4, 7]], 88, "k.hks.hhk.hks.hhk.hks.hhk.kks.hh");
   TRACKS.wizard = genTrack(150, 49, [[0, 3, 7], [8, 12, 15], [5, 8, 12], [7, 10, 14]], 99, "k.hks.hhk.hks.hhk.hks.hhk.kks.hhk.hks.hhk.hks.hhk.hks.hhk.kks.hh");
   TRACKS.victory = genTrack(104, 65, [[0, 4, 7], [5, 9, 12], [7, 11, 14], [0, 4, 7]], 111, "k...h...s...h...k...h...s.h.h...");
+  /* Expansion tracks: the grotto, the foundry, the night garden, the aurora and the horde. */
+  TRACKS.grotto = genTrack(108, 55, [[0, 3, 7], [5, 8, 12], [8, 12, 15], [7, 10, 14]], 123, "k...h...s...h.k...h..hs...h.h.");
+  TRACKS.foundry = genTrack(144, 50, [[0, 3, 7], [5, 8, 12], [7, 10, 14], [0, 3, 7]], 134, "k.hks.hhk.hks.hhk.hks.hhk.kks.hhk");
+  TRACKS.garden = genTrack(100, 62, [[0, 3, 7], [8, 12, 15], [5, 8, 12], [10, 14, 17]], 145, "k.....h...s...h.k.....h..hs...h.");
+  TRACKS.aurora = genTrack(116, 60, [[0, 4, 7], [7, 11, 14], [5, 9, 12], [2, 5, 9]], 156, "k..h..s..h..s.h.k..h..s..h..s.h.");
+  TRACKS.horde = genTrack(152, 52, [[0, 3, 7], [8, 12, 15], [10, 14, 17], [7, 10, 14]], 167, "k.hks.hhk.hks.hhk.hks.hhk.kks.hhk.hks.hhk.hks.hhk.hks.hhk.kks.hhk");
   function midi(n) { return 440 * Math.pow(2, (n - 69) / 12); }
   function ensure() {
     if (ctx || !AC) return !!ctx;

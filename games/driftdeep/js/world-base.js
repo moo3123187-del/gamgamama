@@ -106,7 +106,7 @@
   function mulc(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
 
   /* ------------------------------------------------------------- world layout */
-  DW.BOUND = 122;
+  DW.BOUND = 190;
   DW.POD = { x: 0, y: -1.45, z: 8 };
   DW.TRENCH = { x: 32, z: -62, rx: 26, rz: 31 };
   DW.KELP = { x: -27, z: -12, rx: 20, rz: 20 };
@@ -127,7 +127,13 @@
     { id: "dunes", name: "THE DUNES", sub: "Open sand. A roar rolls across the flats.", x: 88, z: 78, rx: 30, rz: 30 },
     { id: "grandreef", name: "GRAND REEF", sub: "Deep shelves on the edge of the dark. Crystal grows here.", x: 78, z: -74, rx: 32, rz: 30 },
     { id: "lostriver", name: "THE LOST RIVER", sub: "Green fog. Bones of something ancient.", x: -18, z: -104, rx: 36, rz: 26 },
-    { id: "lava", name: "EMBER HOLLOW", sub: "The water burns. Something glows below.", x: -74, z: -100, rx: 28, rz: 26 }
+    { id: "lava", name: "EMBER HOLLOW", sub: "The water burns. Something glows below.", x: -74, z: -100, rx: 28, rz: 26 },
+    { id: "coralspires", name: "CORAL SPIRES", sub: "Bright towers of coral reach up toward the sun.", x: 150, z: 20, rx: 32, rz: 28 },
+    { id: "frostkelp", name: "FROST KELP", sub: "Pale blue kelp on a cold northern shelf.", x: -20, z: -165, rx: 34, rz: 28 },
+    { id: "whalefall", name: "WHALEFALL BASIN", sub: "Ribs the size of trees. Deep, cold and quiet.", x: -150, z: -80, rx: 34, rz: 30 },
+    { id: "glassreef", name: "GLASS REEF", sub: "Deep crystal gardens glitter past the first crush limit.", x: 42, z: 165, rx: 32, rz: 24 },
+    { id: "sunken", name: "SUNKEN CITY", sub: "Ruined halls of the wardens. The Atlas sleeps below.", x: 152, z: -152, rx: 36, rz: 34 },
+    { id: "abyssgate", name: "ABYSS GATE", sub: "The black mouth of the trench. Something enormous circles here.", x: -152, z: 148, rx: 32, rz: 28 }
   ];
   function regionDist(r, x, z) { return Math.hypot((x - r.x) / r.rx, (z - r.z) / r.rz); }
   function regDist(id, x, z) {
@@ -187,13 +193,31 @@
     var vd = regDist("lava", x, z);
     h -= smoothstep(1.08, 0.1, vd) * 44;
     h += smoothstep(1.32, 0.98, vd) * (1 - smoothstep(0.98, 0.7, vd)) * 2.4;
+    /* outer ring biomes */
+    var csd = regDist("coralspires", x, z);
+    h += smoothstep(1.15, 0.2, csd) * 4.2 + Math.sin(x * 0.27 + z * 0.19) * smoothstep(1.05, 0.3, csd) * 0.9;
+    var fkd = regDist("frostkelp", x, z);
+    h += smoothstep(1.15, 0.2, fkd) * 2.2;
+    var wfd = regDist("whalefall", x, z);
+    h -= smoothstep(1.1, 0.15, wfd) * 58;
+    h += smoothstep(1.3, 0.98, wfd) * (1 - smoothstep(0.98, 0.72, wfd)) * 1.6;
+    var grd = regDist("glassreef", x, z);
+    h -= smoothstep(1.1, 0.15, grd) * 88;
+    h += smoothstep(1.3, 0.98, grd) * (1 - smoothstep(0.98, 0.72, grd)) * 1.8;
+    var sud = regDist("sunken", x, z);
+    h -= smoothstep(1.08, 0.12, sud) * 140;
+    h += smoothstep(1.32, 0.98, sud) * (1 - smoothstep(0.98, 0.7, sud)) * 2.0;
+    var abd = regDist("abyssgate", x, z);
+    h -= smoothstep(1.08, 0.12, abd) * 152;
+    h += smoothstep(1.32, 0.98, abd) * (1 - smoothstep(0.98, 0.7, abd)) * 2.2;
     var edge = Math.max(Math.abs(x), Math.abs(z));
-    h += smoothstep(106, 128, edge) * 14;
+    h += smoothstep(172, 198, edge) * 18;
     return h;
   }
   DW.floorY = floorY;
 
   DW.zoneAt = function (x, y, z) {
+    if (window.DDSurf && DDSurf.zoneAt) { var sz = DDSurf.zoneAt(x, y, z); if (sz) return sz; }
     var r = DW.regionAt(x, z);
     if (r) return { id: r.id, name: r.name, sub: r.sub };
     if (y < -24) return { id: "deep", name: "THE OPEN DEEP", sub: "Cold, dark water between the biomes. Watch your air." };
@@ -765,7 +789,7 @@
       plane.rotation.z = (rndB() - 0.5) * 0.16;
       plane.renderOrder = 2;
       scene.add(plane);
-      beams.push({ mat: bm, base: bm.opacity, ph: rndB() * TAU });
+      beams.push({ mat: bm, mesh: plane, base: bm.opacity, ph: rndB() * TAU });
     }
     env.beams = beams;
 
@@ -788,6 +812,17 @@
     scene.add(bubbles.points);
     env.bubbles = bubbles;
 
+    /* Toggle the underwater-only effects when the camera is above the waves. */
+    env.setAbove = function (above) {
+      var low = env.quality === "low";
+      w1.visible = !above;
+      w2.visible = !above && !low;
+      sunGlow.visible = !above;
+      sunGlow2.visible = !above && !low;
+      plankton.visible = !above;
+      bubbles.points.visible = !above;
+      for (var i = 0; i < beams.length; i++) beams[i].mesh.visible = !above && (!low || i < 2);
+    };
     env.applyQuality = function (q) {
       env.quality = q;
       var low = q === "low";

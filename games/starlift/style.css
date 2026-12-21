@@ -11,6 +11,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 button{font:inherit;color:inherit}
 .hidden{display:none !important}
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block;background:#070b18;touch-action:none}
+#scene3d{position:fixed;inset:0;width:100%;height:100%;display:none;background:#03060e;touch-action:none;pointer-events:none;z-index:0}
+body.mode-3d #scene3d{display:block}
+body.mode-3d #scene{background:transparent}
 #vignette{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 55%,rgba(2,5,14,.55) 100%)}
 .screen{position:fixed;inset:0;z-index:10}
 .modal-screen{display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(4,8,18,.72);backdrop-filter:blur(7px);z-index:40;overflow:auto}

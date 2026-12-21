@@ -28,6 +28,24 @@
   D(T.JUNGLE_LOG, { tree: true });
   D(T.EBON_LOG, { tree: true });
 
+  /* ---------------------------------------------------------------- expansion tiles (added after the base 64) */
+  const addNewTile = (key, def) => { const id = TILES.length; T[key] = id; TILES.push(def); return id; };
+  addNewTile("MIRE_GRASS", { name: "Mire Grass", solid: true, opaque: true, tier: 0, hardness: 0.34, drops: [{ id: "dirt", min: 1, max: 1 }, { id: "reed", min: 1, max: 1, chance: 0.22 }], sound: "dirt" });
+  addNewTile("MIRE_MUD", { name: "Mire Mud", solid: true, opaque: true, tier: 0, hardness: 0.28, drops: [{ id: "dirt", min: 1, max: 1 }], sound: "dirt" });
+  addNewTile("BOG", { name: "Bog Water", solid: false, opaque: false, tier: 0, hardness: 0, drops: [], sound: "dirt", liquid: true });
+  addNewTile("REED", { name: "Marsh Reed", solid: false, opaque: false, tier: 0, hardness: 0.08, drops: [{ id: "reed", min: 1, max: 1 }], sound: "plant", needsSupport: true });
+  addNewTile("PEARL_ORE", { name: "Pearl Ore", solid: true, opaque: true, tier: 3, hardness: 1.15, drops: [{ id: "pearl_ore", min: 1, max: 1 }], sound: "stone", light: ["cool", 0.45] });
+  addNewTile("CINDER_ROCK", { name: "Cinder Rock", solid: true, opaque: true, tier: 1, hardness: 0.72, drops: [{ id: "cinder_rock", min: 1, max: 1 }], sound: "stone" });
+  addNewTile("GLASS_SAND", { name: "Glass Sand", solid: true, opaque: true, tier: 0, hardness: 0.3, drops: [{ id: "sand", min: 1, max: 1 }], sound: "dirt" });
+  addNewTile("EMBER_VENT", { name: "Ember Vent", solid: true, opaque: false, tier: 2, hardness: 1.0, drops: [{ id: "cinder_rock", min: 1, max: 1 }], sound: "stone", light: ["warm", 1.0], vent: true });
+  addNewTile("AETHER_ORE", { name: "Aether Ore", solid: true, opaque: true, tier: 6, hardness: 1.45, drops: [{ id: "aether_ore", min: 1, max: 1 }], sound: "stone", light: ["cool", 0.7] });
+  addNewTile("CINDER_SPIRE", { name: "Cinder Spire", solid: true, opaque: false, tier: 0, hardness: 0.35, drops: [{ id: "cinder_shard", min: 1, max: 1 }], sound: "plant" });
+  addNewTile("CINDER_BRICK", { name: "Cinder Brick", solid: true, opaque: true, tier: 2, hardness: 0.8, drops: [{ id: "cinder_brick", min: 1, max: 1 }], sound: "stone" });
+  addNewTile("TIMER_RELAY", { name: "Timer Relay", solid: false, opaque: false, tier: 0, hardness: 0.14, drops: [{ id: "timer_relay", min: 1, max: 1 }], sound: "wood", light: ["warm", 0.32] });
+  addNewTile("PLATE", { name: "Pressure Plate", solid: false, opaque: false, tier: 0, hardness: 0.1, drops: [{ id: "pressure_plate", min: 1, max: 1 }], sound: "stone", needsGround: true });
+  addNewTile("DART_OFF", { name: "Dart Trap", solid: false, opaque: false, tier: 0, hardness: 0.22, drops: [{ id: "dart_trap", min: 1, max: 1 }], sound: "stone" });
+  addNewTile("DART_ON", { name: "Dart Trap", solid: false, opaque: false, tier: 0, hardness: 0.22, drops: [{ id: "dart_trap", min: 1, max: 1 }], sound: "stone", light: ["warm", 0.35] });
+
   /* ---------------------------------------------------------------- tile art for new tiles */
   const extraTileArt = {};
   function regTile(id, fn) { extraTileArt[id] = fn; }
@@ -306,6 +324,113 @@
     R(6, 11, 4, 2, "#6a3aa8"); P(7, 11, "#d8a0ff"); R(16, 0, 0, 0, "#000"); R(0, 0, 16, 1, "rgba(255,220,255,.18)"); R(15, 0, 1, 16, "rgba(0,0,0,.2)"); R(0, 15, 16, 1, "rgba(0,0,0,.24)");
   });
 
+  /* ---------------------------------------------------------------- tile art for the expansion tiles */
+  regTile(T.MIRE_GRASS, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#3b4428");
+    for (let i = 0; i < 10; i++) R((rng() * 13) | 0, (rng() * 13) | 0, 2, 2, rng() < 0.5 ? "#4c5732" : "#2c3420");
+    R(0, 0, 16, 3, "#6f8a3e"); R(0, 3, 16, 1, "#4e6a30");
+    for (let i = 0; i < 6; i++) { const x = (rng() * 14) | 0; R(x, 0, 1, 2 + ((rng() * 2) | 0), i % 2 ? "#9ab858" : "#86a44c"); }
+    P(3 + ((rng() * 9) | 0), 6, "#c8d878");
+  });
+  regTile(T.MIRE_MUD, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#4a3f2c");
+    for (let i = 0; i < 11; i++) R((rng() * 13) | 0, (rng() * 13) | 0, 2 + ((rng() * 2) | 0), 1 + ((rng() * 2) | 0), rng() < 0.5 ? "#5c4e38" : "#352d1e");
+    R(2 + ((rng() * 8) | 0), 5, 5, 1, "#6a5c42"); P(4 + ((rng() * 7) | 0), 11, "#7c6c50");
+    if (rng() < 0.4) P(10, 3, "#3f6a4a");
+  });
+  regTile(T.BOG, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#2c4440"); R(0, 0, 16, 2, "#3f6258"); R(0, 2, 16, 1, "#35524a");
+    for (let i = 0; i < 7; i++) R((rng() * 11) | 0, 4 + ((rng() * 10) | 0), 3 + ((rng() * 3) | 0), 1, rng() < 0.5 ? "#3c5a52" : "#243834");
+    P(3 + ((rng() * 9) | 0), 5 + ((rng() * 8) | 0), "#7ab09a");
+    if (rng() < 0.55) { R(9, 3, 3, 2, "#4f8a5c"); P(10, 3, "#8ad890"); }
+  });
+  regTile(T.REED, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(4, 5, 2, 11, "#5a7a3a"); R(9, 3, 2, 13, "#4c6a34"); R(12, 7, 1, 9, "#668a44");
+    R(4, 5, 1, 11, "#8aa858"); R(9, 3, 1, 13, "#7c9a4c");
+    R(4, 2, 2, 4, "#7a5a32"); R(9, 1, 2, 3, "#6a4c2a"); P(5, 2, "#c8a86a"); P(10, 1, "#c8a86a");
+    if (rng() < 0.5) P(12, 6, "#d8c878");
+  });
+  regTile(T.PEARL_ORE, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#5a6468");
+    for (let i = 0; i < 7; i++) R((rng() * 13) | 0, (rng() * 13) | 0, 2, 1, rng() < 0.5 ? "#748086" : "#444c50");
+    for (let i = 0; i < 4; i++) { const x = 2 + ((rng() * 10) | 0), y = 2 + ((rng() * 10) | 0); R(x, y, 4, 3, "#c8dce4"); R(x + 1, y, 2, 2, "#ffffff"); P(x, y + 2, "#8fb8c8"); }
+    R(15, 0, 1, 16, "rgba(0,0,0,.22)"); R(0, 15, 16, 1, "rgba(0,0,0,.24)");
+  });
+  regTile(T.CINDER_ROCK, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#3c3434");
+    for (let i = 0; i < 9; i++) R((rng() * 13) | 0, (rng() * 13) | 0, 2 + ((rng() * 2) | 0), 2, rng() < 0.5 ? "#523f3a" : "#2a2426");
+    R(3, 4, 5, 2, "#5e433c"); R(8, 9, 4, 2, "#2e2628"); R(2, 11, 4, 1, "#6a4034");
+    if (rng() < 0.5) { P(10, 4, "#ff8a3c"); P(9, 13, "#ffb544"); } R(0, 0, 16, 1, "rgba(255,150,80,.18)");
+  });
+  regTile(T.GLASS_SAND, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#b89a6a"); R(0, 0, 16, 2, "#dcc48e");
+    for (let i = 0; i < 8; i++) R((rng() * 13) | 0, 3 + ((rng() * 11) | 0), 2, 1, rng() < 0.5 ? "#8a7450" : "#e8d8b0");
+    P(3 + ((rng() * 10) | 0), 5 + ((rng() * 8) | 0), "#fff6e0"); P(3 + ((rng() * 10) | 0), 5 + ((rng() * 8) | 0), "#c8f0ff");
+    if (rng() < 0.5) { R(5, 8, 4, 1, "#7fd0d8"); P(6, 8, "#e0fbff"); }
+  });
+  regTile(T.EMBER_VENT, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#2e2626"); R(0, 10, 16, 6, "#3e3331");
+    R(3, 11, 10, 4, "#1a1416"); R(4, 9, 8, 3, "#2a1e1e");
+    R(5, 12, 6, 2, "#ff8a2e"); R(6, 12, 4, 2, "#ffd05a"); R(7, 13, 2, 1, "#fff3c0");
+    P(3 + ((rng() * 3) | 0), 4 + ((rng() * 4) | 0), "#ff9a3c"); P(11 + ((rng() * 2) | 0), 3 + ((rng() * 5) | 0), "#ffb544");
+    R(2, 8, 2, 2, "#5a3a30"); R(12, 7, 2, 2, "#5a3a30");
+  });
+  regTile(T.AETHER_ORE, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#3a4a58");
+    for (let i = 0; i < 7; i++) R((rng() * 13) | 0, (rng() * 13) | 0, 2, 1, rng() < 0.5 ? "#4c6274" : "#2a3640");
+    for (let i = 0; i < 4; i++) { const x = 2 + ((rng() * 10) | 0), y = 2 + ((rng() * 10) | 0); R(x, y, 3, 4, "#3f9ac8"); R(x + 1, y, 2, 2, "#b8f2ff"); P(x, y + 1, "#e8ffff"); P(x + 2, y + 3, "#6fd0f0"); }
+    R(15, 0, 1, 16, "rgba(0,0,0,.22)"); R(0, 15, 16, 1, "rgba(0,0,0,.24)");
+  });
+  regTile(T.CINDER_SPIRE, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(6, 6, 4, 10, "#4a3434"); R(7, 3, 2, 12, "#5e403c"); R(8, 5, 1, 10, "#7a5450");
+    R(5, 9, 1, 3, "#5e403c"); R(10, 7, 1, 4, "#3e2c2c"); R(4, 12, 2, 2, "#3e2c2c");
+    P(8, 4, "#ff8a3c"); P(7, 8, "#ffb544"); if (rng() < 0.5) P(9, 11, "#ffd05a");
+    R(6, 12, 4, 4, "#3a2a2c");
+  });
+  regTile(T.CINDER_BRICK, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(0, 0, 16, 16, "#2a2222");
+    for (let r = 0; r < 4; r++) for (let b = 0; b < 3; b++) {
+      const x = b * 6 - (r % 2) * 3, y = r * 4;
+      const w = Math.min(5, 16 - Math.max(0, x)), x0 = Math.max(0, x);
+      if (w > 0) { R(x0, y, w, 3, r % 2 ? "#4c3a38" : "#58423e"); R(x0, y, w, 1, "#6e5450"); }
+    }
+    if (rng() < 0.4) P(11, 11, "#ff8a3c");
+  });
+  regTile(T.TIMER_RELAY, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(2, 2, 12, 12, "#5a4632"); R(3, 3, 10, 10, "#8a6c48"); R(4, 4, 8, 8, "#2a2622");
+    P(8, 8, "#ffd05a"); R(8, 5, 1, 3, "#ffe9a0"); R(8, 8, 3, 1, "#ffe9a0"); R(5, 5, 1, 1, "#c8a86a"); R(11, 11, 1, 1, "#c8a86a");
+    R(1, 1, 14, 1, "#3a2e20"); R(1, 14, 14, 1, "#3a2e20"); P(4, 12, "#ff8a3c"); P(11, 12, "#ff8a3c");
+  });
+  regTile(T.PLATE, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(1, 11, 14, 4, "#3a3e44"); R(2, 9, 12, 4, "#6a7078"); R(3, 9, 10, 2, "#9aa2aa"); R(5, 8, 6, 1, "#c8d0d8");
+    P(4, 8, "#7fb0c8"); P(11, 8, "#7fb0c8"); P(7, 11, "#ffe27a"); P(8, 11, "#ffe27a");
+  });
+  regTile(T.DART_OFF, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(2, 3, 12, 11, "#42474e"); R(3, 4, 10, 9, "#5c646c"); R(4, 5, 8, 3, "#2a2e33");
+    R(6, 8, 4, 1, "#c8a86a"); R(5, 9, 6, 1, "#8a6a3a"); R(7, 10, 2, 3, "#6a7078");
+    P(11, 6, "#353a40"); P(3, 11, "#23272b");
+  });
+  regTile(T.DART_ON, (c, id, rng, H) => {
+    const R = H.R, P = H.P;
+    R(2, 3, 12, 11, "#4a4248"); R(3, 4, 10, 9, "#6c5c64"); R(4, 5, 8, 3, "#221c1e");
+    R(6, 8, 4, 1, "#ffd05a"); R(5, 9, 6, 1, "#ffb544"); R(8, 4, 2, 3, "#e8eef2"); P(9, 3, "#ffffff");
+    P(11, 6, "#ff8a3c"); P(3, 11, "#ffb544"); P(5, 5, "#fff3c0");
+  });
+
   const _origRegister = HW.registerTileArt;
   if (_origRegister) _origRegister(extraTileArt);
   HW.extraTileArt = extraTileArt;
@@ -340,7 +465,10 @@
     ember: { label: "Ember", def: [8, 10, 8], c1: "#9a3e1c", c2: "#ffb85a" },
     azure: { label: "Azure", def: [11, 13, 11], c1: "#2f7fa8", c2: "#a6eaff" },
     amber: { label: "Amber", def: [14, 17, 14], c1: "#b06a18", c2: "#ffe08a" },
-    lumen: { label: "Lumen", def: [18, 21, 18], c1: "#b88a22", c2: "#fff6c0" }
+    lumen: { label: "Lumen", def: [18, 21, 18], c1: "#b88a22", c2: "#fff6c0" },
+    reed: { label: "Reed", def: [5, 6, 5], c1: "#6f8a3e", c2: "#d8e08a" },
+    pearl: { label: "Pearl", def: [9, 11, 9], c1: "#8fa8b8", c2: "#f4fbff" },
+    aether: { label: "Aether", def: [20, 24, 20], c1: "#2f7f9a", c2: "#d8f6ff" }
   };
   const PIECES = [["helm", "Helm"], ["mail", "Breastplate"], ["greaves", "Greaves"]];
   const SETS = {
@@ -350,7 +478,10 @@
     ember: { name: "Ember Set", bonus: "+15 max mana", mana: 15 },
     azure: { name: "Azure Set", bonus: "+20 max mana", mana: 20 },
     amber: { name: "Amber Set", bonus: "+12% move speed", speed: 0.12 },
-    lumen: { name: "Lumen Set", bonus: "+12% damage", dmg: 0.12 }
+    lumen: { name: "Lumen Set", bonus: "+12% damage", dmg: 0.12 },
+    reed: { name: "Reed Set", bonus: "+12% move speed", speed: 0.12 },
+    pearl: { name: "Pearl Set", bonus: "regrows 1 health each second", regen: 1 },
+    aether: { name: "Aether Set", bonus: "+18% damage", dmg: 0.18 }
   };
   for (const key in ARMOR) {
     const A = ARMOR[key];
@@ -461,6 +592,71 @@
   I("meteor_bar", { name: "Starfall Bar", short: "Refined metal", desc: "A bar of star-metal. Forge starfall weapons at an anvil.", icon: "bar", c1: "#7a4ab0", c2: "#ffd8ff" });
   I("sword_meteor", { name: "Starfall Blade", short: "Weapon · 48 dmg", desc: "A violet blade hammered from fallen star. Light in the hand and sharp as dusk.", weapon: 48, icon: "sword2", c1: "#5a3a92", c2: "#e6c8ff" });
   I("acc_summoner", { name: "Summoner's Charm", short: "Trinket · +1 minion slot", desc: "A braided charm that lets you keep one extra minion at your side.", acc: "summoner", icon: "acc", c1: "#3f7f6a", c2: "#b8f0d8" });
+
+  /* ---------------------------------------------------------------- expansion II: marsh and cinder items */
+  // materials and ores
+  I("reed", { name: "Marsh Reed", short: "Crafting · marsh plant", desc: "A tough reed from the Mistmoor. Weave it into light Reed gear, charms and torches.", icon: "misc", c1: "#7a8a3c", c2: "#d8e08a" });
+  I("pearl_ore", { name: "Pearl Ore", short: "Mistmoor metal", desc: "Iridescent ore from the Mistmoor deeps. Smelt it into Pearl Bars in a furnace.", icon: "ore", c1: "#8fb8c8", c2: "#f4fbff" });
+  I("pearl_bar", { name: "Pearl Bar", short: "Refined metal", desc: "A bright bar of pearl metal. Forge Pearl gear at an anvil.", icon: "bar", c1: "#9fb8c8", c2: "#f4fbff" });
+  I("aether_ore", { name: "Aether Ore", short: "Cinderwaste metal", desc: "Sky-blue ore from the Cinderwaste. Needs a Lumen Pickaxe. Smelt it into Aether Bars.", icon: "ore", c1: "#3f9ac8", c2: "#b8f2ff" });
+  I("aether_bar", { name: "Aether Bar", short: "Refined metal", desc: "A humming bar of aether metal. The finest gear in the grove starts here.", icon: "bar", c1: "#3f9ac8", c2: "#d8f6ff" });
+  I("cinder_rock", { name: "Cinder Rock", short: "Cinderwaste block", desc: "Warm, rough stone from the Cinderwaste. Right-click to place.", place: T.CINDER_ROCK, icon: "block", c1: "#3c3434", c2: "#5e433c" });
+  I("cinder_brick", { name: "Cinder Brick", short: "Building block", desc: "A fired brick from the old slag works. Right-click to place.", place: T.CINDER_BRICK, icon: "block", c1: "#4c3a38", c2: "#6e5450" });
+  I("cinder_shard", { name: "Cinder Shard", short: "Crafting · ember glass", desc: "A hot sliver of glass from a Cinder Spire. Used in ember and thorns brews.", icon: "misc", c1: "#ff8a3c", c2: "#ffd05a" });
+  I("cinder_scale", { name: "Cinder Scale", short: "Boss trophy · Cinderhorn", desc: "A plate of scorched hide from Cinderhorn. Forge Cinder gear and the Emberfall Horn with it.", icon: "misc", c1: "#a83c1c", c2: "#ffb544" });
+  I("widow_silk", { name: "Widow Silk", short: "Boss trophy · Reed Widow", desc: "Strong violet silk from the Reed Widow's web. Weaving it makes keen charms, staffs and whips.", icon: "misc", c1: "#5a4a8c", c2: "#d8c8ff" });
+  I("seraph_plume", { name: "Seraph Plume", short: "Boss trophy · Glass Seraph", desc: "A glass-bright feather that hums with light. A trophy of the Glass Seraph.", icon: "misc", c1: "#7fd8e8", c2: "#ffffff" });
+  I("moth_dust", { name: "Moth Dust", short: "Brewing · glow powder", desc: "Soft glowing dust from a Glowmoth. Glowmoths carry it over the Mistmoor and the Cinderwaste.", icon: "misc", c1: "#c8a2ff", c2: "#f2e8ff" });
+  I("herb_mire", { name: "Mireweed", short: "Herb · from the Mistmoor", desc: "A pale green marsh herb. Brew it for aegis brews and moor stews.", icon: "misc", c1: "#4a8a6a", c2: "#b8f0d0" });
+  I("herb_cinder", { name: "Cinder Bloom", short: "Herb · from the Cinderwaste", desc: "A red flower that grows beside ember vents. Brew it for thorns brews and ember skewers.", icon: "misc", c1: "#c84a2a", c2: "#ffc06a" });
+  // marsh and cinder gear
+  I("pick_aether", { name: "Aether Pickaxe", short: "Tool · breaks everything", desc: "A humming sky-blue pick. It breaks every ore in the grove and never slows down.", tool: true, tier: 7, speed: 2.45, dmg: 28, icon: "pick2", c1: "#2f7f9a", c2: "#d8f6ff" });
+  I("sword_reed", { name: "Reed Sabre", short: "Weapon · 27 dmg", desc: "A light sabre woven with marsh reed and iron. Fast in the hand.", weapon: 27, icon: "sword2", c1: "#6f8a3e", c2: "#d8e08a" });
+  I("sword_fen", { name: "Fenbite Blade", short: "Weapon · 43 dmg", desc: "A violet blade grown from the Reed Widow's silk. It cuts deep and true.", weapon: 43, icon: "sword2", c1: "#4a3a7a", c2: "#e6d2ff" });
+  I("sword_pearl", { name: "Pearlblade", short: "Weapon · 58 dmg", desc: "A pale hardmode longsword forged from pearl metal. It shines like sunlit water.", weapon: 58, icon: "sword2", c1: "#7aa0b4", c2: "#ffffff" });
+  I("sword_cinder", { name: "Cinderhorn Cleaver", short: "Weapon · 74 dmg", desc: "A huge cleaver of cinder scale and ember metal. Heavy, hot and unforgiving.", weapon: 74, icon: "sword2", c1: "#8a2c1c", c2: "#ffd07a" });
+  I("sword_aether", { name: "Aether Glaive", short: "Weapon · 96 dmg", desc: "A radiant glaive of aether metal. It leaves a trail of blue light.", weapon: 96, icon: "sword2", c1: "#236a86", c2: "#d8f6ff" });
+  I("sword_seraph", { name: "Dawnreaver", short: "Weapon · 104 dmg", desc: "A glass-bright blade dropped by the Glass Seraph. It cuts like sunrise.", weapon: 104, icon: "sword2", c1: "#4a9ab8", c2: "#ffffff" });
+  I("bow_reed", { name: "Reed Bow", short: "Bow · 23 dmg · uses arrows", desc: "A springy marsh-reed bow. Fires Barbed Arrows toward your cursor with RMB or the Use button.", weapon: 23, kind: "bow", ammo: "arrow", icon: "bow", c1: "#6f8a3e", c2: "#d8e08a" });
+  I("bow_pearl", { name: "Pearl Longbow", short: "Bow · 38 dmg · uses arrows", desc: "A hardmode longbow inlaid with pearl. Its arrows fly straight and fast.", weapon: 38, kind: "bow", ammo: "arrow", icon: "bow", c1: "#7aa0b4", c2: "#ffffff" });
+  I("bow_aether", { name: "Aether Recurve", short: "Bow · 60 dmg · uses arrows", desc: "A humming recurve bow of aether metal. Arrows burn with blue light.", weapon: 60, kind: "bow", ammo: "arrow", icon: "bow", c1: "#236a86", c2: "#d8f6ff" });
+  I("staff_mire", { name: "Mire Staff", short: "Magic · 28 dmg · 7 mana", desc: "Hurls a spore of marsh light toward your cursor. Uses mana (RMB or Use button).", weapon: 28, kind: "staff", mana: 7, elem: "mire", icon: "staff", c1: "#3f6a4a", c2: "#b8f0a0" });
+  I("staff_cinder", { name: "Cinder Staff", short: "Magic · 40 dmg · 10 mana", desc: "Looses a heavy ember bolt that bursts into sparks. Uses mana.", weapon: 40, kind: "staff", mana: 10, elem: "cinder", icon: "staff", c1: "#8a2c1c", c2: "#ffd07a" });
+  I("staff_aether", { name: "Aether Staff", short: "Magic · 58 dmg · 14 mana", desc: "Casts lances of blue aether light that pierce through foes. Uses mana.", weapon: 58, kind: "staff", mana: 14, elem: "aether", icon: "staff", c1: "#236a86", c2: "#d8f6ff" });
+  I("staff_mothqueen", { name: "Moth Queen Staff", short: "Summon · Moth Queen · 18 mana", desc: "Calls a glowing Moth Queen that fires dust bolts at enemies from afar. Uses one minion slot and 18 mana per cast.", summonStaff: "moth", dmg: 34, mana: 18, weapon: 9, icon: "staff", c1: "#6a4a9a", c2: "#f0dcff" });
+  I("rod_sentry_mire", { name: "Bog Spitter Rod", short: "Sentry · Bog Spitter · 14 mana", desc: "Plants a Bog Spitter at the cursor for 28 seconds. It spits at nearby foes. Up to two sentries. Uses 14 mana.", sentryRod: "mire", dmg: 20, mana: 14, weapon: 6, icon: "staff", c1: "#3f6a4a", c2: "#d8f0a0" });
+  I("whip_mire", { name: "Reed Lash", short: "Whip · 24 dmg · boosts minions", desc: "A long woven reed whip. Lashed foes take extra damage from your minions for 3 seconds.", weapon: 24, kind: "whip", reach: 62, icon: "whip", c1: "#5a7a3a", c2: "#c8e88a" });
+  I("whip_aether", { name: "Aether Chain", short: "Whip · 46 dmg · boosts minions", desc: "A whip of linked blue light. Long reach, fast swings, and lashed foes take extra damage from minions.", weapon: 46, kind: "whip", reach: 74, icon: "whip", c1: "#236a86", c2: "#d8f6ff" });
+  // trinkets
+  I("acc_magnet", { name: "Lodestone Heart", short: "Accessory · wider pickup reach", desc: "A humped lodestone in a reed band. Drops fly to you from much further away.", acc: "magnet", icon: "acc", c1: "#5a6a78", c2: "#c8d8e8" });
+  I("acc_aegis", { name: "Aegis Shell", short: "Accessory · +5 defense", desc: "A pearl shell buckler. Adds 5 defense.", acc: "aegis", def: 5, icon: "acc", c1: "#7aa8b8", c2: "#e8fbff" });
+  I("acc_ember", { name: "Emberheart", short: "Accessory · +16% damage", desc: "A coal that never cools. Your strikes deal 16% more damage.", acc: "ember", icon: "acc", c1: "#a83c1c", c2: "#ffb544" });
+  I("acc_well", { name: "Wellspring Tear", short: "Accessory · +40 max mana", desc: "A drop of spring water that never dries. Adds 40 max mana and refills your mana faster.", acc: "well", icon: "acc", c1: "#2f6ac8", c2: "#b8e0ff" });
+  I("acc_quiver", { name: "Deep Quiver", short: "Accessory · +25% bow damage", desc: "A reed quiver that steadies your aim. Bows deal 25% more damage.", acc: "quiver", icon: "acc", c1: "#7a5a2c", c2: "#e2c07a" });
+  I("acc_vamp", { name: "Leech Fang", short: "Accessory · kills heal you", desc: "A curved fang. Every foe you slay restores 2 health.", acc: "vamp", icon: "acc", c1: "#5a2c2c", c2: "#e88a8a" });
+  I("acc_feather", { name: "Moor Plume", short: "Accessory · fall slowly", desc: "A soft grey plume. You drift down gently like a feather.", acc: "feather", icon: "acc", c1: "#9ab8c8", c2: "#ffffff" });
+  I("acc_fins", { name: "Fen Flippers", short: "Accessory · swim faster", desc: "Weeded fins for the marsh pools. You swim faster through water and bog.", acc: "fins", icon: "acc", c1: "#3f8a6a", c2: "#b8f0d0" });
+  I("acc_thorns", { name: "Thorn Aegis", short: "Accessory · wounds attackers", desc: "A ring of cinder thorns. Foes that strike you take 8 damage in return.", acc: "thorns", icon: "acc", c1: "#3f7f46", c2: "#ffb544" });
+  I("acc_hook2", { name: "Titanroot Hook", short: "Accessory · long grapple with F", desc: "A huge hooked root. Press F (or G) to fire it at the tile under your cursor and pull yourself a long way across gaps.", acc: "hook", hook2: true, icon: "acc", c1: "#7a5a2c", c2: "#c8f0ff" });
+  // brews, dishes and fish
+  I("potion_aegis", { name: "Aegis Brew", short: "Buff · +12 defense (3 min)", desc: "A pearl-grey brew. Adds 12 defense for 3 minutes.", buff: { id: "aegis", dur: 180 }, icon: "potion", c1: "#7aa8b8", c2: "#e8fbff" });
+  I("potion_thorns", { name: "Thorns Brew", short: "Buff · wounds attackers (3 min)", desc: "A bristling red brew. Foes that strike you take 14 damage for 3 minutes.", buff: { id: "thorns", dur: 180 }, icon: "potion", c1: "#8a3c2a", c2: "#ffd05a" });
+  I("elixir_aether", { name: "Aether Elixir", short: "Restores 280 HP and 140 mana", desc: "A shimmering elixir of aether. Restores 280 health and 140 mana.", heal: 280, manaRestore: 140, icon: "potion", c1: "#2f7f9a", c2: "#d8f6ff" });
+  I("stew_mire", { name: "Moor Stew", short: "Food · restores 110 HP and 40 mana", desc: "A thick marsh stew of fish, reeds and mireweed. Restores 110 health and 40 mana.", heal: 110, manaRestore: 40, icon: "stew" });
+  I("kebab_cinder", { name: "Ember Skewer", short: "Food · restores 95 HP", desc: "Fish and cinder bloom roasted over a hot stone. Restores 95 health.", heal: 95, icon: "stew" });
+  I("fish_smoked", { name: "Smoked Fish", short: "Food · restores 90 HP", desc: "A whole cinderfin slow-smoked over embers. Restores 90 health.", heal: 90, icon: "fish", c1: "#b8783c", c2: "#ffe0a8" });
+  I("fish_moorfin", { name: "Moorfin", short: "Fish · restores 22 HP and 12 mana", desc: "A green marsh fish from the Mistmoor pools. Restores 22 health and 12 mana raw.", heal: 22, manaRestore: 12, icon: "fish", c1: "#5a8a5c", c2: "#c8e8a8" });
+  I("fish_pearlscale", { name: "Pearlscale", short: "Fish · restores 30 HP raw", desc: "A shining pale fish from the Mistmoor deeps. Restores 30 health raw.", heal: 30, icon: "fish", c1: "#9fb8c8", c2: "#ffffff" });
+  I("fish_embercarp", { name: "Embercarp", short: "Fish · restores 38 HP raw", desc: "A red-scaled carp that lives in warm vents. Restores 38 health raw.", heal: 38, icon: "fish", c1: "#b84a2c", c2: "#ffd07a" });
+  I("fish_cinderfin", { name: "Cinderfin", short: "Fish · restores 28 HP and 20 mana", desc: "A dark fish with glowing fins. Restores 28 health and 20 mana raw.", heal: 28, manaRestore: 20, icon: "fish", c1: "#5a3a4a", c2: "#ff9a6a" });
+  // summon items, events and mechanisms
+  I("bog_charm", { name: "Marsh Charm", short: "Use in the Mistmoor · summons a boss", desc: "A woven reed charm that hums in still water. Use it in the Mistmoor to call the Reed Widow.", summon: "widow", icon: "summon", c1: "#3f6a4a", c2: "#b8e08a" });
+  I("cinder_idol", { name: "Slag Idol", short: "Hardmode · use in the Cinderwaste", desc: "A crude idol of cinder brick. Use it in the Cinderwaste in hardmode to wake Cinderhorn.", summon: "cinderhorn", icon: "summon", c1: "#8a3c1c", c2: "#ffb544" });
+  I("seraph_feather", { name: "Glass Feather", short: "Hardmode · use at night", desc: "A clear glass feather. Use it outdoors at night in hardmode, after Cinderhorn has fallen, to call the Glass Seraph.", summon: "seraph", icon: "summon", c1: "#4a9ab8", c2: "#e0fbff" });
+  I("storm_call", { name: "Emberfall Horn", short: "Use on the surface · calls an Emberfall", desc: "A horn wrapped in cinder scales. Use it on the surface to call an Emberfall: a rain of fire rocks and cinderlings. Outlast it for rich loot.", eventItem: "emberfall", icon: "misc", c1: "#8a3c1c", c2: "#ffd05a" });
+  I("timer_relay", { name: "Timer Relay", short: "Mechanism · pulses wires on and off", desc: "A ticking brass relay. Every couple of seconds it switches nearby wires on and off. Place it beside a wire.", place: T.TIMER_RELAY, icon: "station", c1: "#5a4632", c2: "#ffd05a" });
+  I("pressure_plate", { name: "Pressure Plate", short: "Mechanism · powers wires when stood on", desc: "A flat stone plate. While you or a foe stand on it, wires beside it carry power.", place: T.PLATE, icon: "block", c1: "#5a6068", c2: "#c8d0d8" });
+  I("dart_trap", { name: "Dart Trap", short: "Mechanism · shoots foes when powered", desc: "A wall-mounted dart trap. When its wire is powered, it fires darts at nearby foes. Safe for you, deadly for monsters.", place: T.DART_OFF, icon: "misc", c1: "#5c646c", c2: "#e8eef2" });
 
   /* ---------------------------------------------------------------- custom item icons */
   const CUSTOM_ICONS = {};
@@ -689,6 +885,65 @@
   addR("raider_horn", "raider_horn", 1, { bone: 2, planks: 2, gel: 3 }, { wb: true });
   addR("smelt_meteor", "meteor_bar", 1, { meteor_ore: 2 }, { station: "furnace" });
 
+  /* ---------------------------------------------------------------- expansion II recipes */
+  addR("smelt_pearl", "pearl_bar", 1, { pearl_ore: 2 }, { station: "furnace" });
+  addR("smelt_aether", "aether_bar", 1, { aether_ore: 2 }, { station: "furnace" });
+  addR("smelt_cinder_brick", "cinder_brick", 2, { cinder_rock: 2 }, { station: "furnace" });
+  // reed gear and marsh crafts (workbench)
+  addR("reed_helm", "reed_helm", 1, { reed: 6, planks: 2 }, { wb: true });
+  addR("reed_mail", "reed_mail", 1, { reed: 9, planks: 3 }, { wb: true });
+  addR("reed_greaves", "reed_greaves", 1, { reed: 7, planks: 2 }, { wb: true });
+  addR("sword_reed", "sword_reed", 1, { reed: 5, iron: 3 }, { wb: true });
+  addR("bow_reed", "bow_reed", 1, { reed: 4, planks: 2, gel: 2 }, { wb: true });
+  addR("staff_mire", "staff_mire", 1, { reed: 4, crystal: 2, herb_mire: 2 }, { wb: true });
+  addR("whip_mire", "whip_mire", 1, { reed: 5, gel: 4, herb_mire: 1 }, { wb: true });
+  addR("rod_sentry_mire", "rod_sentry_mire", 1, { reed: 4, iron: 3, herb_mire: 1 }, { wb: true });
+  addR("acc_feather", "acc_feather", 1, { reed: 4, gel: 3, herb: 2 }, { wb: true });
+  addR("acc_fins", "acc_fins", 1, { reed: 5, gel: 5, herb_mire: 2 }, { wb: true });
+  addR("acc_thorns", "acc_thorns", 1, { cinder_shard: 3, iron: 3, gel: 2 }, { wb: true });
+  addR("bog_charm", "bog_charm", 1, { reed: 4, gel: 4, herb_mire: 2, bone: 1 }, { wb: true });
+  addR("storm_call", "storm_call", 1, { cinder_scale: 2, bone: 2, gel: 3 }, { wb: true });
+  addR("timer_relay", "timer_relay", 1, { planks: 2, copper: 2, crystal: 1, gel: 1 }, { wb: true });
+  addR("pressure_plate", "pressure_plate", 1, { planks: 2, iron: 2, stone: 2 }, { wb: true });
+  addR("dart_trap", "dart_trap", 1, { planks: 2, iron: 3, gel: 1, arrow: 4 }, { wb: true });
+  // anvil: pearl, cinder and aether gear
+  addR("sword_pearl", "sword_pearl", 1, { pearl_bar: 7 }, { station: "anvil" });
+  addR("bow_pearl", "bow_pearl", 1, { pearl_bar: 6, planks: 2 }, { station: "anvil" });
+  addR("pearl_helm", "pearl_helm", 1, { pearl_bar: 6 }, { station: "anvil" });
+  addR("pearl_mail", "pearl_mail", 1, { pearl_bar: 8 }, { station: "anvil" });
+  addR("pearl_greaves", "pearl_greaves", 1, { pearl_bar: 7 }, { station: "anvil" });
+  addR("sword_cinder", "sword_cinder", 1, { cinder_scale: 4, hell_bar: 4 }, { station: "anvil" });
+  addR("staff_cinder", "staff_cinder", 1, { cinder_scale: 3, hell_bar: 3, crystal: 3 }, { station: "anvil" });
+  addR("staff_mothqueen", "staff_mothqueen", 1, { lumen_bar: 3, widow_silk: 2, amber_bar: 2 }, { station: "anvil" });
+  addR("pick_aether", "pick_aether", 1, { aether_bar: 7, lumen_bar: 3 }, { station: "anvil" });
+  addR("sword_aether", "sword_aether", 1, { aether_bar: 9, lumen_bar: 4 }, { station: "anvil" });
+  addR("bow_aether", "bow_aether", 1, { aether_bar: 7, lumen_bar: 3 }, { station: "anvil" });
+  addR("staff_aether", "staff_aether", 1, { aether_bar: 7, lumen_bar: 4 }, { station: "anvil" });
+  addR("whip_aether", "whip_aether", 1, { aether_bar: 6, lumen_bar: 3, widow_silk: 2 }, { station: "anvil" });
+  addR("aether_helm", "aether_helm", 1, { aether_bar: 7, lumen_bar: 2 }, { station: "anvil" });
+  addR("aether_mail", "aether_mail", 1, { aether_bar: 9, lumen_bar: 3 }, { station: "anvil" });
+  addR("aether_greaves", "aether_greaves", 1, { aether_bar: 8, lumen_bar: 2 }, { station: "anvil" });
+  // tinkerer: charms
+  addR("acc_magnet", "acc_magnet", 1, { pearl_bar: 2, iron: 2, gel: 4 }, { station: "tinker" });
+  addR("acc_aegis", "acc_aegis", 1, { pearl_bar: 3, iron: 3 }, { station: "tinker" });
+  addR("acc_ember", "acc_ember", 1, { cinder_scale: 2, hell_bar: 2, gel: 3 }, { station: "tinker" });
+  addR("acc_quiver", "acc_quiver", 1, { aether_bar: 3, arrow: 30, gel: 3 }, { station: "tinker" });
+  addR("acc_well", "acc_well", 1, { aether_bar: 3, crystal: 4 }, { station: "tinker" });
+  addR("acc_vamp", "acc_vamp", 1, { widow_silk: 2, amber_bar: 2, bone: 2 }, { station: "tinker" });
+  addR("acc_hook2", "acc_hook2", 1, { aether_bar: 2, dusk_bar: 3, planks: 2 }, { station: "tinker" });
+  // Blight Altar: late summon items
+  addR("cinder_idol", "cinder_idol", 1, { cinder_scale: 2, hell_bar: 3, bone: 3 }, { station: "altar" });
+  addR("seraph_feather", "seraph_feather", 1, { aether_bar: 2, lumen_bar: 3, widow_silk: 2, crystal: 4 }, { station: "altar" });
+  // brewing
+  addR("potion_aegis", "potion_aegis", 1, { brew_base: 1, herb_mire: 1, pearl_ore: 1 }, { station: "brew" });
+  addR("potion_thorns", "potion_thorns", 1, { brew_base: 1, herb_cinder: 1, cinder_shard: 1 }, { station: "brew" });
+  addR("elixir_aether", "elixir_aether", 1, { brew_base: 2, herb_mire: 1, herb_cinder: 1, aether_bar: 1 }, { station: "brew" });
+  // cooking
+  addR("cook_moorfin", "stew_mire", 1, { fish_moorfin: 1, herb_mire: 1, reed: 1 }, { fire: true });
+  addR("cook_embercarp", "kebab_cinder", 1, { fish_embercarp: 1, herb_cinder: 1 }, { fire: true });
+  addR("cook_cinderfin", "fish_smoked", 1, { fish_cinderfin: 1 }, { fire: true });
+  addR("cook_pearlscale", "fish_smoked", 1, { fish_pearlscale: 1, herb: 1 }, { fire: true });
+
   /* ---------------------------------------------------------------- quests */
   const NEW_QUESTS = [
     { key: "woodGathered", label: "Gather wood", sub: "Chop the old trees near camp" },
@@ -707,7 +962,19 @@
     { key: "golemDead", label: "Defeat the Groveheart Colossus", sub: "Use a Colossus Idol inside the jungle temple" },
     { key: "bossDead", label: "Defeat the Rootbound Warden", sub: "Lift the Sunken Rootheart from the shrine" },
     { key: "invasionDone", label: "Break a Thornraid", sub: "Use a Raider Horn on the surface and beat three waves" },
-    { key: "bloodMoonDone", label: "Survive a Blood Moon", sub: "Stay alive through a red night above ground" }
+    { key: "bloodMoonDone", label: "Survive a Blood Moon", sub: "Stay alive through a red night above ground" },
+    { key: "moorSeen", label: "Explore the Mistmoor", sub: "Go east past the old dungeon to the marsh" },
+    { key: "widowDead", label: "Defeat the Reed Widow", sub: "Use a Marsh Charm inside the Mistmoor" },
+    { key: "pearlGear", label: "Forge Pearl gear", sub: "Smelt Pearl Bars at a furnace and forge gear at an anvil" },
+    { key: "mirelMoved", label: "Welcome the Marshwife", sub: "Build a house with a roof, door, table, chair and torch" },
+    { key: "cinderSeen", label: "Cross the Cinderwaste", sub: "Go further east, past the Mistmoor, to the ash field" },
+    { key: "cinderhornDead", label: "Defeat Cinderhorn", sub: "Use a Slag Idol in the Cinderwaste in hardmode" },
+    { key: "ashwrightMoved", label: "Welcome the Ashwright", sub: "House Sable in a finished room" },
+    { key: "aetherGear", label: "Forge Aether gear", sub: "Mine Aether Ore in the Cinderwaste and smelt Aether Bars" },
+    { key: "mistDone", label: "Weather a Mistfall", sub: "Stay above ground through a marsh fog (every fifth day)" },
+    { key: "emberfallDone", label: "Outlast an Emberfall", sub: "Use an Emberfall Horn on the surface and survive the rain of fire" },
+    { key: "seraphDead", label: "Defeat the Glass Seraph", sub: "Use a Glass Feather at night, after Cinderhorn has fallen" },
+    { key: "stargazerMoved", label: "Welcome the Stargazer", sub: "House Orin in a finished room" }
   ];
   QUESTS.length = 0;
   for (const q of NEW_QUESTS) QUESTS.push({ key: q.key, label: q.label, sub: q.sub, done: (f) => !!f[q.key] });
@@ -745,6 +1012,27 @@
     angler: {
       id: "angler", name: "Pike the Angler", role: "angler", color: "#7fc8d8", arrive: (f) => !!f.eyeDead, biome: "lake", bonus: "Housed: fish bite sooner and his quest pays 10 extra coin.",
       shop: [ { id: "fishing_rod", n: 1, price: 30 }, { id: "fish_cooked", n: 2, price: 12 }, { id: "crate_fish", n: 1, price: 25 }, { id: "herb_night", n: 1, price: 10 }, { id: "herb_frost", n: 1, price: 10 } ]
+    },
+    mirel: {
+      id: "mirel", name: "Mirel the Marshwife", role: "shop", color: "#7fd6a4", arrive: (f) => !!f.widowDead, biome: "moor", bonus: "Housed: fish bite sooner and her wares cost 10% less.",
+      shop: [
+        { id: "reed", n: 6, price: 8 }, { id: "herb_mire", n: 2, price: 10 }, { id: "fish_moorfin", n: 2, price: 12 }, { id: "stew_mire", n: 1, price: 22 },
+        { id: "pearl_ore", n: 2, price: 18 }, { id: "potion_aegis", n: 1, price: 34 }, { id: "acc_fins", n: 1, price: 60 }
+      ]
+    },
+    ashwright: {
+      id: "ashwright", name: "Sable the Ashwright", role: "shop", color: "#ff9a4a", arrive: (f) => !!f.cinderhornDead, biome: "cinderwaste", bonus: "Housed: +8% critical chance for you.",
+      shop: [
+        { id: "cinder_rock", n: 8, price: 10 }, { id: "cinder_brick", n: 8, price: 12 }, { id: "cinder_shard", n: 3, price: 14 }, { id: "herb_cinder", n: 2, price: 10 },
+        { id: "kebab_cinder", n: 1, price: 20 }, { id: "potion_thorns", n: 1, price: 34 }, { id: "aether_ore", n: 2, price: 26 }, { id: "storm_call", n: 1, price: 70 }
+      ]
+    },
+    stargazer: {
+      id: "stargazer", name: "Orin the Stargazer", role: "shop", color: "#9ab8ff", arrive: (f) => !!f.meteorLanded, biome: "meadow", bonus: "Housed: +20 max mana for you.",
+      shop: [
+        { id: "arrow", n: 20, price: 8 }, { id: "mana_star", n: 1, price: 55 }, { id: "potion_mregen", n: 1, price: 30 },
+        { id: "elixir_aether", n: 1, price: 80, when: (f) => !!f.hardmode }, { id: "acc_quiver", n: 1, price: 90, when: (f) => !!f.hardmode }, { id: "seraph_feather", n: 1, price: 120, when: (f) => !!f.cinderhornDead }
+      ]
     }
   };
   function guideLine(f) {
@@ -763,6 +1051,15 @@
     if (!f.bossDead) return "The Sunken Rootheart at the bottom of the shrine cave sleeps no more. Lift it, and face the Rootbound Warden.";
     if (!f.invasionDone) return "Thornraiders mass on the roads. Use a Raider Horn (or wait for them at daybreak) and drive off all three waves.";
     if (!f.bloodMoonDone) return "Some nights the moon turns red. Stay above ground, outlast the blood moon, and keep its tears for brewing.";
+    if (!f.moorSeen) return "Far east, past the old dungeon, the ground turns soft and green. Walk the Mistmoor and gather its reeds.";
+    if (!f.widowDead) return "In the Mistmoor, weave a Marsh Charm (reeds, gel, mireweed and a bone at a Workbench) and use it in the marsh to call the Reed Widow.";
+    if (!f.cinderSeen) return "Past the Mistmoor the air turns hot and grey. Cross the Cinderwaste and mind the ember vents.";
+    if (!f.pearlGear) return "Pearl ore hides under the Mistmoor. Smelt Pearl Bars in a furnace and forge Pearl gear at an anvil.";
+    if (!f.cinderhornDead) return "Hardmode wakes the Cinderwaste. Craft a Slag Idol at a Blight Altar and use it there to break Cinderhorn.";
+    if (!f.aetherGear) return "Aether ore sleeps in the Cinderwaste deeps. Bring a Lumen Pickaxe, smelt Aether Bars, and forge Aether gear.";
+    if (!f.mistDone) return "Every fifth day a pale fog rolls in. Stay above ground through a Mistfall to learn the marsh's moods.";
+    if (!f.emberfallDone) return "Take an Emberfall Horn to the surface and blow it. Outlast the falling fire to earn cinder loot.";
+    if (!f.seraphDead) return "After Cinderhorn falls, craft a Glass Feather at a Blight Altar and use it outdoors at night to call the Glass Seraph.";
     return "The grove sings again. Build, dig, or rest — the world is yours now.";
   }
 
@@ -776,7 +1073,10 @@
     prime: { kind: "skull", prime: true, name: "THE PRIME SKULL", kicker: "HARDMODE", sub: "A skull of iron and spite", hp: 1100, flag: "mechSkull", dmg: 26, speed: 1.25 },
     ironcoil: { kind: "worm", iron: true, name: "IRONCOIL", kicker: "HARDMODE", sub: "A machine that burrows", hp: 1300, flag: "mechWorm", dmg: 28, speed: 1.2 },
     golem: { kind: "golem", name: "THE GROVEHEART COLOSSUS", kicker: "THE TEMPLE STIRS", sub: "Guardian of the sunken temple", hp: 1700, flag: "golemDead", dmg: 32, speed: 1 },
-    warden: { kind: "warden", name: "THE ROOTBOUND WARDEN", kicker: "THE HEART WAKES", sub: "Keeper of the Sunken Root", hp: 2600, flag: "bossDead", dmg: 36, speed: 1 }
+    warden: { kind: "warden", name: "THE ROOTBOUND WARDEN", kicker: "THE HEART WAKES", sub: "Keeper of the Sunken Root", hp: 2600, flag: "bossDead", dmg: 36, speed: 1 },
+    widow: { kind: "widow", name: "THE REED WIDOW", kicker: "THE MARSH STIRS", sub: "Weaver of the drowned reeds", hp: 760, flag: "widowDead", dmg: 22, speed: 1 },
+    cinderhorn: { kind: "cinderhorn", name: "CINDERHORN", kicker: "THE WASTE BURNS", sub: "The horned terror of the ash", hp: 1900, flag: "cinderhornDead", dmg: 30, speed: 1 },
+    seraph: { kind: "seraph", name: "THE GLASS SERAPH", kicker: "THE SKY SHATTERS", sub: "A winged judge of glass and light", hp: 3000, flag: "seraphDead", dmg: 34, speed: 1.1 }
   };
 
   /* ---------------------------------------------------------------- world biomes (run inside HW.generate) */
@@ -1038,6 +1338,93 @@
       }
     }
 
+    /* 10. the Mistmoor: a marsh east of the old dungeon with bog pools, reeds and pearl ore */
+    const moor = regions.moor = { x1: 366, x2: 398, pools: [], hut: null, marker: { x: 386, y: 0 } };
+    for (let x = 366; x <= 398; x++) {
+      const h = surface[x]; if (h < 6 || h > H_ - 16) continue;
+      for (let y = Math.max(2, h - 18); y < h; y++) { const id = G(x, y); if (id === T_.LOG || id === T_.LEAF || id === T_.HERB || id === T_.SHROOM) S(x, y, T_.AIR); }
+      if (G(x, h) === T_.GRASS || G(x, h) === T_.DIRT) S(x, h, T_.MIRE_GRASS);
+      for (let d = 1; d <= 6; d++) { const id = G(x, h + d); if (id === T_.DIRT || id === T_.GRASS || id === T_.STONE) S(x, h + d, T_.MIRE_MUD); }
+      for (let y = h + 7; y < 112; y++) if (G(x, y) === T_.STONE && hsh(x, y, 131) < 0.16) S(x, y, T_.MIRE_MUD);
+    }
+    {
+      const poolDefs = [{ cx: 374, r: 4 }, { cx: 390, r: 3 }];
+      for (let pi = 0; pi < poolDefs.length; pi++) {
+        const pdef = poolDefs[pi];
+        let bankY = surface[pdef.cx];
+        for (let x = pdef.cx - pdef.r - 1; x <= pdef.cx + pdef.r + 1; x++) if (surface[x] > bankY) bankY = surface[x];
+        const wl = bankY + 1, fl = bankY + 4;
+        for (let x = pdef.cx - pdef.r; x <= pdef.cx + pdef.r; x++) {
+          if (x < 360 || x > 400) continue;
+          for (let y = Math.max(2, bankY - 5); y <= fl + 1; y++) {
+            if (y < wl) S(x, y, T_.AIR);
+            else if (y <= fl) S(x, y, T_.BOG);
+          }
+          S(x, fl + 1, T_.MIRE_MUD);
+        }
+        /* re-shape the banks so the pool sits in a shallow bowl that opens to the sky */
+        for (const s of [-1, 1]) {
+          const bx2 = pdef.cx + s * (pdef.r + 1);
+          for (let y = Math.max(2, bankY - 5); y < fl; y++) if (y <= bankY - 2) S(bx2, y, T_.AIR);
+          S(bx2, bankY - 1, T_.AIR); S(bx2, bankY, T_.MIRE_GRASS);
+          for (let d = 1; d <= 4; d++) S(bx2, bankY + d, T_.MIRE_MUD);
+        }
+        const jx = pdef.cx - pdef.r - 1, jy = wl - 1;
+        for (let k = 0; k < 4; k++) { S(jx + k, jy, T_.PLANK); S(jx + k, jy - 1, T_.AIR); S(jx + k, jy + 1, T_.AIR); }
+        S(jx, jy - 2, T_.LANTERN);
+        moor.pools.push({ x: pdef.cx, r: pdef.r, y: wl });
+      }
+    }
+    for (let x = 366; x <= 398; x++) {
+      const h = surface[x];
+      if (G(x, h) !== T_.MIRE_GRASS || G(x, h - 1) !== T_.AIR) continue;
+      const r = hsh(x, 1, 141);
+      if (r < 0.42) { S(x, h - 1, T_.REED); if (hsh(x, 2, 142) < 0.5 && G(x, h - 2) === T_.AIR) S(x, h - 2, T_.REED); }
+      else if (r < 0.6) S(x, h - 1, T_.HERB);
+    }
+    for (let i = 0; i < 16; i++) vein(T_.PEARL_ORE, 367 + rng() * 30, 64 + rng() * 44, 3 + ((rng() * 3) | 0));
+    {
+      const hx = 384, hy = surface[385];
+      for (let x = hx - 2; x <= hx + 6; x++) { for (let y = hy - 4; y <= hy + 3; y++) S(x, y, T_.AIR); S(x, hy + 4, T_.PLANK); S(x, hy + 5, T_.PLANK); }
+      for (let y = hy; y <= hy + 3; y++) { if (y !== hy + 3) S(hx, y, T_.PLANK); S(hx + 5, y, T_.PLANK); }
+      for (let x = hx; x <= hx + 5; x++) S(x, hy - 1, T_.PLANK);
+      S(hx, hy + 3, T_.DOOR); S(hx + 1, hy + 3, T_.LANTERN); S(hx + 3, hy + 3, T_.CHAIR); S(hx + 4, hy + 3, T_.TABLE);
+      S(hx + 2, hy + 3, T_.CHEST); chests[(hx + 2) + "," + (hy + 3)] = [{ id: "pearl_ore", n: 4 }, { id: "reed", n: 5 }, { id: "coin", n: 18 }, { id: "potion_aegis", n: 1 }, { id: "acc_magnet", n: 1 }, { id: "herb_mire", n: 2 }];
+      moor.hut = { x: hx, y: hy + 3 };
+    }
+
+    /* 11. the Cinderwaste: a volcanic ash field at the far east edge with vents, spires, aether ore and an old slag works */
+    const cinder = regions.cinder = { x1: 404, x2: 432, vents: [], forge: null, marker: { x: 420, y: 0 } };
+    for (let x = 404; x <= 432; x++) {
+      const h = surface[x]; if (h < 6 || h > H_ - 16) continue;
+      for (let y = Math.max(2, h - 18); y < h; y++) { const id = G(x, y); if (id === T_.LOG || id === T_.LEAF || id === T_.HERB || id === T_.SHROOM) S(x, y, T_.AIR); }
+      const gl = hsh(x, 7, 151) < 0.3 || (x >= 405 && x <= 408) || (x >= 428 && x <= 431);
+      if (G(x, h) === T_.GRASS || G(x, h) === T_.DIRT || G(x, h) === T_.SAND) S(x, h, gl ? T_.GLASS_SAND : T_.CINDER_ROCK);
+      for (let d = 1; d <= 5; d++) { const id = G(x, h + d); if (id === T_.DIRT || id === T_.GRASS || id === T_.STONE || id === T_.SAND) S(x, h + d, d <= 2 && hsh(x, d, 152) < 0.4 ? T_.ASH : T_.CINDER_ROCK); }
+      if ((G(x, h) === T_.CINDER_ROCK || G(x, h) === T_.GLASS_SAND) && hsh(x, 3, 153) < 0.22 && G(x, h - 1) === T_.AIR) { S(x, h - 1, T_.CINDER_SPIRE); if (hsh(x, 4, 154) < 0.45 && G(x, h - 2) === T_.AIR) S(x, h - 2, T_.CINDER_SPIRE); }
+    }
+    for (const sx2 of [406, 409, 414, 429, 432]) {
+      const h = surface[sx2];
+      if ((G(sx2, h) === T_.CINDER_ROCK || G(sx2, h) === T_.GLASS_SAND) && G(sx2, h - 1) === T_.AIR) { S(sx2, h - 1, T_.CINDER_SPIRE); if (G(sx2, h - 2) === T_.AIR) S(sx2, h - 2, T_.CINDER_SPIRE); }
+    }
+    for (const vx of [410, 413, 431]) {
+      const h = surface[vx]; if (G(vx, h) === T_.AIR || G(vx, h) === T_.WATER) continue;
+      S(vx, h, T_.EMBER_VENT); S(vx - 1, h, T_.CINDER_ROCK); S(vx + 1, h, T_.CINDER_ROCK);
+      cinder.vents.push({ x: vx, y: h });
+    }
+    { const lx = 404, lh = Math.max(surface[404], surface[405], surface[406]); for (let x = lx; x <= lx + 2; x++) { for (let y = lh - 2; y < lh; y++) S(x, y, T_.AIR); S(x, lh, T_.LAVA); S(x, lh + 1, T_.LAVA); S(x, lh + 2, T_.OBSIDIAN); } }
+    for (let i = 0; i < 12; i++) vein(T_.AETHER_ORE, 405 + rng() * 26, 78 + rng() * 44, 2 + ((rng() * 3) | 0));
+    for (let i = 0; i < 8; i++) vein(T_.PEARL_ORE, 405 + rng() * 26, 70 + rng() * 30, 2 + ((rng() * 2) | 0));
+    {
+      const fx = 418, fy = surface[420];
+      for (let x = fx - 2; x <= fx + 9; x++) { for (let y = fy - 4; y <= fy + 3; y++) S(x, y, T_.AIR); S(x, fy + 4, T_.CINDER_BRICK); S(x, fy + 5, T_.CINDER_BRICK); }
+      for (let y = fy; y <= fy + 3; y++) { if (y !== fy + 3) S(fx, y, T_.CINDER_BRICK); S(fx + 8, y, T_.CINDER_BRICK); }
+      for (let x = fx; x <= fx + 8; x++) S(x, fy - 1, T_.CINDER_BRICK);
+      S(fx, fy + 3, T_.DOOR); S(fx + 1, fy + 3, T_.LANTERN); S(fx + 2, fy + 3, T_.HELLFORGE); S(fx + 4, fy + 3, T_.ANVIL); S(fx + 6, fy + 3, T_.LANTERN); S(fx + 7, fy + 3, T_.CHEST);
+      chests[(fx + 7) + "," + (fy + 3)] = [{ id: "cinder_scale", n: 1 }, { id: "cinder_shard", n: 3 }, { id: "herb_cinder", n: 3 }, { id: "coin", n: 30 }, { id: "potion_thorns", n: 1 }, { id: "acc_thorns", n: 1 }];
+      cinder.forge = { x: fx, y: fy + 3 };
+    }
+
     /* 9. life crystals, scattered loot chests and deeper dusk veins */
     let crystals = 0;
     for (let i = 0; i < 260 && crystals < 12; i++) {
@@ -1101,6 +1488,11 @@
     for (let i = 0; i < 78; i++) vein(T.AZURE_ORE, 8 + rng() * (W_ - 16), 76 + rng() * 48, 3 + ((rng() * 4) | 0));
     for (let i = 0; i < 66; i++) vein(T.AMBER_ORE, 8 + rng() * (W_ - 16), 96 + rng() * 42, 3 + ((rng() * 4) | 0));
     for (let i = 0; i < 54; i++) vein(T.LUMEN_ORE, 8 + rng() * (W_ - 16), 110 + rng() * 28, 3 + ((rng() * 3) | 0));
+    /* Expansion II: hardmode veins wake under the Mistmoor and the Cinderwaste, and new vents crack the waste */
+    for (let i = 0; i < 26; i++) vein(T.AETHER_ORE, 404 + rng() * 28, 78 + rng() * 58, 3 + ((rng() * 3) | 0));
+    for (let i = 0; i < 12; i++) vein(T.AETHER_ORE, 8 + rng() * (W_ - 16), 108 + rng() * 28, 2 + ((rng() * 2) | 0));
+    for (let i = 0; i < 20; i++) vein(T.PEARL_ORE, 8 + rng() * (W_ - 16), 68 + rng() * 44, 2 + ((rng() * 2) | 0));
+    for (let i = 0; i < 6; i++) { const vx = 405 + ((rng() * 26) | 0); if (vx > 6 && vx < W_ - 6) { const hh = surf[vx]; if (hh && G(vx, hh) === T.CINDER_ROCK) setT(vx, hh, T.EMBER_VENT); } }
     world.hardmode = true;
   }
 
@@ -1114,15 +1506,17 @@
     const sx = HW.clamp(tx, 0, W - 1);
     const surf = world.surface[sx] || 40;
     if (ty < surf - 2) { if (R.island && tx >= R.island.x1 && tx <= R.island.x2 && ty >= R.island.y1 && ty <= R.island.y2) return "island"; return "sky"; }
-    if (ty > surf + 6) { if (R.jungle && tx >= R.jungle.x1 && tx <= R.jungle.x2 && ty >= R.jungle.y1 && ty <= R.jungle.y2) return "jungle"; if (R.blight && tx >= R.blight.x1 && tx <= R.blight.x2) return "blight"; return "cave"; }
+    if (ty > surf + 6) { if (R.jungle && tx >= R.jungle.x1 && tx <= R.jungle.x2 && ty >= R.jungle.y1 && ty <= R.jungle.y2) return "jungle"; if (R.blight && tx >= R.blight.x1 && tx <= R.blight.x2) return "blight"; if (R.moor && tx >= R.moor.x1 && tx <= R.moor.x2) return "moor"; if (R.cinder && tx >= R.cinder.x1 && tx <= R.cinder.x2) return "cinderwaste"; return "cave"; }
     if (R.snow && tx <= R.snow.x2) return "snow";
     if (R.desert && tx >= R.desert.x1 && tx <= R.desert.x2) return "desert";
     if (R.blight && tx >= R.blight.x1 && tx <= R.blight.x2) return "blight";
+    if (R.moor && tx >= R.moor.x1 && tx <= R.moor.x2) return "moor";
+    if (R.cinder && tx >= R.cinder.x1 && tx <= R.cinder.x2) return "cinderwaste";
     if (R.dungeon && tx >= R.dungeon.x && Math.abs(tx - R.dungeon.x) <= 7) return "dungeon";
     if (Math.abs(tx - world.lakeX) < world.lakeR + 4) return "lake";
     return "meadow";
   }
-  const REGION_LABEL = { meadow: "Meadow", lake: "Lakeshore", snow: "Frostreach", desert: "Sunscorch Dunes", blight: "The Blight", dungeon: "Old Dungeon", island: "Sky Isle", jungle: "Underground Jungle", temple: "Sunken Temple", underworld: "Underworld", cave: "Caverns", sky: "Sky" };
+  const REGION_LABEL = { meadow: "Meadow", lake: "Lakeshore", snow: "Frostreach", desert: "Sunscorch Dunes", blight: "The Blight", dungeon: "Old Dungeon", island: "Sky Isle", jungle: "Underground Jungle", temple: "Sunken Temple", underworld: "Underworld", cave: "Caverns", sky: "Sky", moor: "Mistmoor", cinderwaste: "Cinderwaste" };
   function regionLabel(name) { return REGION_LABEL[name] || "Meadow"; }
 
   /* ---------------------------------------------------------------- house finder for NPCs */

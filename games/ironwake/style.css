@@ -389,7 +389,7 @@ body.touchOn #tStick,body.touchOn #tBtns{pointer-events:auto}
 .keyIcon.have{opacity:1;color:#0d0806;background:var(--kc);border-color:var(--kc);box-shadow:0 0 12px var(--kc)}
 .pill.warn{color:#ffd0c0;border-color:rgba(255,90,58,.55);background:rgba(255,70,40,.16)}
 
-#weaponSlots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:min(310px,52vw)}
+#weaponSlots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:min(540px,54vw)}
 .wslot{min-width:0;width:auto;padding:4px 7px 5px;gap:1px 6px}
 .wname{font-size:8.5px;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wammo{font-size:13px}
@@ -403,6 +403,7 @@ body.touchOn #tStick,body.touchOn #tBtns{pointer-events:auto}
 .powerChip.invuln{color:#b8ffe0;border-color:rgba(122,232,255,.55)}.powerChip.invuln i u{background:#7ae8ff}
 .powerChip.berserk{color:#ffc0a8;border-color:rgba(255,90,58,.55)}.powerChip.berserk i u{background:#ff5a3a}
 .powerChip.hazmat{color:#ffe9a0;border-color:rgba(255,208,68,.55)}.powerChip.hazmat i u{background:#ffd044}
+.powerChip.regen{color:#b8ffd8;border-color:rgba(122,255,192,.55)}.powerChip.regen i u{background:#7affc0}
 
 #mapOverlay{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;pointer-events:none;background:rgba(6,3,2,.5)}
 .mapFrame{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 12px 12px;border-radius:12px;border:1px solid rgba(255,160,80,.36);background:rgba(12,8,6,.92);box-shadow:0 18px 50px rgba(0,0,0,.55)}
@@ -447,9 +448,11 @@ body.touchOn #tStick,body.touchOn #tBtns{pointer-events:auto}
 #tFire{height:52px;font-size:12px}
 body.touchOn #hudBottom{bottom:160px}
 body.touchOn #powerRow{bottom:218px}
+/* desktop: power chips sit above the vitals on the left so the 13-slot weapon panel never covers them */
+body:not(.touchOn) #powerRow{left:clamp(12px,2vw,24px); transform:none; justify-content:flex-start; bottom:118px}
 
 @media (max-width:700px){
-  #weaponSlots{width:min(168px,46vw)}
+  #weaponSlots{grid-template-columns:repeat(3,minmax(0,1fr));width:min(176px,46vw)}
   #powerRow{bottom:112px;gap:5px}
   .powerChip{padding:3px 6px 5px;font-size:8.5px;gap:4px}
   .levelsGrid{grid-template-columns:1fr;gap:10px}

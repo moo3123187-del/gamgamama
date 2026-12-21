@@ -74,51 +74,67 @@ particle effects and synthesized Web Audio sound are original.
 **Blockreach** (`games/blockreach/`) is an original first-person voxel sandbox in the Minecraft
 style. It generates a 96 × 96 × 48 block world (plus Emberdepths and Pale Void dimensions) in code,
 meshes chunks with ambient occlusion and a procedural tile atlas, and adds Survival and Creative
-modes, health, hunger, armour, XP, smelting, chests, farming, 25 advancements, a village of four
-traders, enchanting, brewing and potions, fishing, levers, pistons, lamps and pressure plates,
-slabs and stairs, rain, 12 mob types, a dragon boss and a win screen. It uses the local three.js
-engine (`games/assets/three.min.js`); all art, UI, code and synthesized sound are original.
+modes, health, hunger, armour, XP, smelting, chests, farming, 47 advancements, 130 recipes, a
+village of four traders, enchanting, brewing and potions, fishing, levers, pistons, lamps and
+pressure plates, slabs and stairs, rain and thunder, 21 mob types including the Mire Hydra boss,
+the Pale Wyrm dragon, three new biomes (Mirewood swamp, Amber Mesa, Golden Savanna), copper and
+tin ores with bronze and steel gear, new crops, foods, potions, decorations and four new
+structures with loot, and a win screen. It uses the local three.js engine
+(`games/assets/three.min.js`); all art, UI, code and synthesized sound are original.
 
 **Hollowroot** (`games/hollowroot/`) is an original 2D pixel-art sandbox in the Terraria style. It
-generates a 440 × 170 tile world with ten regions (forest, desert, tundra, blight, dungeon, floating
-sky isle, underground jungle, sunken temple and the Underworld), light, ores, chests and NPCs who
-move into player-built houses and run shops. It adds mana, life crystals, armour sets and trinkets,
-a grappling hook, summon staffs, sentries and whips, fishing, brewing and potions, wired mechanisms
-with levers, lamps and spike traps, Blood Moons, Thornraid invasions, starfall meteors, a Hardmode
-conversion, nine bosses and a quest journal. Tile art, characters, lighting, UI, code and
-synthesized sound are made in the browser with Canvas 2D and Web Audio.
+generates a 440 × 170 tile world with twelve regions (forest, desert, tundra, blight, dungeon,
+floating sky isle, underground jungle, sunken temple, the Underworld, the Mistmoor marsh and the
+Cinderwaste), light, ores, chests and nine NPCs who move into player-built houses and run shops.
+It adds mana, life crystals, new armour sets and trinkets, a grappling hook, summon staffs,
+sentries and whips, fishing, brewing and potions, new ores and gear, wired mechanisms with levers,
+lamps, spike traps, a timer relay, pressure plate and dart trap, Blood Moons, Thornraid invasions,
+starfall meteors, Mistfall and Emberfall events, a Hardmode conversion, twelve bosses (including
+the Reed Widow, Cinderhorn and the Glass Seraph), six new enemy types and 29 journal goals. Tile
+art, characters, lighting, UI, code and synthesized sound are made in the browser with Canvas 2D
+and Web Audio.
 
-**Driftdeep** (`games/driftdeep/`) is an original first-person underwater survival game in the
-Subnautica style. It builds an alien reef of ten biomes, wrecks, survivor camps, precursor caches
-and animated creatures in code with three.js from `games/assets/three.min.js`, and adds hunger,
-thirst, oxygen, infection, recipes, buildable habitat modules with enterable interiors, signal
-beacons, a scanner, the Skiff, Rig and Goliath vehicles, item-stealing Cinder Stalkers, leviathans
-that telegraph and grab, a seven-stage radio story, a cure and an escape rocket ending. All art,
-models, UI, code and synthesized sound are original.
+**Driftdeep** (`games/driftdeep/`) is an original first-person ocean survival game in the
+Subnautica style. It builds an alien reef of sixteen biomes (ten home regions plus Coral Spires,
+Frost Kelp, Whalefall Basin, Glass Reef, Sunken City and Abyss Gate), six islands above the water
+(Launch Cay, Signal Isle, Wreck Beach, Tower Rock, Gull Atoll and Pale Skerry), wrecks, survivor
+camps, Warden sites, precursor caches and animated creatures in code with three.js from
+`games/assets/three.min.js`. It adds a day/night sky, walking on island ground, hunger, thirst,
+oxygen, infection, 27 recipes, 13 blueprints, three crush-depth suit tiers, buildable habitat
+modules with enterable interiors, signal beacons, a scanner, the Skiff, Rig and Goliath vehicles,
+item-stealing Cinder Stalkers, leviathans that telegraph and grab, a 14-stage radio story from
+crash to cure, and an escape rocket launch from Launch Cay. All art, models, UI, code and
+synthesized sound are original.
 
 **Ironwake** (`games/ironwake/`) is an original retro first-person shooter in the DOOM style. It
-has three episodes of five sectors plus three secret sectors, five difficulty levels, nine weapons,
-enemy types including three bosses, keycard doors, secret rooms, teleporters, piston crushers,
-damaging floors, berserk, hazard suit, invulnerability, area map and backpack pickups, rival
-infighting, Night Terror respawning monsters, an automap, intermission stats with par times,
-episode select, story briefings and an ending. Textures, effects, models, UI, code and synthesized
-sound are made in code with the local three.js engine (`games/assets/three.min.js`).
+has four episodes of five sectors plus four secret sectors (Episode IV is The Glass Winter), five
+difficulty levels, thirteen weapons, 17 enemy types plus five bosses (including The Glazier and
+The Architect), keycard doors, secret rooms, teleporters, jump pads, piston crushers, damaging
+floors, berserk, hazard suit, invulnerability, area map, backpack, nano repair, cryo fuel and
+pulse scanner pickups, rival infighting, Night Terror respawning monsters, an automap,
+intermission stats with par times, episode select, story briefings and an ending. Textures,
+effects, models, UI, code and synthesized sound are made in code with the local three.js engine
+(`games/assets/three.min.js`).
 
 **Crownbreakers** (`games/crownbreakers/`) is an original side-scrolling cartoon beat 'em up in the
-Castle Crashers style. It has a twelve-stage kingdom map, eight playable knights, four elements with
-four spells each, 2-player local co-op, XP, stat points, shops for weapons, shields and pets, twelve
-bosses, Boss Rush, a trial arena, dodge and block moves, juggling combos, an AI ally knight,
-cutscenes and an ending. Actors, animated rigs, backgrounds, UI, code and synthesized sound are
-drawn and generated in the browser with Canvas 2D and Web Audio.
+Castle Crashers style. It has a sixteen-stage kingdom map, ten playable knights, four elements with
+four spells each, 20 enemy types, 2-player local co-op, XP, stat points, shops for 26 weapons,
+7 shields and 13 pets, sixteen bosses, Boss Rush, a trial arena, Endless Horde mode, seven camp
+upgrades, a level cap of 40, dodge and block moves, juggling combos, an AI ally knight, cutscenes
+and an ending. Actors, animated rigs, backgrounds, UI, code and synthesized sound are drawn and
+generated in the browser with Canvas 2D and Web Audio.
 
 **Starlift Program** (`games/starlift/`) is an original rocket-building and orbital-flight
 simulation in the Kerbal Space Program style. It has Career, Science and Sandbox modes, a star
-system of planets and moons, 44 rocket parts with radial symmetry, staging, delta-v and TWR
-readings, a tech tree, science experiments, story and side contracts, a crew complex, training
-missions, EVA and flags, a drivable rover, multi-vessel tracking and docking, an IVA cockpit view,
-reentry heat and ablators, maneuver nodes, time warp and quicksave. Its vector art, interface, code
-and synthesized sound are made in the browser with Canvas 2D and Web Audio; flight uses
-inverse-square gravity, atmospheric drag and Tsiolkovsky rocket staging computed in code.
+system of fourteen planets and moons, 86 rocket parts with radial symmetry, staging, delta-v and
+TWR readings, fourteen technologies, thirteen science experiments, ten story, 27 side and eight
+epilogue contracts, a crew complex, training missions, EVA and flags, a drivable rover,
+multi-vessel tracking and docking, an IVA cockpit view, reentry heat and ablators, maneuver
+nodes, time warp and quicksave. Flight is drawn in 3D with the local three.js engine
+(`games/assets/three.min.js`): the rocket is built from the chosen parts, with a launch complex,
+planets, moons, the station, flames, smoke and an orbiting camera. The VAB, interface, code and
+synthesized sound are made in the browser; flight uses inverse-square gravity, atmospheric drag
+and Tsiolkovsky rocket staging computed in code.
 
 ## Fonts
 

@@ -9,7 +9,7 @@ Dog House, Cupcake Corner, Donut Dash, Cheese Please, Taco Truck, Baker's Dozen,
 Scoop Shop, Mocha Bar, Wing King, The Cluckery, Sushi Sprint, Paleteria), plus Poly Circuit,
 Canyon Flip, Deepstone, Skyward Ascent, Neon Ridge, Stonewatch, Tidelock Forge, Blockreach,
 Hollowroot, Driftdeep, Ironwake, Crownbreakers and Starlift Program — were written for this site.
-They use no third-party art and use no commercial game assets. Seven of the 3D games use the local
+They use no third-party art and use no commercial game assets. Eight of the 3D games use the local
 three.js engine (MIT). Blockreach, Hollowroot, Driftdeep, Ironwake, Crownbreakers and Starlift
 Program are six original games in the Minecraft-style sandbox, Terraria-style adventure,
 Subnautica-style ocean survival, DOOM-style shooter, Castle Crashers-style brawler and
@@ -18,28 +18,42 @@ those genres with original names, art, code and synthesized Web Audio sound. Eac
 how-to-play screens, touch controls and a local progress save (localStorage).
 
 - **Blockreach**: Survival and Creative modes, health, hunger, armour, XP, farming, smelting,
-  chests, 12 mob types plus the Pale Wyrm dragon, 25 advancements, four villagers with trading, enchanting, brewing and
-  potions, fishing, levers/pistons/lamps, slabs and stairs, rain, the Emberdepths and Pale Void
-  dimensions and a dragon boss.
-- **Hollowroot**: ten regions, NPCs with housing, shops and a healer, mana, armour sets, trinkets,
-  a grappling hook, summon staffs, sentries and whips, fishing, brewing and potions, wired
-  mechanisms, Blood Moons, Thornraid invasions, starfall meteors, nine bosses, a Hardmode world
-  conversion and a quest journal.
-- **Driftdeep**: a seven-stage radio story, ten depth biomes, hunger, thirst and infection, 19+
-  recipes, habitat modules you can walk inside, signal beacons and a scanner, precursor caches,
-  three vehicles (Skiff, Rig and Goliath mobile base), stalking creatures and leviathans, a cure
-  and an escape rocket ending.
-- **Ironwake**: three episodes of five sectors plus three secret sectors, five difficulty levels,
-  nine weapons, 14 enemy types including three bosses, keycards, secret rooms, teleporters, piston
-  crushers, toxic floors, berserk/hazard-suit/invulnerability/area-map/backpack pickups, rival
-  infighting, an automap, intermission stats with par times, episode select and an ending.
-- **Crownbreakers**: a twelve-stage kingdom map, eight knights with four elements and four spells
-  each, 2-player local co-op, XP and stat points, shops with weapons, shields and pets, twelve
-  bosses, Boss Rush, a trial arena, dodge/block, juggling combos and a multi-phase wizard finale.
-- **Starlift Program**: Career, Science and Sandbox modes, a star system of planets and moons, 44
-  rocket parts, delta-v and TWR staging, a tech tree, science experiments, story and side
-  contracts, crew, training, EVA, flags, a rover, multi-vessel tracking and docking, an IVA view,
-  reentry heat and ablators, maneuver nodes, time warp, quicksave and an epilogue.
+  chests, 21 mob types (including the Mire Hydra boss) plus the Pale Wyrm dragon, 47 advancements,
+  130 recipes, four villagers with trading, enchanting, brewing and potions, fishing,
+  levers/pistons/lamps, slabs and stairs, rain and thunder, the Emberdepths and Pale Void
+  dimensions, three new biomes (Mirewood swamp, Amber Mesa, Golden Savanna), copper and tin with
+  bronze and steel gear, corn, tomato and pumpkin crops, new foods and potions, glow lanterns and
+  four new structures with loot.
+- **Hollowroot**: twelve regions (adding the Mistmoor marsh and the Cinderwaste), nine NPCs with
+  housing, shops and a healer, mana, new armour sets and trinkets, a grappling hook, summon staffs,
+  sentries and whips, new ores and gear, fishing, brewing and potions, new wired mechanisms (timer
+  relay, pressure plate, dart trap), Blood Moons, Thornraid invasions, starfall meteors, Mistfall
+  and Emberfall events, twelve bosses (adding the Reed Widow, Cinderhorn and the Glass Seraph),
+  six new enemy types, a Hardmode world conversion and 29 journal goals.
+- **Driftdeep**: above-water play on six walkable islands (Launch Cay, Signal Isle, Wreck Beach,
+  Tower Rock, Gull Atoll, Pale Skerry) with a day/night sky and ocean surface, a 14-stage radio
+  story, sixteen depth regions (adding Coral Spires, Frost Kelp, Whalefall Basin, Glass Reef,
+  Sunken City and Abyss Gate), hunger, thirst and infection, 27 recipes, 13 blueprints, three
+  crush-depth suit tiers, habitat modules you can walk inside, signal beacons and a scanner,
+  precursor caches, three vehicles (Skiff, Rig and Goliath mobile base), stalking creatures and
+  leviathans, island relay, salvage and survey sites, a cure and an escape rocket launch from
+  Launch Cay.
+- **Ironwake**: four episodes of five sectors plus four secret sectors (Episode IV: The Glass
+  Winter), five difficulty levels, thirteen weapons, 17 enemy types plus five bosses (including
+  The Glazier and The Architect), keycards, secret rooms, teleporters, jump pads, piston
+  crushers, toxic and frozen floors, berserk/hazard-suit/invulnerability/area-map/backpack
+  pickups plus nano repair, cryo fuel and a pulse scanner, rival infighting, an automap,
+  intermission stats with par times, episode select and an ending.
+- **Crownbreakers**: a sixteen-stage kingdom map, ten knights with four elements and four spells
+  each, 20 enemy types, 2-player local co-op, XP and stat points, shops with 26 weapons, shields
+  and 13 pets, sixteen bosses, Boss Rush, a trial arena, Endless Horde mode, seven camp upgrades,
+  a level cap of 40, dodge/block, juggling combos and a multi-phase wizard finale.
+- **Starlift Program**: Career, Science and Sandbox modes, a 3D flight view with a rocket built
+  from your design, a star system of fourteen planets and moons, 86 rocket parts, delta-v and TWR
+  staging, a tech tree of fourteen technologies, thirteen science experiments, ten story, 27 side
+  and eight epilogue contracts, crew, training, EVA, flags, a rover, multi-vessel tracking and
+  docking, an IVA view, reentry heat and ablators, maneuver nodes, time warp, quicksave and an
+  epilogue.
 
 All 29 games written for the site load `games/lib/arcade-kit.js`. It adds a gear panel with master
 volume, calm motion mode, FPS chip, how-to-play, fullscreen and save reset, and it mirrors every

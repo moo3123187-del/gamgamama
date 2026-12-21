@@ -7,10 +7,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1a1220">
-<meta name="description" content="Crownbreakers — an original storybook beat 'em up. Pick one of eight knights, brawl through twelve hand-painted stages, rescue four princesses, level up, shop for gear and topple Lord Maledict in the Rotten Spire.">
+<meta name="description" content="Crownbreakers — an original storybook beat 'em up. Pick one of ten knights, brawl through sixteen hand-painted stages, rescue four princesses, level up, shop for gear, survive the Endless Horde and topple Lord Maledict in the Rotten Spire.">
 <title>Crownbreakers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231a1220'/%3E%3Cpath d='M18 66l8-34 16 16 8-24 8 24 16-16 8 34z' fill='%23f6c453' stroke='%232b1a12' stroke-width='5' stroke-linejoin='round'/%3E%3Crect x='18' y='66' width='64' height='12' rx='4' fill='%23f6c453' stroke='%232b1a12' stroke-width='5'/%3E%3Ccircle cx='50' cy='72' r='4' fill='%23d6453d'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body data-screen="title">
 <div id="app">
@@ -103,17 +103,18 @@
     <div class="title-panel">
       <p class="kicker">A STORYBOOK BRAWLER</p>
       <h1 class="logo"><span class="logo-top">CROWN</span><span class="logo-bottom">BREAKERS</span></h1>
-      <p class="tagline">Four brave knights. Twelve rotten champions.<br>One stolen crystal. One very long road to the Rotten Spire.</p>
+      <p class="tagline">Ten brave knights. Sixteen rotten champions.<br>One stolen crystal. One very long road ahead.</p>
       <div class="title-btns">
         <button id="startBtn" class="btn primary big" type="button">Start Adventure <span>→</span></button>
         <button id="continueBtn" class="btn ghost hidden" type="button">Continue</button>
         <button id="arenaBtn" class="btn ghost" type="button">Trial Arena</button>
         <button id="rushBtn" class="btn ghost" type="button">Boss Rush</button>
+        <button id="hordeBtn" class="btn ghost" type="button">Endless Horde</button>
         <button id="howBtn" class="btn ghost" type="button">How to Play</button>
         <button id="optBtn" class="btn ghost" type="button">Options</button>
       </div>
       <p class="title-best" id="titleBest">No tale written yet. Pick a knight and make some trouble.</p>
-      <div class="title-feats" id="titleFeats"><span>◆ 8 knights</span><span>◆ 12 stages</span><span>◆ 2-player co-op</span><span>◆ Boss Rush &amp; arena</span></div>
+      <div class="title-feats" id="titleFeats"><span>◆ 10 knights</span><span>◆ 16 stages</span><span>◆ 2-player co-op</span><span>◆ Boss Rush, arena &amp; horde</span></div>
     </div>
     <p class="title-foot">Original game · art, sound and code made in your browser · progress saves locally</p>
   </section>
@@ -125,7 +126,7 @@
         <p class="kicker">CHOOSE YOUR CHAMPION</p>
         <h2>Who takes the road?</h2>
       </div>
-      <p class="select-sub">Four starter knights and four to unlock. Each carries one element and four spells: bolt, burst, jump magic and an ultimate.</p>
+      <p class="select-sub">Four starter knights and six to unlock. Each carries one element and four spells: bolt, burst, jump magic and an ultimate.</p>
     </div>
     <div id="knightCards" class="knight-cards"></div>
     <div class="select-foot">
@@ -245,7 +246,7 @@
             <li><b>Use all four spells.</b> Bolt is cheap and ranged. Burst is a ring around you. While airborne, your magic becomes a jump spell. The ultimate costs a lot of mana but can turn a whole fight.</li>
             <li><b>Block and parry.</b> Hold <kbd>B</kbd> with a shield to soak damage. Raise it just before a hit lands to parry and stun every foe nearby.</li>
             <li><b>Throw the dizzied.</b> Launched or stunned enemies lie on the ground. Press <kbd>E</kbd> beside them to grab and hurl them into their friends.</li>
-            <li><b>Level up and spend points.</b> Every level gives a stat point for Strength, Magic, Defence or Agility. Open Hero on the map or from the results screen.</li>
+            <li><b>Level up and spend points.</b> Every level gives a stat point for Strength, Magic, Defence or Agility. Knights reach level 40. Open Hero on the map or from the results screen.</li>
             <li><b>Shop between stages.</b> Visit the $ kiosks on the map for weapons, shields, animal companions and revive feathers.</li>
             <li><b>Keep the combo alive.</b> Hits within two seconds build your combo, score and rank. Smash crates and bushes for food, mana and gold.</li>
             <li><b>Spellblade.</b> Land a melee hit within a second of casting a spell and it carries your element: extra damage plus burn, slow, stun or poison.</li>
@@ -256,12 +257,13 @@
         <div class="how-col">
           <h3>The tale</h3>
           <ul class="tips">
-            <li><b>The story.</b> Lord Maledict, the royal birthday entertainer, steals the Sun Crystal and whisks away four princesses. Four knights set out across twelve lands to rescue them.</li>
-            <li><b>Twelve stages, twelve champions.</b> From the Gilded Taxman and the Grumbling Treant to the Storm Griffin and Lord Maledict himself in the Rotten Spire.</li>
-            <li><b>Rescue the princesses.</b> Poppy, Rosalind, Isolde and Celeste are held by champions in stages 3, 6, 9 and 11.</li>
-            <li><b>Unlock knights.</b> Clear stages and the Trial Arena to unlock Turnip, Grum, Morrow and the Risen King Marrow.</li>
-            <li><b>Trial Arena.</b> Endless waves from the title screen or the map's arena node. Beat wave 10 to unlock Morrow.</li>
-            <li><b>Boss Rush.</b> All twelve champions back to back with a breather between each. No waves, no filler — just the crown-breakers' gauntlet.</li>
+            <li><b>The story.</b> Lord Maledict, the royal birthday entertainer, steals the Sun Crystal and whisks away four princesses. Knights set out across sixteen lands to rescue them.</li>
+            <li><b>Sixteen stages, sixteen champions.</b> From the Gilded Taxman and the Grumbling Treant, through the Tideglass Grotto, Gilded Foundry, Duskmoth Garden and Aurora Bastion, to Lord Maledict himself in the Rotten Spire.</li>
+            <li><b>Rescue the princesses.</b> Poppy, Rosalind, Isolde and Celeste are held by champions in stages 3, 6, 9 and 15.</li>
+            <li><b>Unlock knights.</b> Clear stages and the Trial Arena to unlock Turnip, Grum, Morrow, the Risen King Marrow, Juniper the Glasswood Warden and Sable the Aurora Sage — ten knights in all.</li>
+            <li><b>Trial Arena.</b> Endless waves from the title screen or the map's arena node. Beat wave 10 to unlock Morrow. Camp training now has seven levels per upgrade.</li>
+            <li><b>Boss Rush.</b> All sixteen champions back to back with a breather between each. No waves, no filler — just the crown-breakers' gauntlet.</li>
+            <li><b>Endless Horde.</b> A second survival mode from the title screen or the map's horde node. Foes come in bigger packs, grow into elites from wave 4, and a champion arrives every fourth wave. Every cleared wave heals a little. Play solo or in two-player co-op.</li>
             <li><b>Never fight alone.</b> Toggle the AI ally in the knight select screen. Once per stage, your ally can run over and revive you. A Revive Feather or Phoenix Chick picks you back up automatically.</li>
           </ul>
           <p class="how-note">Clear a zone to drop its rune barrier, then walk right. Defeat the boss to finish the stage. Your progress saves in this browser. Higher difficulty (Insane) gives foes more bite and pays more gold and XP.</p>
@@ -430,9 +432,9 @@
   </section>
 </div>
 
-<script src="js/audio.js?v=4"></script>
-<script src="js/content.js?v=2"></script>
-<script src="js/art.js?v=4"></script>
-<script src="js/game.js?v=7"></script>
+<script src="js/audio.js?v=5"></script>
+<script src="js/content.js?v=3"></script>
+<script src="js/art.js?v=5"></script>
+<script src="js/game.js?v=8"></script>
 </body>
 </html>

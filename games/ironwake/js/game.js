@@ -1,4 +1,4 @@
-/* Ironwake — campaign flow, player, nine weapons, keycards, secrets, automap and UI. */
+/* Ironwake — campaign flow, player, thirteen weapons, keycards, secrets, automap and UI. */
 (function () {
   "use strict";
   var IW = window.IW, THREE = window.THREE, Tex = IW.Tex, Lv = IW.Levels, L = IW.Levels, En = IW.Enemies, Wp = IW.Weapons, Au = IW.Audio;
@@ -55,10 +55,10 @@
   var save = null;
   var runTotals = { kills: 0, items: 0, secrets: 0, shots: 0, hits: 0, score: 0, time: 0 };
   var stats = { kills: 0, spawnedTotal: 0, items: 0, itemsTotal: 0, secrets: 0, secretsTotal: 0, shots: 0, hits: 0, score: 0, time: 0, combo: 0, comboT: 0 };
-  var AMMO_MAX = { bullets: 200, shells: 50, rockets: 20, cells: 300 };
+  var AMMO_MAX = { bullets: 200, shells: 50, rockets: 20, cells: 300, fuel: 120 };
   function ammoCap(kind) { return AMMO_MAX[kind] * (backpack ? 2 : 1); }
-  var owned = [true, true, false, false, false, false, false, false, false];
-  var ammo = { bullets: 50, shells: 0, rockets: 0, cells: 0 };
+  var owned = Wp.LIST.map(function (_, i) { return i < 2; });
+  var ammo = { bullets: 50, shells: 0, rockets: 0, cells: 0, fuel: 0 };
   var cards = { blue: false, yellow: false, red: false };
   var currentWeapon = 1, lastWeapon = 0, fireCd = 0, spin = 0, spinSound = false, bloom = 0, switchT = 0;
   var player = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, armor: 0, armorTier: 0, dead: false, grounded: true, bobT: 0, moveAmt: 0, stepT: 0, radius: 0.38 };
@@ -66,6 +66,7 @@
   var stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 }, touchFire = false, lookPtr = null, lookX = 0, lookY = 0;
   var lookDX = 0, lookDY = 0, kickPitch = 0, kickYaw = 0, trauma = 0, hurtFlash = 0, invulnT = 0, berserkT = 0, hazmatT = 0, hurtCd = 0, hazardT = 0, muzzleFlashT = 0, hitmarkT = 0, hitmarkCritFlag = false;
   var backpack = false, areaMap = false, teleportCd = 0, teleportLock = false, crushT = 0, respawnT = 26, deadSpawns = [], infightsSeen = 0;
+  var regenT = 0, regenTick = 0, radar = false, jumpCd = 0;
   var bannerTimer = 0, titleT = 0, emberAcc = 0, worldTime = 0, visorT = 0, crossGapCache = -1, howReturn = "title", currentMusic = "none", lastT = 0, titleBoss = null, titleLights = [], titleCoreGlow = null;
   var introT = 0, INTRO_DUR = 2.35, introLook = 0, bossCardT = 0, bossCardShown = false, hitmarkKillT = 0, dmgArrows = [], scorchDecals = [], scorchGeo = null, scorchMat = null;
   var storyEpisode = 0, storyAction = "begin", mapOpen = false, mapTemp = false, promptState = false, promptMode = "", powerKey = "", titleSceneActive = false;
@@ -127,7 +128,7 @@
   function addPickSprite(g, color, scale, y, op) {
     var s = new THREE.Sprite(pickSprite(color, op == null ? 0.45 : op)); s.scale.setScalar(scale); s.position.y = y || 0.05; g.add(s); return s;
   }
-  var WEAPON_PICK = { breacher: 0xffa24a, vulcan: 0xffc07a, hammer: 0xff7a2a, ion: 0x63e6ff, twin: 0xffb050, ripper: 0xff5a3a, sunfire: 0x9aff6a };
+  var WEAPON_PICK = { breacher: 0xffa24a, vulcan: 0xffc07a, hammer: 0xff7a2a, ion: 0x63e6ff, twin: 0xffb050, ripper: 0xff5a3a, sunfire: 0x9aff6a, rail: 0x8fe6ff, rime: 0xbfefff, thumper: 0xb8ff6a, arc: 0xd0ff8a };
   function plateMesh(matCore, matTrim) {
     var sh = new THREE.Shape(); var pts = [[-0.2, 0.25], [0.2, 0.25], [0.27, 0.06], [0.15, -0.14], [0, -0.3], [-0.15, -0.14], [-0.27, 0.06]];
     for (var i = 0; i < pts.length; i++) { if (i) sh.lineTo(pts[i][0], pts[i][1]); else sh.moveTo(pts[i][0], pts[i][1]); }
@@ -188,6 +189,23 @@
       var cbot = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.06, 9), pm(0x4e535c, 0x000000, 0, 0.45, 0.75)); cbot.position.y = -0.2; g.add(cbot);
       var cr = new THREE.Mesh(new THREE.TorusGeometry(0.126, 0.022, 5, 12), pm(0x4e535c, 0x000000, 0, 0.45, 0.75)); cr.rotation.x = Math.PI / 2; cr.position.y = 0.02; g.add(cr);
       addPickSprite(g, 0x6fe6ff, 1.65, 0.02, 0.5);
+    } else if (type === "fuel") {
+      var fcan = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.36, 9), pm(0xbfefff, 0x2aa8e0, 1.3, 0.25, 0.3)); g.add(fcan);
+      var fband = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.024, 5, 12), pm(0x4e535c, 0x000000, 0, 0.45, 0.75)); fband.rotation.x = Math.PI / 2; fband.position.y = 0.08; g.add(fband);
+      var fcap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.1, 8), pm(0xe8fbff, 0x5ad0ff, 0.8, 0.3, 0.5)); fcap.position.y = 0.25; g.add(fcap);
+      var ftop = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.05, 9), pm(0x9fe8ff, 0x3ab8e8, 0.9, 0.3, 0.4)); ftop.position.y = -0.2; g.add(ftop);
+      addPickSprite(g, 0x8fe6ff, 1.6, 0.04, 0.5);
+    } else if (type === "regen") {
+      var rgbox = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.3), pm(0xe8f8f0, 0x3a7a5a, 0.3, 0.5, 0.2)); rgbox.position.y = 0.05; g.add(rgbox);
+      var rgA = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.32), pm(0x7affc0, 0x1ac07a, 1.2, 0.3, 0.1)); rgA.position.y = 0.08; g.add(rgA);
+      var rgB = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 0.32), pm(0x7affc0, 0x1ac07a, 1.2, 0.3, 0.1)); rgB.position.y = 0.08; g.add(rgB);
+      addPickSprite(g, 0x7affc0, 1.5, 0.08, 0.5);
+    } else if (type === "radar") {
+      var rdish = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.18, 12), pm(0xbfe6f5, 0x246a8a, 0.6, 0.35, 0.55)); rdish.rotation.x = Math.PI; rdish.position.y = 0.16; g.add(rdish);
+      var rst = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.26, 7), pm(0x4e535c, 0x101010, 0.2, 0.45, 0.75)); rst.position.y = 0.0; g.add(rst);
+      var rtip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 6), pm(0xff6a5a, 0xb01a0a, 1.7, 0.3, 0.2)); rtip.position.y = 0.27; g.add(rtip);
+      var rring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.024, 5, 16), pm(0xff6a5a, 0xb01a0a, 1.2, 0.35, 0.3)); rring.rotation.x = Math.PI / 2; rring.position.y = 0.04; g.add(rring);
+      addPickSprite(g, 0xff6a5a, 1.6, 0.06, 0.5);
     } else if (type === "invuln") {
       var shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), pm(0x8fffb2, 0x2ae07a, 1.7, 0.15, 0.2)); shard.position.y = 0.1; g.add(shard);
       var halo = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 6, 16), pm(0xd0ffe0, 0x3ad080, 1.1, 0.3, 0.5)); halo.rotation.x = Math.PI / 2; halo.position.y = 0.1; g.add(halo);
@@ -470,6 +488,7 @@
     if (invulnT > 0) parts.push(["AEGIS", invulnT, 8, "invuln"]);
     if (berserkT > 0) parts.push(["BERSERK", berserkT, 14, "berserk"]);
     if (hazmatT > 0) parts.push(["HAZARD SUIT", hazmatT, 30, "hazmat"]);
+    if (regenT > 0) parts.push(["NANO REPAIR", regenT, 20, "regen"]);
     var key = parts.map(function (p) { return p[0] + Math.ceil(p[1]); }).join("|");
     if (key === powerKey || !D.powerRow) return;
     powerKey = key;
@@ -517,8 +536,9 @@
       setW(D.bossFill, frac * 100);
       setText(D.bossName, b.stats.name.toUpperCase());
       var ph = "", cls = "";
-      if (b.type === "boss") { ph = b.exposedCore ? "CORE EXPOSED" : b.enraged ? "CORE OVERHEATING" : "CORE ARMORED"; cls = b.exposedCore ? "open" : b.enraged ? "rage" : ""; }
+      if (b.type === "boss" || b.type === "glazier") { ph = b.exposedCore ? "CORE EXPOSED" : b.enraged ? "CORE OVERHEATING" : "CORE ARMORED"; cls = b.exposedCore ? "open" : b.enraged ? "rage" : ""; }
       else if (b.type === "warlord") { ph = b.enraged ? "ENRAGED — ROCKET SALVO" : (b.state === "rockets" || b.state === "rocketWind") ? "ROCKET SALVO" : b.state === "rush" || b.state === "rushWind" ? "CHARGING" : "WARLORD"; cls = b.enraged ? "rage" : ""; }
+      else if (b.type === "architect") { ph = b.enraged ? "ENRAGED — GLASS STORM" : b.state === "summon" ? "WAKING THE FROZEN" : b.state === "slamWind" || b.state === "volleyWind" ? "CASTING" : "THE ARCHITECT"; cls = b.enraged ? "rage" : ""; }
       else { ph = b.enraged ? "ENRAGED — STORM" : b.state === "summon" ? "SUMMONING" : b.state === "slamWind" || b.state === "volleyWind" ? "CASTING" : "OVERMIND"; cls = b.enraged ? "rage" : ""; }
       setText(D.bossPhase, ph); D.bossPhase.className = cls;
     } else {
@@ -624,8 +644,17 @@
         g.beginPath(); g.moveTo(sxm - cs * 0.2, sym); g.lineTo(sxm + cs * 0.2, sym); g.moveTo(sxm, sym - cs * 0.2); g.lineTo(sxm, sym + cs * 0.2); g.stroke();
       }
     }
+    /* pulse scanner: living monsters show as red dots */
+    if (radar) {
+      for (var re = 0; re < enemies.length; re++) {
+        var ren = enemies[re]; if (!ren || ren.dead || ren.state === "spawn") continue;
+        var rex = ox + (ren.x / CELL + cols / 2) * cs, rey = oy + (ren.z / CELL + rows / 2) * cs;
+        g.fillStyle = ren.stats.boss ? "#ff4a32" : "rgba(255,120,90,0.95)";
+        g.beginPath(); g.arc(rex, rey, Math.max(2, cs * (ren.stats.boss ? 0.4 : 0.24)), 0, TAU); g.fill();
+      }
+    }
     var kk = []; if (cards.blue) kk.push("BLUE"); if (cards.yellow) kk.push("YELLOW"); if (cards.red) kk.push("RED");
-    if (D.mapInfo) D.mapInfo.textContent = def.number + " " + def.name.toUpperCase() + (def.secret ? " · SECRET" : "") + " · KEYS: " + (kk.length ? kk.join(" ") : "NONE") + " · SECRETS " + stats.secrets + "/" + stats.secretsTotal + " · KILLS " + stats.kills + "/" + stats.spawnedTotal + (areaMap ? " · AREA MAP" : "");
+    if (D.mapInfo) D.mapInfo.textContent = def.number + " " + def.name.toUpperCase() + (def.secret ? " · SECRET" : "") + " · KEYS: " + (kk.length ? kk.join(" ") : "NONE") + " · SECRETS " + stats.secrets + "/" + stats.secretsTotal + " · KILLS " + stats.kills + "/" + stats.spawnedTotal + (areaMap ? " · AREA MAP" : "") + (radar ? " · RADAR" : "");
   }
 
   /* ---------------------------------------------------------------- saves & settings */
@@ -640,7 +669,7 @@
       var out = defaultSave(), n = Lv.defs.length, regularN = L.REGULAR_COUNT || 15;
       out.unlocked = clamp(Math.floor(Number(s.unlocked) || 0), 0, regularN - 1);
       out.currentLevel = clamp(Math.floor(Number(s.currentLevel) || 0), 0, n - 1);
-      if (s.secretFound && typeof s.secretFound === "object") { for (var sfk in s.secretFound) if (Object.prototype.hasOwnProperty.call(s.secretFound, sfk) && /^[0-2]$/.test(sfk) && s.secretFound[sfk]) out.secretFound[sfk] = true; }
+      if (s.secretFound && typeof s.secretFound === "object") { for (var sfk in s.secretFound) if (Object.prototype.hasOwnProperty.call(s.secretFound, sfk) && /^[0-3]$/.test(sfk) && s.secretFound[sfk]) out.secretFound[sfk] = true; }
       out.difficulty = clamp(Math.floor(Number(s.difficulty) || 1), 0, L.DIFFICULTY.length - 1);
       out.campaignDone = !!s.campaignDone;
       out.sensitivity = clamp(Number(s.sensitivity) || 1, 0.4, 2.4);
@@ -665,9 +694,9 @@
     if (cont) { var idx = clamp(save.currentLevel, 0, Lv.defs.length - 1); setText(D.continueBtn, "Continue · " + Lv.defs[idx].number + " " + Lv.defs[idx].name + " →"); }
     var regN = L.REGULAR_COUNT || 15, clearedN = (save.campaignDone ? regN : save.unlocked);
     var secN = 0; for (var sfk2 in save.secretFound) if (Object.prototype.hasOwnProperty.call(save.secretFound, sfk2) && save.secretFound[sfk2]) secN++;
-    if (save.campaignDone) setText(D.titleMeta, "Campaign cleared on " + currentDiff().name + " · career score " + fmtNum(careerBestScore()) + ". All 15 sectors" + (secN ? " and " + secN + " secret sector" + (secN > 1 ? "s" : "") : "") + " are open in Episode Select.");
+    if (save.campaignDone) setText(D.titleMeta, "Campaign cleared on " + currentDiff().name + " · career score " + fmtNum(careerBestScore()) + ". All " + regN + " sectors" + (secN ? " and " + secN + " secret sector" + (secN > 1 ? "s" : "") : "") + " are open in Episode Select.");
     else if (save.unlocked > 0 || save.currentLevel >= 0 && save.currentLevel >= (L.SECRET_START || 15)) setText(D.titleMeta, clearedN + " / " + regN + " sectors reached" + (secN ? " · " + secN + " secret sector" + (secN > 1 ? "s" : "") + " found" : "") + " · next: " + Lv.defs[clamp(save.currentLevel, 0, Lv.defs.length - 1)].number + " " + Lv.defs[clamp(save.currentLevel, 0, Lv.defs.length - 1)].name + " · career score " + fmtNum(careerBestScore()) + ".");
-    else setText(D.titleMeta, "3 episodes. 15 sectors. 9 weapons. One burning gate to close.");
+    else setText(D.titleMeta, "4 episodes. 20 sectors. 13 weapons. One frozen engine to put to sleep.");
     D.diffBtns.forEach(function (b) {
       var d = Number(b.getAttribute("data-diff"));
       b.classList.toggle("active", d === save.difficulty);
@@ -685,7 +714,7 @@
     if (mode === "playing" || mode === "paused") {
       if (!lv) return "none";
       if (lv.bossActive && lv.bossRef && !lv.bossRef.dead) return "boss";
-      return lv.def.episode === 0 ? "level1" : lv.def.episode === 1 ? "level2" : "ep3";
+      return lv.def.episode === 0 ? "level1" : lv.def.episode === 1 ? "level2" : lv.def.episode === 2 ? "ep3" : "ep4";
     }
     if (mode === "intermission" || mode === "dead") return "none";
     return "title";
@@ -931,7 +960,8 @@
     for (var i = 0; i < Wp.LIST.length; i++) owned[i] = false;
     for (var j = 0; j < ids.length; j++) for (var k = 0; k < Wp.LIST.length; k++) if (Wp.LIST[k].id === ids[j]) owned[k] = true;
     owned[0] = true; owned[1] = true;
-    ammo.bullets = 60; ammo.shells = owned[2] ? 14 : (owned[6] ? 6 : 0); ammo.rockets = owned[4] ? 4 : 0; ammo.cells = owned[5] ? 80 : 0;
+    ammo.bullets = 60; ammo.shells = owned[2] ? 14 : (owned[6] ? 6 : 0); ammo.rockets = owned[4] ? 4 : 0; ammo.cells = owned[5] ? 80 : 0; ammo.fuel = 0;
+    var rimeIdx = weaponIndexById("rime"); if (rimeIdx >= 0 && owned[rimeIdx]) ammo.fuel = 60;
     cards = { blue: false, yellow: false, red: false };
     currentWeapon = 1; lastWeapon = 0; spin = 0; spinSound = false; bloom = 0; switchT = 0; fireCd = 0;
     if (Wp.setWeapon) Wp.setWeapon(1, true);
@@ -951,7 +981,7 @@
     player.x = level.startPos.x; player.z = level.startPos.z; player.y = 0; player.vy = 0; player.vx = 0; player.vz = 0;
     player.yaw = level.startYaw; player.pitch = 0; player.hp = 100; player.armor = 0; player.armorTier = 0; player.dead = false; player.grounded = true; player.bobT = 0; player.moveAmt = 0; player.stepT = 0;
     initArsenal(L.arsenalIndex ? L.arsenalIndex(index) : index);
-    backpack = false; areaMap = false; teleportCd = 0; teleportLock = false; crushT = 0; respawnT = 26; deadSpawns = [];
+    backpack = false; areaMap = false; teleportCd = 0; teleportLock = false; crushT = 0; respawnT = 26; deadSpawns = []; regenT = 0; regenTick = 0; radar = false; jumpCd = 0;
     kickPitch = 0; kickYaw = 0; trauma = 0; hurtFlash = 0; invulnT = 0; berserkT = 0; hazmatT = 0; hurtCd = 0; hazardT = 0; muzzleFlashT = 0; hitmarkT = 0; hitmarkCritFlag = false; crossGapCache = -1;
     level.setExitOpen(lv.exitOpen);
     ctx.level = level;
@@ -965,7 +995,7 @@
     updateHudStatic(); refreshHud(); drawVisor();
     setMode("playing");
     startLevelIntro();
-    if (def.bossReq) addFeed("A heavy signal echoes in the " + (def.episode === 0 ? "crucible" : def.episode === 1 ? "bridge" : "gate") + ".", "warn");
+    if (def.bossReq) addFeed("A heavy signal echoes in the " + (def.episode === 0 ? "crucible" : def.episode === 1 ? "bridge" : def.episode === 2 ? "gate" : "vault") + ".", "warn");
     return true;
   }
 
@@ -1049,7 +1079,7 @@
   }
   function onBossEnrage(boss) {
     addFeed(boss.stats.name.toUpperCase() + " IS ENRAGED", "warn");
-    showBanner(boss.type === "boss" ? "CORE UNSTABLE" : boss.type === "warlord" ? "ROCKET RACKS HOT" : "THE HIVE STIRS", "ENRAGED", "red", 1700);
+    showBanner(boss.type === "boss" ? "CORE UNSTABLE" : boss.type === "glazier" ? "THE ICE CRACKS" : boss.type === "warlord" ? "ROCKET RACKS HOT" : boss.type === "architect" ? "THE GLASS SINGS" : "THE HIVE STIRS", "ENRAGED", "red", 1700);
   }
   function onEnemySpawnEnd(e) { var near = Math.hypot(e.x - player.x, e.z - player.z) < 13; if (e.stats.boss) addFeed(e.stats.name + " is awake.", "warn"); else if (e.stats.heavy && near) addFeed(e.stats.name + " is on the floor!", "warn"); }
   function takeDamage(amount, sx, sz, kind) {
@@ -1092,6 +1122,9 @@
     if (type === "shells") return ammo.shells < ammoCap("shells");
     if (type === "rockets") return ammo.rockets < ammoCap("rockets");
     if (type === "cells") return ammo.cells < ammoCap("cells");
+    if (type === "fuel") return ammo.fuel < ammoCap("fuel");
+    if (type === "regen") return regenT < 6;
+    if (type === "radar") return !radar;
     if (type === "invuln") return invulnT < 6;
     if (type === "berserk") return berserkT < 8;
     if (type === "hazmat") return hazmatT < 20;
@@ -1113,6 +1146,9 @@
     shells: { label: "+8 SHELLS", feed: "Shells · +8", cls: "ammo", color: 0xffa24a, sfx: "pickupAmmo" },
     rockets: { label: "+2 ROCKETS", feed: "Rockets · +2", cls: "ammo", color: 0xff8a3a, sfx: "pickupAmmo" },
     cells: { label: "+30 CELLS", feed: "Energy cells · +30", cls: "ammo", color: 0x6fe6ff, sfx: "pickupAmmo" },
+    fuel: { label: "+40 FUEL", feed: "Cryo fuel · +40", cls: "ammo", color: 0x8fe6ff, sfx: "pickupAmmo" },
+    regen: { label: "NANO REPAIR", feed: "Nano repair · regenerates health for 20 seconds", cls: "heal", color: 0x7affc0, sfx: "supercharge" },
+    radar: { label: "PULSE SCANNER", feed: "Pulse scanner · living enemies show on the automap", cls: "armor", color: 0xff6a5a, sfx: "powerup" },
     invuln: { label: "INVULNERABLE", feed: "Aegis shard · invulnerable for 8 seconds", cls: "armor", color: 0x8fffb2, sfx: "invuln" },
     berserk: { label: "BERSERK", feed: "Berserk · melee damage ×4 for 14 seconds", cls: "crit", color: 0xff5a3a, sfx: "berserk" },
     hazmat: { label: "HAZARD SUIT", feed: "Hazard suit · immune to toxic and lava floors for 30 seconds", cls: "armor", color: 0xffd044, sfx: "hazmat" },
@@ -1140,6 +1176,9 @@
     else if (t === "shells") ammo.shells = Math.min(ammoCap("shells"), ammo.shells + 8);
     else if (t === "rockets") ammo.rockets = Math.min(ammoCap("rockets"), ammo.rockets + 2);
     else if (t === "cells") ammo.cells = Math.min(ammoCap("cells"), ammo.cells + 30);
+    else if (t === "fuel") ammo.fuel = Math.min(ammoCap("fuel"), ammo.fuel + 40);
+    else if (t === "regen") { regenT = 20; regenTick = 0; }
+    else if (t === "radar") radar = true;
     else if (t === "healthbonus") player.hp = Math.min(200, player.hp + 2);
     else if (t === "soulorb") player.hp = Math.min(200, player.hp + 10);
     else if (t === "armorbonus") { player.armor = Math.min(200, player.armor + 2); if (player.armorTier < 1) player.armorTier = 1; }
@@ -1151,7 +1190,7 @@
     else if (t === "weapon") {
       var wi = weaponIndexById(p.weapon); if (wi < 0) return false;
       owned[wi] = true;
-      var wid = Wp.LIST[wi].id, addAmmo = { breacher: ["shells", 10], vulcan: ["bullets", 50], hammer: ["rockets", 6], ion: ["cells", 70], twin: ["shells", 12], sunfire: ["cells", 80] }[wid];
+      var wid = Wp.LIST[wi].id, addAmmo = { breacher: ["shells", 10], vulcan: ["bullets", 50], hammer: ["rockets", 6], ion: ["cells", 70], twin: ["shells", 12], sunfire: ["cells", 80], rail: ["cells", 24], rime: ["fuel", 60], thumper: ["rockets", 4], arc: ["cells", 30] }[wid];
       if (addAmmo) ammo[addAmmo[0]] = Math.min(ammoCap(addAmmo[0]), ammo[addAmmo[0]] + addAmmo[1]);
       label = Wp.LIST[wi].name + " ACQUIRED"; feed = Wp.LIST[wi].name + " (" + Wp.LIST[wi].sub + ") acquired — press " + Wp.LIST[wi].slot;
       if (wid !== "ripper" && wid !== "gauntlet") { lastWeapon = currentWeapon; currentWeapon = wi; Wp.setWeapon(wi, false); fireCd = Math.max(fireCd, 0.22); switchT = 0.24; }
@@ -1362,7 +1401,7 @@
     setBasis();
     var spread = def.spread + (def.id === "vulcan" ? bloom * 0.018 : 0);
     var pellets = def.pellets || 1, anyHit = false, anyCrit = false, anyKill = false, hitAgg = [], barrelHits = [];
-    var ox = camera.position.x, oy = camera.position.y, oz = camera.position.z, maxD = 85;
+    var ox = camera.position.x, oy = camera.position.y, oz = camera.position.z, maxD = def.maxRange || 85;
     for (var p = 0; p < pellets; p++) {
       var ang = Math.random() * TAU, rad = Math.sqrt(Math.random()) * spread;
       var cs = Math.cos(ang) * rad, sn = Math.sin(ang) * rad;
@@ -1386,16 +1425,17 @@
       }
       var hx = ox + dx * bestT, hy = oy + dy * bestT, hz = oz + dz * bestT;
       var mx = ox + _right.x * 0.2 - _up.x * 0.13 + _fwd.x * 0.9, my = oy + _right.y * 0.2 - _up.y * 0.13 + _fwd.y * 0.9, mz = oz + _right.z * 0.2 - _up.z * 0.13 + _fwd.z * 0.9;
-      if (p < 5 || bestE) fx.tracer(mx, my, mz, hx, hy, hz, bestCrit ? 0xffb04a : 0xffe3a0, bestE ? 0.07 : 0.055);
+      if (p < 5 || bestE) fx.tracer(mx, my, mz, hx, hy, hz, def.cryo ? 0x9fe8ff : bestCrit ? 0xffb04a : 0xffe3a0, bestE ? 0.07 : 0.055);
       if (bestE) {
         anyHit = true; if (bestCrit) anyCrit = true;
         var dealt = bestE.takeDamage(def.dmg, dx, dz, bestCrit, ctx);
+        if (def.chill && !bestE.dead) bestE.chillT = Math.max(bestE.chillT || 0, def.chill);
         if (bestE.dead) anyKill = true;
         var agg = null;
         for (var ha = 0; ha < hitAgg.length; ha++) if (hitAgg[ha].e === bestE) { agg = hitAgg[ha]; break; }
         if (!agg) { agg = { e: bestE, dmg: 0, crit: false }; hitAgg.push(agg); }
         agg.dmg += dealt; if (bestCrit) agg.crit = true;
-        fx.burst(hx, hy, hz, bestCrit ? 0xffd070 : 0xffb060, bestCrit ? 10 : 5, 3.6, { life: 0.32, gravity: -5, drag: 2.6 });
+        fx.burst(hx, hy, hz, def.cryo ? 0x9fe8ff : bestCrit ? 0xffd070 : 0xffb060, bestCrit ? 10 : 5, 3.6, { life: 0.32, gravity: -5, drag: 2.6 });
       } else if (bestBarrel) {
         fx.burst(hx, hy, hz, 0xffc060, 4, 3.6, { life: 0.3, gravity: -5, drag: 2.4 });
         var bagg = null;
@@ -1425,7 +1465,7 @@
     kickPitch += kp + Math.random() * kp * 0.35; kickYaw += (Math.random() - 0.5) * kp * 0.9;
     trauma = Math.min(1, trauma + (def.id === "twin" ? 0.15 : def.id === "breacher" ? 0.11 : def.id === "vulcan" ? 0.022 : 0.035));
     Wp.fire(currentWeapon);
-    Au.sfx(def.id === "twin" ? "twin" : def.id === "breacher" ? "shotgun" : def.id === "vulcan" ? "repeater" : "pistol");
+    Au.sfx(def.cryo ? "cryoFire" : def.id === "twin" ? "twin" : def.id === "breacher" ? "shotgun" : def.id === "vulcan" ? "repeater" : "pistol");
     bloom = Math.min(1, bloom + (def.id === "vulcan" ? 0.16 : def.pellets ? 0.45 : 0.05));
     refreshHud();
   }
@@ -1477,6 +1517,99 @@
       if (Math.hypot(br.x - x, br.z - z) < 0.95 && y < 1.6) damageBarrel(br, dmg);
     }
   }
+  /* RAILSPIKE: one heavy electromagnetic slug that pierces a line of monsters. */
+  function fireLance(def) {
+    setBasis();
+    var ox = camera.position.x, oy = camera.position.y, oz = camera.position.z;
+    var dx = _fwd.x, dy = _fwd.y, dz = _fwd.z, maxD = 90;
+    var wallD = En.wallDist(level, ox, oy, oz, dx, dy, dz, maxD);
+    var hits = [];
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i]; if (!e || e.dead || e.state === "spawn") continue;
+      var h = En.raycastEnemy(e, ox, oy, oz, dx, dy, dz, wallD);
+      if (h) hits.push({ e: e, t: h.t, crit: h.crit });
+    }
+    hits.sort(function (a, b) { return a.t - b.t; });
+    var mx = ox + _right.x * 0.2 - _up.x * 0.13 + _fwd.x * 0.9, my = oy + _right.y * 0.2 - _up.y * 0.13 + _fwd.y * 0.9, mz = oz + _right.z * 0.2 - _up.z * 0.13 + _fwd.z * 0.9;
+    var hx = ox + dx * wallD, hy = oy + dy * wallD, hz = oz + dz * wallD;
+    fx.tracer(mx, my, mz, hx, hy, hz, 0x9fe8ff, 0.2);
+    fx.tracer(mx, my + 0.02, mz, hx, hy + 0.02, hz, 0xffffff, 0.12);
+    var pierced = def.pierce || 3, anyHit = false, anyCrit = false, anyKill = false;
+    for (var k = 0; k < hits.length && k < pierced; k++) {
+      var hit = hits[k], en = hit.e;
+      var dmg = Math.round(def.dmg * (k === 0 ? 1 : 0.8));
+      var dealt = en.takeDamage(dmg, dx, dz, hit.crit, ctx);
+      anyHit = true; if (hit.crit) anyCrit = true; if (en.dead) anyKill = true;
+      var fy = en.stats.boss ? 4.6 : en.stats.heavy ? 2.6 : 1.8;
+      addFloaterWorld(en.x + rnd(-0.2, 0.2), fy, en.z, String(dealt) + (hit.crit ? "!" : ""), hit.crit ? "crit" : "");
+      fx.burst(en.x, 1.15, en.z, hit.crit ? 0xffd070 : 0x9fe8ff, hit.crit ? 12 : 8, 4.2, { life: 0.36, gravity: -5, drag: 2.4 });
+    }
+    if (wallD < maxD - 0.2) fx.burst(hx - dx * 0.05, hy - dy * 0.05, hz - dz * 0.05, 0x9fe8ff, 8, 3.4, { life: 0.3, gravity: -7, drag: 2.6 });
+    stats.shots++; if (anyHit) stats.hits++;
+    hitmarkT = 0.14; hitmarkCritFlag = anyCrit; if (anyKill) hitmarkKillT = 0.28;
+    muzzleFlashT = 0.08;
+    kickPitch += 0.075; kickYaw += (Math.random() - 0.5) * 0.05; trauma = Math.min(1, trauma + 0.26);
+    Wp.fire(currentWeapon);
+    Au.sfx("railFire");
+    if (anyHit) Au.sfx("hit");
+    refreshHud();
+  }
+  /* ARC: tesla bolt that jumps from one monster to the next. */
+  function fireArc(def) {
+    setBasis();
+    var ox = camera.position.x, oy = camera.position.y, oz = camera.position.z;
+    var dx = _fwd.x, dy = _fwd.y, dz = _fwd.z, maxD = 42;
+    var wallD = En.wallDist(level, ox, oy, oz, dx, dy, dz, maxD);
+    var first = null, bestT = wallD;
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i]; if (!e || e.dead || e.state === "spawn") continue;
+      var h = En.raycastEnemy(e, ox, oy, oz, dx, dy, dz, bestT);
+      if (h && h.t < bestT) { bestT = h.t; first = { e: e, crit: h.crit }; }
+    }
+    var mx = ox + _right.x * 0.2 - _up.x * 0.13 + _fwd.x * 0.9, my = oy + _right.y * 0.2 - _up.y * 0.13 + _fwd.y * 0.9, mz = oz + _right.z * 0.2 - _up.z * 0.13 + _fwd.z * 0.9;
+    var chain = [];
+    if (first) chain.push(first.e);
+    var cap = def.chain || 4, from = first ? first.e : null;
+    if (from) {
+      for (var step = 1; step < cap; step++) {
+        var next = null, nd = 9.5;
+        for (var j = 0; j < enemies.length; j++) {
+          var o = enemies[j]; if (!o || o.dead || o.state === "spawn" || chain.indexOf(o) >= 0) continue;
+          var dd = Math.hypot(o.x - from.x, o.z - from.z);
+          if (dd < nd) { nd = dd; next = o; }
+        }
+        if (!next) break;
+        fx.tracer(from.x, 1.2, from.z, next.x, 1.25, next.z, 0x9fe8ff, 0.18);
+        chain.push(next); from = next;
+      }
+    }
+    if (first) {
+      var f0 = chain[0];
+      fx.tracer(mx, my, mz, f0.x, 1.15, f0.z, 0xd8fbff, 0.16);
+      fx.tracer(mx, my, mz, f0.x, 1.15, f0.z, 0x9fe8ff, 0.24);
+    } else {
+      fx.tracer(mx, my, mz, ox + dx * wallD, oy + dy * wallD, oz + dz * wallD, 0x9fe8ff, 0.18);
+      if (wallD < maxD - 0.2) fx.burst(ox + dx * wallD, oy + dy * wallD, oz + dz * wallD, 0x9fe8ff, 8, 3.6, { life: 0.3, gravity: -6, drag: 2.6 });
+    }
+    var anyHit = false, anyCrit = false, anyKill = false;
+    for (var c = 0; c < chain.length; c++) {
+      var en = chain[c]; if (!en || en.dead) continue;
+      var crit = c === 0 && first ? first.crit : false;
+      var dealt = en.takeDamage(def.dmg, dx, dz, crit, ctx);
+      anyHit = true; if (crit) anyCrit = true; if (en.dead) anyKill = true;
+      var fy = en.stats.boss ? 4.6 : en.stats.heavy ? 2.6 : 1.8;
+      addFloaterWorld(en.x + rnd(-0.2, 0.2), fy, en.z, String(dealt) + (crit ? "!" : ""), crit ? "crit" : "");
+      fx.burst(en.x, 1.2, en.z, 0x9fe8ff, 9, 4.2, { life: 0.34, gravity: -4, drag: 2.4 });
+    }
+    stats.shots++; if (anyHit) stats.hits++;
+    hitmarkT = 0.13; hitmarkCritFlag = anyCrit; if (anyKill) hitmarkKillT = 0.26;
+    muzzleFlashT = 0.07;
+    kickPitch += 0.03; kickYaw += (Math.random() - 0.5) * 0.025; trauma = Math.min(1, trauma + 0.12);
+    Wp.fire(currentWeapon);
+    Au.sfx("arcFire");
+    if (anyHit) Au.sfx("hit");
+    refreshHud();
+  }
   function fireProjectile(def) {
     setBasis();
     var f = def.id === "sunfire" ? 0.95 : 0.8;
@@ -1484,19 +1617,21 @@
     // keep the muzzle out of walls
     if (level.isSolid(mx, mz)) { mx = camera.position.x; my = camera.position.y; mz = camera.position.z; }
     var sp = def.spread || 0, jx = (Math.random() - 0.5) * sp * 2, jy = (Math.random() - 0.5) * sp * 2, jz = (Math.random() - 0.5) * sp * 2;
-    fx.spawnOrb(mx, my, mz, _fwd.x + _right.x * jx + _up.x * jy, _fwd.y + _right.y * jx + _up.y * jy + _fwd.z * jz * 0, _fwd.z + _right.z * jx + _up.z * jy + jz, def.projSpeed, def.dmg, def.projectile, null, { radius: def.id === "sunfire" ? 0.42 : 0.22, life: 6 });
+    fx.spawnOrb(mx, my, mz, _fwd.x + _right.x * jx + _up.x * jy, _fwd.y + _right.y * jx + _up.y * jy + _fwd.z * jz * 0, _fwd.z + _right.z * jx + _up.z * jy + jz, def.projSpeed, def.dmg, def.projectile, null, { radius: def.id === "sunfire" ? 0.42 : def.id === "thumper" ? 0.24 : 0.22, life: 6, chill: def.chill || 0 });
     stats.shots++;
     muzzleFlashT = 0.07;
-    var kp = def.id === "sunfire" ? 0.11 : def.id === "hammer" ? 0.075 : 0.009;
+    var kp = def.id === "sunfire" ? 0.11 : def.id === "hammer" ? 0.075 : def.id === "thumper" ? 0.05 : 0.009;
     kickPitch += kp; kickYaw += (Math.random() - 0.5) * kp * 0.6;
     trauma = Math.min(1, trauma + (def.id === "sunfire" ? 0.4 : def.id === "hammer" ? 0.2 : 0.03));
     Wp.fire(currentWeapon);
-    Au.sfx(def.id === "sunfire" ? "sunfireFire" : def.id === "hammer" ? "rocketFire" : "plasmaFire");
+    Au.sfx(def.id === "sunfire" ? "sunfireFire" : def.id === "hammer" ? "rocketFire" : def.id === "thumper" ? "cryoFire" : "plasmaFire");
     refreshHud();
   }
   function fireShot() {
     var def = Wp.LIST[currentWeapon]; if (!def) return;
     if (def.melee) fireMelee(def);
+    else if (def.lance) fireLance(def);
+    else if (def.arc) fireArc(def);
     else if (def.projectile) fireProjectile(def);
     else fireHitscan(def);
   }
@@ -1587,6 +1722,23 @@
       if (y < 1.6) addScorch(x, z, 1.1);
       var pd = Math.hypot(player.x - x, player.z - z); trauma = Math.min(1, trauma + clamp(0.7 - pd / 24, 0.12, 0.7));
       Au.sfx("rocketBoom"); if (enemy) stats.hits++;
+    } else if (kind === "p_grenade") {
+      if (enemy && !enemy.dead) enemy.takeDamage(o.dmg, o.vx, o.vz, false, ctx);
+      var gR = 4.2;
+      for (var ge = 0; ge < enemies.length; ge++) {
+        var gEn = enemies[ge]; if (!gEn || gEn.dead) continue;
+        var gd = Math.hypot(gEn.x - x, gEn.z - z);
+        if (gd < gR + gEn.radius) {
+          if (gEn !== enemy) gEn.takeDamage(Math.round(110 * clamp(1 - gd / (gR + gEn.radius), 0.3, 1)), gEn.x - x, gEn.z - z, false, ctx);
+          gEn.chillT = Math.max(gEn.chillT || 0, o.chill || 3.6);
+        }
+      }
+      fx.burst(x, y, z, 0xe8fbff, 26, 8.6, { life: 0.5, gravity: -4, drag: 1.8, bright: 1.6 });
+      fx.burst(x, y, z, 0x6fd8ff, 22, 5.6, { life: 0.8, gravity: -0.6, drag: 1.4 });
+      fx.burst(x, y, z, 0xffffff, 10, 11, { life: 0.3, gravity: -2 });
+      if (y < 1.6) addScorch(x, z, 1.0);
+      var gpd = Math.hypot(player.x - x, player.z - z); trauma = Math.min(1, trauma + clamp(0.6 - gpd / 24, 0.1, 0.6));
+      Au.sfx("cryoBoom"); if (enemy) stats.hits++;
     } else if (kind === "p_plasma") {
       if (enemy && !enemy.dead) enemy.takeDamage(o.dmg, o.vx, o.vz, false, ctx);
       splashDamage(x, y, z, 1.3, 10, enemy);
@@ -1670,8 +1822,8 @@
     var fx2 = -sy, fz = -cy, rx = cy, rz = -sy;
     var wx = rx * ix + fx2 * iz, wz = rz * ix + fz * iz;
     var SPEED = keys.ShiftLeft || keys.ShiftRight ? 8.2 : 7.2;
-    player.vx = damp(player.vx, wx * SPEED, il > 0.05 ? 17 : 21, dt);
-    player.vz = damp(player.vz, wz * SPEED, il > 0.05 ? 17 : 21, dt);
+    player.vx = damp(player.vx, wx * SPEED, il > 0.05 ? 17 : (player.grounded ? 21 : 1.8), dt);
+    player.vz = damp(player.vz, wz * SPEED, il > 0.05 ? 17 : (player.grounded ? 21 : 1.8), dt);
     if (Math.abs(player.vx) < 0.01) player.vx = 0; if (Math.abs(player.vz) < 0.01) player.vz = 0;
     var mx = player.vx * dt, mz = player.vz * dt;
     if (mx !== 0 || mz !== 0) movePlayer(mx, mz);
@@ -1713,6 +1865,18 @@
     if (introT > 0) { stepIntro(dt); return; }
     stats.time += dt; lv.time += dt; worldTime += dt;
     updatePlayer(dt);
+    /* jump pads: stepping onto a chevron plate launches you up and forward */
+    if (jumpCd > 0) jumpCd -= dt;
+    if (level.jumpPadAt && jumpCd <= 0 && player.y < 0.2 && !player.dead) {
+      var jpad = level.jumpPadAt(player.x, player.z);
+      if (jpad) {
+        player.vy = jpad.power; player.grounded = false;
+        player.vx = -Math.sin(player.yaw) * jpad.push; player.vz = -Math.cos(player.yaw) * jpad.push;
+        jpad.kick = 1; jumpCd = 0.3;
+        fx.burst(jpad.x, 0.25, jpad.z, 0x9fe8ff, 16, 6.2, { life: 0.45, gravity: -2, drag: 1.4 });
+        Au.sfx("jumpPad"); trauma = Math.min(1, trauma + 0.08);
+      }
+    }
     /* teleporter pads: stepping onto a lit pad sends you to its twin */
     if (teleportCd > 0) teleportCd -= dt;
     if (level.teleporterAt && teleportCd <= 0 && player.y < 0.9) {
@@ -1736,9 +1900,9 @@
     if (level.isHazardAt(player.x, player.z) && player.y < 0.6) {
       if (hazmatT <= 0 && invulnT <= 0) {
         hazardT -= dt;
-        if (hazardT <= 0) { hazardT = 0.42; takeDamage(level.hazardName === "lava" ? 9 : 6, player.x, player.z, "hazard"); }
+        if (hazardT <= 0) { hazardT = 0.42; takeDamage(level.hazardName === "lava" ? 9 : level.hazardName === "frost" ? 7 : 6, player.x, player.z, "hazard"); }
       }
-      if (Math.random() < dt * 9) fx.burst(player.x + rnd(-0.3, 0.3), 0.15, player.z + rnd(-0.3, 0.3), level.hazardName === "lava" ? 0xff7a22 : 0x8fe65a, 2, 2.2, { life: 0.4, gravity: -1, drag: 1.5 });
+      if (Math.random() < dt * 9) fx.burst(player.x + rnd(-0.3, 0.3), 0.15, player.z + rnd(-0.3, 0.3), level.hazardName === "lava" ? 0xff7a22 : level.hazardName === "frost" ? 0x9fe8ff : 0x8fe65a, 2, 2.2, { life: 0.4, gravity: -1, drag: 1.5 });
     } else if (hazardT > 0.2) hazardT = 0.2;
     /* piston crushers: if the slab is on your head, it hurts */
     if (level.crusherAt) {
@@ -1782,6 +1946,10 @@
       }
     }
     invulnT = Math.max(0, invulnT - dt); berserkT = Math.max(0, berserkT - dt); hazmatT = Math.max(0, hazmatT - dt); hurtCd = Math.max(0, hurtCd - dt);
+    if (regenT > 0 && !player.dead) {
+      regenT = Math.max(0, regenT - dt); regenTick += dt;
+      if (regenTick >= 0.25) { regenTick = 0; if (player.hp < 100) { player.hp = Math.min(100, player.hp + 1); refreshHud(); drawVisor(); } }
+    }
     if (bossCardT > 0) { bossCardT -= dt; if (bossCardT <= 0) hideBossCard(); }
     hitmarkKillT = Math.max(0, hitmarkKillT - dt);
     updateDmgArrows(dt);
@@ -1829,6 +1997,9 @@
     if (def.boss === "overmind" || def.index === undefined && def.level === 4 && def.episode === 2) return "The Overmind bursts. The burning gate folds shut behind you.";
     if (def.boss === "warlord") return "The Warlord topples off the iron bridge. The way into the burning country is open.";
     if (def.boss === "boss") return "The Forgeheart cools to scrap. A lift rattles down into the ashen colony.";
+    if (def.boss && def.boss.type === "architect") return "The Architect shatters. The glass winter goes dark and the engine sleeps.";
+    if (def.boss && def.boss.type === "glazier") return "The Glazier breaks into glass. The way to the heart of the engine is open.";
+    if (def.episode === 3) return "Another frozen hall goes dark. The engine is close.";
     if (def.episode === 0) return "The sector falls quiet. Behind you, the bulkhead gate cools to a dull red.";
     if (def.episode === 1) return "The colony pumps stutter and stop. Ahead, the heat is getting worse.";
     return "Another hall of the citadel goes dark. The gate is close.";
@@ -1952,7 +2123,13 @@
   }
 
   /* ---------------------------------------------------------------- keyboard, mouse, pointer lock */
-  var GAME_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyJ", "KeyE", "KeyP", "KeyQ", "Tab", "KeyM", "ShiftLeft", "ShiftRight", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"];
+  var GAME_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyJ", "KeyE", "KeyP", "KeyQ", "KeyF", "Tab", "KeyM", "ShiftLeft", "ShiftRight", "Digit0", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Minus", "Equal"];
+  /* 1-9 pick the first nine weapons, 0 picks the tenth, then - = F for the rest. */
+  function weaponKeyIndex(code) {
+    if (code.indexOf("Digit") === 0) { var n = Number(code.slice(5)); if (n >= 1 && n <= 9) return n - 1; if (n === 0) return 9; }
+    if (code === "Minus") return 10; if (code === "Equal") return 11; if (code === "KeyF") return 12;
+    return -1;
+  }
   function onKeyDown(e) {
     var tag = e.target && e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -1976,8 +2153,9 @@
       if (e.repeat) return;
       keys[e.code] = true;
       if (e.code === "KeyJ") fireTapT = 0.14;
-      if (e.code.indexOf("Digit") === 0) {
-        var n = Number(e.code.slice(5)); if (n >= 1 && n <= 9) { if (!switchWeapon(n - 1, false)) { var wd = Wp.LIST[n - 1]; if (wd && !owned[n - 1]) addFeed("You do not have the " + wd.name + " yet.", "warn"); } }
+      var wIdx = weaponKeyIndex(e.code);
+      if (wIdx >= 0) {
+        if (!switchWeapon(wIdx, false)) { var wd = Wp.LIST[wIdx]; if (wd && !owned[wIdx]) addFeed("You do not have the " + wd.name + " yet.", "warn"); }
       } else if (e.code === "KeyQ") {
         var lw = Wp.LIST[lastWeapon];
         if (lastWeapon !== currentWeapon && owned[lastWeapon] && (!lw.ammo || ammo[lw.ammo] >= (lw.use || 1))) switchWeapon(lastWeapon, false); else cycleWeapon(1);
@@ -2085,21 +2263,21 @@
         mode: mode, level: levelIndex, levelName: lv ? lv.def.name : (level ? level.def.name : ""), levelNumber: lv ? lv.def.number : "",
         episode: lv ? lv.def.episode : 0, difficulty: save.difficulty, difficultyName: currentDiff().name,
         hp: player.hp, armor: player.armor, armorTier: player.armorTier,
-        ammo: { bullets: ammo.bullets, shells: ammo.shells, rockets: ammo.rockets, cells: ammo.cells },
+        ammo: { bullets: ammo.bullets, shells: ammo.shells, rockets: ammo.rockets, cells: ammo.cells, fuel: ammo.fuel },
         weapons: owned.map(function (o, i) { return o ? Wp.LIST[i].id : null; }).filter(Boolean),
         weapon: currentWeapon, weaponName: Wp.LIST[currentWeapon] ? Wp.LIST[currentWeapon].name : "", weaponId: Wp.LIST[currentWeapon] ? Wp.LIST[currentWeapon].id : "",
         pos: { x: player.x, y: player.y, z: player.z }, yaw: player.yaw, pitch: player.pitch, grounded: player.grounded,
         cards: { blue: !!cards.blue, yellow: !!cards.yellow, red: !!cards.red },
         doors: level ? level.doors.map(function (d) { return { c: d.c, r: d.r, key: d.key, secret: !!d.secret, open: !!d.open, x: d.x, z: d.z }; }) : [],
-        enemies: enemies.map(function (e) { return { type: e.type, hp: e.hp, maxHp: e.maxHp, x: e.x, z: e.z, state: e.state, dead: e.dead, dormant: !!e.dormant, enraged: !!e.enraged, exposed: !!e.exposedCore, boss: !!e.stats.boss }; }),
+        enemies: enemies.map(function (e) { return { type: e.type, hp: e.hp, maxHp: e.maxHp, x: e.x, z: e.z, state: e.state, dead: e.dead, dormant: !!e.dormant, enraged: !!e.enraged, exposed: !!e.exposedCore, boss: !!e.stats.boss, chilled: (e.chillT || 0) > 0 }; }),
         kills: stats.kills, spawnedTotal: stats.spawnedTotal, items: stats.items, itemsTotal: stats.itemsTotal, secrets: stats.secrets, secretsTotal: stats.secretsTotal,
         shots: stats.shots, hits: stats.hits, accuracy: stats.shots > 0 ? stats.hits / stats.shots : 0, score: stats.score, time: stats.time, pickups: pickups.length,
         boss: (lv && lv.bossRef) ? { name: lv.bossRef.stats.name, type: lv.bossRef.type, hp: lv.bossRef.hp, maxHp: lv.bossRef.maxHp, exposed: !!lv.bossRef.exposedCore, enraged: !!lv.bossRef.enraged, state: lv.bossRef.state } : null,
         bossDead: lv ? !!lv.bossDead : false, exitOpen: lv ? !!lv.exitOpen : false,
         orbs: fx.activeOrbs(), shocks: fx.activeShocks(), godMode: godMode, intro: introT > 0, bossCard: bossCardT > 0,
         barrels: level && level.barrels ? level.barrels.filter(function (b) { return b.alive; }).length : 0,
-        mapOpen: mapOpen, powerups: { invuln: invulnT, berserk: berserkT, hazmat: hazmatT },
-        backpack: backpack, areaMap: areaMap, ammoMax: { bullets: ammoCap("bullets"), shells: ammoCap("shells"), rockets: ammoCap("rockets"), cells: ammoCap("cells") },
+        mapOpen: mapOpen, powerups: { invuln: invulnT, berserk: berserkT, hazmat: hazmatT, regen: regenT }, radar: radar,
+        backpack: backpack, areaMap: areaMap, ammoMax: { bullets: ammoCap("bullets"), shells: ammoCap("shells"), rockets: ammoCap("rockets"), cells: ammoCap("cells"), fuel: ammoCap("fuel") },
         par: lv ? lv.def.par : 0, secret: lv ? !!lv.def.secret : false, secretExit: (lv && lv.secretExit) ? { x: lv.secretExit.x, z: lv.secretExit.z } : null,
         deadWaiting: deadSpawns.length, infights: infightsSeen, fightCount: enemies.filter(function (e2) { return !e2.dead && e2.fightT > 0; }).length,
         teleporters: level && level.teleporters ? level.teleporters.map(function (t2) { return { ax: t2.a.x, az: t2.a.z, bx: t2.b.x, bz: t2.b.z }; }) : [],
@@ -2126,12 +2304,13 @@
     godMode: function (on) { godMode = on !== false; return godMode; },
     heal: function (n) { player.hp = clamp(player.hp + (Number(n) || 0), 0, 200); refreshHud(); return player.hp; },
     hurt: function (n) { hurtCd = 0; takeDamage(Number(n) || 10, player.x + 1, player.z, "test"); return player.hp; },
-    giveAmmo: function (bullets, shells, rockets, cells) {
+    giveAmmo: function (bullets, shells, rockets, cells, fuel) {
       ammo.bullets = clamp(ammo.bullets + (Number(bullets) || 0), 0, ammoCap("bullets"));
       ammo.shells = clamp(ammo.shells + (Number(shells) || 0), 0, ammoCap("shells"));
       ammo.rockets = clamp(ammo.rockets + (Number(rockets) || 0), 0, ammoCap("rockets"));
       ammo.cells = clamp(ammo.cells + (Number(cells) || 0), 0, ammoCap("cells"));
-      refreshHud(); return { bullets: ammo.bullets, shells: ammo.shells, rockets: ammo.rockets, cells: ammo.cells };
+      ammo.fuel = clamp(ammo.fuel + (Number(fuel) || 0), 0, ammoCap("fuel"));
+      refreshHud(); return { bullets: ammo.bullets, shells: ammo.shells, rockets: ammo.rockets, cells: ammo.cells, fuel: ammo.fuel };
     },
     giveWeapon: function (idOrIndex) {
       var idx = typeof idOrIndex === "number" ? idOrIndex : weaponIndexById(String(idOrIndex));
@@ -2158,6 +2337,7 @@
         var ce = level.cellCenter(c2, r2), d = Math.hypot(ce.x - tx, ce.z - tz);
         if (d < minD || d > maxD) continue;
         if (level.doorAtCell(c2, r2) || En.circleBlocked(level, ce.x, ce.z, player.radius + 0.05)) continue;
+        if (level.jumpPadAt && level.jumpPadAt(ce.x, ce.z)) continue;
         if (needLos !== false && !En.hasLOS(level, ce.x, 1.3, ce.z, tx, 1.15, tz)) continue;
         if (d < bestD) { bestD = d; best = { x: ce.x, z: ce.z, dist: d, c: c2, r: r2 }; }
       }
@@ -2172,6 +2352,7 @@
         if (!level.isRawFloorCell(nc, nr) || level.doorAtCell(nc, nr)) continue;
         var ce = level.cellCenter(nc, nr), d = Math.hypot(ce.x - player.x, ce.z - player.z);
         if (En.circleBlocked(level, ce.x, ce.z, player.radius + 0.05)) continue;
+        if (level.jumpPadAt && level.jumpPadAt(ce.x, ce.z)) continue;
         if (d < bestD) { bestD = d; best = { x: ce.x, z: ce.z, c: nc, r: nr }; }
       }
       return best;
@@ -2197,6 +2378,7 @@
         secretsTotal: level.secretsTotal, par: d.par, secret: !!d.secret,
         secretExit: level.secretExitPad ? { x: level.secretExitPad.x, z: level.secretExitPad.z, c: d.secretExit.c, r: d.secretExit.r } : null,
         teleporters: level.teleporters.map(function (t3) { return { ax: t3.a.x, az: t3.a.z, bx: t3.b.x, bz: t3.b.z }; }),
+        jumpPads: (level.jumpPads || []).map(function (jp) { return { x: jp.x, z: jp.z, c: jp.c, r: jp.r, power: jp.power, push: jp.push }; }),
         crushers: level.crushers.map(function (c3) { return { cx: (c3.minX + c3.maxX) / 2, cz: (c3.minZ + c3.maxZ) / 2, minX: c3.minX, maxX: c3.maxX, minZ: c3.minZ, maxZ: c3.maxZ }; }),
         boss: d.boss ? { type: d.boss.type, c: d.boss.c, r: d.boss.r, x: level.cellCenter(d.boss.c, d.boss.r).x, z: level.cellCenter(d.boss.c, d.boss.r).z } : null,
         pickups: d.pickups.map(function (pk) { var p = level.cellCenter(pk.c, pk.r); return { type: pk.type, c: pk.c, r: pk.r, x: p.x, z: p.z, weapon: pk.weapon || null, key: pk.key || null }; }),
@@ -2209,6 +2391,15 @@
     takeSecretExit: function () { return enterSecretExit(); },
     infightTest: function () { var live = enemies.filter(function (e) { return !e.dead && !e.stats.boss && e.state !== "spawn"; }); if (live.length < 2) return false; var a = live[0], b = live[1]; En.hurtByEnemy(b, 6, a.x, a.z, a, ctx); return { fightT: b.fightT, targeted: b.fightTarget === a }; },
     respawnNow: function () { respawnT = 0.05; return true; },
+    catalog: function () {
+      var boss = [], mobs = [];
+      for (var k in En.STATS) if (Object.prototype.hasOwnProperty.call(En.STATS, k)) { if (En.STATS[k].boss) boss.push(k); else mobs.push(k); }
+      return {
+        episodes: L.EPISODES.map(function (e) { return e.title; }), levelCount: Lv.defs.length, regularCount: L.REGULAR_COUNT, secretStart: L.SECRET_START,
+        weapons: Wp.LIST.map(function (w) { return w.id; }), enemies: mobs, bosses: boss, enemyCount: mobs.length + boss.length,
+        levels: Lv.defs.map(function (d) { return { number: d.number, name: d.name, episode: d.episode, theme: d.theme, boss: d.boss ? d.boss.type : null, secret: !!d.secret }; })
+      };
+    },
     audio: function () { return { state: Au.state(), muted: Au.isMuted(), music: currentMusic }; },
     feedText: function () { return D.feed ? D.feed.textContent : ""; },
     openDoorAt: function (c, r) { if (!level) return false; var d = level.doorAtCell(c, r); if (!d) return false; d.open = true; return true; },

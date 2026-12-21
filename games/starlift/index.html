@@ -8,12 +8,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b18">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Starlift Program — build a rocket part by part, launch from Verdant, reach orbit and explore five worlds. A 2D space-programme simulator with career mode, science, research, contracts and a full storyline.">
+<meta name="description" content="Starlift Program — build a rocket part by part, launch from Verdant in a 3D flight view, reach orbit and explore fourteen worlds. A space-programme simulator with career mode, science, research, contracts and a full storyline.">
 <title>Starlift Program</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b1226'/%3E%3Cpath d='M50 12c14 12 18 30 14 50H36c-4-20 0-38 14-50z' fill='%23f4f1e6'/%3E%3Cpath d='M50 12c8 8 13 19 14 30H36c1-11 6-22 14-30z' fill='%23ffb454'/%3E%3Ccircle cx='50' cy='44' r='7' fill='%2322d3ee' stroke='%230b1226' stroke-width='3'/%3E%3Cpath d='M36 62l-12 16 14-4zM64 62l12 16-14-4z' fill='%23ff6b4a'/%3E%3Cpath d='M44 66h12l-6 22z' fill='%23ffd166'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="mode-loading">
+<canvas id="scene3d" aria-hidden="true"></canvas>
 <canvas id="scene" aria-label="Starlift Program launch and flight view"></canvas>
 <div id="vignette" aria-hidden="true"></div>
 
@@ -24,7 +25,7 @@
     <p class="eyebrow"><span class="dot"></span> VERDANT SPACE AGENCY · FLIGHT DIRECTORATE</p>
     <h1 class="logo"><span>STARLIFT</span><b>PROGRAM</b></h1>
     <p class="tagline">Build it. Light it. Leave the ground behind.</p>
-    <p class="lede">A hands-on space programme: snap together a rocket in the hangar, fly it through the atmosphere, reach orbit around Verdant, land on the moons Cinder and Moss and cross the deep to the red planet Ember. Build and drive a rover, dock ships at Starlift Station, switch between vessels in flight and follow the Starlift story from a one-seat pod to a flag on another world.</p>
+    <p class="lede">A hands-on 3D space programme: snap together a rocket in the hangar, watch it lift off from Pad One, fly it through the atmosphere, reach orbit around Verdant and cross the star system to fourteen worlds — the moons Cinder, Moss and Willow, red Ember and its moons Scoria and Mire, giant Halcyon with Tessaly and Aurelia, scorched Kiln, blue giant Nemeris with Sable, and the star Solace. Build and drive a rover, dock ships at Starlift Station, switch between vessels in flight and follow the Starlift story from a one-seat pod to a flag on every landable world.</p>
     <div class="title-actions">
       <button id="titleNewBtn" class="btn primary" type="button">New Game <span>→</span></button>
       <button id="titleContinueBtn" class="btn ghost hidden" type="button">Continue</button>
@@ -132,6 +133,9 @@
     <div class="tele-row"><span>APOAPSIS</span><b id="tApo">—</b></div>
     <div class="tele-row"><span>PERIAPSIS</span><b id="tPe">—</b></div>
     <div class="tele-row"><span>G-FORCE</span><b id="tG">0.0 g</b></div>
+    <div class="tele-row"><span>Q / M</span><b id="tQ">0Pa M0.0</b></div>
+    <div class="tele-row"><span>TWR</span><b id="tTwr">0.00</b></div>
+    <div class="tele-row"><span>NEXT APO</span><b id="tOrbit">—</b></div>
     <div class="tele-row"><span>MISSION</span><b id="tTime">T+ 00:00</b></div>
     <div class="tele-row"><span>DATA</span><b id="tSci">none</b></div>
     <div class="tele-row"><span>BODY</span><b id="tBody">VERDANT AIRSPACE</b></div>
@@ -297,6 +301,7 @@
       <div>
         <h3>Flight controls</h3>
         <ul class="keys">
+          <li><kbd>Drag</kbd> / <kbd>Wheel</kbd> <span>Orbit and zoom the 3D flight camera (drag and pinch on touch, double-click to reset)</span></li>
           <li><kbd>W</kbd> / <kbd>S</kbd> <span>Throttle up / down (jetpack on EVA)</span></li>
           <li><kbd>Z</kbd> / <kbd>X</kbd> <span>Full throttle / cut</span></li>
           <li><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> <span>Tilt rocket / walk on EVA</span></li>
@@ -317,9 +322,10 @@
           <li><kbd>Esc</kbd> <span>Pause</span></li>
         </ul>
         <h3>Science, research &amp; contracts</h3>
-        <p>Run experiments in the Science panel. Data is worth full value when you recover it on Verdant; transmitting through a Relay Antenna pays half at once. Spend science in <b>R&amp;D</b> to unlock parts. <b>Exploration</b> adds the Pebble Rover, the Aegis ablative shield, ladders and big power packs; <b>Aeronautics</b> adds wings, a fairing and the air-breathing Zephyr jet.</p>
+        <p>Launch and flight use a real 3D scene: drag on the view to look around the rocket and launch pad, use the mouse wheel or a pinch to zoom, and double-click to reset the camera. The HUD shows dynamic pressure and Mach number (<b>DYN PRESS</b>), thrust-to-weight (<b>THRUST / WT</b>) and the time to the next apoapsis (<b>NEXT APO</b>).</p>
+        <p>Run experiments in the Science panel. Data is worth full value when you recover it on Verdant; transmitting through a Relay Antenna pays half at once. Spend science in <b>R&amp;D</b> to unlock parts. <b>Exploration</b> adds the Pebble Rover, the Aegis ablative shield, ladders and big power packs; <b>Aeronautics</b> adds Delta wings, Canard fins, a Tall Tail Fin, fairings and the air-breathing Zephyr jet. Later techs add <b>Heavy Lift</b>, <b>Advanced Propulsion</b> (aerospike, nuclear and ion engines), <b>Orbital Construction</b> (station hubs, hab modules, a cupola and an airlock), <b>Surface Operations</b> (the Ridge Rover, heavy legs, seismometer and core drill) and <b>Deep Space</b> (the Titan tank, a fission cell, huge solar wings and a deep space dish).</p>
         <p>A heat shield now carries <b>ablator</b>: it burns away to shed re-entry heat (watch the ABL gauge). A fast entry without ablator burns the ship up. Land, then press <kbd>H</kbd> to unfold the rover, drive with <kbd>A</kbd>/<kbd>D</kbd> and log Rover Surveys in different biomes.</p>
-        <p>Mission Control (<kbd>C</kbd>) lists the ten story contracts, side contracts you can accept (up to three) and milestones. Docking needs a <b>Docking Port</b> and RCS — fly to Starlift Station at 150 km, match its speed and close inside 65 m under 6.5 m/s. Press <kbd>U</kbd> for <b>Tracking</b>: leave a docked ship at the station, launch a second one and dock it too to finish <b>Station Assembly</b>.</p>
+        <p>Mission Control (<kbd>C</kbd>) lists the ten story contracts, the eight epilogue contracts that open after the story, side contracts you can accept (up to three) and milestones. The fourteen worlds of the Solace system each have science, contracts and milestones: Verdant, Cinder, Moss, Willow, Ember, Scoria, Mire, Halcyon, Tessaly, Aurelia, Kiln, Nemeris, Sable and the star Solace. Docking needs a <b>Docking Port</b> and RCS — fly to Starlift Station at 150 km, match its speed and close inside 65 m under 6.5 m/s. Press <kbd>U</kbd> for <b>Tracking</b>: leave a docked ship at the station, launch a second one and dock it too to finish <b>Station Assembly</b>.</p>
         <p class="small">On a phone, use the on-screen buttons and throttle slider. Progress saves in this browser. Use <b>Save Craft</b> / <b>Load Craft</b> in the hangar to keep a favourite design.</p>
       </div>
     </div>
@@ -391,9 +397,11 @@
 <div id="cineCard" class="cine-card" aria-hidden="true"></div>
 <div id="loading" class="loading"><div class="load-box"><div class="load-mark">▲</div><b>STARLIFT PROGRAM</b><span>Rolling out the rocket…</span></div></div>
 
-<script src="js/data.js?v=3"></script>
-<script src="js/physics.js?v=5"></script>
+<script src="../assets/three.min.js"></script>
+<script src="js/data.js?v=4"></script>
+<script src="js/physics.js?v=6"></script>
 <script src="js/audio.js?v=4"></script>
-<script src="js/game.js?v=8"></script>
+<script src="js/render3d.js?v=1"></script>
+<script src="js/game.js?v=9"></script>
 </body>
 </html>

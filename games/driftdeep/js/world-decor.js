@@ -29,7 +29,14 @@
     c = mixc(c, lin(0x3a6378), (1 - smoothstep(0.62, 1.1, R("grandreef", x, z))) * 0.74);
     c = mixc(c, lin(0x3e6c5a), (1 - smoothstep(0.62, 1.1, R("lostriver", x, z))) * 0.8);
     c = mixc(c, lin(0x4c2a20), (1 - smoothstep(0.62, 1.1, R("lava", x, z))) * 0.86);
-    var rim = smoothstep(106, 128, Math.max(Math.abs(x), Math.abs(z)));
+    /* outer ring biomes */
+    c = mixc(c, lin(0xe59a74), (1 - smoothstep(0.64, 1.12, R("coralspires", x, z))) * 0.72);
+    c = mixc(c, lin(0x93b8c6), (1 - smoothstep(0.64, 1.12, R("frostkelp", x, z))) * 0.72);
+    c = mixc(c, lin(0x3c4c60), (1 - smoothstep(0.62, 1.1, R("whalefall", x, z))) * 0.82);
+    c = mixc(c, lin(0x3d7f96), (1 - smoothstep(0.62, 1.1, R("glassreef", x, z))) * 0.78);
+    c = mixc(c, lin(0x37435e), (1 - smoothstep(0.62, 1.1, R("sunken", x, z))) * 0.86);
+    c = mixc(c, lin(0x261f3a), (1 - smoothstep(0.62, 1.1, R("abyssgate", x, z))) * 0.88);
+    var rim = smoothstep(174, 196, Math.max(Math.abs(x), Math.abs(z)));
     c = mixc(c, lin(0x556879), rim * 0.85);
     var reef = 1 - smoothstep(0.3, 1.2, Math.hypot((x + 7) / 11, (z - 1) / 8));
     c = mixc(c, rock, reef * 0.35);
@@ -38,7 +45,7 @@
   }
 
   function buildTerrain(scene, env) {
-    var N = DW.LOW_SPEC ? 36 : 148, SIZE = 260, half = SIZE / 2;
+    var N = DW.LOW_SPEC ? 44 : 172, SIZE = 420, half = SIZE / 2;
     var pos = new Float32Array((N + 1) * (N + 1) * 3), col = new Float32Array((N + 1) * (N + 1) * 3), uv = new Float32Array((N + 1) * (N + 1) * 2);
     var idx = [];
     var i, j, p = 0;

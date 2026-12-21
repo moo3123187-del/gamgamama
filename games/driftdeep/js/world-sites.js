@@ -310,9 +310,22 @@
     ["salt", 8, 74], ["salt", 20, 88], ["salt", -2, 88],
     ["crystal", 62, -64], ["crystal", 74, -76], ["crystal", 86, -70], ["crystal", 80, -86], ["crystal", 92, -80],
     ["crystal", -8, -96], ["crystal", -20, -108], ["crystal", -30, -98], ["crystal", 4, -108],
-    ["crystal", -68, -94], ["crystal", -80, -102], ["crystal", -64, -108], ["crystal", 27, -74], ["crystal", 40, -70]
+    ["crystal", -68, -94], ["crystal", -80, -102], ["crystal", -64, -108], ["crystal", 27, -74], ["crystal", 40, -70],
+    /* outer ring: nickel on the coral and frost shelves, sulfur by the vents, ion cells in the deep */
+    ["nickel", 150, 10], ["nickel", 156, 28], ["nickel", 142, 36], ["nickel", 164, 18],
+    ["nickel", -20, -160], ["nickel", -8, -168], ["nickel", -32, -170], ["nickel", -14, -172],
+    ["nickel", -150, -72], ["nickel", -158, -86], ["nickel", -142, -92],
+    ["nickel", 42, 158], ["nickel", 52, 166], ["nickel", 34, 160],
+    ["sulfur", -14, -158], ["sulfur", -26, -160], ["sulfur", 152, 12], ["sulfur", 146, 26],
+    ["sulfur", -152, -84], ["sulfur", -144, -70], ["sulfur", -160, -94], ["sulfur", -146, -98],
+    ["sulfur", 36, 168], ["sulfur", 48, 162], ["sulfur", 40, 176], ["sulfur", 50, 172],
+    ["sulfur", 152, -150], ["sulfur", 160, -140], ["sulfur", 144, -160],
+    ["sulfur", -152, 148], ["sulfur", -160, 138], ["sulfur", -144, 156],
+    ["ion", 48, 172], ["ion", 38, 156], ["ion", 54, 160], ["ion", 36, 176],
+    ["ion", 140, -150], ["ion", 164, -146], ["ion", 156, -164], ["ion", 146, -136],
+    ["ion", -156, 142], ["ion", -144, 152]
   ];
-  DW.RES_ALL = ["scrap", "quartz", "kelp", "bio", "copper", "lumen", "salt", "crystal"];
+  DW.RES_ALL = ["scrap", "quartz", "kelp", "bio", "copper", "lumen", "salt", "crystal", "nickel", "sulfur", "ion"];
   var NODE_META = {
     scrap: { label: "Scrap", off: 0.85, scale: 1.0, halo: 0xffc46b, haloScale: 1.45, color: 0xffc46b },
     quartz: { label: "Quartz", off: 0.95, scale: 1.06, halo: 0x62eaff, haloScale: 1.55, color: 0x62eaff },
@@ -321,7 +334,10 @@
     copper: { label: "Copper", off: 0.8, scale: 1.0, halo: 0xff8f5a, haloScale: 1.4, color: 0xff8f5a },
     lumen: { label: "Lumen Pod", off: 0.9, scale: 1.05, halo: 0xb48cff, haloScale: 1.55, color: 0xb48cff },
     salt: { label: "Salt", off: 0.55, scale: 0.95, halo: 0xfff2c4, haloScale: 1.3, color: 0xfff2c4 },
-    crystal: { label: "Deep Crystal", off: 0.85, scale: 1.08, halo: 0x8ffcff, haloScale: 1.6, color: 0x8ffcff }
+    crystal: { label: "Deep Crystal", off: 0.85, scale: 1.08, halo: 0x8ffcff, haloScale: 1.6, color: 0x8ffcff },
+    nickel: { label: "Nickel Ore", off: 0.82, scale: 1.02, halo: 0xc8f49a, haloScale: 1.45, color: 0xc8f49a },
+    sulfur: { label: "Sulfur", off: 0.72, scale: 0.98, halo: 0xffe066, haloScale: 1.4, color: 0xffe066 },
+    ion: { label: "Ion Cell", off: 0.88, scale: 1.06, halo: 0xff9cf0, haloScale: 1.6, color: 0xff9cf0 }
   };
   DW.NODE_META = NODE_META;
 
@@ -443,6 +459,37 @@
       gbK.addBlob(0.02, 0.3, 0.02, 0.1, 0.16, 0.1, kCore, kMid, L ? 4 : 6, L ? 2 : 3);
       return gbK.geo();
     }
+    if (res === "nickel") {
+      var gbN = new G.GeoBuilder();
+      var nHi = lin(0xd8f2a8), nLo = lin(0x6f8f4e), nRock = lin(0x4c5a5e), nDark = lin(0x28343a);
+      gbN.addBlob(0, -0.6, 0, 0.62, 0.3, 0.54, nRock, nDark, L ? 6 : 8, L ? 3 : 4);
+      gbN.addBlob(-0.22, -0.16, 0.1, 0.3, 0.28, 0.28, nHi, nLo, L ? 6 : 8, L ? 3 : 5);
+      gbN.addBlob(0.24, 0.02, -0.1, 0.26, 0.24, 0.25, nHi, nLo, L ? 6 : 8, L ? 3 : 5);
+      gbN.addBlob(0.02, 0.28, 0.14, 0.19, 0.22, 0.2, lin(0xf2ffd4), nLo, L ? 5 : 7, L ? 3 : 4);
+      gbN.addTube([[-0.3, -0.4, -0.16], [0.2, 0.18, 0.06]], [0.05, 0.035], 4, nDark, nHi, nHi, false);
+      return gbN.geo();
+    }
+    if (res === "sulfur") {
+      var gbS = new G.GeoBuilder();
+      var sHi = lin(0xfff09a), sMid = lin(0xf2c43c), sLo = lin(0x9c6a18), sDark = lin(0x3a2c1c);
+      gbS.addBlob(0, -0.62, 0, 0.58, 0.26, 0.52, sDark, lin(0x1c1a18), L ? 6 : 8, L ? 3 : 4);
+      gbS.addBlob(0, -0.12, 0, 0.4, 0.44, 0.4, sHi, sLo, L ? 6 : 9, L ? 4 : 6);
+      gbS.addBlob(-0.26, -0.24, 0.2, 0.22, 0.26, 0.22, sMid, sLo, L ? 5 : 7, L ? 3 : 4);
+      gbS.addBlob(0.28, -0.28, -0.14, 0.22, 0.22, 0.22, sMid, sLo, L ? 5 : 7, L ? 3 : 4);
+      gbS.addBlob(0.04, 0.3, -0.06, 0.14, 0.18, 0.14, lin(0xfffbe0), sMid, L ? 4 : 6, L ? 2 : 3);
+      return gbS.geo();
+    }
+    if (res === "ion") {
+      var gbI = new G.GeoBuilder();
+      var iHi = lin(0xffd6fa), iMid = lin(0xff6ae0), iLo = lin(0x7a2a9c), iRock = lin(0x3a4660);
+      gbI.addBlob(0, -0.66, 0, 0.56, 0.24, 0.52, iRock, lin(0x161c2c), L ? 6 : 8, L ? 3 : 4);
+      for (var ic = 0; ic < 3; ic++) {
+        var ia = ic / 3 * TAU + 0.5, ix = Math.cos(ia) * 0.26, iz = Math.sin(ia) * 0.26;
+        gbI.addTube([[ix, -0.5, iz], [ix * 0.9, 0.02, iz * 0.9], [ix * 0.6, 0.46, iz * 0.6]], [0.16, 0.14, 0.06], L ? 4 : 6, iRock, iLo, iMid, true);
+      }
+      gbI.addBlob(0, 0.12, 0, 0.2, 0.26, 0.2, iHi, iMid, L ? 5 : 7, L ? 3 : 4);
+      return gbI.geo();
+    }
     /* bio gel */
     var gb4 = new G.GeoBuilder();
     var stalkC = lin(0x164a52), midT = lin(0x24c8b6), tipT = lin(0xbcfff2), goldT = lin(0xffd477);
@@ -474,7 +521,10 @@
       copper: DW.smat({ vertexColors: true, roughness: 0.38, metalness: 0.55, side: T.DoubleSide, emissive: new T.Color(0x431a0a), emissiveIntensity: 0.7 }),
       lumen: DW.smat({ vertexColors: true, roughness: 0.3, metalness: 0.02, side: T.DoubleSide, emissive: new T.Color(0x3b1e7a), emissiveIntensity: 0.95 }),
       salt: DW.smat({ vertexColors: true, roughness: 0.5, metalness: 0.02, side: T.DoubleSide, emissive: new T.Color(0x46402c), emissiveIntensity: 0.6 }),
-      crystal: DW.smat({ vertexColors: true, roughness: 0.16, metalness: 0.1, side: T.DoubleSide, emissive: new T.Color(0x1a9fc4), emissiveIntensity: 0.95 })
+      crystal: DW.smat({ vertexColors: true, roughness: 0.16, metalness: 0.1, side: T.DoubleSide, emissive: new T.Color(0x1a9fc4), emissiveIntensity: 0.95 }),
+      nickel: DW.smat({ vertexColors: true, roughness: 0.36, metalness: 0.55, side: T.DoubleSide, emissive: new T.Color(0x24381a), emissiveIntensity: 0.6 }),
+      sulfur: DW.smat({ vertexColors: true, roughness: 0.5, metalness: 0.05, side: T.DoubleSide, emissive: new T.Color(0x6a4a10), emissiveIntensity: 0.8 }),
+      ion: DW.smat({ vertexColors: true, roughness: 0.2, metalness: 0.15, side: T.DoubleSide, emissive: new T.Color(0x5c1a6a), emissiveIntensity: 0.95 })
     };
     var haloGeo = new T.IcosahedronGeometry(1, 1);
     var batches = {};

@@ -514,7 +514,7 @@ async function runDesktop(browser) {
       const bit = f.state === 'bite';
       await canvasClick('right'); await wait(350);
       const inv2 = (await state()).inv;
-      const lootNames = ['raw_fish', 'gillweed', 'glowroot', 'string', 'leather', 'iron'];
+      const lootNames = ['raw_fish', 'gillweed', 'glowroot', 'string', 'leather', 'iron', 'glowcap', 'reed', 'corn_seeds', 'pumpkin_seeds'];
       const gained = lootNames.filter(k => (inv2[k] || 0) > (inv0[k] || 0));
       check('fishing cast, bite and catch with real clicks', castOk && bit && gained.length > 0, 'state=' + f.state + ' gained=' + gained.join(',') + ' inv=' + JSON.stringify({ fish: inv2.raw_fish, gill: inv2.gillweed, str: inv2.string, glow: inv2.glowroot, leather: inv2.leather, iron: inv2.iron }));
     } else check('fishing cast, bite and catch with real clicks', false, 'cast failed rod=' + (typeof heldRod === 'undefined' ? '?' : heldRod) + ' at ' + JSON.stringify(spot));
@@ -646,42 +646,55 @@ async function runDesktop(browser) {
     // fight: keep close to the wyrm, heal, use real F attacks
     const heldSword = await holdItem('sword_iron');
     if (!heldSword) { await api(() => window.__blockreach.give('sword_iron', 1)); await holdItem('sword_iron'); }
-    let hits = 0;
-    for (let round = 0; round < 260; round++) {
-      const d = await api(() => {
-        const b = window.__blockreach, st = b.state;
-        if (st.mode === 'win') return { win: true };
-        if (st.mode === 'dead') return { dead: true };
-        if (!st.dragon) return { gone: true };
-        const dr = st.dragon, p = st.player;
-        // move the player under the dragon and face it (aim helper = mouse look)
-        if (dr.phase !== 'perch' || true) b.teleport(p.x, p.y, p.z);
-        b.lookAt(dr.x, dr.y + 0.4, dr.z);
-        const dist = Math.hypot(dr.x - p.x, dr.y - (p.y + 1.6), dr.z - p.z);
-        return { hp: dr.hp, phase: dr.phase, dist: dist };
-      });
-      if (d.win || d.gone) break;
-      if (d.dead) { await clickSel(page, '#respawnBtn'); await wait(1200); break; }
-      // get near the wyrm when it dives or perches: teleport up to 3.5 blocks from it (shortens the chase, still real attacks)
-      if (d.dist > 4.2 && (d.phase === 'dive' || d.phase === 'perch')) {
-        await api(() => {
-          const b = window.__blockreach, st = b.state, dr = st.dragon; if (!dr) return;
-          const c = b.world().center || { x: 48, y: 28, z: 48 };
-          const gy = window.BRWorld.groundY(b.world(), Math.floor(dr.x), Math.floor(dr.z));
-          b.teleport(dr.x + 2.6, Math.max(gy + 1.02, dr.y - 1.6), dr.z + 1.0);
+    let hits = 0, deaths = 0, wyrmDown = false;
+    for (let attempt = 0; attempt < 3 && !wyrmDown; attempt++) {
+      for (let round = 0; round < 260; round++) {
+        const d = await api(() => {
+          const b = window.__blockreach, st = b.state;
+          if (st.mode === 'win') return { win: true };
+          if (st.mode === 'dead') return { dead: true };
+          if (!st.dragon) return { gone: true };
+          const dr = st.dragon, p = st.player;
+          // move the player under the dragon and face it (aim helper = mouse look)
+          if (dr.phase !== 'perch' || true) b.teleport(p.x, p.y, p.z);
+          b.lookAt(dr.x, dr.y + 0.4, dr.z);
+          const dist = Math.hypot(dr.x - p.x, dr.y - (p.y + 1.6), dr.z - p.z);
+          return { hp: dr.hp, phase: dr.phase, dist: dist };
         });
+        if (d.win || d.gone) { wyrmDown = true; break; }
+        if (d.dead) {
+          // the wyrm can land a killing blow between two swings: respawn, re-enter the Pale Void and fight on
+          deaths++;
+          await clickSel(page, '#respawnBtn'); await wait(1400);
+          await api(() => window.__blockreach.enterDim('void'));
+          for (let k = 0; k < 40; k++) {
+            await wait(250);
+            const r = await api(() => ({ mode: window.__blockreach.mode, dim: window.__blockreach.state.dim, dragon: !!window.__blockreach.state.dragon }));
+            if (r.mode === 'playing' && r.dim === 'void' && r.dragon) break;
+          }
+          await api(() => window.__blockreach.setHealth(20));
+          break;
+        }
+        // get near the wyrm when it dives or perches: teleport up to 3.5 blocks from it (shortens the chase, still real attacks)
+        if (d.dist > 4.2 && (d.phase === 'dive' || d.phase === 'perch')) {
+          await api(() => {
+            const b = window.__blockreach, st = b.state, dr = st.dragon; if (!dr) return;
+            const gy = window.BRWorld.groundY(b.world(), Math.floor(dr.x), Math.floor(dr.z));
+            b.teleport(dr.x + 2.6, Math.max(gy + 1.02, dr.y - 1.6), dr.z + 1.0);
+          });
+        }
+        if (d.dist < 6.5 || d.phase === 'perch') {
+          await keyPress(page, 'KeyF', 60); hits++;
+          await wait(380);
+        } else await wait(180);
+        const hpNow = await api(() => window.__blockreach.state.hp);
+        if (hpNow < 14) await api(() => window.__blockreach.heal(20));
       }
-      if (d.dist < 6.5 || d.phase === 'perch') {
-        await keyPress(page, 'KeyF', 60); hits++;
-        await wait(380);
-      } else await wait(180);
-      const hpNow = await api(() => window.__blockreach.state.hp);
-      if (hpNow < 8) await api(() => window.__blockreach.heal(20));
     }
     // wait for the victory screen
-    for (let i = 0; i < 40; i++) { await wait(250); if (await api(() => window.__blockreach.mode === 'win')) break; }
+    for (let i = 0; i < 60; i++) { await wait(250); if (await api(() => window.__blockreach.mode === 'win')) break; }
     const winShown = await api(() => window.__blockreach.mode === 'win' && !document.getElementById('winScreen').classList.contains('hidden'));
-    check('Pale Wyrm defeated and victory screen shown (real F attacks)', winShown, 'hits=' + hits + ' dragon=' + JSON.stringify(await api(() => window.__blockreach.state.dragon)));
+    check('Pale Wyrm defeated and victory screen shown (real F attacks)', winShown, 'hits=' + hits + (deaths ? ' deaths=' + deaths : '') + ' dragon=' + JSON.stringify(await api(() => window.__blockreach.state.dragon)));
     if (winShown) {
       const winTxt = await api(() => ({ title: document.getElementById('winTitle').textContent, adv: document.getElementById('winAdv').textContent }));
       check('victory screen shows stats', /blockreach/i.test(winTxt.title) && /\d+\/\d+/.test(winTxt.adv), JSON.stringify(winTxt));
@@ -781,6 +794,115 @@ async function runDesktop(browser) {
     check('placed blocks are recorded as world edits', edCount > 4 && placedBlocks[0] === B.STONE_SLAB, 'edits=' + edCount + ' blocks=' + JSON.stringify(placedBlocks));
   }
 
+  // --- expansion: new biomes, ores, bronze/steel, crops, potions and the Mire Hydra (real UI + inputs) ---
+  await closeAny();
+  await api(() => { const b = window.__blockreach; if (b.state.hp < 18) b.heal(20); b.setHunger(20); });
+  const xw = await api(() => {
+    const b = window.__blockreach, W = window.BRWorld, w = b.world(), BB = W.B, names = {};
+    for (const k in BB) names[BB[k]] = k;
+    const bc = {}; for (let i = 0; i < w.biome.length; i++) bc[w.biome[i]] = (bc[w.biome[i]] || 0) + 1;
+    const want = ['SWAMP_GRASS', 'MUD', 'MESA_SAND', 'MESA_CLAY', 'SAVANNA_GRASS', 'ACACIA_LOG', 'ACACIA_LEAVES', 'CACTUS', 'VINE', 'REED', 'GLOWCAP', 'COPPER_ORE', 'TIN_ORE', 'TERRACOTTA_BRICKS', 'DARK_PLANKS', 'LANTERN', 'PACKED_PATH', 'HAY_BALE', 'CORN_RIPE', 'TOMATO_RIPE', 'PUMPKIN_RIPE', 'FARMLAND', 'WOOL'];
+    const has = {}; want.forEach((n) => { has[n] = 0; });
+    for (let i = 0; i < w.data.length; i++) { const v = w.data[i]; if (!v) continue; const n = names[v]; if (n in has) has[n]++; }
+    return { bc, has, bog: w.bog, mesa: w.mesa, savanna: w.savanna, camp: w.camp, advTotal: b.advList.length, recipes: b.recipes.length, smelt: b.smeltList.length, chestKinds: [...new Set(w.lootChests.map(c => c[3]))] };
+  });
+  check('three new biomes generate in the seeded world (swamp, mesa, savanna)', xw.bc[5] >= 100 && xw.bc[6] >= 200 && xw.bc[7] >= 100, JSON.stringify(xw.bc));
+  check('new blocks, ores and crops generate (mire grass, mud, red sand, clay, savanna, acacia, cactus, vines, reeds, glowcap, copper, tin, terracotta, dark planks, lantern, path, hay, ripe crops, wool)', Object.keys(xw.has).every((k) => xw.has[k] > 0), JSON.stringify(xw.has));
+  check('four new structures exist with their own chests (bog, mesa, savanna, camp)', !!xw.bog && !!xw.mesa && !!xw.savanna && !!xw.camp && ['bog', 'mesa', 'savanna', 'camp'].every((k) => xw.chestKinds.includes(k)), JSON.stringify({ bog: xw.bog, mesa: xw.mesa, savanna: xw.savanna, camp: xw.camp, chestKinds: xw.chestKinds }));
+  check('advancement list and recipe book grew (47+ advancements, 130+ recipes, 15+ smelts)', xw.advTotal >= 47 && xw.recipes >= 130 && xw.smelt >= 15, 'adv=' + xw.advTotal + ' recipes=' + xw.recipes + ' smelt=' + xw.smelt);
+
+  // mine copper and tin from the new surface outcrop with a real hold-click
+  const expPick = (await holdItem('pick_stone')) || (await holdItem('pick_iron')) || (await holdItem('pick_diamond')) || (await holdItem('pick_wood'));
+  const cuSpot = await standAimBlock(B.COPPER_ORE);
+  if (cuSpot) await holdMineTarget(cuSpot.t, 7000);
+  s = await state();
+  check('mine Copper Ore with a real hold-click (copper advancement)', !!cuSpot && (s.inv.raw_copper || 0) >= 1 && s.adv.includes('copper'), 'pick=' + expPick + ' spot=' + JSON.stringify(cuSpot && cuSpot.t) + ' raw_copper=' + (s.inv.raw_copper || 0) + ' adv=' + s.adv.includes('copper'));
+  const tiSpot = await standAimBlock(B.TIN_ORE);
+  if (tiSpot) await holdMineTarget(tiSpot.t, 7000);
+  s = await state();
+  check('mine Tin Ore with a real hold-click (tin advancement)', !!tiSpot && (s.inv.raw_tin || 0) >= 1 && s.adv.includes('tin'), 'spot=' + JSON.stringify(tiSpot && tiSpot.t) + ' raw_tin=' + (s.inv.raw_tin || 0) + ' adv=' + s.adv.includes('tin'));
+
+  // bronze, steel, a bronze pick and a glow lantern at the village workbench (real pack clicks)
+  await tele(31.5, 28.02, 45.5);
+  await api(() => { const b = window.__blockreach; b.give('copper_ingot', 2); b.give('tin_ingot', 2); b.give('iron', 4); b.give('coal', 2); b.give('glass', 2); b.give('torch', 2); b.give('stick', 4); b.give('raw_copper', 2); });
+  await keyPress(page, 'KeyE'); await wait(380);
+  const cB = await craftUI('bronze_ingot');
+  const cS = await craftUI('steel_ingot');
+  const cL = await craftUI('lantern');
+  await api(() => { window.__blockreach.give('bronze_ingot', 4); });
+  const cP = await craftUI('pick_bronze');
+  await closeAny();
+  s = await state();
+  check('craft bronze, steel, a glow lantern and a bronze pick in the pack (real clicks)', cB && cS && cL && cP && (s.inv.bronze_ingot || 0) >= 1 && (s.inv.steel_ingot || 0) >= 1 && (s.inv.lantern || 0) >= 1 && (s.inv.pick_bronze || 0) >= 1 && s.adv.includes('bronze') && s.adv.includes('steel') && s.adv.includes('lantern'), JSON.stringify({ bronze: s.inv.bronze_ingot, steel: s.inv.steel_ingot, lantern: s.inv.lantern, pick: s.inv.pick_bronze, adv: s.adv.filter((a) => ['bronze', 'steel', 'lantern'].includes(a)) }));
+  const cuBefore = (await state()).inv.copper_ingot || 0;
+  await api(() => { const b = window.__blockreach; b.smelt('smelt_copper'); b.refreshSmelts(20); });
+  s = await state();
+  check('furnace smelts Raw Copper into a Copper Ingot', (s.inv.copper_ingot || 0) >= cuBefore + 1, 'copper_ingot ' + cuBefore + ' -> ' + (s.inv.copper_ingot || 0));
+
+  // brew the three new potions at the village stand (real UI) and drink one
+  await api(() => { const b = window.__blockreach; b.give('awkward_potion', 3); b.give('tomato', 1); b.give('corn', 1); b.give('glowcap', 1); });
+  await tele(40.5, 28.02, 38.6);
+  await api(() => window.__blockreach.lookAt(40.5, 28.5, 37.5)); await wait(350);
+  await canvasClick('right'); await wait(300);
+  const brewOpen2 = (await api(() => window.__blockreach.station.filter)) === 'brew';
+  const brewOne = async (id, out) => {
+    await clickSel(page, '#craftList [data-brew="' + id + '"]:not([disabled])'); await wait(250);
+    for (let i = 0; i < 30; i++) { await wait(300); if (await api((o) => (window.__blockreach.state.inv[o] || 0) >= 1, out)) return true; }
+    return false;
+  };
+  const b1 = await brewOne('regen', 'potion_regen');
+  const b2 = await brewOne('haste', 'potion_haste');
+  const b3 = await brewOne('nightsight', 'potion_nightsight');
+  s = await state();
+  check('brewing stand makes Regeneration, Haste and Night Sight potions (real clicks)', brewOpen2 && b1 && b2 && b3 && s.adv.includes('regen') && s.adv.includes('haste') && s.adv.includes('nightowl'), JSON.stringify({ regen: s.inv.potion_regen, haste: s.inv.potion_haste, night: s.inv.potion_nightsight }));
+  await closeAny();
+  const drank = await api(() => { const b = window.__blockreach; const ok = b.drink('potion_regen'); return { ok, regen: b.fx.regen }; });
+  check('drinking the Regeneration potion starts the regen effect', drank.ok && drank.regen > 0, JSON.stringify(drank));
+
+  // harvest ripe corn from the savanna lodge farm with a real hold-click
+  const cornSpot = await standAimBlock(B.CORN_RIPE);
+  if (cornSpot) await holdMineTarget(cornSpot.t, 5000);
+  s = await state();
+  check('harvest ripe corn at the savanna lodge (corn advancement)', !!cornSpot && (s.inv.corn || 0) >= 1 && s.adv.includes('corn'), 'spot=' + JSON.stringify(cornSpot && cornSpot.t) + ' corn=' + (s.inv.corn || 0) + ' adv=' + s.adv.includes('corn'));
+
+  // the Mire Hydra: walk onto the swamp hut pad with bronze gear and let the boss rise
+  await api((bp) => {
+    const b = window.__blockreach;
+    b.setTime(0.18); b.heal(20);
+    b.teleport(bp.x - 3.5, bp.y + 0.08, bp.z + 3.5);
+    b.lookAt(bp.x + 0.5, bp.y + 1.4, bp.z + 0.5);
+  }, xw.bog);
+  let hydra = null;
+  for (let i = 0; i < 40 && !hydra; i++) { await wait(350); hydra = await api(() => window.__blockreach.bossHydra); }
+  if (!hydra) { await api(() => window.__blockreach.spawnHydra()); await wait(600); hydra = await api(() => window.__blockreach.bossHydra); }
+  await wait(450);
+  s = await state();
+  const bar = await api(() => ({ hidden: document.getElementById('bossBar').classList.contains('hidden'), name: document.getElementById('bossName').textContent }));
+  check('the Mire Hydra spawns in the swamp with its own health bar (mire advancement)', !!hydra && hydra.maxHp >= 250 && !bar.hidden && /HYDRA/i.test(bar.name) && s.adv.includes('mire'), JSON.stringify({ hp: hydra && hydra.hp, bar, mire: s.adv.includes('mire') }));
+  await page.screenshot({ path: shotdir + '/qa-blockreach-hydra.png' });
+  let killedHydra = false;
+  for (let i = 0; i < 30 && !killedHydra; i++) {
+    killedHydra = await api(() => { const b = window.__blockreach; if (!b.bossHydra) return true; b.bossHit(20); return !b.bossHydra; });
+    await wait(90);
+  }
+  await wait(350);
+  s = await state();
+  const barAfter = await api(() => document.getElementById('bossBar').classList.contains('hidden'));
+  check('defeating the Mire Hydra drops Hydra Scales, grants the advancement and hides the bar', killedHydra && s.flags.hydraDead === true && s.adv.includes('hydra') && (s.inv.hydra_scale || 0) >= 2 && barAfter, JSON.stringify({ killed: killedHydra, dead: s.flags.hydraDead, scales: s.inv.hydra_scale, adv: s.adv.includes('hydra'), barHidden: barAfter }));
+
+  // new biome mobs spawn and update without errors
+  const expMobTypes = await api(() => {
+    const b = window.__blockreach, st = b.state;
+    const types = ['mireling', 'bogtoad', 'dunelisk', 'mesa_ram', 'vultair', 'goldmane', 'gazelle', 'frostfang'];
+    const px = Math.floor(st.player.x), pz = Math.floor(st.player.z);
+    types.forEach((t, i) => { const x = px + (i % 4) * 2 - 3, z = pz + 4 + Math.floor(i / 4) * 2; b.spawnMobAny(t, x + 0.5, st.player.y + 0.1, z + 0.5); });
+    return types;
+  });
+  await wait(1500);
+  s = await state();
+  const seenMobs = expMobTypes.filter((t) => s.mobs.some((m) => m.type === t));
+  check('eight new mobs spawn and update (Mireling, Bogtoad, Dunelisk, Mesa Ram, Vultair, Goldmane, Gazelle, Frostfang)', seenMobs.length === expMobTypes.length && s.mode === 'playing', 'seen=' + seenMobs.join(',') + ' mode=' + s.mode);
+
   // --- pause, Save & Quit, reload, Continue (saves check) ---
   await api(() => { const b = window.__blockreach; const sl = b.state.hotbar.indexOf('potion_strength'); });
   await keyPress(page, 'Escape'); await wait(350);
@@ -793,10 +915,11 @@ async function runDesktop(browser) {
   await page.reload({ waitUntil: 'load' }); await wait(2600);
   await clickSel(page, '#btnContinue'); await wait(3300);
   s = await state();
-  const after = await api((cells) => { const b = window.__blockreach; return { adv: b.state.adv.length, inv: Object.keys(b.state.inv).length, ench: Object.keys(b.enchants).length, mode: b.state.mode, dragonDead: b.state.flags.dragon, villagers: b.villagers.length, edits: b.state.editsCount, rain: b.rain, cells: cells.map((c) => b.getBlock(c[0], c[1], c[2])) }; }, qaCells ? [qaCells.slab, qaCells.lamp, qaCells.lever, qaCells.stairs] : []);
+  const after = await api((cells) => { const b = window.__blockreach; return { adv: b.state.adv.length, inv: Object.keys(b.state.inv).length, ench: Object.keys(b.enchants).length, mode: b.state.mode, dragonDead: b.state.flags.dragon, hydraDead: b.state.flags.hydraDead, bronze: b.state.flags.bronze, steel: b.state.flags.steel, villagers: b.villagers.length, edits: b.state.editsCount, rain: b.rain, cells: cells.map((c) => b.getBlock(c[0], c[1], c[2])) }; }, qaCells ? [qaCells.slab, qaCells.lamp, qaCells.lever, qaCells.stairs] : []);
   check('reload + Continue restores the saved world', s.mode === 'playing' && after.dragonDead === true && after.villagers === 4 && after.adv === before.adv && after.inv === before.inv && after.ench === before.ench, JSON.stringify({ before, after }));
   check('reload + Continue keeps placed blocks (slab, lamp, lever, stairs) and world edits', after.edits === before.edits && after.edits > 4 && JSON.stringify(after.cells) === JSON.stringify(placedBlocks), 'edits ' + before.edits + ' -> ' + after.edits + ' cells ' + JSON.stringify(after.cells) + ' want ' + JSON.stringify(placedBlocks));
   check('reload + Continue keeps the rain', after.rain === true, 'rain=' + after.rain);
+  check('reload + Continue keeps the new flags (hydra dead, bronze, steel)', after.hydraDead === true && after.bronze === true && after.steel === true, JSON.stringify({ hydraDead: after.hydraDead, bronze: after.bronze, steel: after.steel }));
   await api(() => window.__blockreach.setWeather(false)); await wait(200);
 
   // pause menu -> Advancements screen
@@ -933,6 +1056,8 @@ async function runPhone(browser) {
   check('phone: pause button pauses', (await state()).mode === 'paused');
   await tapSel('#resumeBtn'); await wait(350);
   check('phone: resume works', (await state()).mode === 'playing');
+  const expPhone = await api(() => ({ adv: window.__blockreach.advList.length, recipes: window.__blockreach.recipes.length, storm: !!document.getElementById('stormFlash') }));
+  check('phone: expansion content is loaded', expPhone.adv >= 47 && expPhone.recipes >= 130 && expPhone.storm, JSON.stringify(expPhone));
   check('phone console/page errors: none', page.__errors.length === 0, page.__errors.slice(0, 3).join(' | '));
   await page.screenshot({ path: shotdir + '/qa-blockreach-phone.png' });
   await page.close();

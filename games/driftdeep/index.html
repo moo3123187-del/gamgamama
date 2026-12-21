@@ -9,9 +9,9 @@
 <meta name="theme-color" content="#041d30">
 <meta name="color-scheme" content="dark">
 <title>Driftdeep</title>
-<meta name="description" content="Driftdeep — an original first-person underwater survival game. Explore twelve reef biomes, gather resources, scan wildlife, build a habitat, pilot submersibles and uncover a Precursor vault, a cure and an escape rocket.">
+<meta name="description" content="Driftdeep — an original first-person ocean survival game. Dive eighteen reef biomes, climb six islands above the waves, gather resources, scan wildlife, build habitats, pilot submersibles and uncover a precursor vault, a warden city and an escape rocket.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23051d30'/%3E%3Cpath d='M7 42c9-11 17-11 25 0s16 11 25 0v14H7z' fill='%230c607f'/%3E%3Cpath d='M7 42c9-11 17-11 25 0s16 11 25 0' fill='none' stroke='%2378edff' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='25' r='11' fill='none' stroke='%23ffbe6b' stroke-width='4'/%3E%3Ccircle cx='32' cy='25' r='3.5' fill='%23ffe2ad'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="mode-loading">
 <div id="app">
@@ -86,6 +86,7 @@
         <div class="o2-top"><span class="o2-lbl">OXYGEN</span><span id="o2State" class="o2-state"></span><b id="o2Txt">60s</b></div>
         <div class="o2-bar"><i id="o2Fill"></i><span class="o2-ticks"></span></div>
         <div class="o2-bot"><span id="depthTxt">DEPTH 4 m</span><span id="airTxt">AIR OK</span></div>
+        <div id="surfChip" class="surf-chip"><i></i><span id="surfClock">DAY 1 · 08:10</span><b id="surfZone">OPEN OCEAN</b></div>
       </div>
     </div>
 
@@ -219,8 +220,11 @@
           <ul class="tick-list">
             <li><b>Call for rescue.</b> Recover two Energy Cells (cargo wreck to the west, trench wreck to the north), craft the Beacon Battery and install it at the antenna.</li>
             <li><b>Signals.</b> Build the Long-Range Radio, then read the three survivor camps marked on your compass: Camp Alpha (Crimson Plateau), Camp Beta (Mushroom Groves) and Camp Gamma (Grand Reef). They unlock the Habitat Builder, Skiff and Rig blueprints.</li>
-            <li><b>The Wardens.</b> Follow the signal to the Precursor Vault in the Lost River (craft the Reinforced Suit first). Read its terminal.</li>
-            <li><b>The cure.</b> Find the Bloom in Ember Hollow, craft a Panacea, then fabricate the four Escape Rocket parts and launch from the pad east of the lifepod.</li>
+            <li><b>The islands.</b> Swim up and climb onto the six islands. Signal Isle (relay mast), Wreck Beach (bow salvage), Tower Rock (survey mast), Gull Atoll (supply crate), Pale Skerry (cairn) and Launch Cay (rocket pad) each hold a site to read and supplies to gather. The HUD shows the day, the clock and the island you stand on.</li>
+            <li><b>The Wardens.</b> Tower Rock points to the Precursor Vault in the Lost River (craft the Reinforced Suit first). Read its terminal.</li>
+            <li><b>Deeper.</b> The vault names three Warden sites: the lab in Sunken City, the observatory in Glass Reef and the reactor core in Whalefall Basin. New suits raise your crush depth: Reinforced Suit 72 m, Abyssal Pressure Suit 128 m, Aegis Warden Suit no limit. A Rig or a Goliath can also carry you deep.</li>
+            <li><b>The cure and the Atlas.</b> Seal the Bloom in Ember Hollow. With the Bloom sample, the Warden Lens, the Reactor Core and an Ion Cell, craft the Panacea. Then read the Atlas in Abyss Gate to unlock the rocket blueprint.</li>
+            <li><b>Escape.</b> Fabricate the four Escape Rocket parts (they need Nickel, Sulfur and Ion too) and launch from the pad on Launch Cay.</li>
           </ul>
         </div>
         <div>
@@ -228,7 +232,7 @@
           <ul class="key-list">
             <li><span class="keys"><kbd>W A S D</kbd></span><span>Swim where you look</span></li>
             <li><span class="keys"><kbd>Mouse</kbd></span><span>Look around — click to capture, or drag. Arrows also turn.</span></li>
-            <li><span class="keys"><kbd>Space</kbd><kbd>C</kbd></span><span>Rise / dive (also drives vehicles)</span></li>
+            <li><span class="keys"><kbd>Space</kbd><kbd>C</kbd></span><span>Rise / dive (also drives vehicles). On land: Space jumps, Shift sprints.</span></li>
             <li><span class="keys"><kbd>Shift</kbd></span><span>Boost (uses stamina)</span></li>
             <li><span class="keys"><kbd>E</kbd></span><span>Collect, scan sites, pilot vehicles, use stations</span></li>
             <li><span class="keys"><kbd>J</kbd><kbd>LMB</kbd></span><span>Slash with your dive knife</span></li>
@@ -369,9 +373,10 @@
 <script src="js/audio.js?v=2"></script>
 <script src="js/world-base.js?v=2"></script>
 <script src="js/world-sites.js?v=2"></script>
-<script src="js/world-decor.js?v=2"></script>
-<script src="js/creatures.js?v=4"></script>
-<script src="js/expansion.js?v=3"></script>
-<script src="js/game.js?v=5"></script>
+<script src="js/world-decor.js?v=3"></script>
+<script src="js/surface.js?v=1"></script>
+<script src="js/creatures.js?v=5"></script>
+<script src="js/expansion.js?v=4"></script>
+<script src="js/game.js?v=6"></script>
 </body>
 </html>

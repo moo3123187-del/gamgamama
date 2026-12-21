@@ -51,6 +51,8 @@
   var flagT = 0;
   var launchCine = { t: 0, dur: 2.9, active: false };
   var milestones = {};
+  var lastFlightDt = 1 / 60;
+  var use3D = false;
   var scene = $("scene"), ctx = scene.getContext("2d");
   var vabCanvas = $("vabCanvas"), vabCtx = vabCanvas.getContext("2d");
   var W = 0, H = 0, VW = 0, VH = 0, DPR = 1;
@@ -130,6 +132,7 @@
     scene.width = Math.round(W * DPR); scene.height = Math.round(H * DPR);
     scene.style.width = W + "px"; scene.style.height = H + "px";
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (window.SL3D) window.SL3D.resize(W, H);
     resizeVab();
   }
   function resizeVab() {
@@ -230,7 +233,7 @@
     function cream(x0, x1) { return metal(x0, x1, [[0, "#fff9ec"], [0.26, "#f7f2e4"], [0.6, "#e3ddce"], [0.84, "#bcb5a4"], [1, "#8f897a"]]); }
     function steel(x0, x1) { return metal(x0, x1, [[0, "#c6d2e6"], [0.3, "#e8eff9"], [0.56, "#98a5bd"], [0.82, "#5b6780"], [1, "#343d54"]]); }
     function dark(x0, x1) { return metal(x0, x1, [[0, "#4a5670"], [0.4, "#2b3448"], [1, "#121828"]]); }
-    var stripeCol = { finch: "#8fe9f5", dove: "#2fd0e0", sparrow: "#ffb454", albatross: "#ff6b4a", pelican: "#ffb454", aurora: "#c9d6e8" };
+    var stripeCol = { finch: "#8fe9f5", dove: "#2fd0e0", sparrow: "#ffb454", albatross: "#ff6b4a", pelican: "#ffb454", aurora: "#c9d6e8", wren: "#5fe3f0", kestrelT: "#ffd08a", longtank: "#8fa6cf", cormorant: "#ff9a58", titan: "#5fe3f0", squirt: "#8fa6cf" };
     c.save();
     c.lineJoin = "round"; c.lineCap = "round";
 
@@ -239,7 +242,9 @@
       var r = radials[i], rp = PARTS[r.id]; if (!rp) continue;
       var a = clamp(r.anchor == null ? stack.length - 1 : r.anchor, 0, stack.length - 1);
       var ay = botY[a], coreW = partWidth(stack[a].id) * pxPerM;
-      if (r.id === "fin") {
+      var radId = r.id;
+      if (radId === "rcsBig") radId = "rcs"; else if (radId === "solarHuge") radId = "solarLarge"; else if (radId === "legsHeavy") radId = "legs"; else if (radId === "delta") radId = "wing"; else if (radId === "canard" || radId === "tail") radId = "fin";
+      if (radId === "fin") {
         var fw = 1.1 * pxPerM, fh = 1.7 * pxPerM;
         for (var side = -1; side <= 1; side += 2) {
           c.save(); c.scale(side, 1);
@@ -259,10 +264,11 @@
           c.beginPath(); c.arc(coreW / 2 + pxPerM * 0.16, ay - fh * 0.42, Math.max(0.8, pxPerM * 0.06), 0, 6.283); c.fill();
           c.restore();
         }
-      } else if (r.id === "legs" || r.id === "rcs" || r.id === "solar" || r.id === "wing" || r.id === "ladder" || r.id === "solarLarge") {
-        drawExtraRadial(c, r.id, pxPerM, ay, coreW, lw);
-      } else if (r.id === "alder" || r.id === "birch") {
-        var bw = (r.id === "birch" ? 1.22 : 1.05) * pxPerM, bh = (r.id === "birch" ? 4.2 : 3.4) * pxPerM;
+      } else if (radId === "legs" || radId === "rcs" || radId === "solar" || radId === "wing" || radId === "ladder" || radId === "solarLarge") {
+        drawExtraRadial(c, radId, pxPerM, ay, coreW, lw);
+      } else if (r.id === "alder" || r.id === "birch" || r.id === "thistle" || r.id === "cedar" || r.id === "redwood") {
+        var bspec = r.id === "redwood" ? [1.9, 6.2] : (r.id === "cedar" ? [1.5, 5.0] : (r.id === "thistle" ? [1.0, 1.8] : (r.id === "birch" ? [1.22, 4.2] : [1.05, 3.4])));
+        var bw = bspec[0] * pxPerM, bh = bspec[1] * pxPerM;
         for (var sd = -1; sd <= 1; sd += 2) {
           c.save();
           c.translate(sd * (coreW / 2 + bw / 2 + pxPerM * 0.16), ay);
@@ -356,7 +362,7 @@
         c.fillStyle = "#e6edf8"; c.beginPath(); c.ellipse(-hw * 0.35, yt - pxPerM * 0.46, pxPerM * 0.3, pxPerM * 0.14, -0.5, 0, 6.283); c.fill();
         c.strokeStyle = "#e6edf8"; c.beginPath(); c.moveTo(0, yt); c.lineTo(0, yt - pxPerM * 0.68); c.stroke();
         c.fillStyle = "#ff6b4a"; c.beginPath(); c.arc(0, yt - pxPerM * 0.74, Math.max(1.3, pxPerM * 0.13), 0, 6.283); c.fill();
-      } else if (q.id === "dove" || q.id === "sparrow" || q.id === "albatross" || q.id === "finch" || q.id === "pelican" || q.id === "aurora") {
+      } else if (q.id === "dove" || q.id === "sparrow" || q.id === "albatross" || q.id === "finch" || q.id === "pelican" || q.id === "aurora" || q.id === "wren" || q.id === "kestrelT" || q.id === "longtank" || q.id === "cormorant" || q.id === "titan" || q.id === "squirt") {
         var stripe = stripeCol[q.id] || "#ffb454";
         c.fillStyle = cream(-hw, hw);
         roundRect(c, -hw, yt, w, hh, pxPerM * 0.24); c.fill(); c.stroke();
@@ -390,8 +396,9 @@
         /* weld ribs near ends */
         c.strokeStyle = "rgba(30,36,56,.35)"; c.lineWidth = Math.max(1, pxPerM * 0.045);
         for (var wb = 0; wb < 2; wb++) { var wyy = wb ? yt + hh * 0.84 : yt + hh * 0.1; c.beginPath(); c.moveTo(-hw + lw, wyy); c.lineTo(hw - lw, wyy); c.stroke(); }
-      } else if (q.id === "pip" || q.id === "skipper" || q.id === "heron" || q.id === "tern" || q.id === "gale" || q.id === "osprey") {
-        var bell = q.id === "skipper" ? 1.3 : (q.id === "heron" ? 1.42 : (q.id === "osprey" ? 1.52 : (q.id === "gale" ? 1.2 : (q.id === "tern" ? 1.16 : 1.08))));
+      } else if (q.id === "pip" || q.id === "skipper" || q.id === "heron" || q.id === "tern" || q.id === "gale" || q.id === "osprey" || q.id === "kite" || q.id === "skua" || q.id === "gannet" || q.id === "colossus" || q.id === "torch" || q.id === "atom" || q.id === "ion" || q.id === "puff") {
+        var bellMap = { skipper: 1.3, heron: 1.42, osprey: 1.52, gannet: 1.5, colossus: 1.55, gale: 1.2, tern: 1.16, atom: 1.28, torch: 1.28, kite: 1.06, ion: 1.06, puff: 1.06, skua: 1.24 };
+        var bell = bellMap[q.id] || 1.08;
         /* powerhead / mount ring */
         c.fillStyle = dark(-hw * 0.42, hw * 0.42); roundRect(c, -hw * 0.36, yt, hw * 0.72, hh * 0.24, pxPerM * 0.08); c.fill(); c.stroke();
         c.fillStyle = "#ffb454"; c.fillRect(-hw * 0.28, yt + hh * 0.1, hw * 0.56, hh * 0.06);
@@ -438,7 +445,7 @@
         c.fillStyle = "#ff6b4a"; c.fillRect(-hw * 0.86, yb - hh * 0.34, w * 0.72, hh * 0.1);
         c.fillStyle = "#1c2742"; c.fillRect(-hw * 0.86, yb - hh * 0.2, w * 0.5, hh * 0.07);
         c.fillStyle = "#5fe3f0"; c.beginPath(); c.arc(hw * 0.56, yt + hh * 0.1, Math.max(1.3, pxPerM * 0.1), 0, 6.283); c.fill();
-      } else if (q.id === "clamp" || q.id === "separator") {
+      } else if (q.id === "clamp" || q.id === "separator" || q.id === "clampHeavy") {
         c.fillStyle = dark(-hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.1); c.fill(); c.stroke();
         c.fillStyle = metal(-hw, hw, [[0, "#ffd694"], [0.4, "#ffb454"], [1, "#b45d24"]]); c.fillRect(-hw + lw, yt + hh * 0.3, w - lw * 2, hh * 0.42);
         c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(-hw + lw, yt + hh * 0.3, w - lw * 2, hh * 0.08);
@@ -1382,9 +1389,28 @@
   }
   function drawFlight() {
     if (!sim) return;
-    if (state.mapView) { drawMap(); return; }
-    drawWorldFlight();
+    if (state.mapView) { if (window.SL3D) window.SL3D.setActive(false); drawMap(); return; }
     var s = sim.summary();
+    var S3 = window.SL3D;
+    if (S3 && S3.available && S3.available()) {
+      var ok3 = S3.render(sim, s, visualDesign(sim), { time: time, dt: lastFlightDt, W: W, H: H, launchCine: launchCine, iva: state.iva });
+      if (ok3) {
+        S3.setActive(true);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        var cineOn = launchCine.active && !s.inBodySOI && s.alt < 9000;
+        if (!s.rov) {
+          if (s.heat > 0.12) drawReentryGlow(s);
+          if (state.iva) drawIVA(s);
+        }
+        if (cineOn) drawLaunchCineOverlay(ctx, W, H);
+        use3D = true;
+        return;
+      }
+    }
+    use3D = false;
+    if (S3) S3.setActive(false);
+    drawWorldFlight();
     if (s.rov) drawRoverScene(s, time);
     if (s.heat > 0.12) drawReentryGlow(s);
     if (state.iva) drawIVA(s);
@@ -1505,7 +1531,7 @@
   var SAVE_VER = 2;
   /* defaults for the campaign fields while on the title screen */
   state.mode = "career"; state.science = 0; state.rep = 0; state.tech = D.BASE_TECH.slice();
-  state.sideActive = []; state.sideDone = []; state.milestones = {}; state.crew = freshCrew(); state.flightCrew = [];
+  state.sideActive = []; state.sideDone = []; state.epiDone = []; state.milestones = {}; state.crew = freshCrew(); state.flightCrew = [];
   state.symmetry = 1; state.slot = 0; state.mapZoom = 0; state.settings = { sens: 1, particles: true };
   state.lastCompleted = []; state.redoStack = []; state.newMode = "career"; state.lastSlot = 0;
   state.lastCost = 0; state.lastRecovered = null; state.lastRefund = 0;
@@ -1530,6 +1556,11 @@
     for (var i = 0; i < D.STORY.length; i++) if (state.completed.indexOf(D.STORY[i].id) === -1) return D.STORY[i];
     return null;
   }
+  function epilogueContract() {
+    if (storyContract()) return null;
+    for (var i = 0; i < D.EPILOGUE.length; i++) if (state.epiDone.indexOf(D.EPILOGUE[i].id) === -1) return D.EPILOGUE[i];
+    return null;
+  }
   function activeContractIndex() {
     var sc = storyContract(); return sc ? D.STORY.indexOf(sc) : -1;
   }
@@ -1540,6 +1571,7 @@
       var c = D.SIDE_BY_ID[state.sideActive[i]];
       if (c && state.sideDone.indexOf(c.id) === -1) out.push(c);
     }
+    var ep = epilogueContract(); if (ep) out.push(ep);
     return out;
   }
   function sideAvailable() {
@@ -1575,8 +1607,9 @@
     return false;
   }
   function completeContract(c) {
-    var isStory = !!D.STORY_BY_ID[c.id];
+    var isStory = !!D.STORY_BY_ID[c.id], isEpi = !!D.EPILOGUE_BY_ID[c.id];
     if (isStory) { if (state.completed.indexOf(c.id) === -1) state.completed.push(c.id); }
+    else if (isEpi) { if (state.epiDone.indexOf(c.id) === -1) state.epiDone.push(c.id); }
     else { if (state.sideDone.indexOf(c.id) === -1) state.sideDone.push(c.id); state.sideActive = state.sideActive.filter(function (id) { return id !== c.id; }); }
     if (isCareer()) state.funds += c.reward;
     state.science += c.sci || 0; state.rep += c.rep || 0;
@@ -1653,7 +1686,7 @@
       tech: state.tech.slice(), completed: state.completed.slice(), sideActive: state.sideActive.slice(), sideDone: state.sideDone.slice(),
       milestones: Object.assign({}, state.milestones), crew: state.crew.map(function (c) { return { id: c.id, name: c.name, level: c.level, missions: c.missions }; }),
       design: D.cloneDesign(state.design), rocketName: state.rocketName, stats: state.stats, symmetry: state.symmetry,
-      tutorial: state.tutorial ? { id: state.tutorial.id } : null, victory: !!state.victory,
+      epiDone: (state.epiDone || []).slice(), tutorial: state.tutorial ? { id: state.tutorial.id } : null, victory: !!state.victory,
       vessels: (state.vessels || []).slice(0, 8).map(function (v) { return { id: v.id, name: v.name, design: D.cloneDesign(v.design), state: v.state || null, status: v.status || "In flight" }; }),
       vesselSeq: state.vesselSeq || 1, savedAt: Date.now()
     };
@@ -1699,6 +1732,7 @@
     state.completed = Array.isArray(s.completed) ? s.completed.slice() : [];
     state.sideActive = Array.isArray(s.sideActive) ? s.sideActive.slice() : [];
     state.sideDone = Array.isArray(s.sideDone) ? s.sideDone.slice() : [];
+    state.epiDone = Array.isArray(s.epiDone) ? s.epiDone.slice() : [];
     state.milestones = Object.assign({}, s.milestones || {});
     state.crew = Array.isArray(s.crew) && s.crew.length ? s.crew.map(function (c) { return { id: c.id, name: c.name, level: c.level || 0, missions: c.missions || 0 }; }) : freshCrew();
     state.design = D.cloneDesign(s.design || D.starterDesign());
@@ -1717,7 +1751,7 @@
     state.mode = mode || "career"; state.slot = slot || 0; state.sandbox = state.mode === "sandbox";
     state.funds = state.sandbox ? 999999 : C.START_FUNDS; state.science = state.sandbox ? 500 : 0; state.rep = 0;
     state.tech = state.sandbox ? D.TECHS.map(function (t) { return t.id; }) : D.BASE_TECH.slice();
-    state.completed = []; state.sideActive = []; state.sideDone = []; state.milestones = {};
+    state.completed = []; state.sideActive = []; state.sideDone = []; state.epiDone = []; state.milestones = {};
     state.crew = freshCrew(); state.flightCrew = [];
     state.design = D.starterDesign(); state.rocketName = "KESTREL I"; state.undoStack = []; state.symmetry = 1;
     state.stats = { flights: 0, landings: 0, maxAlt: 0, bestOrbit: 0, crashes: 0, science: 0 };
@@ -1930,7 +1964,7 @@
   }
   /* ============================================================ PROGRAM UPGRADE: VAB, new part art ============================================================ */
   function partWidth(id) {
-    var W2 = { pod: 1.7, probe: 1.1, lander: 1.9, cabin: 2.3, finch: 1.15, dove: 1.5, sparrow: 1.8, albatross: 2.1, pelican: 2.35, aurora: 2.65, taper: 1.9, nose: 1.2, pip: 1.3, tern: 1.5, skipper: 1.8, heron: 1.6, gale: 1.7, osprey: 2.4, chute: 0.95, clamp: 2.0, separator: 1.9, heatshield: 1.85, heatshield2: 2.0, docking: 1.6, battery: 1.4, reaction: 1.4, antenna: 1.0, thermo: 0.8, baro: 0.8, magnet: 0.8, goo: 1.3, materials: 1.7, telescope: 1.2, rover: 1.55, fairing: 1.6, jet: 1.45, batteryLarge: 1.5 };
+    var W2 = { pod: 1.7, probe: 1.1, lander: 1.9, cabin: 2.3, finch: 1.15, dove: 1.5, sparrow: 1.8, albatross: 2.1, pelican: 2.35, aurora: 2.65, taper: 1.9, nose: 1.2, pip: 1.3, tern: 1.5, skipper: 1.8, heron: 1.6, gale: 1.7, osprey: 2.4, chute: 0.95, clamp: 2.0, separator: 1.9, heatshield: 1.85, heatshield2: 2.0, docking: 1.6, battery: 1.4, reaction: 1.4, antenna: 1.0, thermo: 0.8, baro: 0.8, magnet: 0.8, goo: 1.3, materials: 1.7, telescope: 1.2, rover: 1.55, fairing: 1.6, jet: 1.45, batteryLarge: 1.5, wren: 1.0, kite: 1.1, thistle: 1.0, kestrelT: 1.9, skua: 1.6, longtank: 2.1, cormorant: 2.8, gannet: 2.3, colossus: 2.7, cedar: 1.5, redwood: 1.9, clampHeavy: 2.6, adapter2: 2.4, noseHeavy: 2.4, fairingBig: 2.6, titan: 3.2, torch: 1.8, atom: 2.0, ion: 1.1, puff: 1.2, squirt: 1.3, reaction2: 1.6, rcsBig: 1.5, truss: 1.7, airlock: 2.0, hub: 2.1, hab: 2.3, cupola: 2.0, delta: 1.8, canard: 1.2, tail: 1.6, heatshield3: 2.4, legsHeavy: 1.8, ridge: 1.6, seismo: 1.1, drill: 1.4, spectro: 0.9, reactor: 1.5, solarHuge: 1.8, antennaBig: 1.4 };
     return W2[id] || 1.6;
   }
   function visualDesign(sim) {
@@ -1942,7 +1976,8 @@
     var radials = [];
     for (i = 0; i < sim.design.radials.length; i++) {
       var r = sim.design.radials[i];
-      var keep = r.id === "fin" || r.id === "legs" || r.id === "rcs" || r.id === "solar" || r.id === "solarLarge" || r.id === "wing" || r.id === "ladder" || ((r.id === "alder" || r.id === "birch") && boostersAlive);
+      var rp = PARTS[r.id];
+      var keep = !!rp && !(rp.thrust && !boostersAlive);
       if (keep) radials.push({ uid: r.uid, id: r.id, anchor: Math.max(0, Math.min(stack.length - 1, r.anchor == null ? stack.length - 1 : r.anchor)) });
     }
     return { stack: stack, radials: radials };
@@ -1962,6 +1997,15 @@
   function extraDark(c, x0, x1) { return extraGrad(c, x0, x1, [[0, "#4a5670"], [0.4, "#2b3448"], [1, "#121828"]]); }
   function drawExtraPart(c, id, pp, w, hh, yt, yb, hw, pxPerM, lw) {
     var outline = "rgba(7,11,24,.72)"; c.strokeStyle = outline; c.lineWidth = lw;
+    /* map the expansion parts onto existing vector art, then add station modules below */
+    if (id === "adapter2") id = "taper";
+    else if (id === "heatshield3") id = "heatshield2";
+    else if (id === "fairingBig") id = "fairing";
+    else if (id === "noseHeavy") id = "nose";
+    else if (id === "ridge") id = "rover";
+    else if (id === "reactor" || id === "solarHuge") id = "batteryLarge";
+    else if (id === "antennaBig") id = "antenna";
+    else if (id === "seismo" || id === "drill" || id === "spectro") id = "goo";
     if (id === "lander") {
       c.fillStyle = extraCream(c, -hw, hw); roundRect(c, -hw, yt + hh * 0.1, w, hh * 0.82, pxPerM * 0.3); c.fill(); c.stroke();
       c.fillStyle = extraDark(c, -hw, hw); roundRect(c, -hw, yb - hh * 0.14, w, hh * 0.14, pxPerM * 0.12); c.fill(); c.stroke();
@@ -2052,6 +2096,25 @@
       c.fillStyle = "#1c2742"; c.fillRect(-hw * 0.82, yt + hh * 0.14, w * 0.82, hh * 0.72);
       for (var bl2 = 0; bl2 < 4; bl2++) { c.fillStyle = bl2 % 2 ? "#5fe3f0" : "#ffb454"; c.fillRect(-hw * 0.72 + bl2 * hw * 0.38, yt + hh * 0.22, hw * 0.26, hh * 0.56); }
       c.fillStyle = "#f4f1e6"; c.font = "800 " + Math.max(5, pxPerM * 0.28) + "px ui-monospace,monospace"; c.textAlign = "center"; c.fillText("⚡", hw * 0.74, yt + hh * 0.78); c.textAlign = "left";
+    } else if (id === "hub" || id === "airlock") {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.14); c.fill(); c.stroke();
+      c.fillStyle = "#ffb454"; c.fillRect(-hw + lw, yt + hh * 0.2, w - lw * 2, hh * 0.08);
+      if (id === "hub") { c.fillStyle = "#2b3448"; c.fillRect(-hw * 0.36, yt + hh * 0.38, w * 0.72, hh * 0.2); c.fillStyle = "#5fe3f0"; c.fillRect(-hw * 0.26, yt + hh * 0.44, w * 0.52, hh * 0.08); }
+      else { c.fillStyle = "#33405c"; c.fillRect(-hw * 0.28, yt + hh * 0.36, w * 0.56, hh * 0.44); c.fillStyle = "#9fd6ff"; c.beginPath(); c.arc(0, yt + hh * 0.58, hw * 0.12, 0, 6.283); c.fill(); }
+    } else if (id === "hab") {
+      c.fillStyle = extraCream(c, -hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.16); c.fill(); c.stroke();
+      c.fillStyle = "#ffb454"; c.fillRect(-hw + lw, yt + hh * 0.14, w - lw * 2, hh * 0.05); c.fillRect(-hw + lw, yt + hh * 0.8, w - lw * 2, hh * 0.05);
+      c.fillStyle = "#1c2742"; roundRect(c, -hw * 0.42, yt + hh * 0.36, hw * 0.84, hh * 0.22, pxPerM * 0.08); c.fill();
+      for (var hw2 = -1; hw2 <= 1; hw2++) { c.fillStyle = "#5fe3f0"; c.fillRect(hw2 * hw * 0.26 - hw * 0.06, yt + hh * 0.4, hw * 0.12, hh * 0.13); }
+    } else if (id === "cupola") {
+      c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt + hh * 0.3, w, hh * 0.66, pxPerM * 0.12); c.fill(); c.stroke();
+      c.fillStyle = "#7fdcf2"; c.beginPath(); c.moveTo(-hw * 0.82, yt + hh * 0.34); c.quadraticCurveTo(0, yt - hh * 0.12, hw * 0.82, yt + hh * 0.34); c.closePath(); c.fill(); c.strokeStyle = outline; c.stroke();
+      c.fillStyle = "rgba(255,255,255,.4)"; c.beginPath(); c.ellipse(-hw * 0.3, yt + hh * 0.18, hw * 0.2, hh * 0.06, -0.4, 0, 6.283); c.fill();
+    } else if (id === "truss") {
+      c.strokeStyle = "#c6d2e6"; c.lineWidth = Math.max(1.4, pxPerM * 0.09);
+      c.strokeRect(-hw * 0.8, yt, w * 0.8, hh);
+      c.beginPath(); c.moveTo(-hw * 0.8, yt); c.lineTo(hw * 0.8, yt + hh * 0.5); c.lineTo(-hw * 0.8, yt + hh); c.stroke();
+      c.beginPath(); c.moveTo(hw * 0.8, yt); c.lineTo(-hw * 0.8, yt + hh * 0.5); c.lineTo(hw * 0.8, yt + hh); c.stroke();
     } else {
       c.fillStyle = extraSteel(c, -hw, hw); roundRect(c, -hw, yt, w, hh, pxPerM * 0.14); c.fill(); c.stroke();
     }
@@ -2468,6 +2531,7 @@
   }
   function updateFlight(dt) {
     if (!sim) return;
+    lastFlightDt = dt;
     if (sim.landed) flagT += dt;
     if (launchCine.active) {
       launchCine.t += dt;
@@ -2585,6 +2649,12 @@
     if (sim.visited.halcyon) grantMilestone("flyby_halcyon");
     if (sim.visited.scoria) grantMilestone("flyby_scoria");
     if (sim.visited.tessaly) grantMilestone("flyby_tessaly");
+    if (sim.visited.kiln) grantMilestone("flyby_kiln");
+    if (sim.visited.willow) grantMilestone("flyby_willow");
+    if (sim.visited.mire) grantMilestone("flyby_mire");
+    if (sim.visited.aurelia) grantMilestone("flyby_aurelia");
+    if (sim.visited.nemeris) grantMilestone("flyby_nemeris");
+    if (sim.visited.sable) grantMilestone("flyby_sable");
     if (sim.rov) grantMilestone("rover");
     if (sim.landedEvent && !sim.landedEvent.crashed) {
       if (sim.landedEvent.on === "cinder") grantMilestone("land_cinder");
@@ -2592,6 +2662,11 @@
       if (sim.landedEvent.on === "ember") grantMilestone("land_ember");
       if (sim.landedEvent.on === "scoria") grantMilestone("land_scoria");
       if (sim.landedEvent.on === "tessaly") grantMilestone("land_tessaly");
+      if (sim.landedEvent.on === "willow") grantMilestone("land_willow");
+      if (sim.landedEvent.on === "kiln") grantMilestone("land_kiln");
+      if (sim.landedEvent.on === "mire") grantMilestone("land_mire");
+      if (sim.landedEvent.on === "aurelia") grantMilestone("land_aurelia");
+      if (sim.landedEvent.on === "sable") grantMilestone("land_sable");
       if (sim.landedEvent.on === "verdant" && sim.maxAlt >= 70000) {
         grantMilestone("return");
         if ((sim.orbitHoldBy.verdant || 0) >= 1) grantMilestone("returned_orbit");
@@ -2610,6 +2685,12 @@
     setText("tApo", s.escape ? "ESCAPE" : (s.apo > 1000 ? fmtDist(s.apo) : "—"));
     setText("tPe", s.pe > 0 ? fmtDist(s.pe) : "—");
     setText("tG", s.gForce.toFixed(1) + " g");
+    var qv = s.q || 0, mv = s.mach || 0;
+    setText("tQ", (qv >= 1000 ? (qv / 1000).toFixed(1) + "kPa" : Math.round(qv) + "Pa") + " M" + mv.toFixed(1));
+    setText("tTwr", (s.twr || 0).toFixed(2));
+    var ot = null; try { ot = sim.orbitTiming(sim.body); } catch (eOT) {}
+    if (!ot || s.landed || ot.escape) setText("tOrbit", s.escape ? "ESCAPE" : "—");
+    else { var od = ot.tAp, omin = Math.floor(od / 60), osec = Math.floor(od % 60); setText("tOrbit", od > 5999 ? "+" + Math.round(od / 60) + " min" : "+" + omin + ":" + (osec < 10 ? "0" : "") + osec); }
     setText("tTime", fmtTime(s.missionTime));
     var vb = D.BODY[s.body] || D.BODY.verdant;
     var where;
@@ -2665,7 +2746,7 @@
     var rec = $("btnRecover"); if (rec) rec.classList.toggle("hidden", !s.landed);
     var mb = $("mapBar"); if (mb) mb.classList.toggle("hidden", !state.mapView);
     var hd = $("hud"); if (hd) { hd.classList.toggle("hud-touch", !!state.touchMode); hd.classList.toggle("mapping", !!state.mapView); }
-    var c = storyContract();
+    var c = storyContract() || epilogueContract();
     if (c) {
       var prog = "";
       if (c.type === "orbit") prog = " · " + Math.min(c.hold || 3, Math.floor((sim.orbitHoldBy[c.body] || 0) * 10) / 10) + "/" + (c.hold || 3) + " s";
@@ -2743,6 +2824,16 @@
       row.innerHTML = txt; storyBox.appendChild(row);
     });
     box.appendChild(storyBox);
+    var hE = document.createElement("div"); hE.className = "mc-head"; hE.innerHTML = '<b>EPILOGUE CONTRACTS</b><small>' + (state.epiDone || []).length + ' / ' + D.EPILOGUE.length + ' done · open after the story</small>'; box.appendChild(hE);
+    var epBox = document.createElement("div"); epBox.className = "mc-list";
+    var epCur = epilogueContract();
+    D.EPILOGUE.forEach(function (c, i) {
+      var done = (state.epiDone || []).indexOf(c.id) !== -1, isActive = epCur && epCur.id === c.id;
+      var row = document.createElement("div"); row.className = "contract-row" + (done ? " done" : (isActive ? " active" : " locked")); row.setAttribute("data-epilogue", c.id);
+      row.innerHTML = '<div class="cr-mark">' + (done ? "✓" : (isActive ? "●" : (i + 1))) + '</div><div class="cr-body"><b>' + esc(c.name) + '</b><span>' + esc(c.goal) + '</span>' + (isActive ? '<small>' + esc(c.detail) + '</small>' : '') + '</div><div class="cr-reward">' + (done ? "PAID" : (isActive ? "ACTIVE" : "LOCKED")) + '<small>+' + c.sci + ' sci · +' + c.rep + ' rep' + (isCareer() ? ' · +' + fmtNum(c.reward) + ' ◈' : '') + '</small></div>';
+      epBox.appendChild(row);
+    });
+    box.appendChild(epBox);
     var h2 = document.createElement("div"); h2.className = "mc-head"; h2.innerHTML = '<b>SIDE CONTRACTS</b><small>' + state.sideActive.length + ' / 3 active · ' + state.sideDone.length + ' done</small>'; box.appendChild(h2);
     var sideBox = document.createElement("div"); sideBox.className = "mc-list";
     state.sideActive.forEach(function (id) {
@@ -3471,7 +3562,8 @@
     api.cycleSymmetry = cycleSymmetry; api.saveCraft = saveCraft; api.loadCraft = loadCraft;
     api.storyInfo = function () {
       var sc = storyContract();
-      return { story: sc ? sc.id : null, completed: state.completed.slice(), sideActive: state.sideActive.slice(), sideDone: state.sideDone.slice(), sideOffers: sideAvailable().map(function (c) { return c.id; }), milestones: Object.keys(state.milestones) };
+      var ep = epilogueContract();
+      return { story: sc ? sc.id : null, completed: state.completed.slice(), sideActive: state.sideActive.slice(), sideDone: state.sideDone.slice(), epilogue: ep ? ep.id : null, epiDone: (state.epiDone || []).slice(), sideOffers: sideAvailable().map(function (c) { return c.id; }), milestones: Object.keys(state.milestones) };
     };
     api.scienceList = function () {
       if (!sim) return [];
@@ -3546,6 +3638,9 @@
     api.landOnMoss = function () { return api.landOn("moss", 2); };
     api.landOnEmber = function () { return api.landOn("ember", 2); };
     api.landOnVerdant = function () { return api.landOn("verdant", 2); };
+    api.render3d = function () { return window.SL3D ? window.SL3D.info() : null; };
+    api.resetCamera = function () { if (window.SL3D) window.SL3D.resetCamera(); };
+    api.orbitCamera = function (yaw, pitch, zoom) { return window.SL3D ? window.SL3D.orbit(yaw, pitch, zoom) : null; };
     api.completeActiveContract = function () {
       var s = ensureFlightForDebug();
       var c = storyContract(); if (!c) return null;
@@ -3583,8 +3678,8 @@
       if (careerIntro.t >= careerIntro.dur) endCareerIntro();
       if (careerIntro) { drawCareerIntro(time); requestAnimationFrame(frame); return; }
     }
-    if (state.screen === "title") drawTitleScene(time);
-    else if (state.screen === "vab") drawVAB(time);
+    if (state.screen === "title") { if (window.SL3D) window.SL3D.setActive(false); drawTitleScene(time); }
+    else if (state.screen === "vab") { if (window.SL3D) window.SL3D.setActive(false); drawVAB(time); }
     else if (state.screen === "flight") { updateFlight(dt); drawFlight(); }
     requestAnimationFrame(frame);
   }

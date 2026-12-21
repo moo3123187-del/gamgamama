@@ -1,0 +1,252 @@
+===== Driftdeep QA log — 2026-12-21T18:44Z =====
+
+## desktop (191 checks: node tools/qa-driftdeep.mjs --only=desktop --shots=1)
+
+=== DESKTOP PLAYTHROUGH (1180x760, real mouse + keyboard) ===
+ok   title screen visible
+ok   How to play opens
+ok   How to play closes
+ok   start button begins dive intro
+ok   Space skips intro
+ok   audio context running after start click
+ok   sound sources started (ambient / sfx)
+ok   mute button mutes and persists
+ok   mute button unmutes
+ok   W key swims forward
+ok   mouse drag turns the view
+ok   holding Space swims up to the surface and refills air
+ok   the diver stands on dry land at Launch Cay
+ok   air refills above water on land
+ok   HUD shows ABOVE WATER, the day clock and the island name
+ok   Launch Cay pad prompt shows 0/4 rocket parts
+ok   W walks on the island sand
+ok   Space jumps on land
+ok   the diver lands back on the sand
+ok   night falls above water and the clock shows 22:xx
+ok   morning returns above water
+ok   Signal Isle relay site is reachable on foot
+ok   prompt offers Energy Cell pickup
+ok   E collects cargo Energy Cell
+ok   E collects trench Energy Cell
+ok   gathered 3 Scrap with E at nodes
+ok   gathered 3 Quartz with E at nodes
+ok   gathered 2 Bio-Gel with E at nodes
+ok   E at lifepod fabricator opens fabricator
+ok   fabricator panel visible
+ok   click Beacon Battery craft button
+ok   Beacon Battery crafted
+ok   antenna prompt offers install
+ok   battery install starts rescue cinematic
+ok   radio message shows during rescue
+ok   rescue cinematic finishes (Kestrel shot down)
+ok   story moves to stage 2 after rescue twist
+ok   gathered 2 more Scrap for the radio
+ok   gathered 1 more Quartz for the radio
+ok   gathered 1 Kelp Fiber for the radio
+ok   re-open fabricator for radio
+ok   click Long-Range Radio craft button
+ok   Long-Range Radio built
+ok   radio_online message shown
+ok   story at stage 3 (signals)
+ok   camp prompt at seabase1
+ok   camp terminal read: seabase1
+ok   camp prompt at seabase2
+ok   camp terminal read: seabase2
+ok   camp prompt at seabase3
+ok   camp terminal read: seabase3
+ok   all 3 camps give blueprints and advance to stage 4
+ok   island stop reachable: Gull Atoll supply crate
+ok   E reads Gull Atoll supply crate
+ok   Twin-Cell Tank blueprint unlocked
+ok   island stop reachable: Signal Isle relay terminal
+ok   E reads Signal Isle relay terminal
+ok   Signal Isle relay advances the story to stage 5
+ok   island stop reachable: Wreck Beach salvage terminal
+ok   E reads Wreck Beach salvage terminal
+ok   Dart Seaglide blueprint unlocked
+ok   Wreck Beach advances the story to stage 6
+ok   island stop reachable: Tower Rock survey mast
+ok   E reads Tower Rock survey mast
+ok   Abyssal Pressure Suit blueprint unlocked
+ok   Tower Rock advances the story to stage 7
+ok   four island sites read and three blueprints unlocked
+ok   island pickup prompt offers Beach Fiber
+ok   E collects Beach Fiber on the island
+ok   gathered Nickel Ore at a deep node
+ok   scan label names the fragment
+ok   hold K scans fragment 1
+ok   hold K scans fragment 2
+ok   2 salvage fragments unlock Signal Beacon blueprint
+ok   open fabricator for builder
+ok   craft Habitat Builder
+ok   Habitat Builder owned
+ok   B enters build mode
+ok   build panel visible
+ok   Digit1 + E places Habitat Room
+ok   B exits build mode
+ok   prompt offers Enter Habitat
+ok   E steps inside the habitat
+ok   habitat interior UI active
+ok   W walks inside the habitat
+ok   habitat fabricator prompt
+ok   interior fabricator opens fabricator UI
+ok   still inside habitat after closing fabricator
+ok   habitat bed restores health
+ok   grow bed yields a Ration Pack
+ok   med fabricator prints a Med Kit from Bio-Gel + Kelp
+ok   storage locker prompt
+ok   storage locker panel opens
+ok   locker Store moves 1 scrap into storage
+ok   locker Take moves it back to the pack
+ok   Escape closes the locker
+ok   hatch prompt offers Leave Habitat
+ok   E at hatch leaves the habitat
+ok   exterior view restored
+ok   Escape pauses
+ok   Save & quit returns to title
+ok   Continue button offered after reload
+ok   Continue resumes the dive
+ok   save kept cells, battery and story
+ok   save kept fragments, blueprint and builder
+ok   save kept built habitat
+ok   open fabricator for Signal Beacon
+ok   craft Signal Beacon
+ok   beacon item crafted
+ok   V drops a Signal Beacon
+ok   beacon gets a compass pin
+ok   second V with 0 beacons does nothing (no duplicate drop)
+ok   cache prompt at Dunes
+ok   Dunes cache unlocks Stasis Emitter
+ok   Lantern cache unlocks Thermal Blade Coil
+ok   open fabricator for stasis + thermals
+ok   craft Stasis Emitter
+ok   craft Thermal Blade Coil
+ok   stasis + thermal gear owned
+ok   scan hull fragment 1
+ok   scan hull fragment 2
+ok   scan scanner fragment 1
+ok   scan scanner fragment 2
+ok   2 scanner fragments unlock Scanner Array
+ok   slot 5 selects Scanner Array
+ok   Scanner Array placed
+ok   scanner array pings the remaining fragment
+ok   3 hull fragments unlock Goliath Mobile Base
+ok   open fabricator for Goliath
+ok   craft Goliath Mobile Base
+ok   Goliath spawned with 520 hull
+ok   prompt offers boarding the Goliath
+ok   E boards the Goliath
+ok   Goliath supplies air
+ok   Goliath pilots forward with W
+ok   G opens the on-board fabricator while piloting
+ok   still piloting after closing fabricator
+ok   E leaves the Goliath
+ok   loose salvage prompt
+ok   collecting loose salvage gives +2 scrap +1 quartz
+ok   a Cinder Stalker snatches loose-1
+ok   loose-1 marked carried while held
+ok   R stasis freezes the stalker and drops the salvage
+ok   dropped salvage is free to collect again
+ok   Snapfin burrow ambushes and damages the diver
+ok   leviathan patrol roar telegraphs on HUD
+ok   leviathan lunge grabs the diver
+ok   leviathan grab hurts then releases the diver
+ok   slashing a Sunfin school catches a meal
+ok   open fabricator for suit
+ok   craft Reinforced Dive Suit
+ok   Reinforced Suit raises the crush limit to 72 m
+ok   vault terminal prompt
+ok   vault read: infected and story advances to stage 8
+ok   rocket blueprint is not given by the vault any more
+ok   the story has at least 14 stages
+ok   open fabricator for Abyssal Pressure Suit
+ok   craft Abyssal Pressure Suit
+ok   Abyssal Pressure Suit raises the crush limit to 128 m
+ok   Sunken City Warden lab prompt
+ok   Sunken City zone reached
+ok   Sunken City lab gives the Aegis Warden Suit blueprint and stage 9
+ok   open fabricator for Aegis Warden Suit
+ok   craft Aegis Warden Suit
+ok   Aegis Warden Suit removes the crush limit
+ok   Glass Reef observatory prompt
+ok   Glass Reef gives the Warden Lens and stage 10
+ok   Whalefall Basin reactor prompt
+ok   Whalefall Basin gives the Reactor Core and stage 11
+ok   Bloom prompt
+ok   Bloom sample collected
+ok   open fabricator for Panacea
+ok   craft Panacea from sample, lens, core and ion
+ok   Panacea cures the Bloom and advances to stage 12
+ok   Abyss Gate Atlas prompt
+ok   Atlas gives the Escape Rocket blueprint and stage 13
+ok   open fabricator for rocket parts
+ok   craft rocketHull
+ok   craft rocketDrive
+ok   craft rocketFuel
+ok   craft rocketCore
+ok   all 4 rocket parts built
+ok   Launch Cay pad prompt offers launch
+ok   the launch pad is on Launch Cay above water
+ok   launch starts
+ok   launch cinematic ends on victory screen
+ok   victory overlay visible
+ok   victory stats show 4/4 rocket parts
+ok   victory -> Back to title
+ok   save cleared after victory (no stale Continue)
+ok   desktop: no page or console errors
+
+QA finished: all checks passed
+
+## phone (node tools/qa-driftdeep.mjs --only=phone --shots=1)
+
+=== PHONE PLAYTHROUGH (390x844, touch) ===
+ok   phone boots in touch mode
+ok   title has no horizontal overflow
+ok   tap Start dive begins intro
+ok   tap skips the intro
+ok   touch controls shown
+ok   phone HUD has no overlaps at start
+ok   phone radio box does not overlap other HUD
+ok   touch stick swims the diver
+ok   touch drag looks around
+ok   phone HUD has no overlaps on an island
+ok   phone diver stands on Gull Atoll
+ok   touch USE opens the Gull Atoll supply crate
+ok   touch RISE jumps on land
+ok   touch USE collects a node
+ok   holding touch SCAN reads a fragment
+ok   LOG button opens field log on phone
+ok   field log panel fits the phone screen
+ok   log close X works on phone
+ok   pause button opens pause on phone
+ok   resume returns to play
+ok   touch USE opens the fabricator
+ok   fabricator panel fits the phone screen
+ok   fabricator close X returns to play on phone
+ok   fabricator re-opens with touch USE
+ok   tapping a fabricator recipe crafts it on phone
+ok   tap-craft Habitat Builder
+ok   fabricator bottom Back button closes it after scrolling
+ok   touch BUILD enters build mode
+ok   touch BUILD + USE places a Habitat Room
+ok   touch BUILD again exits build mode
+ok   touch USE enters the habitat interior
+ok   phone habitat interior HUD has no overlaps
+ok   aiming at the fabricator selects it (not the closer grow bed)
+ok   touch USE opens the interior fabricator
+ok   interior fabricator closes with Back on phone
+ok   no station prompt when looking at the ceiling in the habitat
+ok   touch USE with no station aimed keeps you inside the habitat
+ok   touch USE at the hatch leaves the habitat
+ok   beacon chip drops a Signal Beacon on phone
+ok   tap-craft Stasis Emitter
+ok   STASIS touch button appears once owned
+ok   phone HUD still clean with extra buttons
+ok   tapping STASIS fires the stasis field
+ok   phone pause -> save & quit
+ok   phone Continue offered after reload
+ok   phone Continue resumes the dive
+ok   phone save kept habitat, builder and scanned fragment
+ok   phone: no page or console errors
+
+QA finished: all checks passed

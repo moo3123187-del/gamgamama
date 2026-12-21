@@ -644,3 +644,33 @@ body.coop .boss-bar{top:162px}
 .zone-pips.long{gap:3px}
 
 .map-node.rush-node{box-shadow:0 0 0 3px rgba(255,224,138,.45)}
+
+/* ---------- expansion: Endless Horde map node ---------- */
+.map-node.horde-node{background:linear-gradient(180deg,#c9a6ff,#6a3fb0);color:#fff3d6;box-shadow:0 0 0 3px rgba(210,180,255,.4),0 4px 0 rgba(42,26,18,.55),0 8px 14px rgba(0,0,0,.3)}
+.map-node.horde-node .nlabel{background:rgba(40,20,64,.88);color:#f0e0ff;border-color:rgba(230,200,255,.55)}
+
+/* ---------- expansion: tighter map labels on mid-size screens ---------- */
+@media (min-width:701px) and (max-width:1280px){
+  .map-node{width:52px;height:52px;font-size:19px}
+  .map-node.kiosk{width:40px;height:40px;font-size:15px}
+  .map-node .nlabel{font-size:8.5px;letter-spacing:.25px;padding:1px 4px}
+}
+
+/* ---------- expansion: single-column map at tablet widths (labels on demand) ---------- */
+@media (min-width:701px) and (max-width:980px){
+  .map-node{width:38px;height:38px;font-size:15px}
+  .map-node.kiosk{width:34px;height:34px;font-size:13px}
+  .map-node .nlabel{display:none}
+  .map-node.kiosk .nlabel,.map-node.current .nlabel{display:block}
+  .map-node.current .nlabel{top:calc(100% + 4px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);font-size:9.5px;letter-spacing:.4px;padding:1px 5px}
+  .map-node[data-stage="0"].current .nlabel{left:-10px;transform:none}
+  .map-node[data-stage="8"].current .nlabel,.map-node[data-stage="9"].current .nlabel{left:auto;right:-8px;transform:none}
+  .map-node.kiosk .nlabel{font-size:8.5px;letter-spacing:.25px;padding:1px 4px;top:auto;bottom:calc(100% + 4px);left:50%;right:auto;transform:translateX(-50%)}
+  .map-node[data-shop="1"] .nlabel{top:50%;bottom:auto;left:calc(100% + 6px);right:auto;transform:translateY(-50%)}
+}
+
+/* ---------- expansion: smaller map markers on phones so sixteen stages fit ---------- */
+@media (max-width:700px){
+  .map-node{width:36px;height:36px;font-size:14px}
+  .map-node.kiosk{width:30px;height:30px;font-size:12px}
+}

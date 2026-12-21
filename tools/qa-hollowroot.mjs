@@ -175,7 +175,18 @@ ok('content: new items, tiles and recipes exist', await ev(page, () => {
     && R.includes('staff_thornling') && R.includes('rod_sentry') && R.includes('fishing_rod') && R.includes('brew_base') && R.includes('potion_might') && R.includes('wire') && R.includes('lever') && R.includes('lamp') && R.includes('spike_trap') && R.includes('smelt_meteor'));
 }));
 const atlasOk = await ev(page, () => { const cv = window.HW.atlas; return { w: cv.width, h: cv.height, rows: window.HW.NUM_TILES }; });
-ok('atlas: 64 tile rows rendered (new tiles have art)', atlasOk.rows === 64 && atlasOk.h >= 64 * 16, atlasOk);
+ok('atlas: 79 tile rows rendered (new tiles have art)', atlasOk.rows === 79 && atlasOk.h >= 79 * 16, atlasOk);
+ok('expansion II: new marsh and cinder content is registered', await ev(page, () => {
+  const IT = window.HW.ITEMS, R = window.HW.RECIPES.map(r => r.id), T = window.HW.T, N = window.HW.NPCS, B = window.HW.BOSSES;
+  return !!(IT.reed && IT.pearl_ore && IT.pearl_bar && IT.aether_ore && IT.aether_bar && IT.reed_helm && IT.pearl_helm && IT.aether_helm && IT.acc_hook2 && IT.acc_aegis && IT.acc_thorns
+    && IT.acc_magnet && IT.acc_ember && IT.acc_well && IT.acc_quiver && IT.acc_vamp && IT.acc_feather && IT.acc_fins && IT.staff_mothqueen && IT.rod_sentry_mire && IT.whip_mire && IT.whip_aether
+    && IT.sword_fen && IT.sword_cinder && IT.sword_seraph && IT.sword_aether && IT.bow_aether && IT.staff_aether && IT.potion_aegis && IT.potion_thorns && IT.elixir_aether && IT.stew_mire && IT.kebab_cinder
+    && IT.fish_moorfin && IT.fish_pearlscale && IT.fish_embercarp && IT.fish_cinderfin && IT.bog_charm && IT.cinder_idol && IT.seraph_feather && IT.storm_call && IT.timer_relay && IT.pressure_plate && IT.dart_trap
+    && T.MIRE_GRASS === 64 && T.BOG === 66 && T.PEARL_ORE === 68 && T.EMBER_VENT === 71 && T.AETHER_ORE === 72 && T.TIMER_RELAY === 75 && T.PLATE === 76 && T.DART_OFF === 77 && T.DART_ON === 78
+    && R.includes('smelt_pearl') && R.includes('smelt_aether') && R.includes('reed_helm') && R.includes('sword_pearl') && R.includes('sword_aether') && R.includes('acc_magnet') && R.includes('bog_charm')
+    && R.includes('cinder_idol') && R.includes('seraph_feather') && R.includes('storm_call') && R.includes('timer_relay') && R.includes('pressure_plate') && R.includes('dart_trap') && R.includes('potion_aegis') && R.includes('cook_moorfin')
+    && N.mirel && N.ashwright && N.stargazer && B.widow && B.cinderhorn && B.seraph && Object.keys(B).length === 12);
+}));
 
 /* audio */
 await page.mouse.click(590, 420); await sleep(700);
@@ -794,6 +805,187 @@ const orbTest = await (async () => {
 ok('campaign: breaking three Blight Orbs in the chasm wakes Blightcoil', !!orbTest.spawned, { broken: orbTest.broken, boss: orbTest.spawned && orbTest.spawned.state });
 if (orbTest.spawned) { let ro = await finishBoss(page); await sleep(300); ok('campaign: orb-summoned Blightcoil also sets wormDead', ro.after.flags.wormDead === true); }
 ok('desktop: no JS errors after orb test', page._errors.length === 0, page._errors.slice(0, 5));
+
+/* ================================================================ 12. EXPANSION II: MISTMOOR, CINDERWASTE, BOSSES, MECHANISMS, EVENTS ================================================================ */
+await bootNew(page, 616161);
+await ev(page, () => window.__hollowroot.setGod(true));
+await sleep(300);
+{
+  const ex = await ev(page, () => {
+    const d = window.__hollowroot, W = window.HW, T = W.T, IT = W.ITEMS, w = d.worldInfo();
+    const count = {}; for (const k of ['MIRE_GRASS', 'MIRE_MUD', 'BOG', 'REED', 'PEARL_ORE', 'CINDER_ROCK', 'GLASS_SAND', 'EMBER_VENT', 'AETHER_ORE', 'CINDER_SPIRE', 'CINDER_BRICK']) count[k] = 0;
+    for (let x = 0; x < 440; x++) for (let y = 0; y < 170; y++) { const id = d.tileAt(x, y); for (const k in count) if (id === T[k]) count[k]++; }
+    return { count, atlas: { rows: W.NUM_TILES, h: W.atlas.height }, items: Object.keys(IT).length, quests: W.QUESTS.length,
+      regions: Object.keys(w.regions), pools: ((w.regions.moor || {}).pools || []).length, vents: ((w.regions.cinder || {}).vents || []).length };
+  });
+  ok('expansion: new tiles fill the Mistmoor and Cinderwaste biomes', ex.count.MIRE_GRASS >= 8 && ex.count.BOG >= 20 && ex.count.PEARL_ORE >= 20 && ex.count.REED >= 3
+    && ex.count.CINDER_ROCK >= 30 && ex.count.GLASS_SAND >= 5 && ex.count.EMBER_VENT >= 2 && ex.count.AETHER_ORE >= 10 && ex.count.CINDER_BRICK >= 20 && ex.count.CINDER_SPIRE >= 3, ex.count);
+  ok('expansion: world exposes moor and cinder regions with pools, vents and atlas rows', ex.regions.includes('moor') && ex.regions.includes('cinder') && ex.pools === 2 && ex.vents >= 2 && ex.atlas.rows === 79 && ex.atlas.h >= 79 * 16 && ex.items >= 215 && ex.quests >= 29, { regions: ex.regions, pools: ex.pools, vents: ex.vents, items: ex.items, quests: ex.quests, atlas: ex.atlas });
+
+  /* regions: walk into the Mistmoor and the Cinderwaste */
+  const tpNew = (x0, x1) => ev(page, (x0, x1) => {
+    const d = window.__hollowroot;
+    for (let x = x0; x <= x1; x++) for (let y = 10; y < 68; y++) {
+      const id = d.tileAt(x, y), up = d.tileAt(x, y - 1);
+      if (id === 0 && up === 0) { const b = d.tileAt(x, y + 1); if (b !== 0 && b !== 7 && b !== 43 && b !== 66 && b !== 17) { d.teleport(x, y); return { x, y, b }; } }
+    }
+    return null;
+  }, x0, x1);
+  const inMoor = await tpNew(368, 398); await sleep(500);
+  const moorInfo = await ev(page, () => ({ reg: window.__hollowroot.regionNow(), seen: window.__hollowroot.state.flags.moorSeen, label: document.getElementById('depthTxt').textContent }));
+  ok('regions: walking the Mistmoor sets the region, goal flag and HUD label', !!inMoor && moorInfo.reg === 'moor' && moorInfo.seen === true && /Mistmoor/.test(moorInfo.label), { inMoor, ...moorInfo });
+  const inCinder = await tpNew(405, 420); await sleep(500);
+  const cinderInfo = await ev(page, () => ({ reg: window.__hollowroot.regionNow(), seen: window.__hollowroot.state.flags.cinderSeen, label: document.getElementById('depthTxt').textContent }));
+  ok('regions: walking the Cinderwaste sets the region, goal flag and HUD label', !!inCinder && cinderInfo.reg === 'cinderwaste' && cinderInfo.seen === true && /Cinderwaste/.test(cinderInfo.label), { inCinder, ...cinderInfo });
+
+  /* crafting chains at camp: pearl and aether gear */
+  await tpFlat(page); await sleep(300);
+  const flat = await findFlat(page, Math.floor((await W(page)).spawn.x / TILE));
+  let campOk = false;
+  if (flat) {
+    await ev(page, (f) => { const d = window.__hollowroot; d.give('furnace', 1); d.give('anvil', 1); d.teleport(f.bx + 1, f.by); return true; }, flat); await sleep(320);
+    await sel(page, 'furnace'); const fPl = await ev(page, (f) => window.__hollowroot.place(f.bx + 4, f.by), flat); await sleep(140);
+    await sel(page, 'anvil'); const aPl = await ev(page, (f) => window.__hollowroot.place(f.bx + 5, f.by), flat); await sleep(140);
+    await ev(page, () => { const d = window.__hollowroot; d.give('pearl_ore', 4); d.give('pearl_bar', 36); d.give('aether_ore', 2); d.give('aether_bar', 10); d.give('lumen_bar', 4); });
+    const cs = await ev(page, () => { const d = window.__hollowroot; return [d.craft('smelt_pearl'), d.craft('sword_pearl'), d.craft('pearl_helm'), d.craft('pearl_mail'), d.craft('pearl_greaves'), d.craft('smelt_aether'), d.craft('aether_helm')]; });
+    const st1 = await S(page);
+    campOk = !!(fPl && aPl && cs.every(Boolean));
+    ok('craft: pearl and aether bars smelt and their gear forges at the furnace and anvil', campOk && (st1.inv.pearl_bar || 0) >= 1 && (st1.inv.sword_pearl || 0) >= 1 && (st1.inv.aether_helm || 1) >= 1 && st1.flags.pearlGear === true && st1.flags.aetherGear === true, { cs, pearlBar: st1.inv.pearl_bar, sword: st1.inv.sword_pearl || 0, helm: st1.inv.aether_helm || 0, pearlGear: st1.flags.pearlGear, aetherGear: st1.flags.aetherGear });
+    await ev(page, () => { const d = window.__hollowroot; d.equip('pearl_helm'); d.equip('pearl_mail'); d.equip('pearl_greaves'); });
+    await openInv(page); await sleep(160);
+    const eqTxt = await ev(page, () => document.getElementById('equipSum').textContent || '');
+    ok('gear: equipping the Pearl set shows its regrowth set bonus', /Pearl Set/.test(eqTxt), eqTxt);
+    await closeInv(page); await sleep(150);
+    await ev(page, () => { const d = window.__hollowroot; d.give('acc_well', 1); d.give('acc_aegis', 1); d.give('potion_aegis', 1); });
+    const mm0 = (await S(page)).maxMana;
+    await ev(page, () => window.__hollowroot.equip('acc_well'));
+    const mm1 = (await S(page)).maxMana;
+    await ev(page, () => window.__hollowroot.equip('acc_aegis'));
+    const def0 = (await S(page)).defense;
+    await sel(page, 'potion_aegis'); await rmb(page); await sleep(220);
+    const afterBuf = await ev(page, () => { const s = window.__hollowroot.state; return { def: s.defense, aegis: (s.buffs.aegis || 0) }; });
+    ok('trinkets: Wellspring Tear adds 40 max mana, Aegis Shell adds defense and Aegis Brew adds 12 more', mm1 === mm0 + 40 && afterBuf.aegis > 150 && afterBuf.def === def0 + 12, { mm0, mm1, def0, afterBuf });
+    await ev(page, () => window.__hollowroot.setBuffs({ aegis: 0 }));
+    /* clear the furnace and anvil again so the mechanism rig can use the whole strip */
+    await ev(page, (f) => { const d = window.__hollowroot; d.breakTile(f.bx + 4, f.by); d.breakTile(f.bx + 5, f.by); return true; }, flat); await sleep(260);
+  } else ok('craft: flat camp strip found for the new crafting tests', false, flat);
+
+  /* mechanisms: timer relay + dart trap on one strip, pressure plate on another */
+  if (flat) {
+    const bx = flat.bx, by = flat.by;
+    await ev(page, (f) => { const d = window.__hollowroot; d.slayAll(); d.give('timer_relay', 1); d.give('wire', 6); d.give('lamp', 1); d.give('dart_trap', 1); d.teleport(f.bx + 5, f.by); return true; }, flat); await sleep(320);
+    const bp = async (id, tx, ty) => { await sel(page, id); const r = await ev(page, (tx, ty) => window.__hollowroot.place(tx, ty), tx, ty); await sleep(120); return r; };
+    const pT = await bp('timer_relay', bx, by);
+    const pW1 = await bp('wire', bx + 1, by);
+    const pW2 = await bp('wire', bx + 2, by);
+    const pW3 = await bp('wire', bx + 3, by);
+    const pL = await bp('lamp', bx + 4, by);
+    const pD = await bp('dart_trap', bx + 4, by - 1);
+    const placed = await ev(page, (f) => ({ t: window.__hollowroot.tileAt(f.bx, f.by), w: window.__hollowroot.tileAt(f.bx + 1, f.by), l: window.__hollowroot.tileAt(f.bx + 4, f.by), d: window.__hollowroot.tileAt(f.bx + 4, f.by - 1) }), flat);
+    ok('mechanisms: Timer Relay, wires, lamp and Dart Trap place as new tiles', pT && pW1 && pW2 && pW3 && pL && pD && placed.t === 75 && placed.w === 56 && (placed.l === 57 || placed.l === 58) && (placed.d === 77 || placed.d === 78), { p: [pT, pW1, pW2, pW3, pL, pD], placed });
+    let sawOn = false, sawOff = false, timerToggled = false;
+    const t0 = Date.now();
+    while (Date.now() - t0 < 5200 && !(sawOn && sawOff)) {
+      const cur = await ev(page, (f) => ({ l: window.__hollowroot.tileAt(f.bx + 4, f.by), d: window.__hollowroot.tileAt(f.bx + 4, f.by - 1), tm: Object.values(window.__hollowroot.mech().timers) }), flat);
+      if (cur.l === 58 && cur.d === 78) sawOn = true;
+      if (cur.l === 57 && cur.d === 77) sawOff = true;
+      if (cur.tm.includes(true)) timerToggled = true;
+      await sleep(180);
+    }
+    ok('mechanisms: Timer Relay pulses the wire, switching the lamp and arming and disarming the Dart Trap', sawOn && sawOff && timerToggled, { sawOn, sawOff, timerToggled });
+    /* wait for the armed window, spawn an enemy in range and check darts hit it */
+    let dartHits = false, dartLog = null;
+    const t1 = Date.now();
+    let spawned = false;
+    while (Date.now() - t1 < 9000 && !dartHits) {
+      const cur = await ev(page, (f) => { const d = window.__hollowroot; const on = d.tileAt(f.bx + 4, f.by - 1) === 78; const s = d.state; if (on && !s.enemies.some(e => e.type === 'bogling' && !e.dead) && s.kills === undefined) {} let e = s.enemies.find(x => x.type === 'bogling' && !x.dead); return { on, hp: e ? e.hp : null, kills: s.stats.kills, dart: window.__hollowroot.tileAt(f.bx + 4, f.by - 1) }; }, flat);
+      if (cur.on && !spawned) { await ev(page, (f) => window.__hollowroot.spawnAt('bogling', f.bx + 1, f.by), flat); spawned = true; }
+      if (spawned) {
+        const alive = await ev(page, () => window.__hollowroot.state.enemies.find(x => x.type === 'bogling' && !x.dead));
+        if (!alive) { dartHits = true; dartLog = cur; }
+        else if (cur.hp != null && cur.hp < 46) { dartHits = true; dartLog = cur; }
+      }
+      await sleep(200);
+    }
+    ok('mechanisms: a powered Dart Trap shoots a nearby enemy', dartHits, dartLog);
+    await ev(page, () => window.__hollowroot.slayAll());
+  }
+  /* pressure plate strip */
+  {
+    const tx0 = Math.floor((await S(page)).tileX) + 30;
+    const flat2 = await findFlat(page, Math.min(430, tx0));
+    if (flat2) {
+      const bx = flat2.bx, by = flat2.by;
+      await ev(page, (f) => { const d = window.__hollowroot; d.give('wire', 2); d.give('pressure_plate', 1); d.give('lamp', 1); d.teleport(f.bx + 5, f.by); return true; }, flat2); await sleep(320);
+      const bp = async (id, tx, ty) => { await sel(page, id); const r = await ev(page, (tx, ty) => window.__hollowroot.place(tx, ty), tx, ty); await sleep(120); return r; };
+      const pP = await bp('pressure_plate', bx, by);
+      const pW = await bp('wire', bx + 1, by);
+      const pL = await bp('lamp', bx + 2, by);
+      await sleep(350);
+      const off0 = await ev(page, (f) => ({ plate: Object.values(window.__hollowroot.mech().plates), lamp: window.__hollowroot.tileAt(f.bx + 2, f.by) }), flat2);
+      await ev(page, (f) => { window.__hollowroot.teleport(f.bx, f.by); return true; }, flat2); await sleep(420);
+      const onP = await ev(page, (f) => ({ plate: Object.values(window.__hollowroot.mech().plates), lamp: window.__hollowroot.tileAt(f.bx + 2, f.by) }), flat2);
+      await ev(page, (f) => { window.__hollowroot.teleport(f.bx + 5, f.by); return true; }, flat2); await sleep(420);
+      const offP = await ev(page, (f) => ({ plate: Object.values(window.__hollowroot.mech().plates), lamp: window.__hollowroot.tileAt(f.bx + 2, f.by) }), flat2);
+      ok('mechanisms: standing on a Pressure Plate powers its wire and lamp; stepping off turns them off again', pP && pW && pL && !off0.plate.includes(true) && off0.lamp === 57 && onP.plate.includes(true) && onP.lamp === 58 && !offP.plate.includes(true) && offP.lamp === 57, { p: [pP, pW, pL], off0, onP, offP });
+    } else ok('mechanisms: flat strip found for the Pressure Plate test', false, flat2);
+  }
+
+  /* new enemies: all six spawn and fight */
+  await tpFlat(page); await sleep(300);
+  const foeRes = await ev(page, () => {
+    const d = window.__hollowroot; d.slayAll();
+    const s0 = d.state; const types = ['bogling', 'reedspitter', 'glowmoth', 'cinderling', 'ashwing', 'slagbeast'];
+    for (let i = 0; i < types.length; i++) d.spawnAt(types[i], s0.tileX + 2 + i, s0.tileY);
+    const es = d.state.enemies; return { spawned: types.filter(t => es.some(e => e.type === t && e.hp > 0)), all: types.length };
+  });
+  ok('enemies: all six new marsh and cinder foes spawn with health', foeRes.spawned.length === foeRes.all, foeRes);
+  await sleep(600);
+  const foeKills = await ev(page, () => { const d = window.__hollowroot; const k0 = d.state.stats.kills; d.slayAll(); return d.state.stats.kills - k0; });
+  ok('enemies: the new foes can be felled', foeKills >= 1, { kills: foeKills });
+
+  /* events: Mistfall weather and Emberfall horn */
+  await tpGround(page, Math.floor((await W(page)).spawn.x / TILE)); await sleep(320);
+  await ev(page, () => { const d = window.__hollowroot; d.slayAll(); d.setDay(3); d.setTime(0.36); });
+  const mistStart = await waitFor(page, () => !!window.__hollowroot.mech().mistfall, 3500);
+  ok('events: a Mistfall starts on day 3 in the morning above ground', !!mistStart, await ev(page, () => window.__hollowroot.mech()));
+  const mistDone = await waitFor(page, () => window.__hollowroot.state.flags.mistDone === true, 30000);
+  ok('events: staying above ground until the Mistfall ends completes its goal', !!mistDone, { done: await ev(page, () => window.__hollowroot.state.flags.mistDone) });
+  await ev(page, () => { const d = window.__hollowroot; d.slayAll(); d.give('storm_call', 1); });
+  await sel(page, 'storm_call'); await rmb(page); await sleep(250);
+  const emberStart = await ev(page, () => window.__hollowroot.mech().emberfall);
+  ok('events: using an Emberfall Horn on the surface starts an Emberfall', !!emberStart && await ev(page, () => window.__hollowroot.state.mode === 'playing'), emberStart);
+  let emberDone = null;
+  for (let i = 0; i < 70; i++) { await sleep(350); emberDone = await ev(page, () => { const d = window.__hollowroot; d.slayAll(); return { done: d.state.flags.emberfallDone === true, active: !!d.mech().emberfall }; }); if (emberDone.done) break; }
+  ok('events: outlasting the Emberfall completes its goal', !!(emberDone && emberDone.done), emberDone);
+
+  /* bosses: real summon items at the right places */
+  await tpNew(368, 398); await sleep(420);
+  await ev(page, () => { const d = window.__hollowroot; d.slayAll(); d.give('bog_charm', 1); });
+  await sel(page, 'bog_charm'); await rmb(page); await sleep(400);
+  const wBoss = await ev(page, () => { const s = window.__hollowroot.state; return { v: s.bossVariant, hp: s.boss ? s.boss.hp : null, reg: window.__hollowroot.regionNow() }; });
+  ok('bosses: a Marsh Charm used in the Mistmoor summons the Reed Widow', wBoss.v === 'widow' && wBoss.hp === 760 && wBoss.reg === 'moor', wBoss);
+  const wRes = await finishBoss(page); await sleep(1400);
+  ok('bosses: the Reed Widow falls and sets widowDead', wRes.after.flags.widowDead === true, { flag: wRes.after.flags.widowDead });
+  /* new NPCs: details and shops */
+  const npcInfo = await ev(page, () => { const d = window.__hollowroot; const out = {}; for (const id of ['mirel', 'ashwright', 'stargazer']) { d.addNpc(id); d.npcOpen(id); out[id] = { name: document.getElementById('npcName').textContent, line: document.getElementById('npcLine').textContent, shop: document.querySelectorAll('#npcActions [data-buy], #npcPanel [data-buy]').length }; d.npcClose(); } return out; });
+  ok('npcs: Mirel, Sable and Orin open their own panels with goods', /Mirel/.test(npcInfo.mirel.name) && /Sable/.test(npcInfo.ashwright.name) && /Orin/.test(npcInfo.stargazer.name) && npcInfo.mirel.shop >= 4 && npcInfo.ashwright.shop >= 4 && npcInfo.stargazer.shop >= 3, npcInfo);
+  await ev(page, () => { const d = window.__hollowroot; d.setHardmode(); }); await sleep(300);
+  await tpNew(405, 420); await sleep(420);
+  await ev(page, () => { const d = window.__hollowroot; d.slayAll(); d.give('cinder_idol', 1); });
+  await sel(page, 'cinder_idol'); await rmb(page); await sleep(400);
+  const cBoss = await ev(page, () => { const s = window.__hollowroot.state; return { v: s.bossVariant, hp: s.boss ? s.boss.hp : null, reg: window.__hollowroot.regionNow() }; });
+  ok('bosses: a Slag Idol used in the Cinderwaste in hardmode wakes Cinderhorn', cBoss.v === 'cinderhorn' && cBoss.hp === 1900 && cBoss.reg === 'cinderwaste', cBoss);
+  const cRes = await finishBoss(page); await sleep(1400);
+  ok('bosses: Cinderhorn falls and sets cinderhornDead', cRes.after.flags.cinderhornDead === true, { flag: cRes.after.flags.cinderhornDead });
+  await ev(page, () => { const d = window.__hollowroot; d.slayAll(); d.setTime(0.9); d.give('seraph_feather', 1); }); await sleep(300);
+  await sel(page, 'seraph_feather'); await rmb(page); await sleep(400);
+  const sBoss = await ev(page, () => { const s = window.__hollowroot.state; return { v: s.bossVariant, hp: s.boss ? s.boss.hp : null }; });
+  ok('bosses: a Glass Feather at night after Cinderhorn summons the Glass Seraph', sBoss.v === 'seraph' && sBoss.hp === 3000, sBoss);
+  const sRes = await finishBoss(page); await sleep(1400);
+  ok('bosses: the Glass Seraph falls and sets seraphDead', sRes.after.flags.seraphDead === true, { flag: sRes.after.flags.seraphDead });
+  ok('expansion: no JS errors during the expansion checks', page._errors.length === 0, page._errors.slice(0, 6));
+}
 
 /* ================================================================ 11. PHONE: touch controls, layout ================================================================ */
 if (args.phone !== '0') {

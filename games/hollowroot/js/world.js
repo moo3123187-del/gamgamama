@@ -170,7 +170,7 @@
   /* ============================================================
      ATLAS — every tile texture is drawn here with pixels
      ============================================================ */
-  const ATLAS_COLS = 4, ATLAS_ROWS = NUM_TILES;
+  const ATLAS_COLS = 4, ATLAS_ROWS = 96;
   let atlasCanvas = null, atlasCtx = null, crackCanvas = null, backwallCanvas = null;
   const extraTileArt = {};
   function registerTileArt(map) { if (map) for (const k in map) extraTileArt[k] = map[k]; }
@@ -431,7 +431,7 @@
     atlasCanvas = document.createElement("canvas");
     atlasCanvas.width = ATLAS_COLS * 16; atlasCanvas.height = ATLAS_ROWS * 16;
     atlasCtx = atlasCanvas.getContext("2d");
-    for (let id = 1; id < NUM_TILES; id++) {
+    for (let id = 1; id < TILES.length; id++) {
       for (let v = 0; v < ATLAS_COLS; v++) {
         atlasCtx.save();
         atlasCtx.translate(v * 16, id * 16);
@@ -1075,7 +1075,7 @@
   }
 
   window.HW = {
-    W, H, TILE, T, TILES, ITEMS, RECIPES, QUESTS, NUM_TILES, ATLAS_COLS, ATLAS_ROWS,
+    W, H, TILE, T, TILES, ITEMS, RECIPES, QUESTS, get NUM_TILES() { return TILES.length; }, ATLAS_COLS, ATLAS_ROWS,
     generate, computeLight, getTile, isSolid, clamp, lerp, smooth, mulberry32, hash2, vnoise, fbm, idx, inb, registerTileArt,
     get atlas() { ensureAtlas(); return atlasCanvas; },
     get cracks() { ensureAtlas(); return crackCanvas; },

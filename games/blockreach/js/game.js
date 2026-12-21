@@ -57,7 +57,7 @@
   var world = null, atlas = null, icons = null;
   var inv = {}, hotbar = [null, null, null, null, null, null, null, null, null], sel = 0;
   var stats = { mined: 0, placed: 0, kills: 0 };
-  var flags = { wood: false, craftedBench: false, craftedPick: false, torched: false, survivedNight: false, iron: false, ember: false, void: false, dragon: false, bench: false, night: false };
+  var flags = { wood: false, craftedBench: false, craftedPick: false, torched: false, survivedNight: false, iron: false, ember: false, void: false, dragon: false, bench: false, night: false, bronze: false, steel: false, hydraDead: false };
   var day = 1, dayTime = 0.08, worldTime = 0, lastNightFlag = false, lastClockStr = "", lastDayBadge = "";
   var dims = { overworld: null, ember: null, void: null }, dimName = "overworld", worldMode = "survival";
   var armor = { head: null, chest: null, legs: null, feet: null }, armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }, toolUse = {};
@@ -69,7 +69,7 @@
   var target = null, mining = { key: "", progress: 0, time: 1, block: 0 }, swing = 0, equipDip = 0, attackCd = 0, placeCd = 0, warnT = 0, warnKey = "";
   var bannerT = 0, saveTimer = 0, mouseHintOn = false, downT = 0, pendMine = false;
   var player = { x: 48.5, y: 26, z: 49.5, vx: 0, vy: 0, vz: 0, yaw: -0.85, pitch: -0.06, onGround: false, inWater: false, eyeInWater: false, inLava: false,
-    hp: MAX_HP, hunger: MAX_HUNGER, breath: MAX_BREATH, xp: 0, level: 0, burnT: 0, flying: false, entitle: 0, fx: { strength: 0, swift: 0, fireres: 0, breath: 0 },
+    hp: MAX_HP, hunger: MAX_HUNGER, breath: MAX_BREATH, xp: 0, level: 0, burnT: 0, flying: false, entitle: 0, fx: { strength: 0, swift: 0, fireres: 0, breath: 0, regen: 0, haste: 0, nightsight: 0 },
     hurtT: 0, iframe: 0, regenAcc: 0, stepDist: 0, bobT: 0, moving: 0, coyote: 0, jumpQ: 0, flash: 0, shake: 0, fallStart: null,
     spawn: null };
   var audio = window.BRAudio.create();
@@ -297,6 +297,7 @@
     sunLight.color.copy(COL.sunSet).lerp(COL.sunDay, smoothstep(0.06, 0.42, skyDir.y));
     sunLight.intensity = 0.06 + 0.66 * dayF;
     sunLight.castShadow = quality === "high" && dayF > 0.12;
+    if (mode === "playing" && player.fx && player.fx.nightsight > 0 && !eyeWet) { hemi.intensity = Math.max(hemi.intensity, 0.92); ambLight.intensity = Math.max(ambLight.intensity, 0.36); sunLight.intensity = Math.max(sunLight.intensity, 0.34); }
     sunLight.target.position.set(cx, cy - 1.0, cz);
     sunLight.position.set(cx + skyDir.x * 80, cy + Math.max(0.16, skyDir.y) * 80, cz + skyDir.z * 80);
     sunLight.target.updateMatrixWorld();
@@ -742,7 +743,7 @@
     world = w; dimName = (w && w.kind) || "overworld";
     torchList = scanTorches(world);
     cropCoords = [];
-    for (var ci0 = 0; ci0 < w.data.length; ci0++) if (w.data[ci0] === B.CROP) { var cy0 = Math.floor(ci0 / (WD.WX * WD.WZ)), rem0 = ci0 % (WD.WX * WD.WZ); cropCoords.push([rem0 % WD.WX, cy0, Math.floor(rem0 / WD.WX)]); }
+    for (var ci0 = 0; ci0 < w.data.length; ci0++) { var c0t = w.data[ci0]; if (c0t === B.CROP || c0t === B.CORN_CROP || c0t === B.TOMATO_CROP || c0t === B.PUMPKIN_CROP) { var cy0 = Math.floor(ci0 / (WD.WX * WD.WZ)), rem0 = ci0 % (WD.WX * WD.WZ); cropCoords.push([rem0 % WD.WX, cy0, Math.floor(rem0 / WD.WX)]); } }
     clearChunkMeshes(); chunks = []; clearNpcs();
     for (var cz = 0; cz < WD.NCZ; cz++) for (var cx = 0; cx < WD.NCX; cx++) {
       var ch = { cx: cx, cz: cz, opaque: null, trans: null, torch: null, water: null, lava: null };
@@ -1035,6 +1036,7 @@
     } else {
       var speed = player.inLava ? 1.7 : player.inWater ? 3.15 : (sprint ? 6.35 : 4.45);
       if (player.fx && player.fx.swift > 0) speed *= 1.35;
+      var fleetL = armorEnchantSum("fleet"); if (fleetL) speed *= 1 + fleetL * 0.08;
       if (player.iframe > 0.28) speed *= 0.65;
       var accel = player.onGround ? 15 : (player.inWater ? 5 : 5.5);
       player.vx = damp(player.vx, (fwdX * f + rightX * s) * speed, accel, h);
@@ -1131,6 +1133,10 @@
       } else portalT = 0;
     } else portalT = 0;
     var fx = player.fx; for (var fk in fx) if (fx[fk] > 0) fx[fk] = Math.max(0, fx[fk] - dt);
+    if (fx.regen > 0 && worldMode === "survival") {
+      player.regenAcc += dt;
+      if (player.regenAcc >= 2) { player.regenAcc = 0; if (player.hp < MAX_HP) { heal(1); if (mode === "playing") burstPuff(player.x, player.y + 1.1, player.z, 0xff8aa8, 4, 0.7); } }
+    } else player.regenAcc = 0;
     var fireRes = fx.fireres > 0, waterBreath = fx.breath > 0;
     if (worldMode === "survival") {
       if (player.inLava) {
@@ -1177,9 +1183,9 @@
   function heldItem() { var id = hotbar[sel]; if (!id) return null; if (ITEMS[id] && !ITEMS[id].tool && !ITEMS[id].rod && getCount(id) <= 0) return null; return id; }
   function selectedItem() { return heldItem(); }
   function toolPrefFor(b) {
-    if (b === B.LOG || b === B.PLANKS || b === B.WORKBENCH || b === B.CHEST || b === B.BED) return "axe";
-    if (b === B.GRASS || b === B.DIRT || b === B.SAND || b === B.SNOW || b === B.CINDERSOIL || b === B.FARMLAND) return "shovel";
-    if (b === B.LEAVES || b === B.WOOL || b === B.CROP || b === B.CROP_RIPE || b === B.EMBERBLOOM) return "hoe";
+    if (b === B.LOG || b === B.PLANKS || b === B.WORKBENCH || b === B.CHEST || b === B.BED || b === B.ACACIA_LOG || b === B.DARK_PLANKS || b === B.HAY_BALE) return "axe";
+    if (b === B.GRASS || b === B.DIRT || b === B.SAND || b === B.SNOW || b === B.CINDERSOIL || b === B.FARMLAND || b === B.MUD || b === B.SWAMP_GRASS || b === B.SAVANNA_GRASS || b === B.MESA_SAND || b === B.PACKED_PATH) return "shovel";
+    if (b === B.LEAVES || b === B.WOOL || b === B.CROP || b === B.CROP_RIPE || b === B.EMBERBLOOM || b === B.CORN_CROP || b === B.CORN_RIPE || b === B.TOMATO_CROP || b === B.TOMATO_RIPE || b === B.PUMPKIN_CROP || b === B.PUMPKIN_RIPE || b === B.ACACIA_LEAVES || b === B.VINE || b === B.REED || b === B.GLOWCAP || b === B.CACTUS) return "hoe";
     return "pick";
   }
   function canMineBlock(b) {
@@ -1191,6 +1197,7 @@
     if (def.pick === 1 && tier < 1) return { ok: false, msg: "Needs a wooden pickaxe" };
     if (def.pick === 2 && tier < 2) return { ok: false, msg: "Needs a stone pickaxe" };
     if (def.pick === 3 && tier < 3) return { ok: false, msg: "Needs an iron pickaxe" };
+    if (def.pick === 4 && tier < 4) return { ok: false, msg: "Needs a diamond or steel pickaxe" };
     var speed = 1;
     if (it && it.tool && it.speed) {
       var pref = toolPrefFor(b), effB = (enchants[id] && enchants[id].eff ? enchants[id].eff * 2.2 : 0);
@@ -1199,6 +1206,7 @@
       else if (it.tool === "sword") speed = 1.45;
       else if (effB) speed = 1 + effB * 0.45;
     }
+    if (player.fx && player.fx.haste > 0) speed *= 1.45;
     return { ok: true, time: Math.max(0.06, def.hard / speed) };
   }
   function toolBarInfo(id) {
@@ -1299,6 +1307,7 @@
       var dx0 = dragon.x - player.x, dy0 = (dragon.y + dragon.hitY) - (player.y + EYE), dz0 = dragon.z - player.z, d3 = Math.sqrt(dx0 * dx0 + dy0 * dy0 + dz0 * dz0) || 0.001;
       if (d3 < 7.4 && (dx0 * fx0 + dy0 * fy0 + dz0 * fz0) / d3 > 0.25) {
         damageDragon(dmg);
+        if (id && enchants[id] && enchants[id].vamp && Math.random() < enchants[id].vamp * 0.22) heal(1);
         if (worldMode !== "creative") wearTool(1);
         return true;
       }
@@ -1312,6 +1321,7 @@
     floatText("-" + dmg, m.x, m.y + hy2 + 0.75, m.z, "");
     audio.sfx("hit"); player.shake = Math.max(player.shake, 0.3);
     if (m.def.passive) m.hurtFlee = 4.5;
+    if (id && enchants[id] && enchants[id].vamp && Math.random() < enchants[id].vamp * 0.22) heal(1);
     if (worldMode !== "creative") wearTool(1);
     if (m.hp <= 0) killMob(m);
     return true;
@@ -1340,10 +1350,25 @@
       if (b === B.LEAVES) {
         var r = Math.random();
         if (r < 0.26) addItem("apple", 1, false); else if (r < 0.5) addItem("stick", 1, false); else if (r < 0.74) addItem("leaves", 1, false); else if (r < 0.86) addItem("seeds", 1, false);
+      } else if (b === B.SWAMP_GRASS) {
+        var rs2 = Math.random(); if (rs2 < 0.2) addItem("seeds", 1, false); else if (rs2 < 0.3) addItem("glowcap", 1, false); else addItem("mud", 1, false);
+      } else if (b === B.SAVANNA_GRASS) {
+        var rs3 = Math.random(); if (rs3 < 0.22) addItem("corn_seeds", 1, false); else if (rs3 < 0.4) addItem("tomato_seeds", 1, false); else addItem("dirt", 1, false);
       } else if (b === B.GRASS) {
         var rg = Math.random(); if (rg < 0.16) addItem("seeds", 1, false); else if (rg < 0.24) addItem("apple", 1, false); else addItem("dirt", 1, false);
       } else if (b === B.CROP) { addItem("seeds", 1, false); }
       else if (b === B.CROP_RIPE) { addItem("wheat", 1 + (Math.random() < 0.5 ? 1 : 0), false); if (Math.random() < 0.7) addItem("seeds", 1, false); }
+      else if (b === B.CORN_CROP) { addItem("corn_seeds", 1, false); }
+      else if (b === B.CORN_RIPE) { addItem("corn", 1 + (Math.random() < 0.55 ? 1 : 0), false); if (Math.random() < 0.7) addItem("corn_seeds", 1, false); addAdv("corn"); }
+      else if (b === B.TOMATO_CROP) { addItem("tomato_seeds", 1, false); }
+      else if (b === B.TOMATO_RIPE) { addItem("tomato", 1 + (Math.random() < 0.5 ? 1 : 0), false); if (Math.random() < 0.65) addItem("tomato_seeds", 1, false); addAdv("tomato"); }
+      else if (b === B.PUMPKIN_CROP) { addItem("pumpkin_seeds", 1, false); }
+      else if (b === B.PUMPKIN_RIPE) { addItem("pumpkin", 1, false); if (Math.random() < 0.7) addItem("pumpkin_seeds", 1, false); addAdv("pumpkin"); }
+      else if (b === B.GLOWCAP) { addItem("glowcap", 1 + (Math.random() < 0.25 ? 1 : 0), false); addAdv("glowcap"); }
+      else if (b === B.ACACIA_LEAVES) { var ral = Math.random(); if (ral < 0.4) addItem("acacia_leaves", 1, false); else if (ral < 0.7) addItem("stick", 1, false); else if (ral < 0.85) addItem("corn_seeds", 1, false); }
+      else if (b === B.CACTUS) { addItem("cactus", 1, false); addAdv("cactus"); }
+      else if (b === B.COPPER_ORE) { addItem("raw_copper", 1 + (Math.random() < 0.3 ? 1 : 0), false); addXp(2); addAdv("copper"); }
+      else if (b === B.TIN_ORE) { addItem("raw_tin", 1 + (Math.random() < 0.3 ? 1 : 0), false); addXp(2); addAdv("tin"); }
       else if (b === B.IRON) { addItem("raw_iron", 1 + (Math.random() < 0.3 ? 1 : 0), false); addXp(2); }
       else if (b === B.COAL) { addItem("coal", 1 + (Math.random() < 0.35 ? 1 : 0), false); addXp(2); }
       else if (b === B.GOLD_ORE) { addItem("raw_gold", 1, false); addXp(3); }
@@ -1355,11 +1380,11 @@
       /* Fortune: a chance at extra ore for every level */
       var fortId = heldItem(), fortL = fortId && enchants[fortId] && enchants[fortId].fort ? enchants[fortId].fort : 0;
       if (fortL > 0) {
-        var fortDrop = b === B.COAL ? "coal" : b === B.IRON ? "raw_iron" : b === B.GOLD_ORE ? "raw_gold" : b === B.DIAMOND_ORE ? "diamond" : b === B.EMBERQUARTZ ? "ember_quartz" : b === B.ARCANITE_ORE ? "arcanite" : null;
+        var fortDrop = b === B.COPPER_ORE ? "raw_copper" : b === B.TIN_ORE ? "raw_tin" : b === B.COAL ? "coal" : b === B.IRON ? "raw_iron" : b === B.GOLD_ORE ? "raw_gold" : b === B.DIAMOND_ORE ? "diamond" : b === B.EMBERQUARTZ ? "ember_quartz" : b === B.ARCANITE_ORE ? "arcanite" : null;
         if (fortDrop) for (var fo = 0; fo < fortL; fo++) if (Math.random() < 0.2) addItem(fortDrop, 1, false);
       }
       if (def.xp && b !== B.IRON && b !== B.COAL && b !== B.GOLD_ORE && b !== B.EMBERQUARTZ && b !== B.ARCANITE_ORE) addXp(def.xp);
-      if (b !== B.TORCH && b !== B.CROP && b !== B.CROP_RIPE && b !== B.EMBERBLOOM) wearTool(1);
+      if (b !== B.TORCH && !def.plant && !def.cross) wearTool(1);
     }
     if (b === B.VOID_CRYSTAL) {
       audio.sfx("crystal"); burstPuff(t.x + 0.5, t.y + 0.5, t.z + 0.5, 0xff7ae6, 18, 2.4);
@@ -1390,7 +1415,10 @@
       if (player.hp < MAX_HP && it.food >= 4) heal(1);
     }
     floatText("+" + it.food + " food", player.x, player.y + 1.9, player.z, "heal");
-    burstPuff(player.x, player.y + 1.3, player.z, 0xe8b56a, 5, 0.8); audio.sfx("eat"); swing = 1; feedText("Ate " + it.name, ""); updateVitals();
+    burstPuff(player.x, player.y + 1.3, player.z, 0xe8b56a, 5, 0.8); audio.sfx("eat"); swing = 1; feedText("Ate " + it.name, "");
+    if (id === "mushroom_stew") addAdv("stew");
+    if (id === "roasted_corn" || id === "pumpkin_pie" || id === "tomato_bread") addAdv("baked");
+    updateVitals();
     return true;
   }
   function findFramePortal(x, y, z) {
@@ -1451,7 +1479,11 @@
   }
   var CHEST_LOOT = {
     shrine: [["bread", 2], ["apple", 3], ["cooked_pork", 2], ["torch", 6], ["iron", 2], ["seeds", 4]],
-    ember: [["ember_quartz", 4], ["gold_ingot", 2], ["cooked_pork", 2], ["emberlight", 3], ["iron", 3]]
+    ember: [["ember_quartz", 4], ["gold_ingot", 2], ["cooked_pork", 2], ["emberlight", 3], ["iron", 3]],
+    bog: [["glowcap", 4], ["reed", 3], ["vine", 3], ["dark_planks", 8], ["mushroom_stew", 1], ["pumpkin_seeds", 3]],
+    mesa: [["raw_copper", 5], ["raw_tin", 4], ["mesa_clay", 6], ["lantern", 2], ["bronze_ingot", 1], ["terracotta_bricks", 6]],
+    savanna: [["corn_seeds", 4], ["tomato_seeds", 4], ["pumpkin_seeds", 3], ["hay_bale", 2], ["bread", 2], ["emerald", 2]],
+    camp: [["torch", 4], ["bread", 2], ["apple", 2], ["raw_copper", 2], ["corn", 2], ["string", 2]]
   };
   function chestKeyOf(x, y, z) { return dimName + ":" + x + "," + y + "," + z; }
   function openChestAt(x, y, z) {
@@ -1465,7 +1497,10 @@
         if (l[0] === x && l[1] === y && l[2] === z) {
           var list = CHEST_LOOT[l[3]] || [];
           for (var j = 0; j < list.length; j++) chests[key][list[j][0]] = (chests[key][list[j][0]] || 0) + list[j][1];
-          addAdv("chest"); break;
+          addAdv("chest");
+          if (l[3] === "bog") addAdv("bogchest");
+          if (l[3] === "mesa") addAdv("mesavault");
+          break;
         }
       }
     }
@@ -1504,15 +1539,16 @@
     var it = ITEMS[id];
     if (it.food) { eatSelected(id); placeCd = 0.3; return true; }
     if (it.potion) { placeCd = 0.3; return drinkPotion(id); }
-    if (id === "seeds") {
+    var seedCrop = id === "seeds" ? B.CROP : id === "corn_seeds" ? B.CORN_CROP : id === "tomato_seeds" ? B.TOMATO_CROP : id === "pumpkin_seeds" ? B.PUMPKIN_CROP : 0;
+    if (seedCrop) {
       if (target && target.block === B.FARMLAND) {
         var sx = target.x, sy = target.y + 1, sz = target.z;
-        if (WD.get(world, sx, sy, sz) === B.AIR) { setWorldBlock(sx, sy, sz, B.CROP); cropCoords.push([sx, sy, sz]); if (worldMode !== "creative") removeItem(id, 1); placeCd = 0.22; swing = 1; audio.sfx("place"); return true; }
+        if (WD.get(world, sx, sy, sz) === B.AIR) { setWorldBlock(sx, sy, sz, seedCrop); cropCoords.push([sx, sy, sz]); if (worldMode !== "creative") removeItem(id, 1); placeCd = 0.22; swing = 1; audio.sfx("place"); return true; }
       }
       feedText("Seeds need tilled farmland: use a hoe on dirt or grass", "warn"); audio.sfx("error"); placeCd = 0.4; return false;
     }
     if (it.tool === "hoe") {
-      if (target && (target.block === B.GRASS || target.block === B.DIRT)) {
+      if (target && (target.block === B.GRASS || target.block === B.DIRT || target.block === B.SWAMP_GRASS || target.block === B.SAVANNA_GRASS)) {
         setWorldBlock(target.x, target.y, target.z, B.FARMLAND); stats.placed++; placeCd = 0.22; swing = 1; audio.sfx("place"); burstPuff(target.x + 0.5, target.y + 0.6, target.z + 0.5, 0x6b4b30, 4, 0.7); if (worldMode !== "creative") wearTool(1); target = null; return true;
       }
       feedText("Use the hoe on grass or dirt", "warn"); audio.sfx("error"); placeCd = 0.4; return false;
@@ -1557,19 +1593,25 @@
   var TRADES = {
     trader: { title: "Mira the Trader", tag: "Sells food, light and building basics. Buys farm goods and fish.", offers: [
       { give: { wheat: 8 }, get: { emerald: 1 } }, { give: { apple: 6 }, get: { emerald: 1 } }, { give: { raw_fish: 3 }, get: { emerald: 1 } },
-      { give: { emerald: 1 }, get: { bread: 3 } }, { give: { emerald: 1 }, get: { torch: 4 } }, { give: { emerald: 2 }, get: { cooked_pork: 2 } }, { give: { emerald: 2 }, get: { planks: 16 } }
+      { give: { emerald: 1 }, get: { bread: 3 } }, { give: { emerald: 1 }, get: { torch: 4 } }, { give: { emerald: 2 }, get: { cooked_pork: 2 } }, { give: { emerald: 2 }, get: { planks: 16 } },
+      { give: { corn: 6 }, get: { emerald: 1 } }, { give: { emerald: 2 }, get: { tomato_bread: 2 } }, { give: { emerald: 2 }, get: { pumpkin_pie: 1 } },
+      { give: { emerald: 1 }, get: { corn_seeds: 3 } }, { give: { emerald: 1 }, get: { tomato_seeds: 3 } }, { give: { emerald: 1 }, get: { pumpkin_seeds: 3 } }
     ] },
     smith: { title: "Bran the Smith", tag: "Buys stone, coal and ore. Sells iron work and lamps.", offers: [
       { give: { cobblestone: 10 }, get: { emerald: 1 } }, { give: { coal: 6 }, get: { emerald: 1 } }, { give: { raw_iron: 3 }, get: { emerald: 1 } },
-      { give: { emerald: 2 }, get: { iron: 1 } }, { give: { emerald: 5 }, get: { pick_iron: 1 } }, { give: { emerald: 4 }, get: { sword_iron: 1 } }, { give: { emerald: 2 }, get: { lamp: 2 } }
+      { give: { emerald: 2 }, get: { iron: 1 } }, { give: { emerald: 5 }, get: { pick_iron: 1 } }, { give: { emerald: 4 }, get: { sword_iron: 1 } }, { give: { emerald: 2 }, get: { lamp: 2 } },
+      { give: { raw_copper: 4 }, get: { emerald: 1 } }, { give: { raw_tin: 4 }, get: { emerald: 1 } }, { give: { emerald: 3 }, get: { bronze_ingot: 1 } },
+      { give: { emerald: 5 }, get: { steel_ingot: 1 } }, { give: { emerald: 4 }, get: { pick_bronze: 1 } }, { give: { emerald: 6 }, get: { sword_steel: 1 } }
     ] },
     brewer: { title: "Nessa the Brewer", tag: "Sells brewing gear and ingredients. Buys ember plants.", offers: [
       { give: { ember_bloom: 3 }, get: { emerald: 1 } }, { give: { emerald: 1 }, get: { glowroot: 2 } }, { give: { emerald: 2 }, get: { brewing_stand: 1 } },
-      { give: { emerald: 1 }, get: { glass: 3 } }, { give: { emerald: 1 }, get: { feather: 3 } }, { give: { emerald: 2 }, get: { gillweed: 2 } }
+      { give: { emerald: 1 }, get: { glass: 3 } }, { give: { emerald: 1 }, get: { feather: 3 } }, { give: { emerald: 2 }, get: { gillweed: 2 } },
+      { give: { glowcap: 4 }, get: { emerald: 1 } }, { give: { emerald: 2 }, get: { lantern: 1 } }
     ] },
     enchanter: { title: "Fen the Enchanter", tag: "Trades Arcanite and Bottled Insight. Buys crystals and ember cores.", offers: [
       { give: { emerald: 1 }, get: { arcanite: 2 } }, { give: { emerald: 2 }, get: { xp_bottle: 1 } }, { give: { crystal_shard: 2 }, get: { emerald: 1 } },
-      { give: { ember_core: 1 }, get: { emerald: 3 } }, { give: { emerald: 3 }, get: { diamond: 1 } }, { give: { emerald: 2 }, get: { enchanting_table: 1 } }
+      { give: { ember_core: 1 }, get: { emerald: 3 } }, { give: { emerald: 3 }, get: { diamond: 1 } }, { give: { emerald: 2 }, get: { enchanting_table: 1 } },
+      { give: { hydra_scale: 1 }, get: { emerald: 4 } }
     ] }
   };
   var NPC_LOOK = {
@@ -1693,9 +1735,11 @@
     sharp: { name: "Sharpness", max: 3, kinds: ["sword", "axe"], desc: "Melee hits harder" },
     prot: { name: "Protection", max: 3, armor: true, desc: "Adds armour points" },
     unb: { name: "Unbreaking", max: 3, any: true, desc: "Durability lasts longer" },
-    fort: { name: "Fortune", max: 3, kinds: ["pick"], desc: "Extra ore drops" }
+    fort: { name: "Fortune", max: 3, kinds: ["pick"], desc: "Extra ore drops" },
+    vamp: { name: "Vampirism", max: 2, kinds: ["sword", "axe"], desc: "Hits can heal you" },
+    fleet: { name: "Fleet", max: 2, armor: true, desc: "Move faster on foot" }
   };
-  var ENCH_ORDER = ["eff", "sharp", "prot", "unb", "fort"];
+  var ENCH_ORDER = ["eff", "sharp", "prot", "unb", "fort", "vamp", "fleet"];
   var enchRoll = 0;
   function validEnchants(id) {
     var it = id ? ITEMS[id] : null; if (!it || !(it.tool || it.armor)) return [];
@@ -1766,7 +1810,10 @@
     { id: "strength", base: "awkward_potion", ing: "ember_bloom", out: "potion_strength" },
     { id: "swift", base: "awkward_potion", ing: "feather", out: "potion_swiftness" },
     { id: "fireres", base: "awkward_potion", ing: "ember_quartz", out: "potion_fireres" },
-    { id: "breath", base: "awkward_potion", ing: "gillweed", out: "potion_breath" }
+    { id: "breath", base: "awkward_potion", ing: "gillweed", out: "potion_breath" },
+    { id: "regen", base: "awkward_potion", ing: "tomato", out: "potion_regen" },
+    { id: "haste", base: "awkward_potion", ing: "corn", out: "potion_haste" },
+    { id: "nightsight", base: "awkward_potion", ing: "glowcap", out: "potion_nightsight" }
   ];
   function brewById(id) { for (var i = 0; i < BREW_RECIPES.length; i++) if (BREW_RECIPES[i].id === id) return BREW_RECIPES[i]; return null; }
   function startBrew(rec) {
@@ -1790,6 +1837,9 @@
   function brewDone(b) {
     inv[b.out] = (inv[b.out] || 0) + 1; ensureHotbarFor(b.out);
     if (b.out !== "awkward_potion") addAdv("brewer");
+    if (b.out === "potion_regen") addAdv("regen");
+    if (b.out === "potion_haste") addAdv("haste");
+    if (b.out === "potion_nightsight") addAdv("nightowl");
     feedItem(b.out, 1); audio.sfx("pickup"); addXp(2);
     refreshHotbar(); refreshViewItem(false); if (mode === "inventory") refreshInventory();
   }
@@ -1803,8 +1853,11 @@
     else if (kind === "swift") player.fx.swift = Math.max(player.fx.swift, 45);
     else if (kind === "fireres") { player.fx.fireres = Math.max(player.fx.fireres, 60); player.burnT = 0; }
     else if (kind === "breath") { player.fx.breath = Math.max(player.fx.breath, 60); player.breath = MAX_BREATH; }
+    else if (kind === "regen") player.fx.regen = Math.max(player.fx.regen, 30);
+    else if (kind === "haste") player.fx.haste = Math.max(player.fx.haste, 45);
+    else if (kind === "nightsight") player.fx.nightsight = Math.max(player.fx.nightsight, 90);
     else if (kind === "xp") { addXp(12); floatText("+12 XP", player.x, player.y + 1.9, player.z, "heal"); }
-    var pc = kind === "heal" ? 0xff8a9a : kind === "strength" ? 0xff8a3a : kind === "swift" ? 0x6fe8f0 : kind === "fireres" ? 0xffc25c : kind === "breath" ? 0x6fa8ff : 0xc9a8ff;
+    var pc = kind === "heal" ? 0xff8a9a : kind === "strength" ? 0xff8a3a : kind === "swift" ? 0x6fe8f0 : kind === "fireres" ? 0xffc25c : kind === "breath" ? 0x6fa8ff : kind === "regen" ? 0xff8ab0 : kind === "haste" ? 0xf0c64a : kind === "nightsight" ? 0x7a6fe8 : 0xc9a8ff;
     burstPuff(player.x, player.y + 1.35, player.z, pc, 7, 1.0);
     audio.sfx("quaff"); feedText("Drank " + it.name, ""); updateVitals(); saveTimer = Math.max(saveTimer, 3);
     return true;
@@ -1853,7 +1906,7 @@
     if (!fishing.active) return false;
     if (fishing.state === "bite") {
       var roll = Math.random(), item = "raw_fish", n = 1;
-      if (roll < 0.58) item = "raw_fish"; else if (roll < 0.72) item = "gillweed"; else if (roll < 0.81) item = "glowroot"; else if (roll < 0.89) item = "string"; else if (roll < 0.94) item = "leather"; else if (roll < 0.98) { item = "raw_fish"; n = 2; } else item = "iron";
+      if (roll < 0.48) item = "raw_fish"; else if (roll < 0.6) item = "gillweed"; else if (roll < 0.68) item = "glowroot"; else if (roll < 0.74) item = "string"; else if (roll < 0.79) item = "leather"; else if (roll < 0.84) item = "glowcap"; else if (roll < 0.88) item = "reed"; else if (roll < 0.92) { item = "raw_fish"; n = 2; } else if (roll < 0.95) item = "corn_seeds"; else if (roll < 0.975) item = "pumpkin_seeds"; else item = "iron";
       stopFishing(false);
       addItem(item, n, false); addXp(1 + Math.floor(Math.random() * 4));
       if (item === "raw_fish") addAdv("angler");
@@ -2050,7 +2103,7 @@
   }
 
   /* ---- weather: rain and thunder ---- */
-  var rainDummy = null;
+  var rainDummy = null, stormFlash = 0, stormEl = null;
   function buildRain() {
     if (rainMesh) return;
     rainDummy = new T.Object3D();
@@ -2076,9 +2129,11 @@
     var active = rainOn && mode === "playing" && dimName === "overworld";
     if (rainMesh) rainMesh.visible = active;
     audio.setRain(active);
+    if (!stormEl) stormEl = document.getElementById("stormFlash");
+    if (stormEl) { stormFlash = Math.max(0, stormFlash - dt * 2.2); stormEl.style.opacity = stormFlash > 0 ? ((0.35 + Math.random() * 0.35) * Math.min(1, stormFlash / 0.24)).toFixed(2) : "0"; }
     if (!active) return;
     thunderT -= dt;
-    if (thunderT <= 0) { thunderT = rnd(16, 38); audio.sfx("thunder"); }
+    if (thunderT <= 0) { thunderT = rnd(16, 38); audio.sfx("thunder"); stormFlash = 0.24; }
     for (var i = 0; i < rainDrops.length; i++) {
       var d = rainDrops[i]; d.y -= d.sp * dt;
       if (d.y < player.y - 4 || d.x === 0) { d.x = player.x + rnd(-15, 15); d.z = player.z + rnd(-15, 15); d.y = player.y + rnd(6, 17); }
@@ -2122,15 +2177,154 @@
     pig: { name: "Pig", style: "quad", hw: 0.4, hh: 0.92, hp: 10, spd: 0.85, passive: true, xp: 2, hitY: 0.45, drops: [["raw_pork", 1, 1], ["raw_pork", 1, 0.5]] },
     cow: { name: "Cow", style: "quad", hw: 0.44, hh: 1.32, hp: 10, spd: 0.8, passive: true, xp: 2, hitY: 0.75, drops: [["raw_beef", 1, 1], ["leather", 1, 0.85]] },
     sheep: { name: "Sheep", style: "quad", hw: 0.4, hh: 1.15, hp: 8, spd: 0.85, passive: true, xp: 2, hitY: 0.65, drops: [["wool", 1, 1], ["raw_mutton", 1, 0.85]] },
-    chicken: { name: "Chicken", style: "biped", hw: 0.2, hh: 0.66, hp: 5, spd: 0.95, passive: true, xp: 1, hitY: 0.32, drops: [["raw_chicken", 1, 1], ["feather", 1, 0.7]] }
+    chicken: { name: "Chicken", style: "biped", hw: 0.2, hh: 0.66, hp: 5, spd: 0.95, passive: true, xp: 1, hitY: 0.32, drops: [["raw_chicken", 1, 1], ["feather", 1, 0.7]] },
+    /* expansion mobs */
+    mireling: { name: "Mireling", style: "humanoid", hw: 0.28, hh: 1.62, hp: 16, spd: 1.45, dmg: 3, hostile: true, biome: 5, xp: 6, hitY: 0.95, drops: [["glowcap", 1, 0.5], ["vine", 1, 0.4], ["seeds", 1, 0.2]] },
+    bogtoad: { name: "Bogtoad", style: "hopper", hw: 0.36, hh: 0.74, hp: 8, spd: 0.9, passive: true, biome: 5, xp: 2, hitY: 0.4, drops: [["glowcap", 1, 0.4], ["leather", 1, 0.35]] },
+    dunelisk: { name: "Dunelisk", style: "quad", hw: 0.4, hh: 0.92, hp: 20, spd: 2.35, dmg: 5, hostile: true, diurnal: true, biome: 6, xp: 8, hitY: 0.5, drops: [["raw_copper", 1, 0.35], ["leather", 1, 0.5], ["raw_mutton", 1, 0.4]] },
+    mesa_ram: { name: "Mesa Ram", style: "quad", hw: 0.42, hh: 1.1, hp: 14, spd: 0.9, passive: true, biome: 6, xp: 3, hitY: 0.62, drops: [["raw_mutton", 1, 1], ["leather", 1, 0.5]] },
+    vultair: { name: "Vultair", style: "floater", hw: 0.34, hh: 0.9, hp: 14, spd: 1.8, dmg: 3, hostile: true, diurnal: true, ranged: 9, fly: true, biome: 6, xp: 7, hitY: 0.5, drops: [["feather", 1, 0.7], ["raw_chicken", 1, 0.4]] },
+    goldmane: { name: "Goldmane", style: "quad", hw: 0.44, hh: 1.05, hp: 24, spd: 2.6, dmg: 5, hostile: true, diurnal: true, biome: 7, xp: 9, hitY: 0.58, drops: [["raw_beef", 1, 0.7], ["leather", 1, 0.5]] },
+    gazelle: { name: "Gazelle", style: "quad", hw: 0.38, hh: 1.12, hp: 9, spd: 2.0, passive: true, biome: 7, xp: 2, hitY: 0.62, drops: [["raw_mutton", 1, 1], ["leather", 1, 0.3]] },
+    frostfang: { name: "Frostfang", style: "quad", hw: 0.4, hh: 0.95, hp: 22, spd: 2.5, dmg: 5, hostile: true, night: true, biome: 3, xp: 8, hitY: 0.52, drops: [["leather", 1, 0.7], ["raw_mutton", 1, 0.6]] },
+    mire_hydra: { name: "Mire Hydra", style: "humanoid", hw: 0.78, hh: 2.3, hp: 280, spd: 1.45, dmg: 7, hostile: true, ranged: 11, boss: true, biome: 5, xp: 60, hitY: 1.55, drops: [["hydra_scale", 2, 1], ["hydra_scale", 1, 0.6], ["diamond", 1, 0.6], ["glowcap", 3, 1]] }
   };
   var HOSTILE_TYPES = ["husk", "gloam", "rattler", "boomer", "skitter", "voidstalker"];
   var PASSIVE_TYPES = ["pig", "cow", "sheep", "chicken"];
 
+  /* Models for the expansion mobs (new biomes and the Mire Hydra). Returns true when it built the model. */
+  function buildExpansionMob(type, root, group, mesh, parts) {
+    function leg4(hx, zF, zB, c, c2, topY, legH, w) {
+      w = w || 0.17;
+      function one(sx, z) {
+        var gr = group(hx * sx, topY, z);
+        mesh(gr, [[w, legH, w + 0.02, 0, -legH / 2, 0, 0, 0, 0, c], [w + 0.05, 0.09, w + 0.08, 0, -legH + 0.04, -0.03, 0, 0, 0, c2]]);
+        return gr;
+      }
+      parts.legFL = one(-1, zF); parts.legFR = one(1, zF); parts.legBL = one(-1, zB); parts.legBR = one(1, zB);
+    }
+    function legs2(hx, topY, c, c2, h, w) {
+      w = w || 0.22;
+      function one(sx) {
+        var gr = group(hx * sx, topY, 0);
+        mesh(gr, [[w, h, w + 0.02, 0, -h / 2, 0, 0, 0, 0, c], [w + 0.05, 0.1, w + 0.08, 0, -h + 0.05, -0.04, 0, 0, 0, c2]]);
+        return gr;
+      }
+      parts.legL = one(-1); parts.legR = one(1);
+    }
+    function arms2(hx, topY, c, c2, h, w) {
+      w = w || 0.15;
+      function one(sx) {
+        var gr = group(hx * sx, topY, 0);
+        mesh(gr, [[w, h, w + 0.03, 0, -h / 2, 0, 0, 0, 0, c], [w + 0.03, 0.14, w + 0.05, 0, -h + 0.02, -0.02, 0, 0, 0, c2]]);
+        return gr;
+      }
+      parts.armL = one(-1); parts.armR = one(1);
+    }
+    if (type === "mireling") {
+      var MG = 0x4f7a4a, MG2 = 0x3a6038, MGD = 0x25402a, MGL = 0x7db06a, CAP = 0x9fe8ff;
+      mesh(root, [[0.56, 0.62, 0.36, 0, 0.86, 0, 0, 0, 0, MG], [0.46, 0.3, 0.1, 0, 0.8, -0.2, 0, 0, 0, MG2], [0.2, 0.2, 0.2, 0, 1.28, 0, 0, 0, 0, MG2]]);
+      mesh(root, [[0.1, 0.1, 0.04, 0, 0.9, -0.27, 0, 0, 0, CAP], [0.08, 0.08, 0.04, -0.16, 1.04, -0.22, 0, 0, 0, CAP], [0.08, 0.08, 0.04, 0.16, 0.72, -0.22, 0, 0, 0, CAP]], true);
+      parts.head = group(0, 1.34, 0);
+      mesh(parts.head, [[0.44, 0.4, 0.42, 0, 0.14, 0, 0, 0, 0, MG2], [0.34, 0.24, 0.34, 0, -0.04, -0.06, 0, 0, 0, MG], [0.06, 0.14, 0.06, -0.14, 0.38, 0, 0, 0, 0.3, MGD], [0.06, 0.14, 0.06, 0.14, 0.38, 0, 0, 0, -0.3, MGD], [0.34, 0.1, 0.12, 0, 0.02, -0.24, 0.1, 0, 0, MGL]]);
+      mesh(parts.head, [[0.09, 0.08, 0.03, -0.11, 0.16, -0.22, 0, 0, 0, CAP], [0.09, 0.08, 0.03, 0.11, 0.16, -0.22, 0, 0, 0, CAP]], true);
+      arms2(0.34, 1.08, MG, MG2, 0.5, 0.14);
+      legs2(0.15, 0.56, MGD, MGD, 0.54, 0.18);
+      return true;
+    }
+    if (type === "bogtoad") {
+      var BT = 0x6a8a3a, BT2 = 0x557a2c, BTD = 0x3a5a22, BTL = 0xc9b872;
+      mesh(root, [[0.5, 0.34, 0.52, 0, 0.42, 0.04, 0, 0, 0, BT], [0.4, 0.12, 0.42, 0, 0.24, 0.02, 0, 0, 0, BTL], [0.2, 0.16, 0.2, 0, 0.56, 0.22, -0.2, 0, 0, BT2]]);
+      parts.head = group(0, 0.56, -0.26);
+      mesh(parts.head, [[0.46, 0.26, 0.3, 0, 0.08, 0, 0, 0, 0, 0x7a9a44], [0.36, 0.12, 0.22, 0, -0.04, -0.04, 0.1, 0, 0, BTL], [0.12, 0.12, 0.12, -0.17, 0.22, 0.02, 0, 0, 0, BT], [0.12, 0.12, 0.12, 0.17, 0.22, 0.02, 0, 0, 0, BT]]);
+      mesh(parts.head, [[0.08, 0.08, 0.03, -0.17, 0.24, -0.045, 0, 0, 0, 0xffe27a], [0.08, 0.08, 0.03, 0.17, 0.24, -0.045, 0, 0, 0, 0xffe27a]], true);
+      var btLeg = function (side) { var gr = group(side * 0.24, 0.42, 0.06); mesh(gr, [[0.14, 0.26, 0.2, side * 0.06, -0.12, -0.06, 0.2, 0, side * 0.2, BT2], [0.16, 0.08, 0.3, side * 0.1, -0.24, -0.12, 0, 0, 0, BTD]]); return gr; };
+      parts.legL = btLeg(-1); parts.legR = btLeg(1);
+      return true;
+    }
+    if (type === "dunelisk") {
+      var DL = 0xc98a4a, DL2 = 0xe0a860, DLD = 0x7a4e24, HORN = 0xf0e2c0;
+      mesh(root, [[0.5, 0.36, 0.86, 0, 0.46, 0.1, 0, 0, 0, DL], [0.34, 0.16, 0.6, 0, 0.66, 0.12, 0, 0, 0, DL2], [0.2, 0.14, 0.5, 0, 0.42, 0.66, 0.15, 0, 0, DL], [0.12, 0.1, 0.36, 0, 0.36, 0.98, 0.2, 0, 0, DLD], [0.14, 0.14, 0.14, -0.2, 0.68, -0.05, 0, 0, 0.2, DL2], [0.14, 0.14, 0.14, 0.2, 0.68, -0.05, 0, 0, -0.2, DL2]]);
+      parts.head = group(0, 0.56, -0.42);
+      mesh(parts.head, [[0.4, 0.3, 0.42, 0, 0.04, -0.04, 0.08, 0, 0, DL], [0.28, 0.16, 0.3, 0, -0.04, -0.26, 0.06, 0, 0, DL2], [0.06, 0.2, 0.08, -0.16, 0.2, 0.12, -0.4, 0, 0, HORN], [0.06, 0.2, 0.08, 0.16, 0.2, 0.12, -0.4, 0, 0, HORN]]);
+      mesh(parts.head, [[0.07, 0.07, 0.03, -0.11, 0.1, -0.235, 0, 0, 0, 0xffd24a], [0.07, 0.07, 0.03, 0.11, 0.1, -0.235, 0, 0, 0, 0xffd24a]], true);
+      leg4(0.24, -0.2, 0.44, DL, DLD, 0.34, 0.34, 0.15);
+      return true;
+    }
+    if (type === "mesa_ram") {
+      var RM = 0xd9c9a8, RM2 = 0xb09a74, RMD = 0x5a4630, RH = 0xe8d8b0, RF = 0x8a7458;
+      mesh(root, [[0.66, 0.58, 0.95, 0, 0.86, 0.04, 0, 0, 0, RM], [0.56, 0.24, 0.7, 0, 1.16, 0.08, 0, 0, 0, RM2], [0.16, 0.14, 0.3, 0, 0.8, 0.58, 0.3, 0, 0, RM2]]);
+      parts.head = group(0, 0.98, -0.52);
+      mesh(parts.head, [[0.42, 0.4, 0.4, 0, 0.02, -0.04, 0, 0, 0, RF], [0.3, 0.2, 0.24, 0, -0.06, -0.26, 0, 0, 0, RM2], [0.16, 0.26, 0.16, -0.24, 0.24, 0.04, 0, 0, 0, RH], [0.16, 0.26, 0.16, 0.24, 0.24, 0.04, 0, 0, 0, RH], [0.1, 0.14, 0.12, -0.3, 0.44, 0.06, 0, 0, 0.7, RH], [0.1, 0.14, 0.12, 0.3, 0.44, 0.06, 0, 0, -0.7, RH]]);
+      mesh(parts.head, [[0.06, 0.06, 0.03, -0.12, 0.08, -0.22, 0, 0, 0, 0x2a1c14], [0.06, 0.06, 0.03, 0.12, 0.08, -0.22, 0, 0, 0, 0x2a1c14]], true);
+      leg4(0.24, -0.32, 0.38, RMD, RMD, 0.58, 0.56, 0.2);
+      return true;
+    }
+    if (type === "vultair") {
+      var VU = 0x4a3628, VU2 = 0x2e2118, VUD = 0x1c140e, VBE = 0xe0a23a, VR = 0xc9b89a;
+      mesh(root, [[0.42, 0.4, 0.6, 0, 0.55, 0, 0, 0, 0, VU], [0.34, 0.18, 0.4, 0, 0.42, -0.06, 0, 0, 0, VR], [0.16, 0.2, 0.36, 0, 0.52, 0.44, 0.2, 0, 0, VU2], [0.06, 0.12, 0.3, -0.14, 0.36, 0.32, 0, 0, 0, VUD], [0.06, 0.12, 0.3, 0.14, 0.36, 0.32, 0, 0, 0, VUD]]);
+      parts.head = group(0, 0.66, -0.34);
+      mesh(parts.head, [[0.34, 0.34, 0.36, 0, 0.14, 0, 0, 0, 0, VU2], [0.24, 0.16, 0.2, 0, 0.12, -0.26, 0.1, 0, 0, VR], [0.1, 0.12, 0.2, 0, 0.08, -0.42, 0.24, 0, 0, VBE], [0.07, 0.07, 0.2, 0, 0.14, -0.4, 0.5, 0, 0, VUD]]);
+      mesh(parts.head, [[0.07, 0.06, 0.03, -0.1, 0.2, -0.185, 0, 0, 0, 0xff8a3a], [0.07, 0.06, 0.03, 0.1, 0.2, -0.185, 0, 0, 0, 0xff8a3a]], true);
+      var vuWing = function (side, back) { var gr = group(side * 0.22, 0.62, back ? 0.18 : -0.08); mesh(gr, [[0.9, 0.08, 0.42, side * 0.48, 0, 0, 0, 0, side * -0.14, back ? VU : VU2], [0.34, 0.06, 0.3, side * 0.94, 0.02, 0.04, 0, 0, side * -0.24, VUD], [0.3, 0.06, 0.24, side * 0.98, 0.02, -0.16, 0, 0, side * 0.18, VUD]]); return gr; };
+      parts.armL = vuWing(-1, false); parts.armR = vuWing(1, false); parts.rodB = vuWing(-1, true); parts.rodF = vuWing(1, true);
+      return true;
+    }
+    if (type === "goldmane") {
+      var GM = 0xd9a24e, GM2 = 0xf0c070, GMD = 0x8a5e24, MANE = 0x7a4a1c, MANE2 = 0xa66a2e;
+      mesh(root, [[0.56, 0.46, 0.9, 0, 0.68, 0.1, 0, 0, 0, GM], [0.4, 0.14, 0.66, 0, 0.92, 0.14, 0, 0, 0, GM2], [0.1, 0.1, 0.5, 0, 0.7, 0.76, 0.3, 0, 0, GM2], [0.07, 0.07, 0.16, 0, 0.78, 1.06, 0.3, 0, 0, GMD]]);
+      parts.head = group(0, 0.86, -0.44);
+      mesh(parts.head, [[0.56, 0.5, 0.42, 0, 0.04, 0.04, 0, 0, 0, MANE], [0.5, 0.44, 0.2, 0, 0.06, 0.24, 0, 0, 0, MANE2], [0.18, 0.22, 0.14, -0.3, 0.24, 0.06, 0, 0, 0.3, MANE], [0.18, 0.22, 0.14, 0.3, 0.24, 0.06, 0, 0, -0.3, MANE], [0.34, 0.34, 0.34, 0, 0.06, -0.2, 0, 0, 0, GM2], [0.22, 0.14, 0.16, 0, -0.02, -0.42, 0.08, 0, 0, GM], [0.06, 0.1, 0.08, -0.2, 0.26, -0.2, 0, 0, 0.3, GM], [0.06, 0.1, 0.08, 0.2, 0.26, -0.2, 0, 0, -0.3, GM]]);
+      mesh(parts.head, [[0.07, 0.07, 0.03, -0.11, 0.12, -0.375, 0, 0, 0, 0xffd24a], [0.07, 0.07, 0.03, 0.11, 0.12, -0.375, 0, 0, 0, 0xffd24a]], true);
+      leg4(0.24, -0.26, 0.38, GM, GMD, 0.46, 0.44, 0.18);
+      return true;
+    }
+    if (type === "gazelle") {
+      var GZ = 0xcaa46a, GZ2 = 0xf0dfbc, GZD = 0x7a5a32, GZH = 0x4a3a2a;
+      mesh(root, [[0.44, 0.42, 0.8, 0, 0.86, 0.06, 0, 0, 0, GZ], [0.3, 0.16, 0.6, 0, 0.72, 0.08, 0, 0, 0, GZ2], [0.1, 0.26, 0.1, 0, 0.96, 0.52, -0.4, 0, 0, GZ2]]);
+      parts.head = group(0, 1.06, -0.42);
+      mesh(parts.head, [[0.3, 0.32, 0.38, 0, 0.04, -0.04, 0, 0, 0, GZ], [0.2, 0.16, 0.22, 0, -0.04, -0.26, 0.1, 0, 0, GZ2], [0.1, 0.12, 0.06, -0.2, 0.18, 0.06, 0, 0, 0.7, GZ], [0.1, 0.12, 0.06, 0.2, 0.18, 0.06, 0, 0, -0.7, GZ], [0.05, 0.3, 0.05, -0.1, 0.36, -0.02, 0, 0, 0.2, GZH], [0.05, 0.3, 0.05, 0.1, 0.36, -0.02, 0, 0, -0.2, GZH]]);
+      mesh(parts.head, [[0.06, 0.07, 0.03, -0.1, 0.1, -0.235, 0, 0, 0, 0x2a1c14], [0.06, 0.07, 0.03, 0.1, 0.1, -0.235, 0, 0, 0, 0x2a1c14]], true);
+      leg4(0.17, -0.28, 0.34, GZD, GZH, 0.66, 0.64, 0.11);
+      return true;
+    }
+    if (type === "frostfang") {
+      var FW = 0xd4dde6, FW2 = 0xa8b6c4, FWD = 0x4e5e6e, FWE = 0x27343f;
+      mesh(root, [[0.52, 0.46, 0.9, 0, 0.68, 0.1, 0, 0, 0, FW], [0.38, 0.16, 0.64, 0, 0.92, 0.12, 0, 0, 0, FW2], [0.14, 0.14, 0.5, 0, 0.72, 0.72, 0.36, 0, 0, FW2], [0.1, 0.1, 0.2, 0, 0.6, 1.02, 0.6, 0, 0, FWD]]);
+      parts.head = group(0, 0.84, -0.44);
+      mesh(parts.head, [[0.42, 0.4, 0.42, 0, 0.06, -0.04, 0.06, 0, 0, FW], [0.26, 0.2, 0.3, 0, -0.04, -0.3, 0.06, 0, 0, FW2], [0.08, 0.08, 0.08, 0, -0.1, -0.46, 0.06, 0, 0, FWE], [0.1, 0.18, 0.08, -0.16, 0.3, 0.08, -0.2, 0, 0.2, FWD], [0.1, 0.18, 0.08, 0.16, 0.3, 0.08, -0.2, 0, -0.2, FWD], [0.08, 0.1, 0.04, -0.02, -0.1, -0.42, 0.06, 0, 0, 0xffffff], [0.08, 0.1, 0.04, 0.08, -0.1, -0.42, 0.06, 0, 0, 0xffffff]]);
+      mesh(parts.head, [[0.07, 0.06, 0.03, -0.11, 0.12, -0.29, 0, 0, 0, 0xbfe8ff], [0.07, 0.06, 0.03, 0.11, 0.12, -0.29, 0, 0, 0, 0xbfe8ff]], true);
+      leg4(0.22, -0.28, 0.38, FW2, FWD, 0.46, 0.44, 0.17);
+      return true;
+    }
+    if (type === "mire_hydra") {
+      var HG = 0x2f6a4a, HG2 = 0x3f8a5c, HL = 0x7fbf72, HD = 0x1f4430, HH = 0xe8e0b8, HGL = 0xa8ff6a;
+      mesh(root, [[1.1, 1.05, 0.9, 0, 1.15, 0, 0, 0, 0, HG], [0.8, 0.5, 0.14, 0, 1.05, -0.46, 0, 0, 0, HL], [0.5, 0.3, 0.2, 0, 1.68, 0.5, 0.2, 0, 0, HD], [0.36, 0.24, 0.16, 0, 1.92, 0.32, 0.3, 0, 0, HG2], [0.1, 0.42, 0.2, -0.34, 1.84, 0.5, 0.3, 0, 0.3, HH], [0.1, 0.42, 0.2, 0.34, 1.84, 0.5, 0.3, 0, -0.3, HH]]);
+      mesh(root, [[0.1, 0.1, 0.1, 0, 1.35, -0.5, 0, 0, 0, HGL], [0.08, 0.08, 0.08, -0.28, 1.2, -0.48, 0, 0, 0, HGL], [0.08, 0.08, 0.08, 0.28, 1.2, -0.48, 0, 0, 0, HGL]], true);
+      parts.head = group(0, 1.92, -0.3);
+      mesh(parts.head, [[0.5, 0.42, 0.66, 0, 0.08, -0.28, 0, 0, 0, HG2], [0.36, 0.22, 0.4, 0, -0.04, -0.62, 0.08, 0, 0, HL], [0.1, 0.3, 0.1, -0.2, 0.32, 0.02, -0.3, 0, 0.3, HH], [0.1, 0.3, 0.1, 0.2, 0.32, 0.02, -0.3, 0, -0.3, HH], [0.08, 0.14, 0.06, -0.12, -0.16, -0.5, 0, 0, 0, HH], [0.08, 0.14, 0.06, 0.12, -0.16, -0.5, 0, 0, 0, HH]]);
+      mesh(parts.head, [[0.1, 0.09, 0.04, -0.17, 0.14, -0.42, 0, 0, 0.2, HGL], [0.1, 0.09, 0.04, 0.17, 0.14, -0.42, 0, 0, -0.2, HGL]], true);
+      var hyHead = function (side) {
+        var gr = group(side * 0.52, 1.7, -0.1);
+        mesh(gr, [[0.22, 0.24, 0.6, 0, 0.02, -0.2, 0.12, side * 0.25, 0, HG], [0.34, 0.3, 0.46, 0, 0.06, -0.56, 0.08, side * 0.3, 0, HG2], [0.26, 0.16, 0.3, 0, -0.02, -0.82, 0.1, side * 0.3, 0, HL], [0.08, 0.22, 0.08, side * 0.14, 0.26, -0.5, -0.25, 0, side * -0.3, HH]]);
+        mesh(gr, [[0.08, 0.07, 0.04, side * 0.13, 0.12, -0.72, 0, 0, side * 0.25, HGL], [0.08, 0.07, 0.04, side * -0.05, 0.12, -0.72, 0, 0, side * 0.25, HGL]], true);
+        return gr;
+      };
+      hyHead(-1); hyHead(1);
+      var hyArm = function (side) { var gr = group(side * 0.68, 1.35, 0); mesh(gr, [[0.34, 0.9, 0.4, 0, -0.42, 0, 0, 0, 0, HG], [0.4, 0.3, 0.46, 0, -0.92, -0.06, 0, 0, 0, HG2], [0.1, 0.3, 0.12, side * 0.08, -1.12, -0.2, 0.3, 0, 0, HH], [0.1, 0.24, 0.12, side * -0.06, -1.14, -0.2, 0.3, 0, 0, HH]]); return gr; };
+      parts.armL = hyArm(-1); parts.armR = hyArm(1);
+      var hyLeg = function (side) { var gr = group(side * 0.34, 0.78, 0); mesh(gr, [[0.4, 0.76, 0.5, 0, -0.38, 0, 0, 0, 0, HG], [0.46, 0.16, 0.62, 0, -0.7, -0.04, 0, 0, 0, HL]]); return gr; };
+      parts.legL = hyLeg(-1); parts.legR = hyLeg(1);
+      return true;
+    }
+    return false;
+  }
+
   function createMob(type, x, y, z) {
     var g = new T.Group(), mats = [], parts = {};
     var bodyMat = new T.MeshLambertMaterial({ vertexColors: true });
-    var eyeMat = new T.MeshBasicMaterial({ color: type === "gloam" ? 0xd9ff7c : type === "voidstalker" ? 0xd08cff : type === "cinderwraith" || type === "cinderkin" ? 0xffd24a : type === "rattler" ? 0xd9f2ff : 0xffb347 });
+    var eyeHex = { gloam: 0xd9ff7c, voidstalker: 0xd08cff, cinderwraith: 0xffd24a, cinderkin: 0xffd24a, rattler: 0xd9f2ff, mireling: 0x9fe8ff, bogtoad: 0xffe27a, dunelisk: 0xffd24a, mesa_ram: 0x2a1c14, vultair: 0xff8a3a, goldmane: 0xffd24a, gazelle: 0x2a1c14, frostfang: 0xbfe8ff, mire_hydra: 0xa8ff6a }[type] || 0xffb347;
+    var eyeMat = new T.MeshBasicMaterial({ color: eyeHex });
     mats.push(bodyMat, eyeMat); var flashMats = [bodyMat];
     function group(px, py, pz) { var gr = new T.Group(); gr.position.set(px || 0, py || 0, pz || 0); g.add(gr); return gr; }
     var meshSeq = 0;
@@ -2247,7 +2441,7 @@
         return gr;
       }
       parts.legL = huskLeg(-1); parts.legR = huskLeg(1);
-    } else {
+    } else if (!buildExpansionMob(type, g, group, mesh, parts)) {
       function quadLeg(ox, oz, c, c2, topY, legH) {
         var gr = group(ox, topY, oz);
         mesh(gr, [[0.18, legH, 0.2, 0, -legH / 2, 0, 0, 0, 0, c], [0.2, 0.09, 0.24, 0, -legH + 0.03, -0.02, 0, 0, 0, c2]]);
@@ -2455,6 +2649,11 @@
         var drops = m.def.drops || [];
         for (var d = 0; d < drops.length; d++) if (Math.random() < drops[d][2]) addItem(drops[d][0], drops[d][1] || 1, false);
       }
+      if (m.def && m.def.boss) {
+        flags.hydraDead = true; addAdv("hydra");
+        showBanner("THE HYDRA FALLS", "The bog falls quiet. Take its scales", 3.8);
+        saveTimer = Math.max(saveTimer, 4);
+      }
     }
     disposeMob(m);
   }
@@ -2522,7 +2721,7 @@
         if (m.burnAcc > 1.1) { m.burnAcc = 0; m.hp -= 2; m.flashT = 0.15; if (m.hp <= 0) { killMob(m, true); continue; } }
       }
       var ux = dist > 0.001 ? dx / dist : 0, uz = dist > 0.001 ? dz / dist : 0, moving = 0, speed = 0, wantYaw = null;
-      var hostileActive = def.hostile && mode === "playing" && (dimName !== "overworld" || nightNow() || m.hurtFlee > 0 || dist < 7);
+      var hostileActive = def.hostile && mode === "playing" && (dimName !== "overworld" || def.diurnal || nightNow() || m.hurtFlee > 0 || dist < 7);
       if (hostileActive) {
         if (def.explode) {
           if (m.fuse >= 0) {
@@ -2636,11 +2835,20 @@
   var grassT = 0;
   function updateGrassSpread(dt) {
     grassT += dt; if (grassT < 2.4) return; grassT = 0;
+    /* biome discoveries and the Mire Hydra boss */
+    if (dimName === "overworld" && mode === "playing") {
+      var pbi = biomeAt(player.x, player.z);
+      if (pbi === 5) { addAdv("mire"); if (!flags.hydraDead && !bossHydra() && (flags.bronze || flags.steel || flags.iron || day >= 3)) spawnHydra(); }
+      else if (pbi === 6) addAdv("mesa");
+      else if (pbi === 7) addAdv("savanna");
+      else if (pbi === 3) addAdv("snow");
+    }
     for (var ci = cropCoords.length - 1; ci >= 0; ci--) {
-      var cc = cropCoords[ci];
-      if (WD.get(world, cc[0], cc[1], cc[2]) !== B.CROP) { cropCoords.splice(ci, 1); continue; }
+      var cc = cropCoords[ci], cb = WD.get(world, cc[0], cc[1], cc[2]);
+      var ripe = cb === B.CROP ? B.CROP_RIPE : cb === B.CORN_CROP ? B.CORN_RIPE : cb === B.TOMATO_CROP ? B.TOMATO_RIPE : cb === B.PUMPKIN_CROP ? B.PUMPKIN_RIPE : 0;
+      if (!ripe) { cropCoords.splice(ci, 1); continue; }
       if (Math.abs(cc[0] + 0.5 - player.x) > 44 || Math.abs(cc[2] + 0.5 - player.z) > 44) continue;
-      if (Math.random() < 0.5) { setWorldBlock(cc[0], cc[1], cc[2], B.CROP_RIPE); cropCoords.splice(ci, 1); cropCoords.push([cc[0], cc[1], cc[2]]); burstPuff(cc[0] + 0.5, cc[1] + 0.6, cc[2] + 0.5, 0xe0c05a, 3, 0.5); }
+      if (Math.random() < 0.5) { setWorldBlock(cc[0], cc[1], cc[2], ripe); cropCoords.splice(ci, 1); cropCoords.push([cc[0], cc[1], cc[2]]); burstPuff(cc[0] + 0.5, cc[1] + 0.6, cc[2] + 0.5, 0xe0c05a, 3, 0.5); }
     }
     var px = Math.floor(player.x), py = Math.floor(player.y), pz = Math.floor(player.z), changed = 0;
     for (var tries = 0; tries < 26 && changed < 2; tries++) {
@@ -2659,6 +2867,12 @@
     if (dim === "void") return "voidstalker";
     var r = Math.random();
     return r < 0.28 ? "husk" : r < 0.5 ? "gloam" : r < 0.66 ? "rattler" : r < 0.82 ? "boomer" : r < 0.94 ? "skitter" : "voidstalker";
+  }
+  function biomeAt(x, z) {
+    if (!world || !world.biome) return 1;
+    var bx = Math.floor(x), bz = Math.floor(z);
+    if (bx < 0 || bz < 0 || bx >= WD.WX || bz >= WD.WZ) return 0;
+    return world.biome[bx + bz * WD.WX];
   }
   function surfaceSpawnOk(tx, tz, dim) {
     if (tx < 2 || tz < 2 || tx >= WD.WX - 2 || tz >= WD.WZ - 2) return null;
@@ -2703,20 +2917,38 @@
             if (torchNear(tx + 0.5, gy + 1, tz + 0.5, 6)) continue;
             var type = spawnHostileTypeFor("overworld");
             if (type === "voidstalker" && Math.random() > Math.min(0.55, 0.12 + day * 0.05)) type = "husk";
+            var hb = biomeAt(tx, tz), hr = Math.random();
+            if (hb === 5 && hr < 0.72) type = "mireling";
+            else if (hb === 6 && hr < 0.45) type = hr < 0.24 ? "dunelisk" : "vultair";
+            else if (hb === 7 && hr < 0.45) type = hr < 0.28 ? "goldmane" : "vultair";
+            else if (hb === 3 && hr < 0.55) type = "frostfang";
             var m = spawnMob(type, tx + 0.5, gy + 1.02, tz + 0.5); m.yaw = Math.atan2(-(player.x - m.x), -(player.z - m.z)); m.onGround = true;
             audio.sfx(type === "rattler" ? "bow" : type === "boomer" ? "fuse" : type === "voidstalker" ? "teleport" : type === "husk" ? "husk" : "gloam");
             break;
           }
         }
       } else {
+        var pbiNow = biomeAt(player.x, player.z);
+        if ((pbiNow === 6 || pbiNow === 7) && hostiles < 3 && Math.random() < 0.45) {
+          for (var t3d = 0; t3d < 8; t3d++) {
+            var angD = Math.random() * TAU, distD = rnd(12, 24), txD = player.x + Math.cos(angD) * distD, tzD = player.z + Math.sin(angD) * distD;
+            var gyD = surfaceSpawnOk(txD, tzD, dim); if (gyD == null || gyD <= WD.SY) continue;
+            var btD = biomeAt(txD, tzD);
+            if (btD !== 6 && btD !== 7) continue;
+            var dt2 = btD === 6 ? (Math.random() < 0.5 ? "dunelisk" : "vultair") : (Math.random() < 0.65 ? "goldmane" : "vultair");
+            var dm = spawnMob(dt2, txD + 0.5, gyD + 1.02, tzD + 0.5); dm.yaw = Math.atan2(-(player.x - dm.x), -(player.z - dm.z)); dm.onGround = dt2 !== "vultair"; break;
+          }
+        }
         if (passives < 6) {
           for (var t2 = 0; t2 < 8; t2++) {
             var ang2 = Math.random() * TAU, dist2 = rnd(10, 22), tx2 = player.x + Math.cos(ang2) * dist2, tz2 = player.z + Math.sin(ang2) * dist2;
             var gy2 = surfaceSpawnOk(tx2, tz2, dim); if (gy2 == null || gy2 <= WD.SY) continue;
-            if (WD.get(world, Math.floor(tx2), gy2, Math.floor(tz2)) !== B.GRASS) continue;
-            var pt2 = PASSIVE_TYPES[Math.floor(Math.random() * PASSIVE_TYPES.length)];
+            var topP2 = WD.get(world, Math.floor(tx2), gy2, Math.floor(tz2));
+            if (topP2 !== B.GRASS && topP2 !== B.SWAMP_GRASS && topP2 !== B.SAVANNA_GRASS && topP2 !== B.SNOW) continue;
+            var pb2 = biomeAt(tx2, tz2);
+            var pt2 = pb2 === 5 ? "bogtoad" : pb2 === 6 ? "mesa_ram" : pb2 === 7 ? "gazelle" : PASSIVE_TYPES[Math.floor(Math.random() * PASSIVE_TYPES.length)];
             var pm = spawnMob(pt2, tx2 + 0.5, gy2 + 1.02, tz2 + 0.5); pm.yaw = Math.random() * TAU; pm.onGround = true;
-            audio.sfx(pt2 === "pig" ? "pig" : pt2 === "cow" ? "cow" : pt2 === "sheep" ? "sheep" : "chicken");
+            audio.sfx(pt2 === "pig" ? "pig" : pt2 === "cow" ? "cow" : pt2 === "sheep" ? "sheep" : pt2 === "chicken" ? "chicken" : "select");
             break;
           }
         }
@@ -2798,6 +3030,7 @@
     for (var i = 0; i < ARMOR_ORDER.length; i++) { var slot = ARMOR_ORDER[i], id = armor[slot]; if (id && ITEMS[id] && ITEMS[id].armor) total += ITEMS[id].armor.points + ((enchants[id] && enchants[id].prot) || 0); }
     return Math.min(22, total);
   }
+  function armorEnchantSum(key) { var total = 0; for (var i = 0; i < ARMOR_ORDER.length; i++) { var id = armor[ARMOR_ORDER[i]]; if (id && enchants[id] && enchants[id][key]) total += enchants[id][key]; } return total; }
   function updateHearts(popIdx) {
     if (!D.hearts) return;
     var val = player.hp / 2;
@@ -2839,7 +3072,7 @@
     if (D.modeChip) { D.modeChip.textContent = worldMode === "creative" ? "CREATIVE" : "SURVIVAL"; D.modeChip.classList.toggle("creative", worldMode === "creative"); }
     updateEffectChips();
   }
-  var FX_CHIPS = [["strength", "potion_strength", "Strength"], ["swift", "potion_swiftness", "Swiftness"], ["fireres", "potion_fireres", "Fire resist"], ["breath", "potion_breath", "Water breathing"]];
+  var FX_CHIPS = [["strength", "potion_strength", "Strength"], ["swift", "potion_swiftness", "Swiftness"], ["fireres", "potion_fireres", "Fire resist"], ["breath", "potion_breath", "Water breathing"], ["regen", "potion_regen", "Regeneration"], ["haste", "potion_haste", "Haste"], ["nightsight", "potion_nightsight", "Night sight"]];
   function updateEffectChips() {
     if (!D.effects) return;
     var html = "", fx = player.fx || {};
@@ -2945,7 +3178,30 @@
     { id: "enchanter", icon: "arcanite", name: "Arcane Edge", desc: "Enchant a tool or armour piece." },
     { id: "brewer", icon: "potion_healing", name: "Apothecary", desc: "Brew a potion at a brewing stand." },
     { id: "angler", icon: "raw_fish", name: "Gone Fishing", desc: "Catch a fish." },
-    { id: "engineer", icon: "lamp", name: "Power Up", desc: "Light a lamp with a lever or pressure plate." }
+    { id: "engineer", icon: "lamp", name: "Power Up", desc: "Light a lamp with a lever or pressure plate." },
+    /* expansion advancements */
+    { id: "mire", icon: "mire_grass", name: "Mirewood", desc: "Step into the Mirewood swamp." },
+    { id: "mesa", icon: "red_sand", name: "Amber Mesa", desc: "Walk among the red rocks of the Amber Mesa." },
+    { id: "savanna", icon: "acacia_log", name: "Golden Savanna", desc: "Visit the dry grass of the Golden Savanna." },
+    { id: "snow", icon: "snow", name: "Cold Snap", desc: "Reach the snowy slopes." },
+    { id: "copper", icon: "raw_copper", name: "Copper Bottom", desc: "Mine copper ore." },
+    { id: "tin", icon: "raw_tin", name: "Tin Man", desc: "Mine tin ore." },
+    { id: "bronze", icon: "bronze_ingot", name: "Bronze Age", desc: "Forge a bronze ingot or bronze gear." },
+    { id: "steel", icon: "steel_ingot", name: "Steelworker", desc: "Forge steel or steel gear." },
+    { id: "lantern", icon: "lantern", name: "Light Keeper", desc: "Craft a Glow Lantern." },
+    { id: "corn", icon: "corn", name: "Corn Harvest", desc: "Harvest ripe corn." },
+    { id: "tomato", icon: "tomato", name: "Red Ripe", desc: "Harvest a ripe tomato." },
+    { id: "pumpkin", icon: "pumpkin", name: "Great Pumpkin", desc: "Harvest a ripe pumpkin." },
+    { id: "glowcap", icon: "glowcap", name: "Fungus Forager", desc: "Pick a Glowcap." },
+    { id: "cactus", icon: "cactus", name: "Prickly Business", desc: "Break a cactus." },
+    { id: "stew", icon: "mushroom_stew", name: "Warm Bowl", desc: "Eat a Glowcap Stew." },
+    { id: "baked", icon: "roasted_corn", name: "Fresh Baked", desc: "Eat Roasted Corn or Pumpkin Pie." },
+    { id: "regen", icon: "potion_regen", name: "Second Wind", desc: "Brew a Potion of Regeneration." },
+    { id: "haste", icon: "potion_haste", name: "Quick Hands", desc: "Brew a Potion of Haste." },
+    { id: "nightowl", icon: "potion_nightsight", name: "Night Owl", desc: "Brew a Potion of Night Sight." },
+    { id: "hydra", icon: "hydra_scale", name: "Hydra Slayer", desc: "Defeat the Mire Hydra in the swamp." },
+    { id: "bogchest", icon: "chest", name: "Bog Treasure", desc: "Open the chest in the bog hut." },
+    { id: "mesavault", icon: "terracotta_bricks", name: "Vault Raider", desc: "Open the chest in the Amber Mesa vault." }
   ];
   var ADV_BY_ID = {}; for (var _ai = 0; _ai < ADV_LIST.length; _ai++) ADV_BY_ID[ADV_LIST[_ai].id] = ADV_LIST[_ai];
   function addAdv(id) {
@@ -3009,6 +3265,42 @@
     if (s.out === "iron") { flags.iron = true; addAdv("iron"); updateGuide(); }
     feedItem(s.out, s.n); audio.sfx("pickup"); addXp(1);
     refreshHotbar(); refreshViewItem(false); if (mode === "inventory") refreshInventory();
+  }
+
+  /* ---------------------------------------------------------------- the Mire Hydra (swamp boss) */
+  function bossHydra() { for (var i = 0; i < mobs.length; i++) if (mobs[i] && mobs[i].def && mobs[i].def.boss) return mobs[i]; return null; }
+  function spawnHydra() {
+    if (dimName !== "overworld" || bossHydra() || flags.hydraDead) return null;
+    if (!dims.overworld || !dims.overworld.bog) return null;
+    var spot = dims.overworld.bog;
+    var tx = spot.x, tz = spot.z - 7, gy = -1;
+    var cands = [[0, -7], [6, -5], [-6, -5], [6, 5], [-6, 5], [0, -11], [8, -9], [-8, -9]];
+    for (var i = 0; i < cands.length; i++) {
+      var cx2 = spot.x + cands[i][0], cz2 = spot.z + cands[i][1];
+      if (cx2 < 3 || cz2 < 3 || cx2 >= WD.WX - 3 || cz2 >= WD.WZ - 3) continue;
+      var g = WD.groundY(world, cx2, cz2);
+      if (g > WD.SY) { var topB = WD.get(world, cx2, g, cz2); if (WD.solidBlock(topB) && WD.get(world, cx2, g + 1, cz2) === B.AIR && WD.get(world, cx2, g + 2, cz2) === B.AIR) { tx = cx2; tz = cz2; gy = g; break; } }
+    }
+    if (gy < 0) return null;
+    var m = spawnMob("mire_hydra", tx + 0.5, gy + 1.06, tz + 0.5);
+    m.yaw = Math.atan2(-(player.x - m.x), -(player.z - m.z)); m.onGround = true;
+    audio.sfx("dragon_roar"); showBanner("THE MIRE HYDRA", "Something huge rises from the bog", 4);
+    return m;
+  }
+  function updateBossBar() {
+    if (!D.bossBar) return;
+    if (dragon && dimName === "void") {
+      if (D.bossName) D.bossName.textContent = "THE PALE WYRM";
+      D.bossBar.classList.remove("hidden");
+      D.bossFill.style.width = clamp(dragon.hp / dragon.maxHp * 100, 0, 100).toFixed(1) + "%";
+      return;
+    }
+    var hb = dimName === "overworld" ? bossHydra() : null;
+    if (hb) {
+      if (D.bossName) D.bossName.textContent = hb.def.name.toUpperCase();
+      D.bossBar.classList.remove("hidden");
+      D.bossFill.style.width = clamp(hb.hp / hb.maxHp * 100, 0, 100).toFixed(1) + "%";
+    } else D.bossBar.classList.add("hidden");
   }
 
   /* ---------------------------------------------------------------- the Pale Wyrm (dragon boss) */
@@ -3285,6 +3577,9 @@
     if (r.out === "pick_wood") { flags.craftedPick = true; addAdv("pick"); }
     if (r.out === "sparkstone") addAdv("spark");
     if (r.out === "bread") addAdv("farmer");
+    if (r.out === "bronze_ingot" || /_bronze$/.test(r.out)) { flags.bronze = true; addAdv("bronze"); }
+    if (r.out === "steel_ingot" || /_steel$/.test(r.out)) { flags.steel = true; addAdv("steel"); }
+    if (r.out === "lantern") addAdv("lantern");
     if (outIt && outIt.armor) {
       for (var a = 0; a < made; a++) {
         if (!armor[outIt.armor.slot]) { inv[r.out] = (inv[r.out] || 0) + 1; equipArmor(r.out); }
@@ -3492,11 +3787,11 @@
   }
   function resetNewState() {
     inv = {}; hotbar = [null, null, null, null, null, null, null, null, null]; sel = 0; stats = { mined: 0, placed: 0, kills: 0 };
-    flags = { wood: false, craftedBench: false, craftedPick: false, torched: false, survivedNight: false, iron: false, ember: false, void: false, dragon: false, bench: false, night: false };
+    flags = { wood: false, craftedBench: false, craftedPick: false, torched: false, survivedNight: false, iron: false, ember: false, void: false, dragon: false, bench: false, night: false, bronze: false, steel: false, hydraDead: false };
     armor = { head: null, chest: null, legs: null, feet: null }; armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }; toolUse = {}; chests = {}; adv = {}; smelts = []; openChest = null; dragon = null; victoryT = -1; lastOverworld = null; portalT = 0; portalCd = 0; deathCause = "";
     day = 1; dayTime = 0.08; lastNightFlag = false; spawnTimer = 1.6; target = null; mining = { key: "", progress: 0, time: 1, block: 0 }; crackStage = 0;
     stationMode = "craft"; tradeOpen = null; enchOffers = { key: "", list: [] }; brews = []; enchants = {}; mech = { pistons: {}, powerDoors: {}, extended: {}, pushed: {} }; activePlate = null;
-    stopFishing(false); player.fx = { strength: 0, swift: 0, fireres: 0, breath: 0 }; rainOn = false; rainDay = -1; if (rainMesh) rainMesh.visible = false; audio.setRain(false);
+    stopFishing(false); player.fx = { strength: 0, swift: 0, fireres: 0, breath: 0, regen: 0, haste: 0, nightsight: 0 }; rainOn = false; rainDay = -1; if (rainMesh) rainMesh.visible = false; audio.setRain(false);
     resetPlayerAtSpawn(); clearMobs(true); clearProjectiles(); clearParticles(); clearFloatTexts(); viewKey = ""; viewItem = null;
     if (viewRoot) { while (viewRoot.children.length) viewRoot.remove(viewRoot.children[0]); }
     document.body.classList.remove("dim-ember", "dim-void");
@@ -3512,7 +3807,7 @@
     if (Array.isArray(sv.adv)) for (var a = 0; a < sv.adv.length; a++) if (ADV_BY_ID[sv.adv[a]]) adv[sv.adv[a]] = true;
     else if (sv.adv && typeof sv.adv === "object") for (var ak in sv.adv) if (sv.adv[ak] && ADV_BY_ID[ak]) adv[ak] = true;
     stats = { mined: Math.max(0, Math.floor((sv.stats && sv.stats.mined) || 0)), placed: Math.max(0, Math.floor((sv.stats && sv.stats.placed) || 0)), kills: Math.max(0, Math.floor((sv.stats && sv.stats.kills) || 0)) };
-    flags = { wood: !!(sv.flags && sv.flags.wood), craftedBench: !!(sv.flags && sv.flags.craftedBench), craftedPick: !!(sv.flags && sv.flags.craftedPick), torched: !!(sv.flags && sv.flags.torched), survivedNight: !!(sv.flags && sv.flags.survivedNight), iron: !!(sv.flags && sv.flags.iron), ember: !!(sv.flags && sv.flags.ember), void: !!(sv.flags && sv.flags.void), dragon: !!(sv.flags && sv.flags.dragon), bench: !!(sv.flags && sv.flags.bench), night: !!(sv.flags && sv.flags.night) };
+    flags = { wood: !!(sv.flags && sv.flags.wood), craftedBench: !!(sv.flags && sv.flags.craftedBench), craftedPick: !!(sv.flags && sv.flags.craftedPick), torched: !!(sv.flags && sv.flags.torched), survivedNight: !!(sv.flags && sv.flags.survivedNight), iron: !!(sv.flags && sv.flags.iron), ember: !!(sv.flags && sv.flags.ember), void: !!(sv.flags && sv.flags.void), dragon: !!(sv.flags && sv.flags.dragon), bench: !!(sv.flags && sv.flags.bench), night: !!(sv.flags && sv.flags.night), bronze: !!(sv.flags && sv.flags.bronze), steel: !!(sv.flags && sv.flags.steel), hydraDead: !!(sv.flags && sv.flags.hydraDead) };
     worldMode = sv.worldMode === "creative" ? "creative" : "survival";
     day = Math.max(1, Math.floor(Number(sv.day) || 1)); dayTime = clamp(Number(sv.dayTime) || 0, 0, 0.9999);
     resetPlayerAtSpawn();
@@ -3532,7 +3827,7 @@
     brews = Array.isArray(sv.brews) ? sv.brews.filter(function (b) { return b && ITEMS[b.out] && isFinite(b.t); }) : [];
     mech = { pistons: (sv.mech && sv.mech.pistons) || {}, powerDoors: {}, extended: {}, pushed: (sv.mech && sv.mech.pushed) || {} };
     stationMode = "craft"; tradeOpen = null; activePlate = null;
-    player.fx = { strength: 0, swift: 0, fireres: 0, breath: 0 }; if (sv.fx && typeof sv.fx === "object") for (var fk2 in player.fx) if (isFinite(sv.fx[fk2]) && sv.fx[fk2] > 0) player.fx[fk2] = sv.fx[fk2];
+    player.fx = { strength: 0, swift: 0, fireres: 0, breath: 0, regen: 0, haste: 0, nightsight: 0 }; if (sv.fx && typeof sv.fx === "object") for (var fk2 in player.fx) if (isFinite(sv.fx[fk2]) && sv.fx[fk2] > 0) player.fx[fk2] = sv.fx[fk2];
     rainOn = !!sv.raining; rainDay = day; if (rainMesh) rainMesh.visible = false;
     if (sv.v === 2 && sv.dim && sv.dim !== "overworld") {
       ensureDim(sv.dim); mountWorld(dims[sv.dim]);
@@ -4076,7 +4371,7 @@
       }
       updateClock(dt); updateLookKeys(dt); updatePlayerPhysics(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; renderAll(false); return; }
-      updateCameraPlay(dt); recalcTargetNow(); updateAction(dt); updateMobs(dt); updateProjectiles(dt); updateVillagers(dt); updatePlates(dt); updateFishing(dt);
+      updateCameraPlay(dt); recalcTargetNow(); updateAction(dt); updateMobs(dt); updateBossBar(); updateProjectiles(dt); updateVillagers(dt); updatePlates(dt); updateFishing(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; floatLayer.style.display = "none"; renderAll(false); return; }
       updateDragon(dt); updateSmelting(dt); updateBrewing(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; if (mode !== "win") floatLayer.style.display = "none"; updateParticles(dt); renderAll(false); return; }
@@ -4164,6 +4459,10 @@
     damageDragon: function (n) { damageDragon(n || 50); return dragon ? dragon.hp : 0; },
     killDragon: function () { if (dragon) { dragon.hp = 0; killDragon(); return true; } return false; },
     dragonState: function () { return dragon ? { hp: dragon.hp, phase: dragon.phase, x: dragon.x, y: dragon.y, z: dragon.z } : null; },
+    spawnHydra: function () { return !!spawnHydra(); },
+    bossHit: function (n) { var h = bossHydra(); if (!h) return 0; h.hp -= (n || 10); h.flashT = 0.2; if (h.hp <= 0) { killMob(h); return 0; } return h.hp; },
+    biomeAt: function (x, z) { return biomeAt(x, z); },
+    get bossHydra() { var h = bossHydra(); return h ? { hp: h.hp, maxHp: h.maxHp, x: h.x, y: h.y, z: h.z } : null; },
     grantAdv: function (id) { return addAdv(id); },
     smelt: function (id) { for (var i = 0; i < SMELT.length; i++) if (SMELT[i].id === id) return startSmelt(SMELT[i]); return false; },
     refreshSmelts: function (n) { for (var i = 0; i < (n || 10); i++) updateSmelting(2); return smelts.length; },

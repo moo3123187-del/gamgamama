@@ -24,6 +24,7 @@ button:focus-visible { outline: 2px solid var(--moss); outline-offset: 2px; }
 #waterTint.on { opacity: 1; }
 #hurtFlash { position: absolute; inset: 0; pointer-events: none; z-index: 6; opacity: 0; background: radial-gradient(ellipse at center, transparent 38%, rgba(206, 35, 23, .7) 100%); transition: opacity .08s; }
 #sunWash { position: absolute; inset: 0; pointer-events: none; z-index: 3; opacity: 0; background: linear-gradient(180deg, rgba(255, 168, 90, .22), transparent 55%); }
+#stormFlash { position: fixed; inset: 0; pointer-events: none; z-index: 7; opacity: 0; background: radial-gradient(ellipse at 50% 0%, rgba(236, 246, 255, .95), rgba(180, 214, 255, .4) 60%, transparent 85%); mix-blend-mode: screen; }
 
 /* ---------- shared controls ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 50px; padding: 0 24px; border-radius: 14px; border: 1px solid transparent; font-weight: 800; font-size: 15px; letter-spacing: .2px; cursor: pointer; transition: transform .12s ease, filter .12s ease, background .12s; white-space: nowrap; }

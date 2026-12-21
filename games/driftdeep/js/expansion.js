@@ -8,10 +8,11 @@
   var floorY = DW.floorY;
   var X = {};
 
-  X.RES_KEYS = ["scrap", "quartz", "kelp", "bio", "copper", "lumen", "salt", "crystal"];
+  X.RES_KEYS = ["scrap", "quartz", "kelp", "bio", "copper", "lumen", "salt", "crystal", "nickel", "sulfur", "ion", "fiber"];
   X.RES_LABEL = {
     scrap: "Scrap", quartz: "Quartz", kelp: "Kelp Fiber", bio: "Bio-Gel",
-    copper: "Copper", lumen: "Lumen Pod", salt: "Salt", crystal: "Deep Crystal"
+    copper: "Copper", lumen: "Lumen Pod", salt: "Salt", crystal: "Deep Crystal",
+    nickel: "Nickel Ore", sulfur: "Sulfur", ion: "Ion Cell", fiber: "Island Fiber"
   };
   X.RES_CAT = ["Survival", "Gear", "Tools", "Vehicles", "Escape"];
 
@@ -24,8 +25,9 @@
       desc: "Clean water wrung through kelp fibre. Thirst drains faster than hunger." },
     { id: "medkit", kind: "item", item: "med", cat: "Survival", name: "Med Kit", tag: "Heal with H · +45 health", cost: { bio: 2, kelp: 1 },
       desc: "A coagulant gel dressing. Use it fast when a predator gets through." },
-    { id: "panacea", kind: "cure", cat: "Survival", name: "Panacea", tag: "Cures the Bloom infection", cost: { crystal: 2, lumen: 2, bio: 2 }, flag: "bloom",
-      desc: "Brewed from the Bloom sample and lumen pods. Neutralises the Bloom in your blood." },
+    { id: "panacea", kind: "cure", cat: "Survival", name: "Panacea", tag: "Cures the Bloom infection", cost: { crystal: 2, lumen: 2, bio: 2, ion: 1 }, flag: "bloom",
+      needFlags: { bloom: "Needs the Bloom sample from Ember Hollow", lens: "Needs the Warden Lens from Glass Reef", core: "Needs the Reactor Core from Whalefall Basin" },
+      desc: "Brewed from the Bloom sample, lumen pods, the Warden lens and the reactor core. Neutralises the Bloom in your blood." },
     /* gear */
     { id: "radio", kind: "radio", cat: "Gear", name: "Long-Range Radio", tag: "Listens for survivor signals", cost: { scrap: 2, quartz: 1, kelp: 1 },
       desc: "A boosted receiver for the lifepod mast. Picks up the emergency band from other lifepods and survivor camps." },
@@ -39,8 +41,16 @@
       desc: "A hand thruster that pulls you through open water. Faster cruise, a stronger boost and a trail of bubbles." },
     { id: "lance", kind: "gear", cat: "Gear", name: "Stun Lance", tag: "Heavier slash · Q stuns", cost: { scrap: 2, quartz: 2, bio: 1 },
       desc: "A shock lance for close work. Replaces your knife with heavier hits, and Q releases a stun burst around you." },
-    { id: "suit", kind: "gear", cat: "Gear", name: "Reinforced Dive Suit", tag: "Safe below 38 m", cost: { kelp: 3, copper: 2, quartz: 2 },
-      desc: "Layered pressure plating. Without it the crush below 38 m drains your health." },
+    { id: "suit", kind: "gear", cat: "Gear", name: "Reinforced Dive Suit", tag: "Safe below 72 m", cost: { kelp: 3, copper: 2, quartz: 2 },
+      desc: "Layered pressure plating. Without it the crush below 38 m drains your health; the suit raises your crush depth to 72 m." },
+    { id: "tank2", kind: "gear", cat: "Gear", name: "Twin-Cell Tank", tag: "O2 160s → 300s", cost: { nickel: 2, quartz: 3, kelp: 2, fiber: 2 }, bp: "tank2",
+      desc: "A twin-cell rebreather built from nickel and island fibre. Raises your air supply to 300 seconds." },
+    { id: "seaglide2", kind: "gear", cat: "Gear", name: "Dart Seaglide", tag: "+45% swim speed · strong boost", cost: { nickel: 3, quartz: 3, scrap: 2, fiber: 2 }, bp: "seaglide2",
+      desc: "A twin-duct hand thruster. Faster cruise than the Seaglide and a much stronger boost." },
+    { id: "suit2", kind: "gear", cat: "Gear", name: "Abyssal Pressure Suit", tag: "Safe below 128 m", cost: { nickel: 3, quartz: 3, kelp: 3, fiber: 2 }, bp: "suit2",
+      desc: "A segmented pressure shell with nickel ribs and fibre seals. Raises your crush depth to 128 m." },
+    { id: "suit3", kind: "gear", cat: "Gear", name: "Aegis Warden Suit", tag: "Crush-proof at any depth", cost: { ion: 3, nickel: 5, crystal: 3, sulfur: 2 }, bp: "suit3",
+      desc: "Warden field plating powered by ion cells. The crush never touches you, even in the Abyss Gate." },
     { id: "builder", kind: "gear", cat: "Tools", name: "Habitat Builder", tag: "Unlocks base building (B)", cost: { scrap: 3, quartz: 2, copper: 1 }, bp: "builder",
       desc: "A construction tool that prints seabed modules: habitat rooms, fabricators, aqua gardens and med stations." },
     /* vehicles */
@@ -49,14 +59,14 @@
     { id: "rig", kind: "vehicle", cat: "Vehicles", name: "Rig Exosuit", tag: "Armoured diver · crush-proof", cost: { scrap: 8, quartz: 6, copper: 4, crystal: 2, lumen: 2 }, bp: "rig",
       desc: "A heavy powered suit with a drill arm. Ignores depth pressure and shrugs off bites." },
     /* the escape rocket */
-    { id: "rocketHull", kind: "rocket", cat: "Escape", name: "Escape Rocket: Hull", tag: "Rocket part 1 of 4", cost: { scrap: 8, quartz: 4, copper: 4 }, bp: "rocket",
-      desc: "The command capsule and heat shield. The first piece of the way home." },
-    { id: "rocketDrive", kind: "rocket", cat: "Escape", name: "Escape Rocket: Drive", tag: "Rocket part 2 of 4", cost: { scrap: 6, crystal: 3, lumen: 3 }, bp: "rocket",
-      desc: "Twin thrust bells built from deep crystal alloy. Enough lift to break the sky." },
-    { id: "rocketFuel", kind: "rocket", cat: "Escape", name: "Escape Rocket: Fuel", tag: "Rocket part 3 of 4", cost: { salt: 3, bio: 3, crystal: 2 }, bp: "rocket",
-      desc: "A solid fuel stack packed with refined salt and bio-gel." },
-    { id: "rocketCore", kind: "rocket", cat: "Escape", name: "Escape Rocket: Guidance", tag: "Rocket part 4 of 4", cost: { crystal: 4, copper: 4, quartz: 4 }, bp: "rocket",
-      desc: "The Precursor guidance core. It knows the way through the quarantine field." },
+    { id: "rocketHull", kind: "rocket", cat: "Escape", name: "Escape Rocket: Hull", tag: "Rocket part 1 of 4", cost: { scrap: 8, quartz: 4, copper: 4, nickel: 3 }, bp: "rocket",
+      desc: "The command capsule and heat shield, ribbed with nickel. The first piece of the way home." },
+    { id: "rocketDrive", kind: "rocket", cat: "Escape", name: "Escape Rocket: Drive", tag: "Rocket part 2 of 4", cost: { scrap: 6, crystal: 3, lumen: 3, sulfur: 3 }, bp: "rocket",
+      desc: "Twin thrust bells built from deep crystal alloy with sulfur-lined nozzles. Enough lift to break the sky." },
+    { id: "rocketFuel", kind: "rocket", cat: "Escape", name: "Escape Rocket: Fuel", tag: "Rocket part 3 of 4", cost: { salt: 3, bio: 3, crystal: 2, sulfur: 4, nickel: 2 }, bp: "rocket",
+      desc: "A solid fuel stack packed with refined salt, bio-gel and sulfur." },
+    { id: "rocketCore", kind: "rocket", cat: "Escape", name: "Escape Rocket: Guidance", tag: "Rocket part 4 of 4", cost: { crystal: 4, copper: 4, quartz: 4, ion: 3 }, bp: "rocket",
+      desc: "The Precursor guidance core, lit by ion cells. It knows the way through the quarantine field." },
     /* call for rescue (first act) */
     { id: "battery", kind: "battery", cat: "Escape", name: "Beacon Battery", tag: "Calls rescue when installed", cost: { scrap: 3, quartz: 3, bio: 2 }, needCells: 2, hideUntilBp: true,
       desc: "Takes both Energy Cells and a full charge from the fabricator. Install it at the lifepod antenna." },
@@ -85,9 +95,16 @@
     { id: "rescue", title: "RESCUE INBOUND", line: "Hold your position while the relief ship answers your beacon." },
     { id: "signals", title: "SIGNALS", line: "Build the Long-Range Radio at the fabricator and listen to the emergency band." },
     { id: "survivors", title: "SURVIVORS", line: "Find the three abandoned survivor camps: Crimson Plateau, Mushroom Groves and Grand Reef." },
-    { id: "wardens", title: "THE WARDENS", line: "Follow the anomaly to the Precursor Vault in the Lost River. Bring a Reinforced Suit." },
-    { id: "cure", title: "THE CURE", line: "Find the Bloom in Ember Hollow, then craft a Panacea and take it." },
-    { id: "escape", title: "ESCAPE", line: "Fabricate the four Escape Rocket parts and launch from the pad by the lifepod." }
+    { id: "relay", title: "GHOST SIGNAL", line: "Three camps point above the waves. Swim out, climb Signal Isle and realign the relay mast." },
+    { id: "wreck", title: "THE VANTAGE BOW", line: "Salvage the bow at Wreck Beach for its flight recorder and the Dart Seaglide plans." },
+    { id: "survey", title: "THE SURVEY", line: "Climb Tower Rock and read the survey mast." },
+    { id: "wardens", title: "THE WARDENS", line: "Follow the survey to the Precursor Vault in the Lost River. Bring a Reinforced Suit (72 m)." },
+    { id: "depths", title: "THE SUNKEN CITY", line: "Dive to the Warden lab in Sunken City, 150 m down. The Abyssal Pressure Suit from Tower Rock reaches 128 m." },
+    { id: "lens", title: "THE WARDEN LENS", line: "Glass Reef hides a Warden observatory on a 100 m shelf. Fetch the Warden Lens." },
+    { id: "core", title: "THE REACTOR CORE", line: "Whalefall Basin holds a Warden reactor. Recover its core from the ribs." },
+    { id: "cure", title: "THE CURE", line: "Seal the Bloom in Ember Hollow, then craft a Panacea from the sample, the lens and the core." },
+    { id: "atlas", title: "THE ATLAS", line: "The cure lifts the lock. Read the Atlas in Abyss Gate to unlock the rocket blueprint." },
+    { id: "escape", title: "ESCAPE", line: "Fabricate the four Escape Rocket parts and launch from the pad on Launch Cay." }
   ];
 
   /* ------------------------------------------------------------ blueprints */
@@ -95,7 +112,11 @@
     builder: { name: "Habitat Builder", from: "Camp Alpha terminal", desc: "Lets you print seabed habitat modules with the builder (B)." },
     skiff: { name: "Skiff Submersible", from: "Camp Beta terminal", desc: "Unlocks the Skiff Submersible at the fabricator." },
     rig: { name: "Rig Exosuit", from: "Camp Gamma terminal", desc: "Unlocks the Rig Exosuit at the fabricator." },
-    rocket: { name: "Escape Rocket", from: "Precursor Vault", desc: "Four rocket parts you can fabricate at the lifepod." },
+    rocket: { name: "Escape Rocket", from: "Abyss Gate Atlas terminal", desc: "Four rocket parts you can fabricate at the lifepod, or any fabricator." },
+    tank2: { name: "Twin-Cell Tank", from: "Gull Atoll supply crate (above water, south-east)", desc: "Unlocks the Twin-Cell Tank: raises your air supply to 300 seconds." },
+    seaglide2: { name: "Dart Seaglide", from: "Wreck Beach salvage terminal (above water, south-west)", desc: "Unlocks the Dart Seaglide: faster cruise and a much stronger boost." },
+    suit2: { name: "Abyssal Pressure Suit", from: "Tower Rock survey terminal (above water, north-east)", desc: "Unlocks the Abyssal Pressure Suit: safe below 128 m." },
+    suit3: { name: "Aegis Warden Suit", from: "Sunken City Warden lab (deep, south-east corner)", desc: "Unlocks the Aegis Warden Suit: no crush damage at any depth." },
     beacon: { name: "Signal Beacon", from: "2 salvage fragments · hold K to scan them", desc: "Lets you craft Signal Beacons and drop them with V to mark a spot on the compass and HUD.", frags: 2 },
     scanner: { name: "Scanner Array", from: "2 scanner fragments · hold K to scan them", desc: "Unlocks the Scanner Array base module (build slot 5). It pings nearby blueprint fragments.", frags: 2 },
     goliath: { name: "Goliath Mobile Base", from: "3 hull fragments across the shelf · hold K to scan them", desc: "Unlocks the Goliath Mobile Base at the fabricator: a slow, crush-proof mobile base with a fabricator on board.", frags: 3 },
@@ -112,13 +133,24 @@
     camp_alpha: { speaker: "LOG · CAMP ALPHA", title: "The survey team", text: "We put down on the red grass to repair the drill. The orbital beam took our shuttle. If anyone reads this, take the Habitat Builder schematic and build a base. Do not trust the sky." },
     camp_beta: { speaker: "LOG · CAMP BETA", title: "Mushroom Groves", text: "The caps hide us from whatever circles above. We found a sunken skiff hull out here — the plans still read. Take the Skiff schematic. The trench to the south has a red glow under the kelp." },
     camp_gamma: { speaker: "LOG · CAMP GAMMA", title: "Grand Reef", text: "Deep Crystal everywhere down here. We built a heavy rig schematic but we never got to use it. Something enormous sings in the Lost River. The vault is real." },
-    camps_done: { speaker: "ANOMALY SIGNAL", title: "The Lost River", text: "All three camps point the same way. A Precursor vault sits at the bottom of the Lost River, north of the kelp trench. You will need a Reinforced Suit to survive the crush." },
-    vault_found: { speaker: "PRECURSOR VAULT", title: "Quarantine field", text: "The vault wakes as you enter. A quarantine field wraps the whole planet and the Bloom — a bacteria from this world — is already in your blood. The vault gives you the guidance core plans for an escape rocket. You need a cure first." },
-    bloom_found: { speaker: "EMBER HOLLOW", title: "The Bloom", text: "The Bloom grows where the water burns. You seal a sample. Craft a Panacea at a fabricator: Bloom sample, two Lumen Pods and two Deep Crystal." },
-    cured: { speaker: "LIFEPOD 07", title: "The Bloom is gone", text: "The infection is out of your blood. The vault launch code is unlocked. Fabricate the four Escape Rocket parts at a fabricator and launch from the pad beside the lifepod." },
-    launch_ok: { speaker: "ROCKET PAD", title: "All four parts ready", text: "The Escape Rocket stands complete. Climb aboard and launch. It is time to leave Kestrel Reef." },
+    camps_done: { speaker: "ANOMALY SIGNAL", title: "Three camps, one direction", text: "All three camps point the same way, and the jamming comes from above the waves. A relay mast on Signal Isle, north-west of the lifepod, is smothering the orbital band. Swim out, climb the island and realign it." },
+    relay_aligned: { speaker: "SIGNAL ISLE · RELAY MAST", title: "The band is clear", text: "The relay turns. The jamming cone lifts off the orbital channel. The flight recorder of the Vantage is still pinging from Wreck Beach, south-west of here, where the bow came down. Its salvage terminal may still work." },
+    wreck_found: { speaker: "LOG · VANTAGE BOW", title: "The flight recorder", text: "The recorder kept talking as the ship broke up. The orbital beam was aimed by a survey mast on Tower Rock, north-east across the shelf. The salvage terminal hands over the Dart Seaglide plans. Climb Tower Rock next." },
+    survey_found: { speaker: "LOG · TOWER ROCK", title: "The survey mast", text: "The survey mast was built to watch the Lost River. Its last fix points at a Precursor vault under the green fog. A pressure suit pattern spills from the terminal too: the Abyssal Pressure Suit, safe to 128 metres." },
+    gull_log: { speaker: "LOG · GULL ATOLL", title: "Castaways' crate", text: "Crew from the Vantage camped on this atoll. They left a supply crate under the palms and the plans for a Twin-Cell Tank: 300 seconds of air. Take what you need." },
+    skerry_log: { speaker: "LOG · PALE SKERRY", title: "A cold cairn", text: "Someone piled stones over an Ion Cell and scratched a warning into the rock. The black mouth of the trench to the south-east is awake — something enormous circles there. Still, the glow of an Ion Cell is worth the risk." },
+    vault_found: { speaker: "PRECURSOR VAULT", title: "Quarantine field", text: "The vault wakes as you enter. A quarantine field wraps the whole planet and the Bloom — a bacteria from this world — is already in your blood. The vault names three Warden sites: a lab in Sunken City, an observatory in Glass Reef and a reactor in Whalefall Basin. Start with the lab. You need the Abyssal Pressure Suit to reach it." },
+    sunken_found: { speaker: "WARDEN LAB · SUNKEN CITY", title: "The Aegis pattern", text: "The halls of the wardens still hum. In the lab, a suit printer wakes: the Aegis Warden Suit pattern loads into your fabricator, crush-proof at any depth. A star chart points to glass towers to the south: Glass Reef, and the Warden Lens." },
+    lens_found: { speaker: "WARDEN OBSERVATORY · GLASS REEF", title: "The Warden Lens", text: "A focusing lens as big as a door, tuned to the Bloom. The wardens built it to burn the infection out of an ocean. Next: the reactor core in Whalefall Basin, far to the west, inside the ribs of something enormous." },
+    core_found: { speaker: "WARDEN REACTOR · WHALEFALL BASIN", title: "The reactor core", text: "The reactor core is still warm. The Panacea needs this core, the lens and a Bloom sample from Ember Hollow. Ember Hollow lies east of the Lost River, where the water burns." },
+    bloom_found: { speaker: "EMBER HOLLOW", title: "The Bloom", text: "The Bloom grows where the water burns. You seal a sample. Craft a Panacea at a fabricator: the Bloom sample, the Warden Lens, the reactor core, two Lumen Pods, two Deep Crystal and an Ion Cell." },
+    cured: { speaker: "LIFEPOD 07", title: "The Bloom is gone", text: "The infection is out of your blood and the quarantine lock lifts. One seal remains: the Atlas in Abyss Gate, the black trench in the south-west, holds the launch code. Read it, then build the rocket." },
+    atlas_found: { speaker: "ATLAS · ABYSS GATE", title: "The launch code", text: "The Atlas wakes. The escape rocket blueprints are unlocked. Fabricate the four parts — they need Nickel, Sulfur and Ion too — then launch from the pad on Launch Cay, south of the lifepod." },
+    launch_ok: { speaker: "ROCKET PAD · LAUNCH CAY", title: "All four parts ready", text: "The Escape Rocket stands complete on Launch Cay. Climb aboard and launch. It is time to leave Kestrel Reef." },
     cache_dunes: { speaker: "PRECURSOR CACHE · DUNES", title: "Relay node", text: "A cache left for the wardens of this shelf. Its vault network is a quarantine relay — every moon and every ship that crosses it is logged. The terminal hands over a stasis emitter schematic. The Bloom is not a sickness to them. It is the lock." },
-    cache_jelly: { speaker: "PRECURSOR CACHE · LANTERN", title: "Warden field kit", text: "This cache stored tools for the wardens who watched the shelf. One entry reads: heat kills the Bloom in open cuts, so their blades ran hot. The terminal releases a thermal blade coil schematic." }
+    cache_jelly: { speaker: "PRECURSOR CACHE · LANTERN", title: "Warden field kit", text: "This cache stored tools for the wardens who watched the shelf. One entry reads: heat kills the Bloom in open cuts, so their blades ran hot. The terminal releases a thermal blade coil schematic." },
+    cache_coral: { speaker: "PRECURSOR CACHE · CORAL SPIRES", title: "Nickel and ion", text: "A supply cache among the coral towers. The wardens stocked nickel for hull plate and an ion cell for deep lamps. Both are yours now. The shelves to the west and south grow deeper than they look." },
+    cache_frost: { speaker: "PRECURSOR CACHE · FROST KELP", title: "Cold store", text: "Ice water keeps a reactor's fuel quiet. The cache holds nickel and sealed sulfur. A note reads: only the Aegis plating or a warden hull can stand the black trench in the south-west." }
   };
 
   /* ------------------------------------------------------------ points of interest */
@@ -126,17 +158,35 @@
     { id: "seabase1", kind: "seabase", name: "CAMP ALPHA", region: "plateau", x: 60, z: 9, yOff: 1.5, r: 5.6, log: "camp_alpha", bp: "builder" },
     { id: "seabase2", kind: "seabase", name: "CAMP BETA", region: "mushroom", x: -66, z: -57, yOff: 1.5, r: 5.6, log: "camp_beta", bp: "skiff" },
     { id: "seabase3", kind: "seabase", name: "CAMP GAMMA", region: "grandreef", x: 78, z: -70, yOff: 1.5, r: 5.6, log: "camp_gamma", bp: "rig" },
-    { id: "vault", kind: "vault", name: "PRECURSOR VAULT", region: "lostriver", x: -20, z: -103, yOff: 3.2, r: 6.4, log: "vault_found", bp: "rocket" },
+    { id: "vault", kind: "vault", name: "PRECURSOR VAULT", region: "lostriver", x: -20, z: -103, yOff: 3.2, r: 6.4, log: "vault_found" },
     { id: "bloom", kind: "bloom", name: "THE BLOOM", region: "lava", x: -74, z: -98, yOff: 1.2, r: 4.4, log: "bloom_found" },
-    { id: "pad", kind: "pad", name: "ROCKET PAD", region: "shallows", x: 10, z: 27, yOff: 0.3, r: 5.2 },
+    /* above the waves: six islands, one site each */
+    { id: "pad", kind: "pad", name: "ROCKET PAD", region: "surface", x: 20, z: 102, yOff: 0.5, r: 5.2, surface: true },
+    { id: "islesignal", kind: "relay", name: "SIGNAL ISLE RELAY", region: "isle_signal", x: -98, z: 96, yOff: 0.7, r: 4.8, surface: true, log: "relay_aligned" },
+    { id: "islewreck", kind: "wreck", name: "VANTAGE BOW SALVAGE", region: "isle_wreck", x: -142, z: 26, yOff: 0.7, r: 4.8, surface: true, log: "wreck_found", bp: "seaglide2" },
+    { id: "isletower", kind: "survey", name: "TOWER ROCK SURVEY MAST", region: "isle_tower", x: 132, z: -62, yOff: 0.7, r: 4.8, surface: true, log: "survey_found", bp: "suit2" },
+    { id: "islegull", kind: "gull", name: "GULL ATOLL SUPPLY CRATE", region: "isle_gull", x: 128, z: 112, yOff: 0.7, r: 4.6, surface: true, log: "gull_log", bp: "tank2" },
+    { id: "isleskerry", kind: "skerry", name: "PALE SKERRY CAIRN", region: "isle_skerry", x: 72, z: -140, yOff: 0.7, r: 4.4, surface: true, log: "skerry_log" },
+    /* caches on the shelf and the deep Warden sites */
     { id: "cache_dunes", kind: "cache", name: "PRECURSOR CACHE · DUNES", region: "dunes", x: 88, z: 76, yOff: 1.2, r: 4.6, log: "cache_dunes", bp: "stasis" },
-    { id: "cache_jelly", kind: "cache", name: "PRECURSOR CACHE · LANTERN", region: "jelly", x: -60, z: 56, yOff: 1.2, r: 4.6, log: "cache_jelly", bp: "thermals" }
+    { id: "cache_jelly", kind: "cache", name: "PRECURSOR CACHE · LANTERN", region: "jelly", x: -60, z: 56, yOff: 1.2, r: 4.6, log: "cache_jelly", bp: "thermals" },
+    { id: "cache_coral", kind: "cache", name: "PRECURSOR CACHE · CORAL", region: "coralspires", x: 150, z: 20, yOff: 1.2, r: 4.6, log: "cache_coral", grant: { nickel: 2, ion: 1 } },
+    { id: "cache_frost", kind: "cache", name: "PRECURSOR CACHE · FROST", region: "frostkelp", x: -20, z: -165, yOff: 1.2, r: 4.6, log: "cache_frost", grant: { nickel: 2, sulfur: 2 } },
+    { id: "sunkenlab", kind: "lab", name: "WARDEN LAB", region: "sunken", x: 152, z: -152, yOff: 2.0, r: 6.0, log: "sunken_found", bp: "suit3", flag: "lab", need: "vault" },
+    { id: "glassobs", kind: "lab", name: "WARDEN OBSERVATORY", region: "glassreef", x: 42, z: 165, yOff: 1.8, r: 5.8, log: "lens_found", flag: "lens", need: "lab" },
+    { id: "whalecore", kind: "lab", name: "WARDEN REACTOR", region: "whalefall", x: -150, z: -80, yOff: 1.8, r: 5.8, log: "core_found", flag: "core", need: "lens" },
+    { id: "abyssatlas", kind: "vault", name: "THE ATLAS", region: "abyssgate", x: -152, z: 148, yOff: 2.6, r: 6.4, log: "atlas_found", bp: "rocket", flag: "atlas" }
   ];
   X.site = function (id) {
     for (var i = 0; i < X.SITES.length; i++) if (X.SITES[i].id === id) return X.SITES[i];
     return null;
   };
-  X.siteY = function (s) { return floorY(s.x, s.z) + (s.yOff || 0); };
+  /* Ground height under a site: island land for surface sites, seabed otherwise. */
+  X.siteGround = function (s) {
+    if (s && s.surface && window.DDSurf && DDSurf.groundY) return DDSurf.groundY(s.x, s.z);
+    return floorY(s.x, s.z);
+  };
+  X.siteY = function (s) { return X.siteGround(s) + (s.yOff || 0); };
 
   /* ------------------------------------------------------------ biome scenery */
   function structMat(em, ei) {
@@ -326,6 +376,140 @@
       }
     })();
 
+    /* --- Coral Spires: towering coral pillars and fans --- */
+    (function () {
+      var r = reg("coralspires"); if (!r) return; var RND = rng(3909);
+      var tones = [lin(0xff7a6a), lin(0xffa04a), lin(0xff6aa8), lin(0xffd27a)];
+      for (var i = 0; i < cnt(22); i++) {
+        var p = polar(r, 0.86, RND), x = p[0], z = p[1], fy = floorY(x, z), h = 3.2 + RND() * 7.5, w = 0.5 + RND() * 0.9, sw = (RND() - 0.5) * 1.4;
+        var tc = tones[i % tones.length];
+        R.addTube([[x, fy - 0.3, z], [x + sw * 0.3, fy + h * 0.45, z + sw * 0.2], [x + sw * 0.7, fy + h * 0.8, z], [x + sw, fy + h, z - 0.2]], [w, w * 0.82, w * 0.55, w * 0.2], 6, mixc(tc, lin(0x3a1e2a), 0.55), tc, mixc(tc, lin(0xfff0e0), 0.55), true);
+        for (var b = 0; b < 3; b++) {
+          var t = 0.35 + b * 0.2, ba = RND() * TAU, bl = w * (2.2 + RND() * 1.4);
+          R.addTube([[x + sw * t, fy + h * t, z - 0.1 * t], [x + sw * t + Math.cos(ba) * bl * 0.6, fy + h * t + bl * 0.5, z + Math.sin(ba) * bl * 0.6], [x + sw * t + Math.cos(ba) * bl, fy + h * t + bl * 0.8, z + Math.sin(ba) * bl]], [w * 0.35, w * 0.26, w * 0.05], 5, tc, mixc(tc, lin(0xffe8c0), 0.35), lin(0xfff6e0), true);
+        }
+        Gl.addBlob(x + sw, fy + h + 0.15, z - 0.2, w * 0.42, w * 0.5, w * 0.42, lin(0xfff2d8), tc, 5, 3);
+      }
+    })();
+
+    /* --- Frost Kelp: pale blue ribbons and ice shards --- */
+    (function () {
+      var r = reg("frostkelp"); if (!r) return; var RND = rng(4001);
+      var dk = lin(0x24445e), md = lin(0x63b6d2), lt = lin(0xd8f8ff), ice = lin(0x9fd8f0);
+      for (var i = 0; i < cnt(46); i++) {
+        var p = polar(r, 0.92, RND), x = p[0], z = p[1], fy = floorY(x, z), h = 4 + RND() * 6.5, sway = (RND() - 0.5) * 1.4, a = RND() * TAU, prev = null;
+        for (var s = 0; s <= 4; s++) {
+          var t = s / 4, cx = x + Math.sin(t * 2.4 + a) * 0.45 * t + sway * t, cy = fy - 0.2 + t * h, cz = z + Math.cos(t * 2.1 + a) * 0.35 * t, ww = 0.28 * (1 - t * 0.6) + 0.035, sx = Math.cos(a) * ww, sz = Math.sin(a) * ww;
+          var cc = mixc(mixc(dk, md, t), lt, t * t * 0.85), pL = [cx - sx, cy, cz - sz], pR = [cx + sx, cy, cz + sz];
+          if (prev) R.quadC(prev[0], prev[1], pR, pL, prev[2], prev[2], cc, cc);
+          prev = [pL, pR, cc];
+        }
+        if (RND() > 0.55) Gl.addBlob(x + sway, fy + h, z, 0.16, 0.22, 0.16, lin(0xf2feff), md, 5, 3);
+      }
+      for (var k = 0; k < cnt(14); k++) {
+        var q = polar(r, 0.85, RND), qx = q[0], qz = q[1], qy = floorY(qx, qz), ch = 1.6 + RND() * 3.4;
+        R.addTube([[qx, qy - 0.3, qz], [qx + 0.2, qy + ch * 0.55, qz - 0.1], [qx - 0.1, qy + ch, qz]], [0.5, 0.34, 0.06], 5, lin(0x3f6a86), ice, lin(0xf0fcff), true);
+        Gl.addBlob(qx, qy + ch * 0.6, qz, 0.12, 0.24, 0.12, lin(0xffffff), ice, 5, 3);
+      }
+    })();
+
+    /* --- Whalefall Basin: colossal ribs and a spine --- */
+    (function () {
+      var r = reg("whalefall"); if (!r) return; var RND = rng(4102);
+      var bone = lin(0xdfe6da), boneD = lin(0x7e8f90);
+      for (var k = 0; k < cnt(5); k++) {
+        var p = polar(r, 0.72, RND), x = p[0], z = p[1], fy = floorY(x, z), a = RND() * TAU, len = 11 + RND() * 6, hh = 9 + RND() * 6;
+        for (var rib = 0; rib < 6; rib++) {
+          var off = (rib - 2.5) * 2.0, bx = x + Math.cos(a) * off, bz = z + Math.sin(a) * off;
+          var pts = [[bx - Math.sin(a) * len * 0.5, fy - 0.5, bz + Math.cos(a) * len * 0.5], [bx - Math.sin(a) * len * 0.4, fy + hh * 0.8, bz + Math.cos(a) * len * 0.4], [bx, fy + hh, bz], [bx + Math.sin(a) * len * 0.4, fy + hh * 0.8, bz - Math.cos(a) * len * 0.4], [bx + Math.sin(a) * len * 0.5, fy - 0.5, bz - Math.cos(a) * len * 0.5]];
+          R.addTube(pts, [0.62, 0.48, 0.36, 0.48, 0.62], 6, boneD, mixc(bone, boneD, 0.3), bone, true);
+        }
+        for (var v = 0; v < 5; v++) {
+          var va = a + PI / 2, vo = (v - 2) * 2.1, vx = x + Math.cos(va) * vo, vz = z + Math.sin(va) * vo;
+          R.addBlob(vx, fy + 0.35, vz, 1.0, 0.62, 0.9, mixc(bone, boneD, 0.35), boneD, 7, 4);
+        }
+      }
+      for (var b = 0; b < cnt(16); b++) {
+        var w = polar(r, 0.9, RND), wx = w[0], wz = w[1], wy = floorY(wx, wz) + 0.4 + RND() * 3.2;
+        Gl.addBlob(wx, wy, wz, 0.09, 0.11, 0.09, lin(0xe4fff6), b % 2 ? lin(0x74ffd4) : lin(0x62efff), 4, 2);
+      }
+    })();
+
+    /* --- Glass Reef: giant crystal blades and mirror fans --- */
+    (function () {
+      var r = reg("glassreef"); if (!r) return; var RND = rng(4203);
+      var gDk = lin(0x1b4a7a), gMid = lin(0x55d6ff), gTip = lin(0xf4ffff), gVio = lin(0xb88cff);
+      for (var i = 0; i < cnt(26); i++) {
+        var p = polar(r, 0.86, RND), x = p[0], z = p[1], fy = floorY(x, z), h = 4 + RND() * 8, w = 0.45 + RND() * 0.8, lean = (RND() - 0.5) * 1.8;
+        R.addTube([[x, fy - 0.4, z], [x + lean * 0.3, fy + h * 0.5, z + 0.2], [x + lean * 0.7, fy + h * 0.85, z], [x + lean, fy + h, z - 0.2]], [w, w * 0.78, w * 0.5, w * 0.04], 5, gDk, gVio, gMid, true);
+        if (RND() > 0.4) Gl.addBlob(x + lean * 0.6, fy + h * 0.56, z, w * 0.28, w * 0.5, w * 0.28, gTip, gMid, 5, 3);
+      }
+      for (var f = 0; f < cnt(14); f++) {
+        var q = polar(r, 0.84, RND), qx = q[0], qz = q[1], qy = floorY(qx, qz), n = 6, a = RND() * TAU;
+        for (var k = 0; k < n; k++) {
+          var ka = a + (k - n / 2) * 0.24, len = 2.2 + RND() * 2.6;
+          R.addTube([[qx, qy - 0.2, qz], [qx + Math.cos(ka) * len * 0.5, qy + len * 0.7, qz + Math.sin(ka) * len * 0.5], [qx + Math.cos(ka) * len, qy + len, qz + Math.sin(ka) * len]], [0.1, 0.09, 0.02], 4, gDk, gMid, gTip, true);
+        }
+        Gl.addBlob(qx, qy + 1.3, qz, 0.24, 0.3, 0.24, gTip, gMid, 6, 3);
+      }
+      for (var s = 0; s < cnt(24); s++) {
+        var w2 = polar(r, 0.9, RND), wx = w2[0], wz = w2[1];
+        Gl.addBlob(wx, floorY(wx, wz) + 0.8 + RND() * 4, wz, 0.07, 0.1, 0.07, gTip, s % 2 ? gMid : gVio, 4, 2);
+      }
+    })();
+
+    /* --- Sunken City: broken halls, columns and rune walls --- */
+    (function () {
+      var r = reg("sunken"); if (!r) return; var RND = rng(4304);
+      var dk = lin(0x1a2c44), md = lin(0x3c5a74), lt = lin(0x86a8bc), rune = lin(0x6ff6ff), hot = lin(0xf2ffff), amberR = lin(0xffc66a);
+      for (var h = 0; h < cnt(7); h++) {
+        var p = polar(r, 0.66, RND), x = p[0], z = p[1], fy = floorY(x, z), a = RND() * TAU;
+        R.addBlob(x, fy + 0.45, z, 4.2, 0.5, 5.6, md, dk, 10, 4);
+        for (var c = -1; c <= 1; c += 2) for (var k = 0; k < 3; k++) {
+          var oy = -3.6 + k * 3.6, cx = x + Math.cos(a) * oy + Math.cos(a + PI / 2) * c * 3.3, cz = z + Math.sin(a) * oy + Math.sin(a + PI / 2) * c * 3.3;
+          var ch = k === 1 ? 2.2 + RND() * 2.4 : 5.5 + RND() * 2.5;
+          R.addTube([[cx, fy + 0.6, cz], [cx + (RND() - 0.5) * 0.3, fy + 0.6 + ch * 0.55, cz], [cx + (RND() - 0.5) * 0.6, fy + 0.6 + ch, cz]], [0.62, 0.5, 0.42], 6, dk, md, lt, true);
+          R.addBlob(cx, fy + 0.85, cz, 0.9, 0.26, 0.9, md, dk, 8, 2);
+          if (k === 1 && RND() > 0.35) Gl.addBlob(cx, fy + 0.6 + ch + 0.2, cz, 0.22, 0.3, 0.22, hot, rune, 5, 3);
+          for (var rr = 0; rr < 2; rr++) Gl.addBlob(cx + Math.cos(a + PI / 2) * c * 0.46, fy + 1.8 + rr * 1.5, cz + Math.sin(a + PI / 2) * c * 0.46, 0.08, 0.2, 0.08, hot, rr ? rune : amberR, 4, 2);
+        }
+        if (RND() > 0.4) R.addBlob(x + Math.cos(a) * 2.6, fy + 0.95, z + Math.sin(a) * 2.6, 0.7, 0.42, 3.4, lt, md, 7, 3);
+        R.addTube([[x, fy + 0.8, z], [x, fy + 3.4, z], [x, fy + 5.2, z]], [0.56, 0.42, 0.1], 5, dk, md, rune, true);
+        Gl.addBlob(x, fy + 3.9, z + 0.34, 0.12, 0.42, 0.08, hot, rune, 5, 3);
+      }
+      for (var s = 0; s < cnt(30); s++) {
+        var w = polar(r, 0.9, RND), wx = w[0], wz = w[1];
+        Gl.addBlob(wx, floorY(wx, wz) + 1 + RND() * 5, wz, 0.08, 0.12, 0.08, hot, s % 3 === 0 ? amberR : rune, 4, 2);
+      }
+    })();
+
+    /* --- Abyss Gate: a black arch with burning veins --- */
+    (function () {
+      var r = reg("abyssgate"); if (!r) return; var RND = rng(4405);
+      var dk = lin(0x140f24), md = lin(0x2e2448), lt = lin(0x6a5a94), vio = lin(0xb06cff), hot = lin(0xffb86a), red = lin(0xff5a4a);
+      for (var s = -1; s <= 1; s += 2) {
+        var px = r.x + s * 15, pz = r.z - 2, pfy = floorY(px, pz);
+        R.addTube([[px, pfy - 0.5, pz], [px - s * 1.5, pfy + 24, pz + 2], [px - s * 4.2, pfy + 52, pz + 4], [px - s * 6.5, pfy + 74, pz + 5]], [3.4, 2.6, 1.7, 0.6], 8, dk, md, lt, true);
+        R.addTube([[px - s * 0.4, pfy + 6, pz - 2.4], [px - s * 1.2, pfy + 30, pz - 1], [px - s * 2.6, pfy + 52, pz + 0.6]], [1.0, 0.8, 0.4], 6, dk, md, lt, true);
+        for (var k = 0; k < 9; k++) {
+          var t = 0.08 + k * 0.1, vx = px - s * (0.4 + t * 6.2), vy = pfy + 2 + t * 70, vz = pz + 0.2 + t * 4.6;
+          Gl.addBlob(vx, vy, vz - 0.8, 0.22, 0.6, 0.16, hot, k % 2 ? red : vio, 5, 3);
+        }
+      }
+      var topY = floorY(r.x, r.z) + 74;
+      R.addBlob(r.x, topY, r.z + 5.5, 6.2, 5.6, 2.8, md, dk, 12, 5);
+      for (var m = 0; m < 12; m++) {
+        var ma = m / 12 * TAU;
+        Gl.addBlob(r.x + Math.cos(ma) * 5.6, topY + Math.sin(ma) * 5.0, r.z + 6.8, 0.34, 0.34, 0.2, hot, m % 2 ? vio : red, 5, 3);
+      }
+      Gl.addBlob(r.x, topY, r.z + 7.4, 2.6, 2.2, 0.3, vio, red, 8, 4);
+      for (var b = 0; b < cnt(16); b++) {
+        var q = polar(r, 0.84, RND), qx = q[0], qz = q[1], fy = floorY(qx, qz), rr = 1 + RND() * 2.4;
+        R.addBlob(qx, fy + rr * 0.3, qz, rr * 1.3, rr * 0.7, rr, md, dk, 7, 4);
+        if (RND() > 0.5) Gl.addBlob(qx, fy + rr * 0.75, qz, 0.16, 0.2, 0.16, hot, vio, 4, 2);
+      }
+    })();
+
     var rocks = new T.Mesh(R.geo(), structMat(0x08202c, 0.55));
     rocks.frustumCulled = false; rocks.matrixAutoUpdate = false;
     var glow = new T.Mesh(Gl.geo(), glowMat());
@@ -493,7 +677,7 @@
   }
   function buildPad(site) {
     var C = palette(), S = new G.GeoBuilder(), Gl = new G.GeoBuilder();
-    var padY = floorY(site.x, site.z);
+    var padY = X.siteGround(site);
     S.addBlob(0, 0.16, 0, 5.6, 0.36, 5.6, C.steel, C.dark, 14, 5);
     S.addBlob(0, 0.36, 0, 4.5, 0.14, 4.5, C.navy, C.steelD, 14, 3);
     for (var k = 0; k < 8; k++) {
@@ -515,6 +699,52 @@
     Gl.addBlob(-2.85, 9.8, -1.6, 0.13, 0.13, 0.13, C.red, C.amber, 5, 3);
     var g = meshPair(S, Gl, 0x081826, 0.5);
     g.position.set(site.x, padY, site.z);
+    return g;
+  }
+  /* A weathered landing plinth, terminal and landmark on each island. */
+  function buildIsleSite(site) {
+    var C = palette(), S = new G.GeoBuilder(), Gl = new G.GeoBuilder();
+    S.addBlob(0, 0.12, 0, 1.9, 0.16, 1.9, C.steel, C.dark, 10, 3);
+    S.addTube([[0, 0.2, 0], [0, 1.05, 0]], [0.32, 0.24], 7, C.steelD, C.steel, C.steel, false);
+    S.addBlob(0, 1.24, 0.04, 0.56, 0.38, 0.38, C.cream, C.steelD, 8, 4);
+    Gl.addBlob(0, 1.36, 0.36, 0.4, 0.22, 0.08, C.mint, C.cyan, 6, 3);
+    S.addTube([[-1.25, 0.1, -0.9], [-1.3, 1.8, -0.94], [-1.34, 3.4, -0.98]], [0.1, 0.075, 0.045], 5, C.steelD, C.steel, C.gold, true);
+    Gl.addBlob(-1.34, 3.5, -0.98, 0.2, 0.22, 0.2, C.amber, C.red, 5, 3);
+    if (site.kind === "gull") {
+      S.addBlob(1.15, 0.55, 0.5, 0.85, 0.6, 0.7, C.gold, C.steelD, 8, 4);
+      S.addBlob(1.15, 0.9, 0.5, 0.88, 0.14, 0.72, C.steel, C.steelD, 8, 2);
+      S.addBlob(-0.4, 0.35, 1.2, 0.62, 0.26, 0.46, lin(0x8a6a4a), lin(0x4f3826), 7, 3);
+      S.addBlob(1.15, 1.22, 0.5, 0.28, 0.24, 0.28, C.cream, C.creamD, 6, 3);
+      Gl.addBlob(1.15, 0.68, 1.18, 0.3, 0.08, 0.1, C.mint, C.cyan, 6, 2);
+    } else if (site.kind === "relay") {
+      S.addTube([[0.9, 0.2, -0.6], [0.95, 2.6, -0.64], [1.0, 5.2, -0.66]], [0.16, 0.11, 0.06], 6, C.steelD, C.steel, C.gold, true);
+      for (var k = 0; k < 4; k++) Gl.addBlob(0.97, 1.1 + k * 1.05, -0.66, 0.14, 0.14, 0.14, C.amber, C.red, 5, 3);
+      Gl.addBlob(1.0, 5.35, -0.66, 0.22, 0.22, 0.22, C.cyan, C.mint, 5, 3);
+      S.addBlob(1.0, 4.7, -0.2, 1.25, 0.14, 0.85, C.navy, C.steelD, 8, 3);
+    } else if (site.kind === "wreck") {
+      S.addBlob(1.2, 0.85, -0.4, 1.5, 0.1, 1.0, C.steel, C.steelD, 8, 3);
+      S.addBlob(1.35, 0.95, -0.35, 0.6, 0.08, 0.5, C.red, C.steelD, 7, 3);
+      S.addTube([[1.3, 0.4, -0.4], [1.75, 1.6, -0.8]], [0.09, 0.07], 5, C.steelD, C.steel, C.steel, false);
+      S.addBlob(-0.9, 0.42, 0.9, 0.55, 0.34, 0.45, C.steelD, C.dark, 7, 3);
+    } else if (site.kind === "survey") {
+      for (var t = 0; t < 3; t++) { var ta = t / 3 * TAU + 0.4; S.addTube([[Math.cos(ta) * 1.1, 0.15, Math.sin(ta) * 1.1], [0, 1.55, 0]], [0.09, 0.07], 5, C.steelD, C.steel, C.steel, false); }
+      S.addTube([[0, 1.55, 0], [0.25, 1.95, 0], [0.5, 2.25, 0]], [0.16, 0.2, 0.12], 7, C.steelD, C.steel, C.gold, true);
+      Gl.addBlob(0.56, 2.3, 0, 0.14, 0.14, 0.14, C.cyan, C.mint, 5, 3);
+      S.addBlob(-1.1, 0.4, 0.8, 0.6, 0.3, 0.5, C.navy, C.steelD, 7, 3);
+    } else if (site.kind === "skerry") {
+      var st1 = lin(0x8f9aa2), st2 = lin(0x3c4854);
+      S.addBlob(1.15, 0.4, 0.3, 0.8, 0.42, 0.75, st1, st2, 8, 4);
+      S.addBlob(1.1, 0.92, 0.25, 0.6, 0.36, 0.58, st1, st2, 7, 4);
+      S.addBlob(1.05, 1.32, 0.3, 0.42, 0.3, 0.4, st1, st2, 7, 3);
+      S.addBlob(1.02, 1.62, 0.28, 0.3, 0.22, 0.28, st1, st2, 6, 3);
+      Gl.addBlob(1.02, 1.9, 0.28, 0.15, 0.17, 0.15, lin(0xffd6fa), lin(0xff6ae0), 5, 3);
+      S.addTube([[-1.0, 0.2, 0.6], [-1.02, 1.3, 0.62], [-1.04, 2.2, 0.66]], [0.07, 0.055, 0.03], 5, C.steelD, C.steel, lin(0x8f9aa2), true);
+      Gl.addBlob(-1.04, 2.26, 0.66, 0.1, 0.12, 0.1, lin(0xfff2d0), C.amber, 5, 3);
+    }
+    var g = meshPair(S, Gl, 0x081826, 0.5);
+    g.position.set(site.x, X.siteGround(site), site.z);
+    g.rotation.y = (site.x * 0.37 + site.z * 0.11) % 1.2 - 0.6;
+    g.userData.site = site.id;
     return g;
   }
 
@@ -544,6 +774,7 @@
     g.add(ship); g.add(lights);
     g.position.set(58, 52, 168);
     g.rotation.set(0.2, -0.5, 0.3);
+    g.userData.skyWreck = true;
     scene.add(g);
     return g;
   };
@@ -554,7 +785,9 @@
     { id: "fab", name: "Fabricator Bay", cost: { scrap: 2, quartz: 1, copper: 1 }, desc: "A second fabricator you can use anywhere." },
     { id: "garden", name: "Aqua Garden", cost: { kelp: 2, bio: 1, scrap: 1 }, desc: "Grows one Ration Pack every 25 seconds." },
     { id: "med", name: "Med Station", cost: { bio: 2, quartz: 1, copper: 1 }, desc: "Heals you to full when you use it." },
-    { id: "scanner", name: "Scanner Array", cost: { scrap: 2, quartz: 3, copper: 2 }, bp: "scanner", desc: "Pings uncollected blueprint fragments within 45 m and marks them on your compass." }
+    { id: "scanner", name: "Scanner Array", cost: { scrap: 2, quartz: 3, copper: 2 }, bp: "scanner", desc: "Pings uncollected blueprint fragments within 45 m and marks them on your compass." },
+    { id: "purifier", name: "Water Purifier", cost: { scrap: 2, quartz: 2, fiber: 2 }, desc: "Fills a Filtered Water about every 40 seconds while you dive." },
+    { id: "dock", name: "Vehicle Dock", cost: { scrap: 4, nickel: 2, copper: 2 }, desc: "Repairs and recharges a parked vehicle within 8 m." }
   ];
   X.buildBasePiece = function (type) {
     var C = palette(), S = new G.GeoBuilder(), Gl = new G.GeoBuilder();
@@ -595,6 +828,23 @@
       Gl.addBlob(0, 3.38, 0.12, 0.15, 0.15, 0.15, C.mint, C.cyan, 6, 3);
       Gl.addBlob(0, 2.5, 0.94, 0.4, 0.08, 0.1, C.mint, C.cyan, 6, 2);
       for (var sb = 0; sb < 4; sb++) { var sa = sb / 4 * TAU + 0.5; S.addTube([[Math.cos(sa) * 0.9, 0.28, Math.sin(sa) * 0.9], [Math.cos(sa) * 0.9, 0.7, Math.sin(sa) * 0.9]], [0.07, 0.05], 5, C.steelD, C.steel, C.mint, true); }
+    } else if (type === "purifier") {
+      S.addBlob(0, 0.22, 0, 1.05, 0.28, 0.95, C.steelD, C.dark, 9, 3);
+      S.addTube([[0, 0.3, 0], [0, 1.35, 0]], [0.38, 0.3], 8, C.steelD, C.steel, C.steel, false);
+      S.addBlob(0, 1.55, 0, 0.72, 0.5, 0.6, C.cream, C.steelD, 9, 5);
+      S.addBlob(0, 1.98, 0, 0.34, 0.22, 0.34, C.navy, C.steelD, 7, 3);
+      Gl.addBlob(0, 1.74, 0.55, 0.44, 0.26, 0.08, C.cyan, C.mint, 6, 3);
+      S.addTube([[0.54, 0.4, 0.2], [0.54, 1.2, 0.2], [0.34, 1.52, 0.2]], [0.09, 0.075, 0.05], 5, C.steelD, C.steel, C.cyan, true);
+      Gl.addBlob(0.34, 1.6, 0.2, 0.08, 0.12, 0.08, lin(0xf2ffff), C.cyan, 5, 2);
+    } else if (type === "dock") {
+      S.addBlob(0, 0.2, 0, 1.7, 0.26, 1.7, C.navy, C.dark, 10, 3);
+      for (var d = 0; d < 2; d++) S.addTube([[d ? 1.25 : -1.25, 0.25, -0.9], [d ? 1.25 : -1.25, 1.75, -0.9], [d ? 1.05 : -1.05, 2.15, -0.9]], [0.2, 0.16, 0.09], 6, C.steelD, C.steel, C.gold, true);
+      S.addTube([[0, 0.3, -1.3], [0, 1.5, -1.3]], [0.26, 0.2], 7, C.steelD, C.steel, C.steel, false);
+      S.addBlob(0, 1.72, -1.28, 0.58, 0.36, 0.3, C.cream, C.steelD, 8, 4);
+      Gl.addBlob(0, 1.82, -1.0, 0.44, 0.2, 0.08, C.mint, C.cyan, 6, 3);
+      Gl.addBlob(-1.12, 2.24, -0.9, 0.12, 0.12, 0.12, C.amber, C.red, 5, 2);
+      Gl.addBlob(1.12, 2.24, -0.9, 0.12, 0.12, 0.12, C.amber, C.red, 5, 2);
+      S.addBlob(0, 0.42, 0, 1.15, 0.06, 1.15, C.steel, C.steelD, 10, 2);
     } else {
       /* med station */
       S.addBlob(0, 0.25, 0, 1.25, 0.3, 0.85, C.steelD, C.dark, 9, 3);
@@ -715,7 +965,8 @@
       else if (s.kind === "vault") g = buildVault(s);
       else if (s.kind === "bloom") g = buildBloom(s);
       else if (s.kind === "pad") g = buildPad(s);
-      else if (s.kind === "cache") g = (X.buildCache ? X.buildCache(s) : buildVault(s));
+      else if (s.kind === "cache" || s.kind === "lab") g = buildCache(s);
+      else if (s.kind === "relay" || s.kind === "wreck" || s.kind === "survey" || s.kind === "gull" || s.kind === "skerry") g = buildIsleSite(s);
       if (g) { out.root.add(g); out.sites[s.id] = g; }
     });
     out.extras = X.buildExtras(scene, out.root);
@@ -724,7 +975,7 @@
     var rocket = new T.Group();
     rocket.add(rp.stages.drive); rocket.add(rp.stages.fuel); rocket.add(rp.stages.hull); rocket.add(rp.stages.guidance);
     rocket.add(rp.flame);
-    rocket.position.set(pad.x, floorY(pad.x, pad.z) + 0.52, pad.z);
+    rocket.position.set(pad.x, X.siteY(pad), pad.z);
     out.root.add(rocket);
     out.rocket = rocket; out.rocketStages = rp.stages; out.rocketFlame = rp.flame; out.rocketFlameMat = rp.flameMat;
     X.setRocketStage(out, 0);
@@ -843,8 +1094,59 @@
     G2.addBlob(0, 1.34, 0, 0.07, 0.1, 0.07, lin(0xffffff), C.amber, 5, 2);
     return meshPair(S2, G2, 0x0a1826, 0.6);
   };
+  /* Gatherable island pickups: beach fibre, scrap and a few rich finds. */
+  X.SURF_NODES = [
+    { id: "surf-launch-1", res: "fiber", x: 12, z: 98 }, { id: "surf-launch-2", res: "fiber", x: 27, z: 109 }, { id: "surf-launch-3", res: "scrap", x: 25, z: 97 },
+    { id: "surf-signal-1", res: "fiber", x: -106, z: 90 }, { id: "surf-signal-2", res: "fiber", x: -90, z: 102 }, { id: "surf-signal-3", res: "quartz", x: -103, z: 103 },
+    { id: "surf-wreck-1", res: "fiber", x: -148, z: 20 }, { id: "surf-wreck-2", res: "scrap", x: -136, z: 32 }, { id: "surf-wreck-3", res: "fiber", x: -140, z: 20 },
+    { id: "surf-tower-1", res: "fiber", x: 126, z: -57 }, { id: "surf-tower-2", res: "quartz", x: 137, z: -67 },
+    { id: "surf-gull-1", res: "fiber", x: 122, z: 107 }, { id: "surf-gull-2", res: "fiber", x: 134, z: 116 }, { id: "surf-gull-3", res: "kelp", x: 131, z: 106 },
+    { id: "surf-skerry-1", res: "fiber", x: 68, z: -136 }, { id: "surf-skerry-2", res: "ion", x: 77, z: -143 }, { id: "surf-skerry-3", res: "nickel", x: 66, z: -144 }
+  ];
+  X.PICK_LABEL = { fiber: "Beach Fiber", scrap: "Scrap", quartz: "Quartz", kelp: "Kelp Fiber", ion: "Ion Cell", nickel: "Nickel Ore" };
+  function pickupMesh(res) {
+    var S2 = new G.GeoBuilder(), G2 = new G.GeoBuilder();
+    if (res === "fiber") {
+      var dk = lin(0x2f5a26), md = lin(0x74b84a), lt = lin(0xe4f28a), gold = lin(0xffd477);
+      for (var i = 0; i < 6; i++) {
+        var a = i / 6 * TAU + 0.3, lean = 0.22 + (i % 3) * 0.1, h = 0.55 + (i % 2) * 0.28;
+        S2.addTube([[0, -0.35, 0], [Math.cos(a) * lean * 0.5, -0.35 + h * 0.55, Math.sin(a) * lean * 0.5], [Math.cos(a) * lean, -0.35 + h, Math.sin(a) * lean]], [0.06, 0.045, 0.012], 4, dk, md, lt, true);
+      }
+      S2.addBlob(0, -0.32, 0, 0.22, 0.1, 0.2, gold, lin(0x9c6b3a), 6, 3);
+      G2.addBlob(0, -0.14, 0, 0.1, 0.12, 0.1, lin(0xfffbe0), gold, 5, 2);
+    } else if (res === "scrap") {
+      var st = lin(0x7d909e), teal = lin(0x39a6a3), rust = lin(0xc26338), gld = lin(0xffbe62);
+      S2.addBlob(-0.06, -0.08, 0, 0.3, 0.2, 0.26, st, lin(0x2a3948), 7, 4);
+      S2.addBlob(0.12, -0.2, 0.05, 0.22, 0.14, 0.2, gld, rust, 6, 3);
+      S2.addTube([[-0.28, -0.2, 0.14], [0.2, 0.02, -0.12]], [0.05, 0.04], 5, st, teal, gld, false);
+      G2.addBlob(0.04, 0.06, 0.02, 0.08, 0.05, 0.08, lin(0xffffff), gld, 5, 2);
+    } else if (res === "quartz") {
+      S2.addBlob(0, -0.3, 0, 0.26, 0.14, 0.24, lin(0x44556a), lin(0x1f2d3d), 6, 3);
+      S2.addTube([[0, -0.24, 0], [0.02, 0.16, 0.02], [0.05, 0.42, 0.02]], [0.13, 0.11, 0.02], 5, lin(0x177c9e), lin(0x55d5ee), lin(0xf2ffff), true);
+      S2.addTube([[-0.06, -0.24, 0.04], [-0.16, 0.08, 0.1], [-0.2, 0.24, 0.12]], [0.08, 0.06, 0.012], 5, lin(0x177c9e), lin(0x55d5ee), lin(0xf2ffff), true);
+      G2.addBlob(0.02, 0.1, 0.02, 0.06, 0.1, 0.06, lin(0xffffff), lin(0x55d5ee), 5, 2);
+    } else if (res === "ion") {
+      var iHi = lin(0xffd6fa), iMid = lin(0xff6ae0), iLo = lin(0x7a2a9c), iRock = lin(0x3a4660);
+      S2.addBlob(0, -0.3, 0, 0.3, 0.14, 0.28, iRock, lin(0x161c2c), 7, 3);
+      S2.addTube([[-0.1, -0.26, 0.04], [-0.08, 0.04, 0.02], [-0.04, 0.34, 0]], [0.08, 0.07, 0.03], 5, iRock, iLo, iMid, true);
+      S2.addTube([[0.12, -0.26, -0.04], [0.1, 0, -0.02], [0.06, 0.24, 0]], [0.07, 0.06, 0.025], 5, iRock, iLo, iMid, true);
+      G2.addBlob(0, 0.1, 0, 0.15, 0.2, 0.15, iHi, iMid, 6, 3);
+    } else if (res === "nickel") {
+      S2.addBlob(0, -0.3, 0, 0.3, 0.15, 0.26, lin(0x4c5a5e), lin(0x28343a), 7, 3);
+      S2.addBlob(-0.1, -0.1, 0.05, 0.15, 0.14, 0.14, lin(0xd8f2a8), lin(0x6f8f4e), 6, 3);
+      S2.addBlob(0.12, -0.02, -0.04, 0.13, 0.12, 0.12, lin(0xd8f2a8), lin(0x6f8f4e), 6, 3);
+      G2.addBlob(0.02, 0.08, 0.04, 0.07, 0.07, 0.07, lin(0xf2ffd4), lin(0xd8f2a8), 5, 2);
+    } else {
+      var kDk = lin(0x2a4d24), kMd = lin(0x6da236), kLt = lin(0xd6e56e);
+      for (var s = 0; s < 4; s++) { var ka = s / 4 * TAU + 0.4;
+        S2.addTube([[Math.cos(ka) * 0.05, -0.34, Math.sin(ka) * 0.05], [Math.cos(ka) * 0.16, 0.02, Math.sin(ka) * 0.16], [Math.cos(ka) * 0.24, 0.34, Math.sin(ka) * 0.24]], [0.07, 0.055, 0.02], 4, kDk, kMd, kLt, true); }
+      G2.addBlob(0, -0.1, 0, 0.1, 0.1, 0.1, lin(0xe0ffc0), kLt, 5, 2);
+    }
+    return meshPair(S2, G2, 0x081826, 0.6);
+  }
+
   X.buildExtras = function (scene, root) {
-    var out = { frags: {}, loose: {}, nests: {} };
+    var out = { frags: {}, loose: {}, nests: {}, surf: {} };
     X.FRAGMENTS.forEach(function (fr) {
       fr.y = floorY(fr.x, fr.z) + (fr.yOff == null ? 1.2 : fr.yOff);
       var g = fragmentMesh(); g.position.set(fr.x, fr.y, fr.z); root.add(g); out.frags[fr.id] = g;
@@ -859,6 +1161,10 @@
       var pod = nestPodMesh(); pod.position.set(ne.x, ne.y + 0.05, ne.z); pod.rotation.y = i * 1.3; root.add(pod);
       var fish = snapfinMesh(); fish.visible = false; fish.position.set(ne.x, ne.y + 1.4, ne.z); root.add(fish);
       out.nests[ne.id] = { pod: pod, fish: fish };
+    });
+    X.SURF_NODES.forEach(function (n) {
+      n.y = (window.DDSurf && DDSurf.groundY ? DDSurf.groundY(n.x, n.z) : floorY(n.x, n.z)) + (n.res === "fiber" ? 0.4 : 0.5);
+      var g = pickupMesh(n.res); g.position.set(n.x, n.y, n.z); root.add(g); out.surf[n.id] = g;
     });
     return out;
   };

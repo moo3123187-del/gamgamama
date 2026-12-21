@@ -23,7 +23,14 @@
     STONE_STAIRS_N: 62, STONE_STAIRS_E: 63, STONE_STAIRS_S: 64, STONE_STAIRS_W: 65,
     COBBLE_STAIRS_N: 66, COBBLE_STAIRS_E: 67, COBBLE_STAIRS_S: 68, COBBLE_STAIRS_W: 69,
     PLANKS_STAIRS_N: 70, PLANKS_STAIRS_E: 71, PLANKS_STAIRS_S: 72, PLANKS_STAIRS_W: 73,
-    BRICKS_STAIRS_N: 74, BRICKS_STAIRS_E: 75, BRICKS_STAIRS_S: 76, BRICKS_STAIRS_W: 77
+    BRICKS_STAIRS_N: 74, BRICKS_STAIRS_E: 75, BRICKS_STAIRS_S: 76, BRICKS_STAIRS_W: 77,
+    /* expansion: new biomes, ores, crops, decorations and new slabs/stairs. Ids are appended so old saves stay valid. */
+    TERRACOTTA_BRICKS: 78, DARK_PLANKS: 79, SWAMP_GRASS: 80, MUD: 81, MESA_SAND: 82, MESA_CLAY: 83,
+    SAVANNA_GRASS: 84, ACACIA_LOG: 85, ACACIA_LEAVES: 86, CACTUS: 87, VINE: 88, REED: 89, GLOWCAP: 90,
+    COPPER_ORE: 91, TIN_ORE: 92, LANTERN: 93, PACKED_PATH: 94, HAY_BALE: 95,
+    CORN_CROP: 96, CORN_RIPE: 97, TOMATO_CROP: 98, TOMATO_RIPE: 99, PUMPKIN_CROP: 100, PUMPKIN_RIPE: 101,
+    TERRACOTTA_SLAB: 102, TERRACOTTA_STAIRS_N: 103, TERRACOTTA_STAIRS_E: 104, TERRACOTTA_STAIRS_S: 105, TERRACOTTA_STAIRS_W: 106,
+    DARKWOOD_SLAB: 107, DARKWOOD_STAIRS_N: 108, DARKWOOD_STAIRS_E: 109, DARKWOOD_STAIRS_S: 110, DARKWOOD_STAIRS_W: 111
   };
 
   /* Atlas tile indices */
@@ -40,7 +47,11 @@
     EMBERBLOOM: 49, PALE_BRICKS: 50,
     ENCH_TOP: 51, ENCH_SIDE: 52, BREW_TOP: 53, BREW_SIDE: 54, LAMP_OFF: 55, LAMP_ON: 56,
     LEVER: 57, LEVER_ON: 58, WIRE: 59, WIRE_ON: 60, PLATE: 61, PLATE_ON: 62,
-    DOOR: 63, PISTON_SIDE: 64, PISTON_TOP: 65, PISTON_HEAD: 66, ARCANITE: 67, PISTON_FACE: 68
+    DOOR: 63, PISTON_SIDE: 64, PISTON_TOP: 65, PISTON_HEAD: 66, ARCANITE: 67, PISTON_FACE: 68,
+    TERRACOTTA_BRICKS: 69, DARK_PLANKS: 70, SWAMP_TOP: 71, SWAMP_SIDE: 72, MUD: 73, MESA_SAND: 74, MESA_CLAY: 75,
+    SAV_TOP: 76, SAV_SIDE: 77, ACACIA_SIDE: 78, ACACIA_TOP: 79, ACACIA_LEAVES: 80, CACTUS: 81, VINE: 82, REED: 83,
+    GLOWCAP: 84, COPPER_ORE: 85, TIN_ORE: 86, LANTERN: 87, PACKED_PATH: 88, HAY_BALE: 89, HAY_TOP: 90,
+    CORN0: 91, CORN1: 92, TOMATO0: 93, TOMATO1: 94, PUMPKIN0: 95, PUMPKIN1: 96
   };
 
   /* tiles: [top, bottom, side]. solid: blocks the player. opaque: used for face culling.
@@ -103,16 +114,42 @@
   DEFS[B.PISTON] = { name: "Piston", tiles: [T.PISTON_TOP, T.COBBLE, T.PISTON_SIDE], solid: true, opaque: true, pick: 0, hard: 1.2, drop: "piston", snd: "stone", use: "piston", piston: true };
   DEFS[B.PISTON_HEAD] = { name: "Piston Head", tiles: [T.PISTON_TOP, T.COBBLE, T.PISTON_HEAD], solid: true, opaque: true, pick: 0, hard: 1.0, drop: null, snd: "stone" };
   DEFS[B.ARCANITE_ORE] = { name: "Arcanite Ore", tiles: [T.ARCANITE, T.ARCANITE, T.ARCANITE], solid: true, opaque: true, pick: 2, hard: 2.6, drop: "arcanite", snd: "stone", xp: 4 };
+
+  /* ---- expansion blocks ---- */
+  DEFS[B.TERRACOTTA_BRICKS] = { name: "Terracotta Bricks", tiles: [T.TERRACOTTA_BRICKS, T.TERRACOTTA_BRICKS, T.TERRACOTTA_BRICKS], solid: true, opaque: true, pick: 1, hard: 1.5, drop: "terracotta_bricks", snd: "stone" };
+  DEFS[B.DARK_PLANKS] = { name: "Dark Planks", tiles: [T.DARK_PLANKS, T.DARK_PLANKS, T.DARK_PLANKS], solid: true, opaque: true, pick: 0, hard: 0.8, drop: "dark_planks", snd: "wood" };
+  DEFS[B.SWAMP_GRASS] = { name: "Mire Grass", tiles: [T.SWAMP_TOP, T.MUD, T.SWAMP_SIDE], solid: true, opaque: true, pick: 0, hard: 0.55, drop: "mud", snd: "grass" };
+  DEFS[B.MUD] = { name: "Mud", tiles: [T.MUD, T.MUD, T.MUD], solid: true, opaque: true, pick: 0, hard: 0.5, drop: "mud", snd: "grass" };
+  DEFS[B.MESA_SAND] = { name: "Red Sand", tiles: [T.MESA_SAND, T.MESA_SAND, T.MESA_SAND], solid: true, opaque: true, pick: 0, hard: 0.5, drop: "red_sand", snd: "sand" };
+  DEFS[B.MESA_CLAY] = { name: "Banded Clay", tiles: [T.MESA_CLAY, T.MESA_CLAY, T.MESA_CLAY], solid: true, opaque: true, pick: 1, hard: 1.2, drop: "mesa_clay", snd: "stone" };
+  DEFS[B.SAVANNA_GRASS] = { name: "Dry Grass", tiles: [T.SAV_TOP, T.DIRT, T.SAV_SIDE], solid: true, opaque: true, pick: 0, hard: 0.55, drop: "dirt", snd: "grass" };
+  DEFS[B.ACACIA_LOG] = { name: "Acacia Log", tiles: [T.ACACIA_TOP, T.ACACIA_TOP, T.ACACIA_SIDE], solid: true, opaque: true, pick: 0, hard: 1.0, drop: "acacia_log", snd: "wood" };
+  DEFS[B.ACACIA_LEAVES] = { name: "Acacia Leaves", tiles: [T.ACACIA_LEAVES, T.ACACIA_LEAVES, T.ACACIA_LEAVES], solid: true, opaque: true, pick: 0, hard: 0.25, drop: "acacia_leaves", snd: "leaves", cutout: true };
+  DEFS[B.CACTUS] = { name: "Cactus", tiles: [T.CACTUS, T.CACTUS, T.CACTUS], solid: true, opaque: true, pick: 0, hard: 0.4, drop: "cactus", snd: "leaves" };
+  DEFS[B.VINE] = { name: "Hanging Vine", tiles: [T.VINE, T.VINE, T.VINE], solid: false, opaque: false, pick: 0, hard: 0.05, drop: "vine", snd: "leaves", cross: true, cutout: true, plantH: 0.82 };
+  DEFS[B.REED] = { name: "Reed", tiles: [T.REED, T.REED, T.REED], solid: false, opaque: false, pick: 0, hard: 0.05, drop: "reed", snd: "leaves", cross: true, cutout: true, plantH: 0.86 };
+  DEFS[B.GLOWCAP] = { name: "Glowcap", tiles: [T.GLOWCAP, T.GLOWCAP, T.GLOWCAP], solid: false, opaque: false, pick: 0, hard: 0.05, drop: "glowcap", snd: "leaves", plant: true, cutout: true, glow: true };
+  DEFS[B.COPPER_ORE] = { name: "Copper Ore", tiles: [T.COPPER_ORE, T.COPPER_ORE, T.COPPER_ORE], solid: true, opaque: true, pick: 1, hard: 2.0, drop: "raw_copper", snd: "stone", xp: 2 };
+  DEFS[B.TIN_ORE] = { name: "Tin Ore", tiles: [T.TIN_ORE, T.TIN_ORE, T.TIN_ORE], solid: true, opaque: true, pick: 1, hard: 2.0, drop: "raw_tin", snd: "stone", xp: 2 };
+  DEFS[B.LANTERN] = { name: "Glow Lantern", tiles: [T.LANTERN, T.LANTERN, T.LANTERN], solid: true, opaque: true, pick: 0, hard: 0.6, drop: "lantern", snd: "glass", glow: true };
+  DEFS[B.PACKED_PATH] = { name: "Packed Path", tiles: [T.PACKED_PATH, T.PACKED_PATH, T.PACKED_PATH], solid: true, opaque: true, pick: 0, hard: 0.6, drop: "packed_path", snd: "sand" };
+  DEFS[B.HAY_BALE] = { name: "Hay Bale", tiles: [T.HAY_TOP, T.HAY_BALE, T.HAY_BALE], solid: true, opaque: true, pick: 0, hard: 0.6, drop: "hay_bale", snd: "grass" };
+  DEFS[B.CORN_CROP] = { name: "Young Corn", tiles: [T.CORN0, T.CORN0, T.CORN0], solid: false, opaque: false, pick: 0, hard: 0.05, drop: null, snd: "leaves", plant: true, cutout: true, crop: true, plantH: 0.5, cropKind: "corn" };
+  DEFS[B.CORN_RIPE] = { name: "Ripe Corn", tiles: [T.CORN1, T.CORN1, T.CORN1], solid: false, opaque: false, pick: 0, hard: 0.05, drop: null, snd: "leaves", plant: true, cutout: true, crop: true, plantH: 0.96, cropKind: "corn" };
+  DEFS[B.TOMATO_CROP] = { name: "Young Tomato", tiles: [T.TOMATO0, T.TOMATO0, T.TOMATO0], solid: false, opaque: false, pick: 0, hard: 0.05, drop: null, snd: "leaves", plant: true, cutout: true, crop: true, plantH: 0.48, cropKind: "tomato" };
+  DEFS[B.TOMATO_RIPE] = { name: "Ripe Tomato", tiles: [T.TOMATO1, T.TOMATO1, T.TOMATO1], solid: false, opaque: false, pick: 0, hard: 0.05, drop: null, snd: "leaves", plant: true, cutout: true, crop: true, plantH: 0.82, cropKind: "tomato" };
+  DEFS[B.PUMPKIN_CROP] = { name: "Young Pumpkin", tiles: [T.PUMPKIN0, T.PUMPKIN0, T.PUMPKIN0], solid: false, opaque: false, pick: 0, hard: 0.05, drop: null, snd: "leaves", plant: true, cutout: true, crop: true, plantH: 0.42, cropKind: "pumpkin" };
+  DEFS[B.PUMPKIN_RIPE] = { name: "Ripe Pumpkin", tiles: [T.PUMPKIN1, T.PUMPKIN1, T.PUMPKIN1], solid: false, opaque: false, pick: 0, hard: 0.05, drop: null, snd: "leaves", plant: true, cutout: true, crop: true, plantH: 0.88, cropKind: "pumpkin" };
   /* slabs and stairs: shape boxes [x0,y0,z0,x1,y1,z1], tile comes from the material. */
-  var MAT_TILE = { STONE: T.STONE, COBBLE: T.COBBLE, PLANKS: T.PLANKS, BRICKS: T.BRICKS };
-  var MAT_NAME = { STONE: "Stone", COBBLE: "Cobblestone", PLANKS: "Planks", BRICKS: "Stone Bricks" };
-  var MAT_PICK = { STONE: 1, COBBLE: 1, PLANKS: 0, BRICKS: 1 };
-  var MAT_DROP = { STONE: "stone", COBBLE: "cobblestone", PLANKS: "planks", BRICKS: "stone_bricks" };
+  var MAT_TILE = { STONE: T.STONE, COBBLE: T.COBBLE, PLANKS: T.PLANKS, BRICKS: T.BRICKS, TERRACOTTA: T.TERRACOTTA_BRICKS, DARKWOOD: T.DARK_PLANKS };
+  var MAT_NAME = { STONE: "Stone", COBBLE: "Cobblestone", PLANKS: "Planks", BRICKS: "Stone Bricks", TERRACOTTA: "Terracotta Bricks", DARKWOOD: "Darkwood Planks" };
+  var MAT_PICK = { STONE: 1, COBBLE: 1, PLANKS: 0, BRICKS: 1, TERRACOTTA: 1, DARKWOOD: 0 };
+  var MAT_DROP = { STONE: "stone", COBBLE: "cobblestone", PLANKS: "planks", BRICKS: "stone_bricks", TERRACOTTA: "terracotta_bricks", DARKWOOD: "dark_planks" };
   var SHAPES = {};
   (function () {
-    var mats = ["STONE", "COBBLE", "PLANKS", "BRICKS"];
+    var mats = ["STONE", "COBBLE", "PLANKS", "BRICKS", "TERRACOTTA", "DARKWOOD"];
     for (var m = 0; m < mats.length; m++) {
-      var mt = mats[m], tile = MAT_TILE[mt], low = mt.toLowerCase(), snd = mt === "PLANKS" ? "wood" : mt === "BRICKS" ? "stone" : mt === "COBBLE" ? "stone" : "stone", hard = mt === "PLANKS" ? 0.8 : mt === "BRICKS" ? 1.5 : mt === "COBBLE" ? 1.2 : 1.25;
+      var mt = mats[m], tile = MAT_TILE[mt], low = mt.toLowerCase(), snd = (mt === "PLANKS" || mt === "DARKWOOD") ? "wood" : "stone", hard = (mt === "PLANKS" || mt === "DARKWOOD") ? 0.8 : (mt === "BRICKS" || mt === "TERRACOTTA") ? 1.5 : mt === "COBBLE" ? 1.2 : 1.25;
       var slabId = B[mt + "_SLAB"];
       DEFS[slabId] = { name: MAT_NAME[mt] + " Slab", tiles: [tile, tile, tile], solid: true, opaque: true, pick: MAT_PICK[mt], hard: hard, drop: low + "_slab", snd: snd, shape: true };
       SHAPES[slabId] = [{ x0: 0, y0: 0, z0: 0, x1: 1, y1: 0.5, z1: 1, tile: tile }];
@@ -133,14 +170,18 @@
     stone: { lvl: 2, speed: 3.6, uses: 132, label: "Stone", mat: "cobblestone", col: "#9099a1", hi: "#c3ccd3", dk: "#69727a", dmg: { sword: 6, axe: 5, pick: 4, shovel: 2, hoe: 2 } },
     iron: { lvl: 3, speed: 5.4, uses: 250, label: "Iron", mat: "iron", col: "#c3d2de", hi: "#f2f9ff", dk: "#8a9aa9", dmg: { sword: 8, axe: 7, pick: 5, shovel: 3, hoe: 3 } },
     gold: { lvl: 2, speed: 8.0, uses: 40, label: "Gold", mat: "gold_ingot", col: "#f0c94a", hi: "#fff0a0", dk: "#b58a1f", dmg: { sword: 7, axe: 6, pick: 4, shovel: 3, hoe: 3 } },
-    diamond: { lvl: 4, speed: 9.6, uses: 600, label: "Diamond", mat: "diamond", col: "#5fe6e0", hi: "#c8fffb", dk: "#2b9ea6", dmg: { sword: 10, axe: 9, pick: 6, shovel: 4, hoe: 4 } }
+    diamond: { lvl: 4, speed: 9.6, uses: 600, label: "Diamond", mat: "diamond", col: "#5fe6e0", hi: "#c8fffb", dk: "#2b9ea6", dmg: { sword: 10, axe: 9, pick: 6, shovel: 4, hoe: 4 } },
+    bronze: { lvl: 3, speed: 6.4, uses: 190, label: "Bronze", mat: "bronze_ingot", col: "#d08a4a", hi: "#f2b77e", dk: "#8f5728", dmg: { sword: 8, axe: 7, pick: 5, shovel: 3, hoe: 3 } },
+    steel: { lvl: 4, speed: 10.4, uses: 760, label: "Steel", mat: "steel_ingot", col: "#9fb3c8", hi: "#e2f0ff", dk: "#5e7186", dmg: { sword: 11, axe: 10, pick: 7, shovel: 5, hoe: 4 } }
   };
   var TOOL_NAMES = { pick: { one: "Pickaxe", cat: "tools" }, axe: { one: "Axe", cat: "tools" }, shovel: { one: "Shovel", cat: "tools" }, sword: { one: "Sword", cat: "tools" }, hoe: { one: "Hoe", cat: "tools" } };
   var ARMOR_DEFS = {
     leather: { label: "Leather", mat: "leather", points: { helmet: 1, chest: 3, legs: 2, boots: 1 }, uses: { helmet: 55, chest: 80, legs: 75, boots: 65 }, col: "#a86a3d", hi: "#d39a65", dk: "#74441f" },
     iron: { label: "Iron", mat: "iron", points: { helmet: 2, chest: 6, legs: 5, boots: 2 }, uses: { helmet: 165, chest: 240, legs: 225, boots: 195 }, col: "#c3d2de", hi: "#f2f9ff", dk: "#8a9aa9" },
     gold: { label: "Gold", mat: "gold_ingot", points: { helmet: 2, chest: 5, legs: 3, boots: 1 }, uses: { helmet: 77, chest: 112, legs: 105, boots: 91 }, col: "#f0c94a", hi: "#fff0a0", dk: "#b58a1f" },
-    diamond: { label: "Diamond", mat: "diamond", points: { helmet: 3, chest: 8, legs: 6, boots: 3 }, uses: { helmet: 363, chest: 528, legs: 495, boots: 429 }, col: "#5fe6e0", hi: "#c8fffb", dk: "#2b9ea6" }
+    diamond: { label: "Diamond", mat: "diamond", points: { helmet: 3, chest: 8, legs: 6, boots: 3 }, uses: { helmet: 363, chest: 528, legs: 495, boots: 429 }, col: "#5fe6e0", hi: "#c8fffb", dk: "#2b9ea6" },
+    bronze: { label: "Bronze", mat: "bronze_ingot", points: { helmet: 2, chest: 6, legs: 5, boots: 2 }, uses: { helmet: 180, chest: 260, legs: 240, boots: 210 }, col: "#d08a4a", hi: "#f2b77e", dk: "#8f5728" },
+    steel: { label: "Steel", mat: "steel_ingot", points: { helmet: 3, chest: 9, legs: 7, boots: 3 }, uses: { helmet: 430, chest: 620, legs: 580, boots: 500 }, col: "#9fb3c8", hi: "#e2f0ff", dk: "#5e7186" }
   };
   var ARMOR_PIECES = { helmet: { slot: "head", name: "Helmet", n: 5 }, chest: { slot: "chest", name: "Chestplate", n: 8 }, legs: { slot: "legs", name: "Leggings", n: 7 }, boots: { slot: "feet", name: "Boots", n: 4 } };
   var ARMOR_ORDER = ["head", "chest", "legs", "feet"];
@@ -174,6 +215,34 @@
     wool: { name: "Wool", block: B.WOOL, tile: T.WOOL },
     gem_block: { name: "Diamond Block", block: B.GEM_BLOCK, tile: T.GEM_BLOCK },
     gold_block: { name: "Gold Block", block: B.GOLD_BLOCK, tile: T.GOLD_BLOCK },
+    /* expansion block items */
+    terracotta_bricks: { name: "Terracotta Bricks", block: B.TERRACOTTA_BRICKS, tile: T.TERRACOTTA_BRICKS },
+    dark_planks: { name: "Dark Planks", block: B.DARK_PLANKS, tile: T.DARK_PLANKS },
+    mire_grass: { name: "Mire Grass", block: B.SWAMP_GRASS, tile: T.SWAMP_SIDE },
+    mud: { name: "Mud", block: B.MUD, tile: T.MUD },
+    red_sand: { name: "Red Sand", block: B.MESA_SAND, tile: T.MESA_SAND },
+    mesa_clay: { name: "Banded Clay", block: B.MESA_CLAY, tile: T.MESA_CLAY },
+    dry_grass: { name: "Dry Grass", block: B.SAVANNA_GRASS, tile: T.SAV_SIDE },
+    acacia_log: { name: "Acacia Log", block: B.ACACIA_LOG, tile: T.ACACIA_SIDE },
+    acacia_leaves: { name: "Acacia Leaves", block: B.ACACIA_LEAVES, tile: T.ACACIA_LEAVES },
+    cactus: { name: "Cactus", block: B.CACTUS, tile: T.CACTUS },
+    vine: { name: "Hanging Vine", block: B.VINE, tile: T.VINE },
+    reed: { name: "Reed", block: B.REED, tile: T.REED },
+    lantern: { name: "Glow Lantern", block: B.LANTERN, tile: T.LANTERN },
+    packed_path: { name: "Packed Path", block: B.PACKED_PATH, tile: T.PACKED_PATH },
+    hay_bale: { name: "Hay Bale", block: B.HAY_BALE, tile: T.HAY_BALE },
+    copper_ore: { name: "Copper Ore", block: B.COPPER_ORE, tile: T.COPPER_ORE },
+    tin_ore: { name: "Tin Ore", block: B.TIN_ORE, tile: T.TIN_ORE },
+    terracotta_slab: { name: "Terracotta Slab", block: B.TERRACOTTA_SLAB, tile: T.TERRACOTTA_BRICKS },
+    terracotta_stairs_n: { name: "Terracotta Stairs", block: B.TERRACOTTA_STAIRS_N, tile: T.TERRACOTTA_BRICKS },
+    terracotta_stairs_e: { name: "Terracotta Stairs (east)", block: B.TERRACOTTA_STAIRS_E, tile: T.TERRACOTTA_BRICKS },
+    terracotta_stairs_s: { name: "Terracotta Stairs (south)", block: B.TERRACOTTA_STAIRS_S, tile: T.TERRACOTTA_BRICKS },
+    terracotta_stairs_w: { name: "Terracotta Stairs (west)", block: B.TERRACOTTA_STAIRS_W, tile: T.TERRACOTTA_BRICKS },
+    darkwood_slab: { name: "Darkwood Slab", block: B.DARKWOOD_SLAB, tile: T.DARK_PLANKS },
+    darkwood_stairs_n: { name: "Darkwood Stairs", block: B.DARKWOOD_STAIRS_N, tile: T.DARK_PLANKS },
+    darkwood_stairs_e: { name: "Darkwood Stairs (east)", block: B.DARKWOOD_STAIRS_E, tile: T.DARK_PLANKS },
+    darkwood_stairs_s: { name: "Darkwood Stairs (south)", block: B.DARKWOOD_STAIRS_S, tile: T.DARK_PLANKS },
+    darkwood_stairs_w: { name: "Darkwood Stairs (west)", block: B.DARKWOOD_STAIRS_W, tile: T.DARK_PLANKS },
     stick: { name: "Stick" },
     coal: { name: "Coal" },
     charcoal: { name: "Charcoal" },
@@ -248,7 +317,29 @@
     potion_swiftness: { name: "Potion of Swiftness", potion: true, potionKind: "swift", drinkText: "+35% speed for 45 s" },
     potion_fireres: { name: "Potion of Fire Resistance", potion: true, potionKind: "fireres", drinkText: "Lava and fire cannot hurt you for 60 s" },
     potion_breath: { name: "Potion of Water Breathing", potion: true, potionKind: "breath", drinkText: "Breathe under water for 60 s" },
-    xp_bottle: { name: "Bottled Insight", potion: true, potionKind: "xp", drinkText: "Grants 12 experience" }
+    xp_bottle: { name: "Bottled Insight", potion: true, potionKind: "xp", drinkText: "Grants 12 experience" },
+    /* expansion materials, crops, foods and potions */
+    raw_copper: { name: "Raw Copper" },
+    copper_ingot: { name: "Copper Ingot" },
+    raw_tin: { name: "Raw Tin" },
+    tin_ingot: { name: "Tin Ingot" },
+    bronze_ingot: { name: "Bronze Ingot" },
+    steel_ingot: { name: "Steel Ingot" },
+    hydra_scale: { name: "Hydra Scale" },
+    corn_seeds: { name: "Corn Seeds" },
+    corn: { name: "Corn", food: 3 },
+    roasted_corn: { name: "Roasted Corn", food: 8 },
+    tomato_seeds: { name: "Tomato Seeds" },
+    tomato: { name: "Tomato", food: 4 },
+    tomato_bread: { name: "Tomato Bread", food: 10 },
+    pumpkin_seeds: { name: "Pumpkin Seeds" },
+    pumpkin: { name: "Pumpkin", food: 2 },
+    pumpkin_pie: { name: "Pumpkin Pie", food: 12 },
+    glowcap: { name: "Glowcap", food: 2 },
+    mushroom_stew: { name: "Glowcap Stew", food: 11 },
+    potion_regen: { name: "Potion of Regeneration", potion: true, potionKind: "regen", drinkText: "Restores 1 health every 2 s for 30 s" },
+    potion_haste: { name: "Potion of Haste", potion: true, potionKind: "haste", drinkText: "Mines 45% faster for 45 s" },
+    potion_nightsight: { name: "Potion of Night Sight", potion: true, potionKind: "nightsight", drinkText: "See clearly in the dark for 90 s" }
   };
   var ITEM_ORDER = [
     "planks", "log", "cobblestone", "dirt", "grass_block", "sand", "stone_bricks", "pale_bricks", "ember_bricks",
@@ -262,7 +353,12 @@
     "stone_stairs_n", "stone_stairs_e", "stone_stairs_s", "stone_stairs_w", "cobble_stairs_n", "cobble_stairs_e", "cobble_stairs_s", "cobble_stairs_w",
     "planks_stairs_n", "planks_stairs_e", "planks_stairs_s", "planks_stairs_w", "bricks_stairs_n", "bricks_stairs_e", "bricks_stairs_s", "bricks_stairs_w",
     "emerald", "arcanite", "glowroot", "gillweed", "string", "fishing_rod",
-    "water_flask", "awkward_potion", "potion_healing", "potion_strength", "potion_swiftness", "potion_fireres", "potion_breath", "xp_bottle"
+    "water_flask", "awkward_potion", "potion_healing", "potion_strength", "potion_swiftness", "potion_fireres", "potion_breath", "xp_bottle",
+    "terracotta_bricks", "dark_planks", "mire_grass", "mud", "red_sand", "mesa_clay", "dry_grass", "acacia_log", "acacia_leaves", "cactus", "vine", "reed", "lantern", "packed_path", "hay_bale", "copper_ore", "tin_ore",
+    "terracotta_slab", "terracotta_stairs_n", "terracotta_stairs_e", "terracotta_stairs_s", "terracotta_stairs_w", "darkwood_slab", "darkwood_stairs_n", "darkwood_stairs_e", "darkwood_stairs_s", "darkwood_stairs_w",
+    "raw_copper", "copper_ingot", "raw_tin", "tin_ingot", "bronze_ingot", "steel_ingot", "hydra_scale",
+    "corn_seeds", "corn", "roasted_corn", "tomato_seeds", "tomato", "tomato_bread", "pumpkin_seeds", "pumpkin", "pumpkin_pie", "glowcap", "mushroom_stew",
+    "potion_regen", "potion_haste", "potion_nightsight"
   ];
 
   /* Build tool and armour items + recipes from the tier tables. */
@@ -304,7 +400,19 @@
     { id: "sparkstone", out: "sparkstone", n: 1, need: { iron: 1, coal: 1 }, station: null, cat: "gear" },
     { id: "sparkstone_charcoal", out: "sparkstone", n: 1, need: { iron: 1, charcoal: 1 }, station: null, cat: "gear", hideIf: "coal" },
     { id: "bread", out: "bread", n: 1, need: { wheat: 3 }, station: null, cat: "food" },
-    { id: "void_eye", out: "void_eye", n: 1, need: { diamond: 1, ember_quartz: 1, ember_core: 1 }, station: "workbench", cat: "gear" }
+    { id: "void_eye", out: "void_eye", n: 1, need: { diamond: 1, ember_quartz: 1, ember_core: 1 }, station: "workbench", cat: "gear" },
+    /* expansion recipes */
+    { id: "bronze_ingot", out: "bronze_ingot", n: 1, need: { copper_ingot: 1, tin_ingot: 1 }, station: "workbench", cat: "gear" },
+    { id: "steel_ingot", out: "steel_ingot", n: 1, need: { iron: 2, coal: 1 }, station: "workbench", cat: "gear" },
+    { id: "steel_ingot_charcoal", out: "steel_ingot", n: 1, need: { iron: 2, charcoal: 1 }, station: "workbench", cat: "gear", hideIf: "coal" },
+    { id: "dark_planks", out: "dark_planks", n: 4, need: { acacia_log: 1 }, station: null, cat: "basic" },
+    { id: "terracotta_bricks", out: "terracotta_bricks", n: 4, need: { mesa_clay: 4 }, station: "workbench", cat: "build" },
+    { id: "lantern", out: "lantern", n: 1, need: { glass: 2, torch: 2, iron: 1 }, station: "workbench", cat: "build" },
+    { id: "packed_path", out: "packed_path", n: 4, need: { dirt: 2, sand: 1 }, station: null, cat: "build" },
+    { id: "hay_bale", out: "hay_bale", n: 1, need: { wheat: 4 }, station: null, cat: "build" },
+    { id: "tomato_bread", out: "tomato_bread", n: 1, need: { tomato: 1, bread: 1 }, station: null, cat: "food" },
+    { id: "pumpkin_pie", out: "pumpkin_pie", n: 1, need: { pumpkin: 1, wheat: 2, apple: 1 }, station: "workbench", cat: "food" },
+    { id: "mushroom_stew", out: "mushroom_stew", n: 1, need: { glowcap: 2, wheat: 1 }, station: null, cat: "food" }
   ];
   (function () {
     function gearNeed(mat, matN, stickN) { var o = {}; o[mat] = matN; o.stick = stickN; return o; }
@@ -342,7 +450,7 @@
     { id: "water_flask", out: "water_flask", n: 2, need: { glass: 1 }, station: null, cat: "gear" }
   );
   (function () {
-    var mats = [["stone", "STONE"], ["cobblestone", "COBBLE"], ["planks", "PLANKS"], ["stone_bricks", "BRICKS"]];
+    var mats = [["stone", "STONE"], ["cobblestone", "COBBLE"], ["planks", "PLANKS"], ["stone_bricks", "BRICKS"], ["terracotta_bricks", "TERRACOTTA"], ["dark_planks", "DARKWOOD"]];
     for (var m = 0; m < mats.length; m++) {
       var mat = mats[m][0], key = mats[m][1].toLowerCase();
       RECIPES.push({ id: key + "_slab", out: key + "_slab", n: 6, need: (function () { var o = {}; o[mat] = 3; return o; })(), station: mat === "planks" ? null : "workbench", cat: "build" });
@@ -364,7 +472,10 @@
     { id: "smelt_chicken", in: "raw_chicken", out: "cooked_chicken", n: 1, cat: "smelt" },
     { id: "smelt_apple", in: "apple", out: "roasted_apple", n: 1, cat: "smelt" },
     { id: "smelt_emberstone", in: "emberstone", out: "ember_bricks", n: 1, cat: "smelt" },
-    { id: "smelt_fish", in: "raw_fish", out: "cooked_fish", n: 1, cat: "smelt" }
+    { id: "smelt_fish", in: "raw_fish", out: "cooked_fish", n: 1, cat: "smelt" },
+    { id: "smelt_copper", in: "raw_copper", out: "copper_ingot", n: 1, cat: "smelt" },
+    { id: "smelt_tin", in: "raw_tin", out: "tin_ingot", n: 1, cat: "smelt" },
+    { id: "smelt_corn", in: "corn", out: "roasted_corn", n: 1, cat: "smelt" }
   ];
   ITEM_DEFS.stone = { name: "Stone", block: B.STONE, tile: T.STONE };
   ITEM_DEFS.ember_quartz_ore = { name: "Ember Quartz Ore", block: B.EMBERQUARTZ, tile: T.EMBERQUARTZ };
@@ -492,8 +603,14 @@
     for (z = 0; z < WZ; z++) for (x = 0; x < WX; x++) heights[x + z * WX] = rawHeight(x, z, seed);
     function H(x, z) { x = clamp(x, 0, WX - 1); z = clamp(z, 0, WZ - 1); return heights[x + z * WX]; }
 
-    /* biomes: 0 ocean, 1 plains/forest, 2 desert, 3 snowy, 4 mountain */
+    /* biomes: 0 ocean, 1 plains/forest, 2 desert, 3 snowy, 4 mountain, 5 mirewood swamp, 6 amber mesa, 7 golden savanna */
     var biome = w.biome;
+    function inBlob(cx, cz, r, x2, z2, wob) {
+      var dxb = x2 - cx, dzb = z2 - cz, rr = r * (1 + 0.16 * Math.sin(Math.atan2(dzb, dxb) * 3 + wob));
+      return Math.hypot(dxb, dzb) < rr;
+    }
+    var BIOME_SPOTS = { swamp: { x: 30, z: 29, r: 10.5, id: 5 }, mesa: { x: 64, z: 65, r: 12, id: 6 }, savanna: { x: 28, z: 56, r: 10.5, id: 7 } };
+    w.biomeSpots = BIOME_SPOTS;
     for (z = 0; z < WZ; z++) for (x = 0; x < WX; x++) {
       h = heights[x + z * WX];
       var temp = fbm2(x * 0.021 + 11.3, z * 0.021 + 4.6, seed + 501, 2);
@@ -503,7 +620,21 @@
       else if (h >= 31) bi = 4;
       else if (temp < -0.06) bi = 3;
       else if (temp > 0.08 && humid < 0.12) bi = 2;
+      /* three guaranteed patches so every seed has a swamp, a mesa and a savanna near spawn */
+      if (bi !== 0 && bi !== 4) {
+        if (inBlob(BIOME_SPOTS.swamp.x, BIOME_SPOTS.swamp.z, BIOME_SPOTS.swamp.r, x, z, 1.3)) bi = 5;
+        else if (inBlob(BIOME_SPOTS.mesa.x, BIOME_SPOTS.mesa.z, BIOME_SPOTS.mesa.r, x, z, 0.4)) bi = 6;
+        else if (inBlob(BIOME_SPOTS.savanna.x, BIOME_SPOTS.savanna.z, BIOME_SPOTS.savanna.r, x, z, 2.2)) bi = 7;
+      }
       biome[x + z * WX] = bi;
+    }
+    /* the swamp sits in a shallow basin: low noise makes muddy pools and creeks */
+    for (z = 0; z < WZ; z++) for (x = 0; x < WX; x++) {
+      if (biome[x + z * WX] !== 5) continue;
+      var hs = heights[x + z * WX];
+      var pool = noise2(x * 0.17 + 3.4, z * 0.17 + 8.1, seed + 811);
+      var want = SY + 1 + Math.round(pool * 2.2 + 0.9);
+      heights[x + z * WX] = clamp(Math.round(lerp(hs, Math.min(hs, want), 0.82)), SY - 2, WY - 10);
     }
 
     /* columns */
@@ -511,15 +642,17 @@
       h = heights[x + z * WX];
       var bi2 = biome[x + z * WX];
       var rocky = bi2 === 4;
-      var top = (h <= SY + 1) ? B.SAND : bi2 === 2 ? B.SAND : bi2 === 3 ? B.SNOW : rocky ? B.STONE : B.GRASS;
+      var top = (bi2 === 5) ? (h <= SY ? B.MUD : B.SWAMP_GRASS) : bi2 === 6 ? B.MESA_SAND : bi2 === 7 ? B.SAVANNA_GRASS : (h <= SY + 1) ? B.SAND : bi2 === 2 ? B.SAND : bi2 === 3 ? B.SNOW : rocky ? B.STONE : B.GRASS;
       for (y = 0; y <= h; y++) {
         if (y === 0) b = B.BEDROCK;
         else if (y === h) b = top;
+        else if (bi2 === 5) b = (y >= h - 3) ? B.MUD : B.STONE;
+        else if (bi2 === 6) b = (y >= h - 6) ? ((y % 2 === 0) ? B.MESA_CLAY : B.MESA_SAND) : B.STONE;
         else if (y >= h - 3) b = (h <= SY + 1 || bi2 === 2) ? B.SAND : rocky ? B.STONE : B.DIRT;
         else b = B.STONE;
         w.data[idx(x, y, z)] = b;
       }
-      for (y = h + 1; y <= SY; y++) w.data[idx(x, y, z)] = B.WATER;
+      for (y = h + 1; y <= (bi2 === 5 && h > SY ? h : SY); y++) w.data[idx(x, y, z)] = B.WATER;
     }
 
     /* cave entrance tunnel into the eastern rise, opens around (62, 43), heads north and down */
@@ -660,6 +793,90 @@
       if (treeAt(tx2, tz2, 4 + Math.floor(rnd() * 3), false)) { trees.push([tx2, tz2]); treeCount++; }
     }
 
+    /* golden savanna: flat-topped acacia trees */
+    function acaciaAt(tx, tz) {
+      if (tx < 3 || tx >= WX - 3 || tz < 3 || tz >= WZ - 3) return false;
+      var ground = topSolidY(w, tx, tz);
+      if (ground < 0 || getRaw(w, tx, ground, tz) !== B.SAVANNA_GRASS) return false;
+      var th = 4 + Math.floor(rnd() * 2), topY = ground + th;
+      for (y = ground + 1; y <= topY; y++) setRaw(w, tx, y, tz, B.ACACIA_LOG);
+      var bdir = rnd() < 0.5 ? 1 : -1;
+      if (inBounds(tx + bdir, topY, tz)) setRaw(w, tx + bdir, topY, tz, B.ACACIA_LOG);
+      for (var ax = -3; ax <= 3; ax++) for (var az = -3; az <= 3; az++) {
+        var dd2 = Math.abs(ax) + Math.abs(az);
+        if (dd2 > 4) continue;
+        for (var layer = 0; layer < 2; layer++) {
+          if (layer === 1 && dd2 > 1 && dd2 !== 3) continue;
+          var lyy = topY + (layer === 0 ? (dd2 > 2 ? 1 : 0) : 1);
+          var fx2 = tx + ax, fz2 = tz + az;
+          if (inBounds(fx2, lyy, fz2) && getRaw(w, fx2, lyy, fz2) === B.AIR) setRaw(w, fx2, lyy, fz2, B.ACACIA_LEAVES);
+        }
+      }
+      return true;
+    }
+    var acaciaMade = 0;
+    for (var at = 0; at < 3000 && acaciaMade < 8; at++) {
+      var axx = 6 + Math.floor(rnd() * (WX - 12)), azz = 6 + Math.floor(rnd() * (WZ - 12));
+      if (biome[axx + azz * WX] !== 7) continue;
+      if (Math.hypot(axx - 28, azz - 56) < 6) continue;
+      if (acaciaAt(axx, azz)) acaciaMade++;
+    }
+    /* mirewood swamp: mossy trees with hanging vines, reeds and glowcaps */
+    var swampTrees = 0;
+    for (var st = 0; st < 3000 && swampTrees < 12; st++) {
+      var stx = 5 + Math.floor(rnd() * (WX - 10)), stz = 5 + Math.floor(rnd() * (WZ - 10));
+      if (biome[stx + stz * WX] !== 5) continue;
+      if (Math.hypot(stx - 30, stz - 29) < 6) continue;
+      var sgyc = topSolidY(w, stx, stz);
+      if (sgyc <= SY + 1 || getRaw(w, stx, sgyc, stz) !== B.SWAMP_GRASS) continue;
+      if (getRaw(w, stx, sgyc + 1, stz) !== B.AIR) continue;
+      var sth = 4 + Math.floor(rnd() * 2), stop = sgyc + sth;
+      for (y = sgyc + 1; y <= stop; y++) setRaw(w, stx, y, stz, B.LOG);
+      for (var sl = 0; sl < 3; sl++) {
+        var sdy = sl === 2 ? 1 : 0, srad = sl < 2 ? 2 : 1;
+        for (var sx = -srad; sx <= srad; sx++) for (var sz = -srad; sz <= srad; sz++) {
+          if (Math.abs(sx) === srad && Math.abs(sz) === srad && sl > 0) continue;
+          var lxx = stx + sx, lyy2 = stop + sdy, lzz = stz + sz;
+          if (inBounds(lxx, lyy2, lzz) && getRaw(w, lxx, lyy2, lzz) === B.AIR) setRaw(w, lxx, lyy2, lzz, B.LEAVES);
+        }
+      }
+      setRaw(w, stx, stop + 1, stz, B.LEAVES);
+      for (var vv2 = 0; vv2 < 7; vv2++) {
+        var vang = rnd(0, 6.28), vr = 2 + Math.floor(rnd() * 2);
+        var vx2 = stx + Math.round(Math.cos(vang) * vr), vz2 = stz + Math.round(Math.sin(vang) * vr);
+        var vlen = 1 + Math.floor(rnd() * 3);
+        for (var vl = 0; vl < vlen; vl++) {
+          var vy2 = stop + 1 - vl;
+          if (inBounds(vx2, vy2, vz2) && getRaw(w, vx2, vy2, vz2) === B.AIR) setRaw(w, vx2, vy2, vz2, B.VINE);
+        }
+      }
+      swampTrees++;
+    }
+    /* swamp floor: reeds and glowcaps on mire grass */
+    for (z = 8; z < WZ - 8; z++) for (x = 8; x < WX - 8; x++) {
+      if (biome[x + z * WX] !== 5) continue;
+      if (rnd() > 0.22) continue;
+      var wgy = topSolidY(w, x, z);
+      if (wgy < 0 || getRaw(w, x, wgy, z) !== B.SWAMP_GRASS) continue;
+      if (getRaw(w, x, wgy + 1, z) !== B.AIR) continue;
+      var swPick = rnd();
+      if (swPick < 0.55) setRaw(w, x, wgy + 1, z, B.REED); else if (swPick < 0.93) setRaw(w, x, wgy + 1, z, B.GLOWCAP);
+    }
+    /* cactus in the amber mesa */
+    var cactusMade = 0;
+    for (var ct2 = 0; ct2 < 2500 && cactusMade < 18; ct2++) {
+      var cxx2 = 6 + Math.floor(rnd() * (WX - 12)), czz2 = 6 + Math.floor(rnd() * (WZ - 12));
+      if (biome[cxx2 + czz2 * WX] !== 6) continue;
+      if (Math.hypot(cxx2 - 64, czz2 - 65) < 7) continue;
+      var cgy = topSolidY(w, cxx2, czz2);
+      if (cgy < 0 || getRaw(w, cxx2, cgy, czz2) !== B.MESA_SAND) continue;
+      var chh = 1 + Math.floor(rnd() * 3), placedC = true;
+      for (var cy2 = 1; cy2 <= chh; cy2++) if (getRaw(w, cxx2, cgy + cy2, czz2) !== B.AIR) placedC = false;
+      if (!placedC) continue;
+      for (var cy3 = 1; cy3 <= chh; cy3++) setRaw(w, cxx2, cgy + cy3, czz2, B.CACTUS);
+      cactusMade++;
+    }
+
     /* little stone-and-coal boulder clearing east of spawn */
     (function () {
       var bx = 55, bz = 52, by = H(bx, bz);
@@ -689,7 +906,17 @@
         var dv = noise3(x * 0.23 + 23, y * 0.26 + 31, z * 0.23 + 5, seed + 433);
         var vv = noise3(x * 0.19 + 53, y * 0.22 + 17, z * 0.19 + 29, seed + 467);
         var av = noise3(x * 0.21 + 71, y * 0.23 + 43, z * 0.21 + 59, seed + 491);
-        if (gv > 0.8 && gv < 0.88 && y < 16) {
+        var cuv = noise3(x * 0.24 + 83, y * 0.25 + 11, z * 0.24 + 37, seed + 521);
+        var tiv = noise3(x * 0.26 + 97, y * 0.27 + 19, z * 0.26 + 61, seed + 547);
+        if (cuv > 0.56 && cuv < 0.72 && y < 27) {
+          if (w.data[idx(x, y, z)] === B.STONE) w.data[idx(x, y, z)] = B.COPPER_ORE;
+          if (x + 1 < WX && w.data[idx(x + 1, y, z)] === B.STONE) w.data[idx(x + 1, y, z)] = B.COPPER_ORE;
+          if (z + 1 < WZ && y + 1 < 27 && w.data[idx(x, y + 1, z + 1)] === B.STONE) w.data[idx(x, y + 1, z + 1)] = B.COPPER_ORE;
+        } else if (tiv > 0.6 && tiv < 0.75 && y < 20) {
+          if (w.data[idx(x, y, z)] === B.STONE) w.data[idx(x, y, z)] = B.TIN_ORE;
+          if (y + 1 < 20 && w.data[idx(x, y + 1, z)] === B.STONE) w.data[idx(x, y + 1, z)] = B.TIN_ORE;
+          if (x + 1 < WX && w.data[idx(x + 1, y, z)] === B.STONE) w.data[idx(x + 1, y, z)] = B.TIN_ORE;
+        } else if (gv > 0.8 && gv < 0.88 && y < 16) {
           if (w.data[idx(x, y, z)] === B.STONE) w.data[idx(x, y, z)] = B.GOLD_ORE;
           if (x + 1 < WX && w.data[idx(x + 1, y, z)] === B.STONE) w.data[idx(x + 1, y, z)] = B.GOLD_ORE;
         } else if (dv > 0.83 && y < 10) {
@@ -705,6 +932,19 @@
         }
       }
     }
+
+    /* guaranteed copper and tin outcrop south-east of the trailhead, so bronze is reachable early */
+    (function () {
+      var ox = 53, oz = 58, oy = topSolidY(w, ox, oz);
+      var cells2 = [[0, 1, 0, "cu"], [1, 1, 0, "cu"], [0, 2, 0, "ti"], [0, 1, 1, "cu"], [-1, 1, 0, "ti"], [0, 1, -1, "cu"], [1, 1, 1, "ti"], [0, 0, 0, "cu"]];
+      for (var oi2 = 0; oi2 < cells2.length; oi2++) {
+        var c2 = cells2[oi2], px2 = ox + c2[0], pz2 = oz + c2[2];
+        var py2 = oi2 === cells2.length - 1 ? topSolidY(w, px2, pz2) : oy + c2[1];
+        if (!inBounds(px2, py2, pz2)) continue;
+        var curO = getRaw(w, px2, py2, pz2);
+        if (curO === B.AIR || curO === B.LEAVES || (oi2 === cells2.length - 1 && curO === B.GRASS)) setRaw(w, px2, py2, pz2, c2[3] === "cu" ? B.COPPER_ORE : B.TIN_ORE);
+      }
+    })();
 
     /* Pale Shrine: a ruined platform south-west of the trailhead with the Void portal frame and altar.
        Every seed has it at the same place so hints can point to it. */
@@ -820,6 +1060,112 @@
         { kind: "brewer", name: "Nessa", x: vx - 1.5, z: vz + 2.5, y: gyV + 1 },
         { kind: "enchanter", name: "Fen", x: vx + 2.5, z: vz + 2.5, y: gyV + 1 }
       ];
+    })();
+
+    /* ---- expansion structures: bog stilt hut, mesa vault, savanna lodge, wayfarer camp ---- */
+    (function () {
+      function put(x2, y2, z2, b2) { if (inBounds(x2, y2, z2)) w.data[idx(x2, y2, z2)] = b2; }
+      function fillB(x0, y0, z0, x1, y1, z1, b2) { for (var yy = y0; yy <= y1; yy++) for (var zz = z0; zz <= z1; zz++) for (var xx = x0; xx <= x1; xx++) put(xx, yy, zz, b2); }
+      function makePad(cx, cz, r, y, topB, underB, biId) {
+        for (var zz = cz - r; zz <= cz + r; zz++) for (var xx = cx - r; xx <= cx + r; xx++) {
+          if (xx < 1 || zz < 1 || xx >= WX - 1 || zz >= WZ - 1) continue;
+          put(xx, y, zz, topB);
+          for (var yy = y - 1; yy >= y - 2; yy--) { var c0 = getRaw(w, xx, yy, zz); if (c0 === B.AIR || c0 === B.WATER || c0 === B.LEAVES || c0 === B.LOG || (DEFS[c0] && (DEFS[c0].plant || DEFS[c0].cross))) put(xx, yy, zz, underB); }
+          for (var y2 = y + 1; y2 <= y + 7 && y2 < WY; y2++) put(xx, y2, zz, B.AIR);
+          heights[xx + zz * WX] = y;
+          if (biId) biome[xx + zz * WX] = biId;
+        }
+      }
+
+      /* 1. Mirewood bog hut on stilts */
+      (function () {
+        var cx = 30, cz = 29, gy = topSolidY(w, cx, cz), y0 = Math.max(gy, SY + 1) + 1;
+        makePad(cx, cz, 4, y0, B.DARK_PLANKS, B.LOG, 5);
+        [[-4, -4], [4, -4], [-4, 4], [4, 4], [0, -4], [0, 4], [-4, 0], [4, 0]].forEach(function (s) {
+          for (var sy = y0 - 1; sy >= y0 - 8 && sy > 0; sy--) { var c0 = getRaw(w, cx + s[0], sy, cz + s[1]); if (sy < y0 - 1 && c0 !== B.AIR && c0 !== B.WATER) break; put(cx + s[0], sy, cz + s[1], B.LOG); }
+        });
+        for (var hy = y0 + 1; hy <= y0 + 3; hy++) {
+          for (var hx = -2; hx <= 2; hx++) {
+            put(cx + hx, hy, cz - 2, (hx === 0 && hy <= y0 + 2) ? B.AIR : B.DARK_PLANKS);
+            put(cx + hx, hy, cz + 2, (Math.abs(hx) === 1 && hy === y0 + 2) ? B.GLASS : B.DARK_PLANKS);
+          }
+          for (var hz = -2; hz <= 2; hz++) {
+            put(cx - 2, hy, cz + hz, (hz === 0 && hy === y0 + 2) ? B.GLASS : B.DARK_PLANKS);
+            put(cx + 2, hy, cz + hz, (hz === 0 && hy === y0 + 2) ? B.GLASS : B.DARK_PLANKS);
+          }
+        }
+        fillB(cx - 3, y0 + 4, cz - 3, cx + 3, y0 + 4, cz + 3, B.DARK_PLANKS);
+        put(cx, y0 + 5, cz, B.LANTERN);
+        put(cx - 3, y0 + 1, cz - 3, B.LANTERN); put(cx + 3, y0 + 1, cz + 3, B.LANTERN);
+        put(cx + 1, y0 + 1, cz + 1, B.BREW_STAND);
+        put(cx - 1, y0 + 1, cz + 1, B.CHEST);
+        w.lootChests.push([cx - 1, y0 + 1, cz + 1, "bog"]);
+        w.bog = { x: cx, z: cz, y: y0 + 1 };
+      })();
+
+      /* 2. Amber mesa vault: a terracotta hall with banded clay pillars */
+      (function () {
+        var cx = 64, cz = 65, gy = topSolidY(w, cx, cz), y0 = Math.max(gy, SY + 2);
+        makePad(cx, cz, 5, y0, B.MESA_SAND, B.MESA_CLAY, 6);
+        fillB(cx - 3, y0, cz - 3, cx + 3, y0, cz + 3, B.TERRACOTTA_BRICKS);
+        fillB(cx - 2, y0 + 1, cz - 2, cx + 2, y0 + 4, cz + 2, B.AIR);
+        for (var hy = y0 + 1; hy <= y0 + 4; hy++) {
+          for (var hx = -3; hx <= 3; hx++) {
+            put(cx + hx, hy, cz - 3, B.TERRACOTTA_BRICKS);
+            put(cx + hx, hy, cz + 3, (hx === 0 && hy <= y0 + 2) ? B.AIR : ((Math.abs(hx) === 2 && hy === y0 + 3) ? B.LANTERN : B.TERRACOTTA_BRICKS));
+          }
+          for (var hz = -3; hz <= 3; hz++) {
+            put(cx - 3, hy, cz + hz, (hz === 0 && hy === y0 + 3) ? B.GLASS : B.TERRACOTTA_BRICKS);
+            put(cx + 3, hy, cz + hz, (hz === 0 && hy === y0 + 3) ? B.GLASS : B.TERRACOTTA_BRICKS);
+          }
+        }
+        fillB(cx - 3, y0 + 5, cz - 3, cx + 3, y0 + 5, cz + 3, B.TERRACOTTA_BRICKS);
+        [[-3, -3], [3, -3], [-3, 3], [3, 3], [0, -3], [0, 3], [-3, 0], [3, 0]].forEach(function (c) { put(cx + c[0], y0 + 6, cz + c[1], B.MESA_CLAY); });
+        put(cx, y0 + 6, cz, B.LANTERN);
+        put(cx - 2, y0 + 1, cz - 2, B.COPPER_ORE); put(cx + 2, y0 + 1, cz - 2, B.TIN_ORE); put(cx - 2, y0 + 2, cz - 2, B.COPPER_ORE);
+        put(cx + 1, y0 + 1, cz - 2, B.CHEST);
+        w.lootChests.push([cx + 1, y0 + 1, cz - 2, "mesa"]);
+        w.mesa = { x: cx, z: cz, y: y0 + 1 };
+      })();
+
+      /* 3. Golden savanna lodge: open shelter, hay bales and a crop patch */
+      (function () {
+        var cx = 28, cz = 56, gy = topSolidY(w, cx, cz), y0 = Math.max(gy, SY + 2);
+        makePad(cx, cz, 5, y0, B.SAVANNA_GRASS, B.DIRT, 7);
+        fillB(cx - 2, y0, cz - 1, cx + 2, y0, cz + 2, B.PACKED_PATH);
+        [[-3, -2], [3, -2], [-3, 3], [3, 3], [0, -2], [0, 3]].forEach(function (c) { for (var py = 1; py <= 3; py++) put(cx + c[0], y0 + py, cz + c[1], B.ACACIA_LOG); });
+        fillB(cx - 4, y0 + 4, cz - 3, cx + 4, y0 + 4, cz + 4, B.DARK_PLANKS);
+        put(cx - 4, y0 + 5, cz - 3, B.LANTERN); put(cx + 4, y0 + 5, cz + 4, B.LANTERN);
+        put(cx - 2, y0 + 1, cz + 1, B.CHEST); w.lootChests.push([cx - 2, y0 + 1, cz + 1, "savanna"]);
+        put(cx + 2, y0 + 1, cz + 2, B.HAY_BALE); put(cx + 2, y0 + 2, cz + 2, B.HAY_BALE); put(cx - 2, y0 + 1, cz + 2, B.HAY_BALE);
+        put(cx + 1, y0 + 1, cz + 1, B.WORKBENCH);
+        var crops = [[cx + 3, cz - 3, B.CORN_RIPE], [cx + 3, cz - 2, B.CORN_RIPE], [cx + 3, cz - 1, B.TOMATO_RIPE], [cx + 4, cz - 3, B.CORN_RIPE], [cx + 4, cz - 2, B.TOMATO_RIPE], [cx + 4, cz - 1, B.PUMPKIN_RIPE], [cx + 2, cz - 3, B.PUMPKIN_RIPE]];
+        crops.forEach(function (c) {
+          if (!inBounds(c[0], y0, c[1])) return;
+          for (var yy = y0 + 1; yy <= y0 + 2; yy++) put(c[0], yy, c[1], B.AIR);
+          put(c[0], y0, c[1], B.FARMLAND); put(c[0], y0 + 1, c[1], c[2]);
+        });
+        w.savanna = { x: cx, z: cz, y: y0 + 1 };
+      })();
+
+      /* 4. Wayfarer camp west of spawn: wool tent, lantern post and supply chest */
+      (function () {
+        var cx = 52, cz = 33, gy = topSolidY(w, cx, cz), y0 = Math.max(gy, SY + 2);
+        makePad(cx, cz, 3, y0, B.GRASS, B.DIRT, 1);
+        fillB(cx - 1, y0, cz - 1, cx + 1, y0, cz + 1, B.PACKED_PATH);
+        for (var hy = 1; hy <= 2; hy++) {
+          put(cx - 2, y0 + hy, cz + 2, B.WOOL); put(cx + 2, y0 + hy, cz + 2, B.WOOL);
+          put(cx - 2, y0 + hy, cz + 1, B.WOOL); put(cx + 2, y0 + hy, cz + 1, B.WOOL);
+          put(cx - 2, y0 + hy, cz, B.WOOL); put(cx + 2, y0 + hy, cz, B.WOOL);
+          put(cx - 2, y0 + hy, cz - 1, B.WOOL); put(cx + 2, y0 + hy, cz - 1, B.WOOL);
+          put(cx - 1, y0 + hy, cz - 1, B.WOOL); put(cx, y0 + hy, cz - 1, B.WOOL); put(cx + 1, y0 + hy, cz - 1, B.WOOL);
+        }
+        for (var rz = -1; rz <= 2; rz++) { put(cx, y0 + 3, cz + rz, B.DARK_PLANKS); put(cx - 1, y0 + 2, cz + rz, B.DARK_PLANKS); put(cx + 1, y0 + 2, cz + rz, B.DARK_PLANKS); }
+        put(cx + 2, y0 + 1, cz - 2, B.CHEST); w.lootChests.push([cx + 2, y0 + 1, cz - 2, "camp"]);
+        put(cx + 3, y0 + 1, cz - 2, B.HAY_BALE);
+        put(cx - 2, y0 + 1, cz - 2, B.LOG); put(cx - 2, y0 + 2, cz - 2, B.LOG); put(cx - 2, y0 + 3, cz - 2, B.LANTERN);
+        w.camp = { x: cx, z: cz, y: y0 + 1 };
+      })();
     })();
 
     /* spawn */
@@ -1703,6 +2049,203 @@
     })();
     tileEnd(ctx);
 
+    /* ---- expansion tiles: new biomes, ores, crops and decor ---- */
+    (function () {
+      function sideTile(ti, topCols, dirtCols, seed, depth) {
+        tileStart(ctx, ti);
+        var r = mulberry32(seed);
+        for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) px(ctx, x, y, dirtCols[Math.floor(r() * dirtCols.length)]);
+        var dd = depth || [4, 3, 5, 3, 6, 4, 3, 5, 4, 6, 3, 4, 5, 3, 4, 4];
+        for (var x2 = 0; x2 < 16; x2++) for (var y2 = 0; y2 < dd[x2]; y2++) px(ctx, x2, y2, topCols[Math.floor(r() * topCols.length)]);
+        for (var x3 = 0; x3 < 16; x3 += 3) px(ctx, x3, dd[x3] + (r() < 0.5 ? 0 : 1), topCols[0]);
+        tileEnd(ctx);
+      }
+      /* 69 terracotta bricks */
+      noiseTile(ctx, T.TERRACOTTA_BRICKS, ["#b8633e", "#c06b45", "#ac5a37", "#c97850"], 5001, function (c) {
+        c.fillStyle = "#874426"; [0, 5, 10, 15].forEach(function (y) { c.fillRect(0, y, 16, 1); });
+        c.fillRect(4, 1, 1, 4); c.fillRect(11, 6, 1, 4); c.fillRect(6, 11, 1, 4);
+        c.fillStyle = "#de966a"; [1, 6, 11].forEach(function (y) { c.fillRect(0, y, 16, 1); });
+      });
+      /* 70 dark planks */
+      noiseTile(ctx, T.DARK_PLANKS, ["#5a4232", "#634a38", "#523b2c", "#6b5140"], 5002, function (c) {
+        c.fillStyle = "#38271c"; [0, 4, 8, 12].forEach(function (y) { c.fillRect(0, y, 16, 1); });
+        c.fillStyle = "#3f2d21"; c.fillRect(5, 1, 1, 3); c.fillRect(11, 5, 1, 3); c.fillRect(3, 9, 1, 3); c.fillRect(9, 13, 1, 3);
+        c.fillStyle = "#7a5e4a"; c.fillRect(0, 1, 16, 1); c.fillRect(0, 9, 16, 1);
+      });
+      /* 71 swamp top, 72 swamp side, 73 mud */
+      noiseTile(ctx, T.SWAMP_TOP, ["#3b5a34", "#44673c", "#355030", "#4d7344", "#2f4a2c"], 5003, function (c, r) {
+        for (var i = 0; i < 14; i++) px(c, Math.floor(r() * 16), Math.floor(r() * 16), i % 3 ? "#5c844c" : "#263f24");
+      });
+      sideTile(T.SWAMP_SIDE, ["#3b5a34", "#4a7040", "#355030", "#44673c"], ["#4a4033", "#55483a", "#42392e", "#5c4e3e"], 5004);
+      noiseTile(ctx, T.MUD, ["#4a4033", "#55483a", "#42392e", "#5c4e3e", "#3b3329"], 5005, function (c, r) {
+        for (var i = 0; i < 9; i++) { var x = Math.floor(r() * 14) + 1, y = Math.floor(r() * 14) + 1; px(c, x, y, "#2e2820"); px(c, x + 1, y, "#302a21"); }
+      });
+      /* 74 red sand, 75 banded clay */
+      noiseTile(ctx, T.MESA_SAND, ["#c9723f", "#d17b47", "#bf6937", "#d98550"], 5006, function (c, r) {
+        for (var i = 0; i < 10; i++) px(c, Math.floor(r() * 16), Math.floor(r() * 16), i % 2 ? "#e39a64" : "#ad5c2e");
+      });
+      tileStart(ctx, T.MESA_CLAY);
+      (function () {
+        var r = mulberry32(5007), bands = ["#a8553a", "#c97a4a", "#8f4a3a", "#d6905a", "#b3613c", "#7a3d33", "#c06e46", "#9c5038"];
+        for (var y = 0; y < 16; y++) {
+          var base = bands[Math.floor(y / 2) % bands.length];
+          for (var x = 0; x < 16; x++) {
+            var v = r();
+            px(ctx, x, y, base);
+            if (v < 0.18) px(ctx, x, y, "#e0a070"); else if (v > 0.86) px(ctx, x, y, "#6b3329");
+          }
+        }
+        ctx.fillStyle = "rgba(60,28,22,.35)"; ctx.fillRect(0, 3, 16, 1); ctx.fillRect(0, 9, 16, 1); ctx.fillRect(0, 13, 16, 1);
+      })();
+      tileEnd(ctx);
+      /* 76 savanna top, 77 savanna side */
+      noiseTile(ctx, T.SAV_TOP, ["#9a9a45", "#a8a64e", "#8e8f3e", "#b5ae58", "#848a3a"], 5008, function (c, r) {
+        for (var i = 0; i < 12; i++) px(c, Math.floor(r() * 16), Math.floor(r() * 16), i % 2 ? "#c4bc66" : "#777b32");
+      });
+      sideTile(T.SAV_SIDE, ["#a8a64e", "#b5ae58", "#979743", "#9a9a45"], ["#845535", "#8c5c3a", "#7a4d2f", "#8f603e"], 5009);
+      /* 78 acacia side, 79 acacia top, 80 acacia leaves */
+      noiseTile(ctx, T.ACACIA_SIDE, ["#6f6156", "#7a6c60", "#65584e", "#85776a"], 5010, function (c, r) {
+        for (var i = 0; i < 10; i++) { var x = Math.floor(r() * 15); c.fillStyle = r() < 0.5 ? "#51463e" : "#948577"; c.fillRect(x, Math.floor(r() * 10), 1, 4 + Math.floor(r() * 3)); }
+      });
+      tileStart(ctx, T.ACACIA_TOP);
+      for (var ay = 0; ay < 16; ay++) for (var ax = 0; ax < 16; ax++) {
+        var adr = Math.max(Math.abs(ax - 7.5), Math.abs(ay - 7.5)), aring = Math.floor(adr);
+        px(ctx, ax, ay, aring === 7 ? "#4a3f36" : (aring % 2 === 0 ? "#a58f6c" : "#8c7757"));
+      }
+      px(ctx, 7, 7, "#6e5c42"); px(ctx, 8, 8, "#6e5c42"); px(ctx, 9, 6, "#7a684c");
+      tileEnd(ctx);
+      noiseTile(ctx, T.ACACIA_LEAVES, ["#6f8f3a", "#7fa044", "#5f7f32", "#8aac4c", "#557229"], 5011, function (c, r) {
+        for (var i = 0; i < 16; i++) { var x = Math.floor(r() * 14), y = Math.floor(r() * 14); px(c, x, y, "#496326"); px(c, x + 1, y + 1, "#496326"); px(c, x + 1, y, "#9bba58"); }
+      });
+      /* 81 cactus */
+      noiseTile(ctx, T.CACTUS, ["#3f8a4a", "#4a9a55", "#357a42", "#54a860"], 5012, function (c, r) {
+        c.fillStyle = "#2a6335"; [2, 6, 10, 13].forEach(function (x) { c.fillRect(x, 0, 1, 16); });
+        c.fillStyle = "#244f2c"; c.fillRect(0, 0, 1, 16); c.fillRect(15, 0, 1, 16);
+        c.fillStyle = "#d9e8a8"; for (var i = 0; i < 9; i++) c.fillRect(2 + (i % 4) * 3, 1 + (i * 5) % 15, 1, 1);
+        c.fillStyle = "#6fc47a"; c.fillRect(4, 0, 1, 16); c.fillRect(8, 0, 1, 16);
+      });
+      /* 82 hanging vine */
+      tileStart(ctx, T.VINE);
+      (function () {
+        var r = mulberry32(5013);
+        for (var s = 0; s < 3; s++) {
+          var vx = 2 + s * 5 + Math.floor(r() * 2);
+          for (var y = 0; y < 16; y++) {
+            var xx = vx + (Math.sin(y * 0.8 + s * 2) > 0.2 ? 1 : 0);
+            px(ctx, xx, y, y % 3 === 0 ? "#3f6b2f" : "#4f8438");
+            if (y % 4 === 1) { px(ctx, xx - 1, y, "#6aa64a"); px(ctx, xx + 1, y + 1, "#5a9440"); }
+            if (y % 5 === 3) { px(ctx, xx + 2, y, "#76b552"); px(ctx, xx + 2, y + 1, "#5a9440"); }
+          }
+        }
+      })();
+      tileEnd(ctx);
+      /* 83 reed */
+      tileStart(ctx, T.REED);
+      (function () {
+        for (var s = 0; s < 3; s++) {
+          var vx = 3 + s * 4;
+          for (var y = s === 1 ? 3 : 6; y < 16; y++) px(ctx, vx, y, y % 2 ? "#6d9a45" : "#5b8438");
+          px(ctx, vx, s === 1 ? 1 : 4, "#6b4a2a"); px(ctx, vx, s === 1 ? 2 : 5, "#7a5632");
+          px(ctx, vx + 1, s === 1 ? 2 : 5, "#8a633a");
+          px(ctx, vx - 1, 9, "#7fb050"); px(ctx, vx - 2, 8, "#7fb050"); px(ctx, vx + 1, 12, "#7fb050"); px(ctx, vx + 2, 11, "#6d9a45");
+        }
+      })();
+      tileEnd(ctx);
+      /* 84 glowcap mushroom */
+      tileStart(ctx, T.GLOWCAP);
+      (function () {
+        px(ctx, 7, 9, "#cfe8d0"); px(ctx, 8, 9, "#bfdcc2"); px(ctx, 7, 10, "#cfe8d0"); px(ctx, 8, 10, "#a8c8ac"); px(ctx, 7, 11, "#d9efd8"); px(ctx, 8, 11, "#b6d4b8"); px(ctx, 7, 12, "#cfe8d0"); px(ctx, 8, 12, "#9dbb9f");
+        for (var y = 4; y <= 9; y++) { var half = y === 4 ? 2 : y === 5 ? 4 : y === 6 ? 6 : 7; for (var x = 8 - half; x < 8 + half; x++) px(ctx, x, y, y <= 5 ? "#7ce8ff" : (y === 6 ? "#4fd0e8" : "#35b2d0")); }
+        px(ctx, 5, 5, "#d8feff"); px(ctx, 9, 4, "#d8feff"); px(ctx, 11, 6, "#a8f6ff"); px(ctx, 6, 7, "#a8f6ff"); px(ctx, 9, 7, "#8ae8f8");
+        px(ctx, 4, 3, "#7ce8ff"); px(ctx, 11, 3, "#7ce8ff");
+      })();
+      tileEnd(ctx);
+      /* 85 copper ore, 86 tin ore */
+      noiseTile(ctx, T.COPPER_ORE, ["#7f858b", "#878e94", "#777d84", "#8c9399"], 5016, function (c) {
+        [[3, 4, 4, 4], [9, 2, 4, 5], [6, 9, 5, 4], [11, 10, 3, 3], [2, 11, 2, 2]].forEach(function (b, i) {
+          c.fillStyle = i % 2 ? "#c96f3a" : "#b65f2c"; c.fillRect(b[0], b[1], b[2], b[3]);
+          c.fillStyle = "#f0a060"; c.fillRect(b[0], b[1], b[2] - 1, 1); c.fillRect(b[0], b[1], 1, b[3] - 1);
+          c.fillStyle = "#8a4720"; c.fillRect(b[0] + 1, b[1] + b[3] - 1, b[2] - 1, 1);
+        });
+      });
+      noiseTile(ctx, T.TIN_ORE, ["#7f858b", "#878e94", "#777d84", "#8c9399"], 5017, function (c) {
+        [[3, 3, 4, 4], [9, 4, 4, 4], [5, 10, 5, 4], [11, 11, 3, 2], [2, 9, 2, 3]].forEach(function (b, i) {
+          c.fillStyle = i % 2 ? "#b9c6d0" : "#a3b2bd"; c.fillRect(b[0], b[1], b[2], b[3]);
+          c.fillStyle = "#f2fbff"; c.fillRect(b[0], b[1], b[2] - 1, 1); c.fillRect(b[0], b[1], 1, b[3] - 1);
+          c.fillStyle = "#6e7e8a"; c.fillRect(b[0] + 1, b[1] + b[3] - 1, b[2] - 1, 1);
+        });
+      });
+      /* 87 glow lantern */
+      tileStart(ctx, T.LANTERN);
+      (function () {
+        ctx.fillStyle = "#2f3a45"; ctx.fillRect(0, 0, 16, 16);
+        ctx.fillStyle = "#46545f"; ctx.fillRect(1, 1, 14, 2); ctx.fillRect(1, 13, 14, 2); ctx.fillRect(1, 3, 2, 10); ctx.fillRect(13, 3, 2, 10);
+        ctx.fillStyle = "#ffd87a"; ctx.fillRect(3, 3, 10, 10);
+        ctx.fillStyle = "#fff3c0"; ctx.fillRect(4, 4, 8, 8);
+        ctx.fillStyle = "#ffc24a"; ctx.fillRect(5, 10, 6, 2); ctx.fillRect(10, 5, 2, 5);
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(5, 5, 2, 2);
+        ctx.fillStyle = "#1f2830"; ctx.fillRect(0, 0, 16, 1); ctx.fillRect(0, 15, 16, 1); ctx.fillRect(0, 0, 1, 16); ctx.fillRect(15, 0, 1, 16);
+        ctx.fillStyle = "#8a98a4"; ctx.fillRect(7, 0, 2, 2);
+      })();
+      tileEnd(ctx);
+      /* 88 packed path */
+      noiseTile(ctx, T.PACKED_PATH, ["#b59a63", "#ad915b", "#bfa36d", "#a3874f"], 5019, function (c, r) {
+        for (var i = 0; i < 8; i++) { var x = Math.floor(r() * 13) + 1, y = Math.floor(r() * 13) + 1; px(c, x, y, "#e0c98f"); px(c, x + 1, y, "#e0c98f"); px(c, x + 2, y + 1, "#8a7042"); }
+      });
+      /* 89 hay bale side, 90 hay top */
+      noiseTile(ctx, T.HAY_BALE, ["#d9b24a", "#cfa53e", "#e5c05a", "#c29634"], 5020, function (c, r) {
+        c.fillStyle = "#8a6a24"; c.fillRect(0, 2, 16, 1); c.fillRect(0, 7, 16, 1); c.fillRect(0, 12, 16, 1);
+        c.fillStyle = "#f0d274"; for (var i = 0; i < 14; i++) c.fillRect(Math.floor(r() * 15), 3 + Math.floor(r() * 3) * 5, 2, 1);
+      });
+      noiseTile(ctx, T.HAY_TOP, ["#e0bc56", "#d4ae48", "#eccb64", "#c9a03c"], 5021, function (c, r) {
+        c.fillStyle = "#a88430"; for (var i = 0; i < 3; i++) { c.fillRect(2 + i, 4 + i, 11 - i * 2, 1); c.fillRect(2 + i, 11 - i, 11 - i * 2, 1); }
+        c.fillStyle = "#f4dc8a"; for (var j = 0; j < 10; j++) c.fillRect(Math.floor(r() * 15), Math.floor(r() * 15), 2, 1);
+      });
+      /* 91/92 corn */
+      tileStart(ctx, T.CORN0);
+      (function () {
+        px(ctx, 7, 12, "#4f8438"); px(ctx, 8, 12, "#4f8438"); px(ctx, 7, 11, "#5c9a42"); px(ctx, 8, 10, "#5c9a42"); px(ctx, 6, 10, "#6fae50"); px(ctx, 9, 9, "#6fae50"); px(ctx, 5, 9, "#5c9a42"); px(ctx, 7, 8, "#7cc05a"); px(ctx, 10, 8, "#6fae50"); px(ctx, 8, 13, "#3f6b2f"); px(ctx, 9, 13, "#3f6b2f"); px(ctx, 7, 9, "#7cc05a");
+      })();
+      tileEnd(ctx);
+      tileStart(ctx, T.CORN1);
+      (function () {
+        for (var y = 2; y < 16; y++) { px(ctx, 8, y, "#5c9a42"); px(ctx, 7, y, "#4f8438"); }
+        [[4, 4], [10, 5], [3, 7], [11, 8], [4, 10], [11, 11]].forEach(function (p) { px(ctx, p[0], p[1], "#7cc05a"); px(ctx, p[0] + 1, p[1] + 1, "#6fae50"); px(ctx, p[0], p[1] - 1, "#8fd468"); });
+        [[9, 5], [10, 6], [9, 7], [10, 7], [9, 8], [6, 8], [5, 9], [6, 9], [5, 10], [6, 10], [6, 11]].forEach(function (p) { px(ctx, p[0], p[1], "#ffd24a"); });
+        px(ctx, 9, 6, "#fff0a0"); px(ctx, 5, 9, "#fff0a0"); px(ctx, 10, 8, "#d9a82e"); px(ctx, 6, 11, "#d9a82e");
+        px(ctx, 9, 3, "#f0b840"); px(ctx, 10, 3, "#f0b840"); px(ctx, 9, 2, "#ffe07a");
+      })();
+      tileEnd(ctx);
+      /* 93/94 tomato */
+      tileStart(ctx, T.TOMATO0);
+      (function () {
+        px(ctx, 8, 13, "#4f8438"); px(ctx, 7, 12, "#4f8438"); px(ctx, 8, 11, "#5c9a42"); px(ctx, 6, 11, "#6fae50"); px(ctx, 9, 10, "#6fae50"); px(ctx, 5, 9, "#5c9a42"); px(ctx, 10, 9, "#5c9a42"); px(ctx, 7, 9, "#7cc05a"); px(ctx, 8, 8, "#7cc05a"); px(ctx, 7, 10, "#6fae50"); px(ctx, 9, 12, "#3f6b2f");
+      })();
+      tileEnd(ctx);
+      tileStart(ctx, T.TOMATO1);
+      (function () {
+        px(ctx, 8, 15, "#4f8438"); px(ctx, 7, 14, "#4f8438"); px(ctx, 8, 13, "#5c9a42"); px(ctx, 9, 12, "#5c9a42"); px(ctx, 6, 12, "#5c9a42"); px(ctx, 8, 10, "#5c9a42"); px(ctx, 10, 9, "#6fae50"); px(ctx, 5, 8, "#6fae50"); px(ctx, 7, 7, "#7cc05a"); px(ctx, 11, 6, "#6fae50"); px(ctx, 4, 5, "#7cc05a");
+        [[5, 9, 3, 3], [10, 4, 3, 3], [3, 11, 3, 3], [9, 10, 2, 2]].forEach(function (b, i) { ctx.fillStyle = i % 2 ? "#e23a2e" : "#d92f26"; ctx.fillRect(b[0], b[1], b[2], b[3]); ctx.fillStyle = "#ff8a6a"; ctx.fillRect(b[0], b[1], 1, 1); });
+      })();
+      tileEnd(ctx);
+      /* 95/96 pumpkin */
+      tileStart(ctx, T.PUMPKIN0);
+      (function () {
+        px(ctx, 8, 13, "#4f8438"); px(ctx, 8, 12, "#5c9a42"); px(ctx, 9, 11, "#5c9a42"); px(ctx, 6, 11, "#6fae50"); px(ctx, 5, 10, "#6fae50"); px(ctx, 7, 10, "#7cc05a"); px(ctx, 10, 10, "#7cc05a"); px(ctx, 4, 9, "#5c9a42"); px(ctx, 11, 9, "#5c9a42"); px(ctx, 7, 8, "#8fd468"); px(ctx, 12, 11, "#6fae50"); px(ctx, 9, 12, "#3f6b2f");
+      })();
+      tileEnd(ctx);
+      tileStart(ctx, T.PUMPKIN1);
+      (function () {
+        ctx.fillStyle = "#3f7a35"; ctx.fillRect(1, 13, 7, 1); ctx.fillRect(8, 14, 6, 1); ctx.fillStyle = "#7cc05a"; ctx.fillRect(2, 11, 3, 2); ctx.fillRect(11, 12, 4, 2);
+        ctx.fillStyle = "#d97a1e"; ctx.fillRect(3, 5, 10, 8); ctx.fillRect(4, 4, 8, 10);
+        ctx.fillStyle = "#f09a2e"; ctx.fillRect(4, 5, 3, 7); ctx.fillRect(9, 5, 3, 7); ctx.fillRect(7, 6, 2, 5);
+        ctx.fillStyle = "#b85e12"; ctx.fillRect(6, 5, 1, 8); ctx.fillRect(8, 6, 1, 7); ctx.fillRect(3, 11, 10, 1);
+        ctx.fillStyle = "#ffbe5a"; ctx.fillRect(4, 5, 1, 3); ctx.fillRect(9, 5, 1, 2);
+        ctx.fillStyle = "#4f8438"; ctx.fillRect(7, 2, 2, 3); ctx.fillStyle = "#6fae50"; ctx.fillRect(9, 2, 2, 1); px(ctx, 8, 1, "#5c9a42");
+      })();
+      tileEnd(ctx);
+    })();
+
     var tex = new THREE.CanvasTexture(cv);
     tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -1864,9 +2407,47 @@
       [[5, 5, 7, 3], [4, 7, 9, 3], [6, 9, 6, 2], [8, 4, 3, 3]].forEach(function (r) { P(r[0], r[1], f1, r[2], r[3]); });
       P(5, 6, f2, 5, 2); P(11, 3, f3, 2, 3); P(12, 2, f3, 2, 2); P(12, 6, f3, 2, 2); P(11, 7, f3, 2, 2);
       P(3, 8, f3, 2, 2); P(6, 6, "#1c2024", 2, 1); P(7, 10, f3, 4, 1);
+    } else if (id === "raw_copper" || id === "copper_ingot") {
+      if (id === "raw_copper") { [[4, 6, 8, 3], [3, 9, 10, 3], [4, 12, 8, 1]].forEach(function (r) { P(r[0], r[1], "#c96f3a", r[2], r[3]); }); P(4, 6, "#f0a060", 7); P(5, 8, "#e0864e", 4, 2); P(5, 11, "#8a4720", 8); P(9, 9, "#ffc488", 2); }
+      else { [[3, 6, 10, 4], [5, 4, 6, 8]].forEach(function (r) { P(r[0], r[1], "#c96f3a", r[2], r[3]); }); P(4, 6, "#f0a060", 8, 1); P(6, 5, "#ffc890", 4, 1); P(4, 10, "#8a4720", 8, 1); P(6, 7, "#e0864e", 3, 2); }
+    } else if (id === "raw_tin" || id === "tin_ingot") {
+      if (id === "raw_tin") { [[4, 6, 8, 3], [3, 9, 10, 3], [4, 12, 8, 1]].forEach(function (r) { P(r[0], r[1], "#a3b2bd", r[2], r[3]); }); P(4, 6, "#e8f4fb", 7); P(5, 8, "#c3d0d8", 4, 2); P(5, 11, "#6e7e8a", 8); P(9, 9, "#ffffff", 2); }
+      else { [[3, 6, 10, 4], [5, 4, 6, 8]].forEach(function (r) { P(r[0], r[1], "#a3b2bd", r[2], r[3]); }); P(4, 6, "#e8f4fb", 8, 1); P(6, 5, "#ffffff", 4, 1); P(4, 10, "#6e7e8a", 8, 1); P(6, 7, "#c3d0d8", 3, 2); }
+    } else if (id === "bronze_ingot" || id === "steel_ingot") {
+      var brz = id === "bronze_ingot", bC = brz ? "#d08a4a" : "#9fb3c8", bH = brz ? "#f2b77e" : "#e2f0ff", bD = brz ? "#8f5728" : "#5e7186";
+      [[3, 6, 10, 4], [5, 4, 6, 8]].forEach(function (r) { P(r[0], r[1], bC, r[2], r[3]); }); P(4, 6, bH, 8, 1); P(6, 5, bH, 4, 1); P(4, 10, bD, 8, 1); P(6, 7, bH, 3, 2); P(10, 8, bD, 2, 3);
+    } else if (id === "hydra_scale") {
+      [[5, 4, 6, 2], [4, 6, 8, 4], [5, 10, 6, 3], [6, 13, 4, 1]].forEach(function (r) { P(r[0], r[1], "#3f8f6a", r[2], r[3]); });
+      P(5, 5, "#8fe0b0", 5, 1); P(4, 7, "#6fc898", 1, 3); P(6, 9, "#2f6f52", 4, 1); P(8, 7, "#b8ffd8", 2, 2); P(9, 11, "#2f6f52", 2, 2);
+    } else if (id === "corn_seeds" || id === "tomato_seeds" || id === "pumpkin_seeds") {
+      var sCol = id === "corn_seeds" ? "#f0c64a" : id === "tomato_seeds" ? "#e0c49a" : "#f4ecd4";
+      [[4, 5], [8, 4], [11, 7], [5, 9], [9, 10], [3, 11], [12, 11]].forEach(function (p) { P(p[0], p[1], sCol, 2, 2); P(p[0], p[1], id === "corn_seeds" ? "#fff0a0" : "#ffffff"); });
+    } else if (id === "corn" || id === "roasted_corn") {
+      var rc = id === "roasted_corn", kC = rc ? "#b8762e" : "#ffd24a", kH = rc ? "#e8a84e" : "#fff0a0", kD = rc ? "#7a4a18" : "#d9a82e";
+      [[6, 3, 4, 10], [7, 2, 2, 12]].forEach(function (r) { P(r[0], r[1], kC, r[2], r[3]); });
+      for (var ky = 0; ky < 9; ky++) for (var kx = 0; kx < 2; kx++) P(6 + kx * 2 + (ky % 2), 4 + ky, (ky + kx) % 2 ? kH : kD);
+      P(4, 5, "#5c9a42", 2, 6); P(10, 6, "#4f8438", 2, 6); P(5, 4, "#7cc05a", 1, 3); P(10, 11, "#3f6b2f", 2, 2); P(4, 11, "#3f6b2f", 2, 1);
+    } else if (id === "tomato") {
+      [[5, 5, 6, 2], [4, 7, 8, 4], [5, 11, 6, 2], [6, 13, 4, 1]].forEach(function (r) { P(r[0], r[1], "#d92f26", r[2], r[3]); });
+      P(5, 6, "#ff8a6a", 2, 2); P(6, 12, "#9c1c18", 4); P(7, 3, "#4f8438", 2, 2); P(5, 4, "#7cc05a", 2, 1); P(9, 4, "#6fae50", 2, 1);
+    } else if (id === "tomato_bread") {
+      [[3, 6, 10, 5], [4, 5, 8, 7], [5, 4, 6, 1]].forEach(function (r) { P(r[0], r[1], "#c98f45", r[2], r[3]); });
+      P(4, 6, "#e8b56a", 8, 2); P(5, 5, "#f2c884", 5, 1); P(3, 10, "#8a5a25", 10, 1); P(5, 8, "#d92f26", 2, 2); P(8, 7, "#e23a2e", 2, 2); P(10, 9, "#ff8a6a", 2, 1);
+    } else if (id === "pumpkin") {
+      [[5, 4, 6, 2], [4, 6, 8, 5], [5, 11, 6, 3]].forEach(function (r) { P(r[0], r[1], "#e0861e", r[2], r[3]); });
+      P(5, 5, "#ffb44e", 2, 4); P(9, 6, "#f09a2e", 2, 5); P(7, 6, "#b85e12", 1, 6); P(4, 8, "#ffd07a", 1, 2); P(7, 2, "#4f8438", 2, 2); P(9, 2, "#6fae50", 2, 1);
+    } else if (id === "pumpkin_pie") {
+      [[4, 5, 8, 6], [3, 7, 10, 4], [5, 11, 6, 2]].forEach(function (r) { P(r[0], r[1], "#e0a04a", r[2], r[3]); });
+      P(4, 5, "#f4c878", 8, 1); P(3, 7, "#c98f45", 10, 1); P(5, 9, "#e0861e", 6, 2); P(6, 8, "#ffb44e", 4, 1); P(4, 12, "#8a5a25", 8, 1); P(5, 4, "#fff0c0", 2, 1);
+    } else if (id === "glowcap") {
+      [[6, 3, 4, 2], [4, 5, 8, 3], [5, 8, 6, 1]].forEach(function (r) { P(r[0], r[1], "#35b2d0", r[2], r[3]); });
+      P(5, 4, "#7ce8ff", 4, 1); P(6, 6, "#4fd0e8", 2, 2); P(10, 6, "#8ae8f8", 1, 1); P(7, 9, "#cfe8d0", 2, 5); P(8, 11, "#9dbb9f", 1, 3); P(9, 13, "#bfdcc2", 2, 1);
+    } else if (id === "mushroom_stew") {
+      [[3, 8, 10, 4], [4, 12, 8, 2], [5, 14, 6, 1]].forEach(function (r) { P(r[0], r[1], "#9a7a58", r[2], r[3]); });
+      P(4, 8, "#c9a878", 8, 1); P(5, 9, "#8a6a48", 6, 2); P(6, 7, "#5fd0e0", 2, 2); P(9, 6, "#7ce8ff", 2, 2); P(5, 6, "#e8d8a8", 1, 2); P(10, 8, "#d92f26", 2, 1); P(4, 11, "#f2e2c0", 8, 1);
     } else if (id === "water_flask" || id === "awkward_potion" || id.indexOf("potion_") === 0 || id === "xp_bottle") {
-      var liq = id === "water_flask" ? "#5fb8e8" : id === "awkward_potion" ? "#8a6ad0" : id === "potion_healing" ? "#e8556a" : id === "potion_strength" ? "#e8642a" : id === "potion_swiftness" ? "#3fd4dc" : id === "potion_fireres" ? "#ff9a2e" : id === "potion_breath" ? "#3f7fe6" : "#9ee35b";
-      var lhi = id === "water_flask" ? "#c8ecff" : id === "awkward_potion" ? "#c9b4ff" : id === "potion_healing" ? "#ffb0bc" : id === "potion_strength" ? "#ffb47a" : id === "potion_swiftness" ? "#a8f6fa" : id === "potion_fireres" ? "#ffe07a" : id === "potion_breath" ? "#a8c8ff" : "#e8ffc0";
+      var liq = id === "water_flask" ? "#5fb8e8" : id === "awkward_potion" ? "#8a6ad0" : id === "potion_healing" ? "#e8556a" : id === "potion_strength" ? "#e8642a" : id === "potion_swiftness" ? "#3fd4dc" : id === "potion_fireres" ? "#ff9a2e" : id === "potion_breath" ? "#3f7fe6" : id === "potion_regen" ? "#e86a9a" : id === "potion_haste" ? "#f0c64a" : id === "potion_nightsight" ? "#5a4fc0" : "#9ee35b";
+      var lhi = id === "water_flask" ? "#c8ecff" : id === "awkward_potion" ? "#c9b4ff" : id === "potion_healing" ? "#ffb0bc" : id === "potion_strength" ? "#ffb47a" : id === "potion_swiftness" ? "#a8f6fa" : id === "potion_fireres" ? "#ffe07a" : id === "potion_breath" ? "#a8c8ff" : id === "potion_regen" ? "#ffc0d8" : id === "potion_haste" ? "#fff0a0" : id === "potion_nightsight" ? "#c0b8ff" : "#e8ffc0";
       P(6, 1, "#b9c6d2", 4, 2); P(7, 0, "#8a9aa9", 2, 2);
       P(5, 3, "#d9e6ef", 6, 2); P(4, 5, "#e8f2f8", 8, 2); P(3, 7, "#d9e6ef", 2, 6); P(11, 7, "#d9e6ef", 2, 6); P(4, 12, "#b9c6d2", 8, 2);
       P(4, 8, liq, 8, 4); P(5, 7, liq, 6, 1); P(5, 8, lhi, 2, 3); P(8, 10, lhi, 3, 1); P(5, 13, "#8a9aa9", 6, 1);
@@ -1983,7 +2564,7 @@
         /* crossed quads, bright and cutout: torches, wheat, emberbloom, levers */
         var tcol = b === B.TORCH ? T.TORCH : def.tiles[0];
         var cxp = x + 0.5, czp = z + 0.5, d = def.plant ? 0.42 : def.cross ? 0.38 : 0.36;
-        var hgt = b === B.TORCH ? 0.86 : def.cross ? 0.68 : (b === B.CROP ? 0.5 : b === B.CROP_RIPE ? 0.9 : 0.62);
+        var hgt = b === B.TORCH ? 0.86 : (def.plantH || (def.cross ? 0.68 : (b === B.CROP ? 0.5 : b === B.CROP_RIPE ? 0.9 : 0.62)));
         var quads = [
           [[cxp - d, y, czp - d, 0, 0], [cxp + d, y, czp + d, 1, 0], [cxp + d, y + hgt, czp + d, 1, 1], [cxp - d, y + hgt, czp - d, 0, 1]],
           [[cxp + d, y, czp - d, 0, 0], [cxp - d, y, czp + d, 1, 0], [cxp - d, y + hgt, czp + d, 1, 1], [cxp + d, y + hgt, czp - d, 0, 1]]

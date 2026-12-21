@@ -907,6 +907,9 @@
     // tool
     if (id === "wayfarer") { ctx.strokeStyle = "#7a5a2c"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(7, -22 + bob); ctx.lineTo(11, 0 + bob * 0.2); ctx.stroke(); oval(ctx, 7, -24 + bob, 2.8, 3.4, "#ffe39a"); }
     if (id === "wizard") { ctx.strokeStyle = "#6a4a2c"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(7, -22 + bob); ctx.lineTo(11, 0); ctx.stroke(); oval(ctx, 8.6, -26 + bob + Math.sin(animT * 3) * 1, 3.4, 3.4, "#b48cff"); oval(ctx, 8.2, -27 + bob, 1.3, 1.3, "#f0e0ff"); }
+    if (id === "mirel") { rr(ctx, -9, -34 + bob, 18, 4, 2, "#3f7a5a", "rgba(12,10,8,.5)", 1); rr(ctx, -5, -40 + bob, 10, 7, 3, "#6aa87a", "rgba(12,10,8,.4)", 1); ctx.fillStyle = "#c8e8a0"; ctx.fillRect(-6, -34.4 + bob, 12, 1.6); poly(ctx, [[5, -37 + bob], [13, -41 + bob], [6, -33 + bob]], "#6aa87a", "rgba(12,10,8,.4)", 0.9); ctx.strokeStyle = "#7a5a2c"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(8, -22 + bob); ctx.lineTo(12, 0); ctx.stroke(); }
+    if (id === "ashwright") { rr(ctx, -9, -32 + bob, 18, 4, 2, "#4a3a32", "rgba(12,10,8,.5)", 1); rr(ctx, -6.6, -37 + bob, 13.2, 5, 2, "#2a2522"); ctx.fillStyle = "#ffb04a"; ctx.fillRect(-1, -36 + bob, 2, 4); ctx.save(); ctx.translate(10, -18 + bob); ctx.rotate(-0.5); ctx.fillStyle = "#5c646c"; ctx.fillRect(-4, -3, 9, 6); ctx.fillStyle = "#b8c0c8"; ctx.fillRect(-6, -4, 4, 8); ctx.fillStyle = "#7a5a32"; ctx.fillRect(4, -1.4, 9, 2.8); ctx.restore(); }
+    if (id === "stargazer") { poly(ctx, [[-9, -30 + bob], [-1, -45 + bob], [8, -30 + bob]], "#243a78", "rgba(12,10,8,.5)", 1); poly(ctx, [[-10, -29 + bob], [9, -29 + bob], [8, -26 + bob], [-9, -26 + bob]], "#2f4a8a"); ctx.save(); ctx.shadowColor = "#bfe0ff"; ctx.shadowBlur = 6; ctx.fillStyle = "#ffe27a"; ctx.fillRect(-3.4, -38 + bob, 2.4, 2.4); ctx.fillRect(1.6, -40 + bob, 2, 2); ctx.restore(); ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(8, -8 + bob); ctx.lineTo(14, -36 + bob); ctx.stroke(); ctx.strokeStyle = "#c8d8ff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(13, -36 + bob); ctx.lineTo(17, -40 + bob); ctx.stroke(); }
     ctx.restore();
   }
 
@@ -1010,6 +1013,83 @@
     ctx.restore();
   }
 
+  /* ---------------- Expansion II foes: marsh and cinder creatures ---------------- */
+  function drawBogling(ctx, e, animT) {
+    const hop = e.onGround ? 0 : -1.8, squash = e.squash || 0, step = Math.sin(animT * 5 + (e.phase || 0));
+    shadow(ctx, 9, 2.3, 0.3);
+    oval(ctx, 0, -8 + hop, 9 + squash * 1.6, 8 - squash * 2.2, "#5f8a4e", "#20301c", 1.2);
+    oval(ctx, 0, -14 + hop, 6.4, 4.2, "#7caa62");
+    ctx.fillStyle = "#3e5e36"; rr(ctx, -8, -5 + hop, 4.4, 5, 1.6); rr(ctx, 3.6, -5 + hop, 4.4, 5, 1.6);
+    ctx.save(); ctx.shadowColor = "#e8ff9a"; ctx.shadowBlur = 5; ctx.fillStyle = e.hard ? "#ff7a5a" : "#f6ff9a";
+    rr(ctx, 1, -17 + hop, 2.6, 2.8, 0.9); rr(ctx, 5, -16 + hop, 2.2, 2.6, 0.9); ctx.restore();
+    ctx.fillStyle = "#28381f"; ctx.fillRect(-3, -12 + hop, 6, 1.2);
+    if (e.flash > 0) oval(ctx, 0, -9 + hop, 12, 11, "rgba(255,255,255,.4)");
+  }
+  function drawReedspitter(ctx, e, animT) {
+    const step = Math.sin(e.walkT || animT * 3) * 1.6, bob = -Math.abs(step) * 0.9;
+    shadow(ctx, 8.6, 2.2, 0.3);
+    ctx.fillStyle = "#3f6a44"; rr(ctx, -4 + step, -12, 3.4, 12, 1.2); rr(ctx, 1 - step, -12, 3.4, 12, 1.2);
+    rr(ctx, -7, -27 + bob, 14, 16, 4, "#4f8a5a", "#1c2e1e", 1.2);
+    ctx.fillStyle = "#8ab86a"; ctx.fillRect(-5, -25 + bob, 4, 9); ctx.fillStyle = "#2f5236"; ctx.fillRect(2, -22 + bob, 3, 8);
+    ctx.strokeStyle = "#6f9a4a"; ctx.lineWidth = 1.6; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(-2 + i * 2.4, -27 + bob); ctx.lineTo(-4 + i * 3.2, -34 + bob + Math.sin(animT * 4 + i) * 1.4); ctx.stroke(); }
+    rr(ctx, -5.6, -36 + bob, 12.4, 10, 3.8, "#6faa6a", "#1c2e1e", 1.1);
+    poly(ctx, [[6, -32 + bob], [13, -30 + bob], [6, -27 + bob]], "#b8e08a", "#3f6a3a", 0.9);
+    ctx.save(); ctx.shadowColor = "#d8ff9a"; ctx.shadowBlur = 5; ctx.fillStyle = "#f0ff9a"; rr(ctx, 0.6, -33.4 + bob, 2.6, 2.8, 0.8); rr(ctx, 4.4, -33.4 + bob, 2.2, 2.6, 0.8); ctx.restore();
+    if (e.flash > 0) rr(ctx, -8, -37 + bob, 17, 37, 5, "rgba(255,255,255,.4)");
+  }
+  function drawGlowmoth(ctx, e, animT) {
+    const flap = Math.sin(animT * 18 + (e.phase || 0)) * 1.6, bob = Math.sin(animT * 3 + (e.phase || 0)) * 2;
+    ctx.save(); ctx.translate(0, bob);
+    ctx.save(); ctx.globalAlpha = 0.82;
+    ctx.fillStyle = "rgba(216,180,255,.75)";
+    ctx.beginPath(); ctx.ellipse(-7, -6 - flap, 8, 4.6, -0.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(7, -6 - flap, 8, 4.6, 0.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = "rgba(255,240,190,.65)"; ctx.beginPath(); ctx.ellipse(-5, -3, 4.4, 2.6, -0.4, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(5, -3, 4.4, 2.6, 0.4, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.save(); ctx.shadowColor = "#e8c8ff"; ctx.shadowBlur = 10;
+    oval(ctx, 0, -6, 4.2, 6.4, "#8a6ab8", "#3a2a5a", 1);
+    oval(ctx, 0, -12, 3.4, 3.2, "#d8c0ff"); ctx.restore();
+    ctx.fillStyle = "#fff6d0"; ctx.fillRect(-2.4, -13, 1.8, 1.8); ctx.fillRect(0.8, -13, 1.8, 1.8);
+    if (e.flash > 0) oval(ctx, 0, -7, 14, 10, "rgba(255,255,255,.45)");
+    ctx.restore();
+  }
+  function drawCinderling(ctx, e, animT) {
+    const step = Math.sin(e.walkT || animT * 6) * 2.2, bob = -Math.abs(step) * 0.7;
+    shadow(ctx, 8.4, 2.2, 0.3);
+    rr(ctx, -4.4 + step, -10, 3.4, 10, 1.2, "#8a3c1c", "#2a1208", 0.9); rr(ctx, 1 - step, -10, 3.4, 10, 1.2, "#8a3c1c", "#2a1208", 0.9);
+    rr(ctx, -7, -22 + bob, 14, 13, 4, "#b84a22", "#3a1608", 1.2);
+    ctx.fillStyle = "#ff8a3c"; ctx.fillRect(-4, -20 + bob, 3, 7); ctx.fillStyle = "#6a2a12"; ctx.fillRect(2, -18 + bob, 3, 6);
+    poly(ctx, [[-6, -21 + bob], [-10, -28 + bob], [-3, -22 + bob]], "#ffb544", "#5a2a10", 0.9);
+    ctx.save(); ctx.shadowColor = "#ffd05a"; ctx.shadowBlur = 7; ctx.fillStyle = "#fff3c0"; rr(ctx, 0.8, -27 + bob, 2.6, 2.6, 0.8); rr(ctx, 4.4, -26 + bob, 2, 2.2, 0.8); ctx.restore();
+    rr(ctx, -6, -29 + bob, 12, 5, 2.2, "#8a3c1c", "#3a1608", 1);
+    if (Math.sin(animT * 9 + (e.phase || 0)) > 0) { ctx.fillStyle = "#ffd05a"; ctx.fillRect(-3, -32 + bob, 2, 2); }
+    if (e.flash > 0) rr(ctx, -8, -30 + bob, 16, 30, 5, "rgba(255,255,255,.42)");
+  }
+  function drawAshwing(ctx, e, animT) {
+    const flap = Math.sin(animT * 16 + (e.phase || 0)) * 4.2, bob = Math.sin(animT * 2.6 + (e.phase || 0)) * 2.2;
+    ctx.save(); ctx.translate(0, bob);
+    poly(ctx, [[-4, -10], [-17, -15 - flap], [-13, -6 - flap * 0.5], [-4, -5]], "#6a4a42", "#2a1c18", 1);
+    poly(ctx, [[4, -10], [17, -15 - flap], [13, -6 - flap * 0.5], [4, -5]], "#7a5448", "#2a1c18", 1);
+    poly(ctx, [[-12, -12 - flap * 0.6], [-18, -18 - flap], [-15, -11 - flap * 0.4]], "#ff8a3c", "#5a2a10", 0.8);
+    ctx.save(); ctx.shadowColor = "#ff9a4a"; ctx.shadowBlur = 8; oval(ctx, 0, -8, 5.6, 6, "#3a2a2c", "#140e10", 1); oval(ctx, 0, -14, 3.6, 3.4, "#ff8a3c"); ctx.restore();
+    ctx.fillStyle = "#fff3c0"; ctx.fillRect(-1.8, -15, 1.6, 1.8); ctx.fillRect(0.6, -15, 1.6, 1.8);
+    if (e.flash > 0) oval(ctx, 0, -9, 15, 12, "rgba(255,255,255,.42)");
+    ctx.restore();
+  }
+  function drawSlagbeast(ctx, e, animT) {
+    const step = Math.sin(e.walkT || animT * 3.4) * 1.8, bob = -Math.abs(step) * 1.1, ch = e.state === "charge";
+    shadow(ctx, 14, 3, 0.36);
+    ctx.fillStyle = "#3a2a2a"; rr(ctx, -10 + step, -12, 5.4, 12, 1.6); rr(ctx, -2 - step, -12, 5.4, 12, 1.6); rr(ctx, 6 + step, -12, 5.4, 12, 1.6);
+    rr(ctx, -13, -32 + bob, 27, 21, 7, "#5a3c38", "#221614", 1.4);
+    ctx.fillStyle = "#7a5248"; rr(ctx, -10, -30 + bob, 9, 12, 3.4); ctx.fillStyle = "#3e2a28"; rr(ctx, 2, -28 + bob, 9, 13, 3.4);
+    for (let i = 0; i < 4; i++) { const gx = -8 + i * 6; ctx.save(); ctx.shadowColor = "#ff9a4a"; ctx.shadowBlur = 6; ctx.fillStyle = ch ? "#fff0a0" : "#ff8a3c"; ctx.fillRect(gx, -26 + bob + (i % 2) * 3, 2.4, 2.4); ctx.restore(); }
+    rr(ctx, 9, -40 + bob, 13, 12, 4.4, "#6a463e", "#221614", 1.2);
+    ctx.fillStyle = "#2a1a18"; rr(ctx, 17, -36 + bob, 3.4, 3, 1); ctx.save(); ctx.shadowColor = "#ffd05a"; ctx.shadowBlur = 6; ctx.fillStyle = "#ffd05a"; ctx.fillRect(18, -35.4 + bob, 1.8, 1.6); ctx.restore();
+    poly(ctx, [[16, -40 + bob], [24, -50 + bob], [20, -39 + bob]], "#e8dcc0", "#4a3a30", 1); poly(ctx, [[20, -39 + bob], [28, -44 + bob], [21, -36 + bob]], "#e8dcc0", "#4a3a30", 1);
+    if (ch) { poly(ctx, [[-20, -24], [-34, -20], [-20, -12]], "rgba(255,160,80,.28)"); }
+    if (e.flash > 0) rr(ctx, -14, -33 + bob, 28, 33, 7, "rgba(255,255,255,.4)");
+  }
+
   /* ---------------- Thornraider, minions and sentries ---------------- */
   function drawRaider(ctx, e, animT) {
     const step = Math.sin(e.walkT || animT * 3), bob = -Math.abs(step) * 1.2;
@@ -1031,6 +1111,18 @@
   }
   function drawMinion(ctx, m, animT) {
     const bob = Math.sin(animT * 3.4 + (m.phase || 0)) * 1.8;
+    if (m.kind === "moth") {
+      ctx.save(); ctx.translate(0, bob);
+      ctx.save(); ctx.fillStyle = "rgba(216,180,255,.8)";
+      ctx.beginPath(); ctx.ellipse(-8, -14, 9, 5.4, -0.5 + Math.sin(animT * 14) * 0.2, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(8, -14, 9, 5.4, 0.5 - Math.sin(animT * 14) * 0.2, 0, TAU); ctx.fill();
+      ctx.restore();
+      ctx.save(); ctx.shadowColor = "#e8c8ff"; ctx.shadowBlur = 9;
+      oval(ctx, 0, -13, 5.2, 8, "#7a5ab8", "#2e2050", 1.2); oval(ctx, 0, -22, 4, 3.6, "#e8d4ff"); ctx.restore();
+      ctx.fillStyle = "#fff6d0"; ctx.fillRect(-2.6, -23.4, 2, 2); ctx.fillRect(0.8, -23.4, 2, 2);
+      poly(ctx, [[0, -28], [4, -36], [0, -33], [-4, -36]], "#ffe27a", "#5a3a20", 0.9);
+      ctx.restore(); return;
+    }
     if (m.kind === "wisp") {
       ctx.save(); ctx.translate(0, bob);
       ctx.save(); ctx.shadowColor = "#ffb544"; ctx.shadowBlur = 10;
@@ -1227,6 +1319,119 @@
     if (B.flash > 0) { ctx.fillStyle = "rgba(255,255,255,.22)"; rr(ctx, -36, -110 + bob, 72, 82, 16, "rgba(255,255,255,.22)"); }
     ctx.restore();
   }
+  /* ---------------- Expansion II bosses ---------------- */
+  function drawWidowBoss(ctx, B, animT) {
+    const enr = B.enraged, t = animT, web = enr ? "#ff9ae8" : "#d8c8ff", bodyC = B.flash > 0 ? "#ffffff" : (enr ? "#5a3a6a" : "#4a3a78"), dark = "#1c1430";
+    const leap = B.state === "leap" || B.state === "leapTele", dead = B.dead;
+    shadow(ctx, 36, 6, 0.4);
+    ctx.save();
+    if ((B.facing || 1) < 0) ctx.scale(-1, 1);
+    const legY = leap ? -14 : 0, bob = leap ? 0 : Math.sin(t * 3) * 1.4;
+    ctx.strokeStyle = dark; ctx.lineWidth = 4.2; ctx.lineCap = "round";
+    for (let i = 0; i < 4; i++) { const k = i < 2 ? -1 : 1, bx = -14 + i * 9; ctx.beginPath(); ctx.moveTo(bx, -24 + bob); ctx.quadraticCurveTo(bx + k * 14, -46 - (i % 2) * 4, bx + k * 26, legY); ctx.stroke(); }
+    ctx.strokeStyle = enr ? "#a05a9a" : "#7a6aa8"; ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) { const k = i < 2 ? -1 : 1, bx = -14 + i * 9; ctx.beginPath(); ctx.moveTo(bx, -24 + bob); ctx.quadraticCurveTo(bx + k * 14, -46 - (i % 2) * 4, bx + k * 26, legY); ctx.stroke(); }
+    oval(ctx, -12, -36 + bob, 24, 20, bodyC, dark, 2.2);
+    oval(ctx, -12, -40 + bob, 14, 9, enr ? "#8a5a9a" : "#5e4e94");
+    ctx.save(); ctx.shadowColor = web; ctx.shadowBlur = 9; ctx.fillStyle = web; oval(ctx, -16, -38 + bob, 6, 4, web); oval(ctx, -4, -33 + bob, 4, 3, web); ctx.restore();
+    oval(ctx, 16, -28 + bob, 13, 11, bodyC, dark, 2);
+    for (let i = 0; i < 4; i++) { const ex = 12 + (i % 2) * 7, ey = -32 + bob + ((i / 2) | 0) * 5; ctx.save(); ctx.shadowColor = enr ? "#ff6a4a" : "#ffe27a"; ctx.shadowBlur = 6; ctx.fillStyle = enr ? "#ff8a5a" : "#ffe27a"; ctx.fillRect(ex, ey, 2.8, 2.8); ctx.restore(); }
+    poly(ctx, [[22, -25 + bob], [30, -22 + bob], [28, -18 + bob], [22, -20 + bob]], enr ? "#ff9ae8" : "#c8b0ff", "#2a1a40", 1);
+    if (dead) oval(ctx, -12, -36 + bob, 20, 15, "#1a1226");
+    if (enr && !dead) { ctx.strokeStyle = "rgba(255,120,220,.55)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-10, -34 + bob, 30 + Math.sin(t * 9) * 2.4, 0, TAU); ctx.stroke(); }
+    ctx.restore();
+  }
+  function drawCinderhornBoss(ctx, B, animT) {
+    const enr = B.enraged, t = animT, ch = B.state === "charge" || B.state === "chargeTele", dead = B.dead;
+    const hide = B.flash > 0 ? "#ffffff" : (enr ? "#7a2e1e" : "#5a3a34"), dark = "#1a1010", horn = "#e8dcc0", glow = enr ? "#ff6a2a" : "#ffb04a";
+    shadow(ctx, 44, 7, 0.42);
+    ctx.save();
+    if ((B.facing || 1) < 0) ctx.scale(-1, 1);
+    if (ch) ctx.translate(Math.sin(t * 46) * 1.2, 0);
+    const bob = Math.sin(t * 2.6) * 1.6, lunge = ch ? 6 : 0;
+    ctx.fillStyle = dark; rr(ctx, -30, -26, 14, 26, 5); rr(ctx, -8, -26, 14, 26, 5); rr(ctx, 14, -26, 14, 26, 5);
+    ctx.fillStyle = hide; rr(ctx, -27, -22, 8, 16, 3); rr(ctx, -5, -22, 8, 16, 3); rr(ctx, 17, -22, 8, 16, 3);
+    rr(ctx, -38 + lunge, -74 + bob, 72, 52, 20, hide, dark, 3);
+    ctx.fillStyle = enr ? "#9a3c24" : "#6e4a40"; rr(ctx, -30 + lunge, -68 + bob, 24, 30, 10);
+    ctx.fillStyle = "#3a2420"; rr(ctx, 8 + lunge, -62 + bob, 20, 32, 9);
+    for (let i = 0; i < 4; i++) { ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 8; ctx.fillStyle = glow; ctx.fillRect(-22 + i * 11 + lunge, -50 + bob + (i % 2) * 6 + Math.sin(t * 5 + i) * 1.6, 4, 4); ctx.restore(); }
+    poly(ctx, [[-26 + lunge, -70 + bob], [-44 + lunge, -92 + bob], [-18 + lunge, -74 + bob]], horn, "#3a3028", 1.6);
+    poly(ctx, [[14 + lunge, -72 + bob], [34 + lunge, -90 + bob], [22 + lunge, -68 + bob]], horn, "#3a3028", 1.6);
+    rr(ctx, 16 + lunge, -86 + bob, 32, 28, 10, hide, dark, 2.4);
+    ctx.fillStyle = dark; rr(ctx, 40 + lunge, -76 + bob, 8, 6, 2); ctx.save(); ctx.shadowColor = glow; ctx.shadowBlur = 9; ctx.fillStyle = enr ? "#ff5a2a" : "#ffd05a"; ctx.fillRect(42 + lunge, -74 + bob, 4, 3.2); ctx.restore();
+    poly(ctx, [[42 + lunge, -84 + bob], [58 + lunge, -104 + bob], [46 + lunge, -80 + bob]], horn, "#3a3028", 1.6);
+    poly(ctx, [[38 + lunge, -80 + bob], [52 + lunge, -78 + bob], [40 + lunge, -70 + bob]], "#3a2420", dark, 1.6);
+    if (Math.sin(t * 7 + 1) > 0.2 && !dead) oval(ctx, 52 + lunge, -100 + bob, 8 + Math.sin(t * 5) * 2, 6, "rgba(255,150,70,.35)");
+    if (enr && !dead) { ctx.strokeStyle = "rgba(255,110,52,.55)"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(-2, -50 + bob, 46 + Math.sin(t * 6) * 2.6, 0, TAU); ctx.stroke(); }
+    ctx.restore();
+  }
+  function drawSeraphBoss(ctx, B, animT) {
+    const enr = B.enraged, t = animT, dead = B.dead, glass = B.flash > 0 ? "#ffffff" : (enr ? "#ffe0a0" : "#bfeaff"), core = enr ? "#ffb04a" : "#e8fbff", dark = "#1a3248";
+    const bob = Math.sin(t * 2.1) * 4, dive = B.state === "dive" || B.state === "diveTele";
+    ctx.save();
+    if ((B.facing || 1) < 0) ctx.scale(-1, 1);
+    ctx.rotate(dive ? 0.4 : Math.sin(t * 1.3) * 0.06);
+    ctx.save(); ctx.shadowColor = core; ctx.shadowBlur = 12; ctx.strokeStyle = glass; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.ellipse(0, -58 + bob, 22, 7, 0, 0, TAU); ctx.stroke(); ctx.restore();
+    const flap = Math.sin(t * 3) * 6;
+    for (const k of [-1, 1]) {
+      poly(ctx, [[k * 8, -24 + bob], [k * 44, -54 - flap + bob], [k * 52, -26 + bob], [k * 40, -12 + bob], [k * 30, -30 + bob], [k * 22, -10 + bob]], glass, dark, 1.8);
+      ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 1.2;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(k * 10, -24 + bob); ctx.lineTo(k * (38 + i * 4), -40 + i * 9 - flap * 0.5 + bob); ctx.stroke(); }
+    }
+    poly(ctx, [[0, -44 + bob], [16, -22 + bob], [10, 12 + bob], [-10, 12 + bob], [-16, -22 + bob]], glass, dark, 2);
+    poly(ctx, [[0, -36 + bob], [8, -20 + bob], [0, 4 + bob], [-8, -20 + bob]], core, dark, 1);
+    ctx.save(); ctx.shadowColor = core; ctx.shadowBlur = 10; oval(ctx, 0, -28 + bob, 5.4, 6, "#ffffff"); ctx.restore();
+    ctx.fillStyle = dark; oval(ctx, 2, -28 + bob, 2.2, 3, dark);
+    oval(ctx, 0, -50 + bob, 11, 12, glass, dark, 1.8);
+    ctx.save(); ctx.shadowColor = core; ctx.shadowBlur = 8; ctx.fillStyle = enr ? "#ff6a4a" : "#ffd05a"; ctx.fillRect(-5, -52 + bob, 3.4, 2.8); ctx.fillRect(2, -52 + bob, 3.4, 2.8); ctx.restore();
+    for (let i = 0; i < 5; i++) { const a = t * 1.8 + i * 1.26; const sx = Math.cos(a) * 34, sy = Math.sin(a) * 10 - 26 + bob; ctx.save(); ctx.shadowColor = core; ctx.shadowBlur = 6; ctx.fillStyle = glass; poly(ctx, [[sx, sy - 5], [sx + 3, sy], [sx, sy + 5], [sx - 3, sy]], glass); ctx.restore(); }
+    if (dead) oval(ctx, 0, -26 + bob, 30, 40, "rgba(20,40,60,.6)");
+    ctx.restore();
+  }
+
+  /* ---------------- region mood layers (Expansion II) ---------------- */
+  function drawRegionFx(ctx, VW, VH, region, t, tod, camX, horizonY, caveAmt, mist, ember) {
+    if (caveAmt > 0.6) return;
+    const k = 1 - caveAmt;
+    if (region === "moor") {
+      ctx.save(); ctx.globalAlpha = 0.22 * k;
+      const g = ctx.createLinearGradient(0, horizonY - 90, 0, horizonY + 150);
+      g.addColorStop(0, "rgba(120,180,150,0)"); g.addColorStop(0.6, "rgba(120,180,150,.8)"); g.addColorStop(1, "rgba(40,80,70,0)");
+      ctx.fillStyle = g; ctx.fillRect(0, horizonY - 90, VW, 240);
+      ctx.globalAlpha = 0.3 * k; ctx.fillStyle = "rgba(210,240,230,.6)";
+      for (let i = 0; i < 5; i++) {
+        const yy = horizonY - 20 + i * 22; const off = ((i * 173 + t * (8 + i * 3) - camX * 0.06 * (i + 1)) % (VW + 240) + VW + 240) % (VW + 240) - 120;
+        ctx.beginPath(); ctx.ellipse(off, yy, 150 + i * 24, 15 + i * 2, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(off - VW * 0.7, yy + 6, 130, 13, 0, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    } else if (region === "cinderwaste") {
+      ctx.save(); ctx.globalAlpha = 0.26 * k;
+      const g = ctx.createLinearGradient(0, horizonY - 130, 0, horizonY + 170);
+      g.addColorStop(0, "rgba(120,50,24,0)"); g.addColorStop(0.55, "rgba(170,72,30,.85)"); g.addColorStop(1, "rgba(40,24,22,0)");
+      ctx.fillStyle = g; ctx.fillRect(0, horizonY - 130, VW, 300);
+      ctx.globalAlpha = 0.65 * k;
+      for (let i = 0; i < 26; i++) {
+        const px2 = ((i * 97 + t * (18 + (i % 5) * 6) - camX * 0.1) % (VW + 40) + VW + 40) % (VW + 40) - 20;
+        const py2 = horizonY + 60 - ((t * (26 + (i % 7) * 8) + i * 53) % 240);
+        ctx.fillStyle = i % 3 ? "rgba(255,150,70,.8)" : "rgba(255,220,140,.85)";
+        ctx.fillRect(px2, py2, 2.4, 2.4);
+      }
+      ctx.restore();
+    }
+    if (mist) {
+      const a = Math.min(1, (mist.t || 0) / 4) * 0.5 * k;
+      ctx.save(); ctx.fillStyle = "rgba(206,226,224," + a.toFixed(3) + ")"; ctx.fillRect(0, 0, VW, VH);
+      ctx.globalAlpha = Math.min(1, a * 1.4); ctx.fillStyle = "rgba(240,250,248,.8)";
+      for (let i = 0; i < 6; i++) { const yy = VH * (0.2 + i * 0.14); const off = ((i * 211 + t * (14 + i * 5)) % (VW + 360) + VW + 360) % (VW + 360) - 180; ctx.beginPath(); ctx.ellipse(off, yy, 220, 30, 0, 0, TAU); ctx.fill(); }
+      ctx.restore();
+    }
+    if (ember) {
+      ctx.save(); const g = ctx.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, "rgba(255,110,40,.2)"); g.addColorStop(1, "rgba(120,30,10,0)");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH); ctx.restore();
+    }
+  }
   function drawProjectile(ctx, p, animT) {
     const x = p.x, y = p.y;
     ctx.save(); ctx.translate(x, y);
@@ -1250,5 +1455,5 @@
     ctx.restore();
   }
 
-  window.HArt = { palette, buildLayers, drawBackground, drawPlayer, drawBramble, drawMossback, drawDuskwing, drawHusk, drawBoss, drawPedestal, drawRootheart, drawTent, drawSignpost, drawCampfire, drawShock, drawSeed, drawNpc, drawWalker, drawSkeleton, drawHornet, drawEater, drawAntlion, drawImp, drawBurner, drawWraith, drawEyeBoss, drawWormSeg, drawSkullBoss, drawMawBoss, drawGolemBoss, drawProjectile, drawRaider, drawMinion, drawSentry };
+  window.HArt = { palette, buildLayers, drawBackground, drawPlayer, drawBramble, drawMossback, drawDuskwing, drawHusk, drawBoss, drawPedestal, drawRootheart, drawTent, drawSignpost, drawCampfire, drawShock, drawSeed, drawNpc, drawWalker, drawSkeleton, drawHornet, drawEater, drawAntlion, drawImp, drawBurner, drawWraith, drawEyeBoss, drawWormSeg, drawSkullBoss, drawMawBoss, drawGolemBoss, drawProjectile, drawRaider, drawMinion, drawSentry, drawBogling, drawReedspitter, drawGlowmoth, drawCinderling, drawAshwing, drawSlagbeast, drawWidowBoss, drawCinderhornBoss, drawSeraphBoss, drawRegionFx };
 })();

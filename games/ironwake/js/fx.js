@@ -104,7 +104,9 @@
     var ORB_KINDS = {
       spitter: [0xd6ff7e, 0x9dff4a], boss: [0xffb04e, 0xff7a2a], imp: [0xffa24a, 0xff5a22], gazer: [0xff7ad0, 0xff3a9a],
       knight: [0xd8ff7a, 0x8aff3a], mortar: [0xffe0b0, 0xff8a3a], skull: [0xffc070, 0xff7a2a],
-      p_rocket: [0xffe8c0, 0xff9a3a], p_plasma: [0x9fe8ff, 0x3ac7ff], p_sunfire: [0xc8ffb0, 0x6aff3a]
+      frost: [0xd8f6ff, 0x6adcff], glaze: [0xffffff, 0x8fe6ff],
+      p_rocket: [0xffe8c0, 0xff9a3a], p_plasma: [0x9fe8ff, 0x3ac7ff], p_sunfire: [0xc8ffb0, 0x6aff3a],
+      p_grenade: [0xe8fbff, 0x6fd8ff]
     };
     var orbGeo = new THREE.IcosahedronGeometry(0.17, 1);
     var orbMat = {}, orbHalo = {};
@@ -129,8 +131,9 @@
       o.active = true; o.x = o.px = x; o.y = o.py = y; o.z = o.pz = z;
       o.vx = dx / len * speed; o.vy = dy / len * speed; o.vz = dz / len * speed;
       o.dmg = dmg; o.kind = kind; o.player = kind.indexOf("p_") === 0; o.src = src || null;
-      o.life = (opts && opts.life) || 6; o.radius = (opts && opts.radius) || (kind === "p_sunfire" ? 0.42 : kind === "p_rocket" ? 0.24 : 0.17);
-      o.size = kind === "p_sunfire" ? 1.9 : kind === "p_rocket" ? 1.25 : 1;
+      o.life = (opts && opts.life) || 6; o.radius = (opts && opts.radius) || (kind === "p_sunfire" ? 0.42 : kind === "p_rocket" ? 0.24 : kind === "p_grenade" ? 0.24 : 0.17);
+      o.size = kind === "p_sunfire" ? 1.9 : kind === "p_rocket" ? 1.25 : kind === "p_grenade" ? 1.15 : 1;
+      o.chill = (opts && opts.chill) || 0;
       o.core.material = orbMat[kind]; o.halo.material = orbHalo[kind];
       o.halo.scale.setScalar(kind === "p_sunfire" ? 2.6 : 1.25);
       o.group.visible = true; o.group.position.set(x, y, z); o.group.scale.setScalar(o.size);

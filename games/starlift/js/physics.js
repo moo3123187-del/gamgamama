@@ -616,6 +616,7 @@
       if (e.ground && !this.eva.onGround) return { ok: false, reason: "Stand on the surface first." };
     }
     if (expId === "sample" && !ctx.landed) return { ok: false, reason: "Land on the surface first." };
+    if ((expId === "seismo" || expId === "drill") && !ctx.landed) return { ok: false, reason: "Land on the surface first." };
     if (expId === "telescope" && ctx.situation !== "lowSpace" && ctx.situation !== "highSpace") return { ok: false, reason: "The telescope needs clear space." };
     var key = expId + "|" + ctx.bodyId + "|" + ctx.biome + "|" + ctx.situation;
     var times = this.scienceRuns[key] || 0;
@@ -804,6 +805,29 @@
     var period = energy < 0 ? 2 * Math.PI * Math.sqrt(Math.pow(a, 3) / mu) : Infinity;
     return { e: e, a: a, apo: apo, pe: pe, period: period, escape: energy >= 0, argPeri: Math.atan2(ey, ex), energy: energy, r: r, h: h, body: b.id, mu: mu };
   };
+  /* Time to the next apoapsis / periapsis for the HUD orbital clock. */
+  SLSim.prototype.orbitTiming = function (bodyId) {
+    var b = BODY[bodyId || this.body] || BODY.verdant;
+    var rel = b.id === "verdant" ? { x: this.x, y: this.y, vx: this.vx, vy: this.vy } : this.relativeToBody(b.id);
+    var r = len(rel.x, rel.y) || 1, v2 = rel.vx * rel.vx + rel.vy * rel.vy, mu = b.mu;
+    var energy = v2 / 2 - mu / r;
+    if (energy >= 0) return { escape: true, apo: Infinity, pe: Infinity, period: Infinity, tAp: Infinity, tPe: Infinity, a: Infinity, e: 1 };
+    var a = -mu / (2 * energy);
+    var el = this.elements(b.id);
+    var e = el.e, rv = rel.x * rel.vx + rel.y * rel.vy;
+    var n = Math.sqrt(mu / (a * a * a));
+    if (!(n > 0)) return { escape: true, apo: el.apo, pe: el.pe, period: Infinity, tAp: Infinity, tPe: Infinity, a: a, e: e };
+    var E;
+    if (e < 1e-5) E = Math.atan2(rv / Math.sqrt(mu * a), r / a - 1);
+    else {
+      var cosE = clamp((1 - r / a) / e, -1, 1), sinE = clamp(rv / (e * Math.sqrt(mu * a)), -1, 1);
+      E = Math.atan2(sinE, cosE);
+    }
+    var TWO = Math.PI * 2, M = E - e * Math.sin(E);
+    var dAp = (Math.PI - M) % TWO; if (dAp < 0) dAp += TWO;
+    var dPe = (TWO - M) % TWO; if (dPe < 0) dPe += TWO;
+    return { escape: false, apo: el.apo, pe: el.pe, period: TWO / n, tAp: dAp / n, tPe: dPe / n, a: a, e: e, n: n };
+  };
 
   /* ---------------------------------------------------------- stepping with time warp */
   SLSim.prototype.advance = function (realDt) {
@@ -908,7 +932,11 @@
     var el = this.elements(this.body);
     var info = this.engineInfo();
     var vb = this.bodyObj();
+    var rho = (vb.atmo > 0 && rel.alt < vb.atmo) ? ((vb.rho0 || 1.225) * Math.exp(-Math.max(0, rel.alt) / (vb.scaleH || 8500))) : 0;
+    var mNow = this.mass();
     return {
+      rho: rho, q: 0.5 * rho * rel.speed * rel.speed, mach: rel.speed / 300,
+      twr: mNow > 0 ? (info.thrust * 1000 * this.throttle) / (mNow * C.G0) : 0,
       x: this.x, y: this.y, vx: this.vx, vy: this.vy, angle: this.angle, omega: this.omega,
       alt: alt, relAlt: rel.alt, relSpeed: rel.speed, body: this.body, bodyName: vb.name,
       speed: sp, vs: (rel.vx * rel.x + rel.vy * rel.y) / (rel.dist || 1),

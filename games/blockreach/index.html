@@ -11,7 +11,7 @@
 <title>Blockreach</title>
 <meta name="description" content="Blockreach — an original first-person voxel sandbox. Mine, build, craft and survive the night in a living block island.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230b1511'/%3E%3Cpath d='M14 50 50 28l36 22v26L50 98 14 76z' fill='%2384502f'/%3E%3Cpath d='M14 50 50 28l36 22L50 72z' fill='%237dbb49'/%3E%3Cpath d='M50 72v26L14 76V50z' fill='%2363422a'/%3E%3Cpath d='M50 72 86 50v26L50 98z' fill='%23523520'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div id="app">
@@ -19,6 +19,7 @@
   <div id="vignette" aria-hidden="true"></div>
   <div id="waterTint" aria-hidden="true"></div>
   <div id="hurtFlash" aria-hidden="true"></div>
+  <div id="stormFlash" aria-hidden="true"></div>
   <div id="sunWash" aria-hidden="true"></div>
 
   <!-- ======================= in-game HUD ======================= -->
@@ -207,19 +208,21 @@
             <li><b>Hearts and hunger.</b> Hunger drains as you move and sprint. Eat with right-click. With a full belly (18+) health returns slowly; an empty belly starves you.</li>
             <li><b>Armour and tools.</b> Wear armour from your pack (click it) to cut damage; each hit costs a little durability. Tools also wear out — gold is fast but fragile, diamond lasts.</li>
             <li><b>Beds and chests.</b> Right-click a bed to set your spawn point, or sleep through the night when it is dark. Chests store stacks; right-click a chest to open it.</li>
-            <li><b>Mobs.</b> Husks, Rattlers, Boomers, Skitters and Gloamlings roam the dark. Undead burn in daylight. Boomers swell before they explode. Voidstalkers teleport.</li>
-            <li><b>Farming.</b> Break grass for seeds, till dirt with a hoe and plant seeds on farmland. Wheat grows into ripe wheat for bread.</li>
+            <li><b>Mobs.</b> Husks, Rattlers, Boomers, Skitters and Gloamlings roam the dark. Undead burn in daylight. Boomers swell before they explode. Voidstalkers teleport. New biome mobs: Mirelings and Bogtoads in the swamp, Dunelisks, Mesa Rams and Vultairs in the mesa, Goldmanes and Gazelles on the savanna, Frostfangs on the snowy slopes. A Mire Hydra boss guards the Mirewood swamp once you have bronze or iron gear; break its health bar to win Hydra Scales.</li>
+            <li><b>Biomes and new ores.</b> Three new biomes sit near spawn: the Mirewood swamp (north-west, around X 30, Z 29), the Amber Mesa (south-east, around X 64, Z 65) and the Golden Savanna (south-west, around X 28, Z 56). Mine Copper Ore and Tin Ore (and the outcrop south-east of the trailhead at X 53, Z 58), smelt them into ingots and forge Bronze Ingot (copper + tin). Steel Ingot comes from two iron and one coal. Bronze gear sits between stone and iron; steel gear is stronger than diamond.</li>
+            <li><b>Farming.</b> Break grass for seeds, till dirt with a hoe and plant seeds on farmland. Wheat grows into ripe wheat for bread. Corn, Tomato and Pumpkin seeds grow into new crops: corn, tomatoes and pumpkins feed you, roast corn in a furnace, bake tomato bread or pumpkin pie, or cook Glowcap Stew. Glowcaps, reeds and hanging vines grow in the swamp.</li>
             <li><b>Village and trade.</b> Four traders live by the well west of the trailhead (X 36, Z 41): Mira the Trader, Bran the Smith, Nessa the Brewer and Fen the Enchanter. Aim at one and right-click to trade goods for emeralds and back. Doors open with a right-click or with power.</li>
-            <li><b>Enchanting.</b> Craft an Enchanting Table (planks, gold, diamond) or use Fen's. Right-click it while holding a tool or armour piece in the selected slot. Spend XP levels and Arcanite (mined from blue Arcanite Ore deep down, or sold by Fen) to add Efficiency, Sharpness, Protection, Unbreaking or Fortune.</li>
-            <li><b>Brewing.</b> Craft a Brewing Stand (cobblestone, glass, stick) or buy one from Nessa. Open it to see the Brewing tab: Flask of Water + Glowroot makes a Cloudy Brew, then add Apple (healing), Emberbloom (strength), Feather (swiftness), Ember Quartz (fire resistance) or Gillweed (water breathing). Drink a potion with right-click.</li>
+            <li><b>Enchanting.</b> Craft an Enchanting Table (planks, gold, diamond) or use Fen's. Right-click it while holding a tool or armour piece in the selected slot. Spend XP levels and Arcanite (mined from blue Arcanite Ore deep down, or sold by Fen) to add Efficiency, Sharpness, Protection, Unbreaking, Fortune, Vampirism (blade hits can heal you) or Fleet (armour that speeds you up).</li>
+            <li><b>Brewing.</b> Craft a Brewing Stand (cobblestone, glass, stick) or buy one from Nessa. Open it to see the Brewing tab: Flask of Water + Glowroot makes a Cloudy Brew, then add Apple (healing), Emberbloom (strength), Feather (swiftness), Ember Quartz (fire resistance), Gillweed (water breathing), Tomato (regeneration), Corn (haste) or Glowcap (night sight). Drink a potion with right-click.</li>
             <li><b>Fishing.</b> Craft a Fishing Rod from sticks and string (Skitters drop string). Right-click toward water to cast, then right-click again when the float dips. Fish can be cooked; Gillweed and Glowroot come from the water too.</li>
             <li><b>Contraptions.</b> Sparkwire carries power from a Lever or Pressure Plate to Lamps, Doors and Pistons. Place a lever, wire or plate on solid ground; wires reach up to 18 blocks from the source. Pistons push one block in the direction you face when you place them.</li>
-            <li><b>Slabs and stairs.</b> Craft slabs and stairs from stone, cobblestone, planks or stone bricks. Stairs face the way you look when placed; walk up them without jumping.</li>
-            <li><b>Weather.</b> Some days bring rain. Rain darkens the sky and makes fish bite faster.</li>
+            <li><b>Slabs and stairs.</b> Craft slabs and stairs from stone, cobblestone, planks, stone bricks, terracotta bricks or dark planks. Stairs face the way you look when placed; walk up them without jumping.</li>
+            <li><b>Structures and loot.</b> Find the bog hut on stilts in the swamp, the terracotta vault in the Amber Mesa, the savanna lodge with its crop patch, and the wayfarer camp west of the trailhead. Each has a chest with its own loot.</li>
+            <li><b>Weather.</b> Some days bring rain and thunder. Rain darkens the sky and makes fish bite faster; lightning flashes across the sky when thunder rolls.</li>
             <li><b>Creative mode.</b> On the New World screen (or from Pause) switch to Creative to fly, break instantly and pick every block from the Creative tab of your pack.</li>
             <li><b>Your world saves itself.</b> Every dimension, block change, chest, your pack, armour and advancements are stored in this browser. Use Continue at the title.</li>
           </ul>
-          <p class="smallNote">The village well is at X 36, Z 41. The Pale Shrine is at roughly X 24, Z 70 on every seed.</p>
+          <p class="smallNote">The village well is at X 36, Z 41. The Pale Shrine is at roughly X 24, Z 70 on every seed. The swamp hut is at X 30, Z 29, the mesa vault at X 64, Z 65, the savanna lodge at X 28, Z 56 and the wayfarer camp at X 52, Z 33.</p>
         </div>
       </div>
       <div class="panelFoot"><button id="howDone" class="btn primary" type="button">Back to it</button></div>
@@ -337,7 +340,7 @@
 
 <script src="../assets/three.min.js"></script>
 <script src="js/audio.js?v=4"></script>
-<script src="js/world.js?v=5"></script>
-<script src="js/game.js?v=8"></script>
+<script src="js/world.js?v=6"></script>
+<script src="js/game.js?v=9"></script>
 </body>
 </html>

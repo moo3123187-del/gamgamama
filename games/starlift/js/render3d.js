@@ -1,0 +1,1211 @@
+/* Starlift Program — 3D flight view (Three.js via the local three.min.js).
+   Renders the rocket, launch complex, sky, planets, moons, station, EVA, flags and rover.
+   Original code and procedural art. Falls back to the 2D view in game.js when WebGL is missing. */
+(function () {
+  "use strict";
+  var T = window.THREE, D = window.SLData;
+  var PARTS = D ? D.PARTS : {}, C = D ? D.CONST : {};
+  var S = window.SL3D = window.SL3D || {};
+  var TAU = Math.PI * 2;
+  var renderer = null, scene = null, camera = null, canvas = null, failed = false;
+  var active = false, W = 1, H = 1, VW = 1, VH = 1, pixelRatio = 1;
+  var cam = { yaw: 0.42, pitch: 0.15, zoom: 1 };
+  var last = { calls: 0, tris: 0, webgl: 0, body: "", mode: "rocket", built: false };
+  var clockT = 0, lastKey = "";
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smoothstep(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function hex(h) {
+    h = String(h || "#ffffff").replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16) || 0;
+    return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+  }
+  function mixc(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; }
+  function css(c, a) { return "rgba(" + Math.round(clamp(c[0], 0, 1) * 255) + "," + Math.round(clamp(c[1], 0, 1) * 255) + "," + Math.round(clamp(c[2], 0, 1) * 255) + "," + (a == null ? 1 : a) + ")"; }
+  function prng(seed) { var s = (seed >>> 0) || 1; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  function rgbHex(c) { function h2(v) { var n = Math.round(clamp(v, 0, 1) * 255).toString(16); return n.length < 2 ? "0" + n : n; } return "#" + h2(c[0]) + h2(c[1]) + h2(c[2]); }
+  function makeCanvas(w, h, draw) { var c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); return c; }
+  function canvasTex(w, h, draw) { return new T.CanvasTexture(makeCanvas(w, h, draw)); }
+
+  var matC = {}, basicC = {};
+  function lam(color, opts) {
+    var key = color + "|" + (opts ? JSON.stringify(opts) : "");
+    if (!matC[key]) { var p = { color: color }; if (opts) for (var k in opts) p[k] = opts[k]; matC[key] = new T.MeshLambertMaterial(p); }
+    return matC[key];
+  }
+  function bas(color, opts) {
+    var key = color + "|" + (opts ? JSON.stringify(opts) : "");
+    if (!basicC[key]) { var p = { color: color }; if (opts) for (var k in opts) p[k] = opts[k]; basicC[key] = new T.MeshBasicMaterial(p); }
+    return basicC[key];
+  }
+  function mesh(parent, geo, mat, x, y, z) { var m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); parent.add(m); return m; }
+  function box(parent, w, h, d, color, x, y, z, ry) { var m = mesh(parent, new T.BoxGeometry(w, h, d), lam(color), x, y, z); if (ry) m.rotation.y = ry; return m; }
+  function cyl(parent, rt, rb, h, color, x, y, z, seg, open) { return mesh(parent, new T.CylinderGeometry(rt, rb, h, seg || 12, 1, !!open), lam(color), x, y, z); }
+  function sph(parent, r, color, x, y, z, sx, sy, sz, opts) { var m = mesh(parent, new T.SphereGeometry(r, opts && opts.seg || 14, opts && opts.rings || 10), lam(color, opts && opts.mat), x, y, z); if (sx != null) m.scale.set(sx, sy == null ? sx : sy, sz == null ? sx : sz); return m; }
+  function prismGeo(x0, yA0, yA1, x1, yB0, yB1, thick) {
+    var z = thick / 2;
+    var v = [x0, yA0, -z, x0, yA1, -z, x1, yB1, -z, x1, yB0, -z, x0, yA0, z, x0, yA1, z, x1, yB1, z, x1, yB0, z];
+    var idx = [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 1, 5, 6, 1, 6, 2, 0, 3, 7, 0, 7, 4];
+    var g = new T.BufferGeometry();
+    g.setAttribute("position", new T.BufferAttribute(new Float32Array(v), 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  function disposeGeos(root) {
+    root.traverse(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.isSprite && o.material && o.material.__own) { if (o.material.map && o.material.map.__own) o.material.map.dispose(); o.material.dispose(); }
+    });
+  }
+
+  /* ------------------------------------------------------------ textures */
+  var TX = {};
+  function buildTextures() {
+    TX.soft = canvasTex(64, 64, function (x) {
+      var g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,.65)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    });
+    TX.smoke = canvasTex(64, 64, function (x) {
+      var g = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+      g.addColorStop(0, "rgba(255,255,255,.9)"); g.addColorStop(0.5, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    });
+    TX.flame = canvasTex(32, 64, function (x) {
+      var g = x.createLinearGradient(0, 0, 0, 64);
+      g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(255,255,255,.92)"); g.addColorStop(0.65, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = g; x.fillRect(0, 0, 32, 64);
+    });
+    TX.cloud = canvasTex(128, 96, function (x) {
+      var R = prng(551);
+      for (var i = 0; i < 18; i++) {
+        var cx = 20 + R() * 88, cy = 30 + R() * 36, r = 14 + R() * 20;
+        var g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+        g.addColorStop(0, "rgba(255,255,255,.92)"); g.addColorStop(0.55, "rgba(250,252,255,.6)"); g.addColorStop(1, "rgba(255,255,255,0)");
+        x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2);
+      }
+    });
+    TX.ring = canvasTex(128, 16, function (x) {
+      var g = x.createLinearGradient(0, 0, 128, 0);
+      g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.12, "rgba(255,255,255,.55)"); g.addColorStop(0.35, "rgba(255,255,255,.2)");
+      g.addColorStop(0.55, "rgba(255,255,255,.7)"); g.addColorStop(0.72, "rgba(255,255,255,.18)"); g.addColorStop(0.9, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = g; x.fillRect(0, 0, 128, 16);
+    });
+    TX.chute = canvasTex(128, 64, function (x) {
+      for (var i = 0; i < 8; i++) { x.fillStyle = i % 2 ? "#ffb454" : "#fff3dc"; x.fillRect(i * 16, 0, 16, 64); }
+      x.fillStyle = "rgba(120,54,20,.25)"; x.fillRect(0, 40, 128, 2); x.fillRect(0, 54, 128, 2);
+    });
+  }
+
+  /* ------------------------------------------------------------ sky, sun, stars */
+  var skyMesh, skyMat, skyY = [], skyKey = "";
+  var starsMat, starsObj, sunSprite, sunGlow, ambient, sunLight;
+  var SUN_DIR = (function () { var v = [0.62, 0.5, 0.6], l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); return { x: v[0] / l, y: v[1] / l, z: v[2] / l }; })();
+
+  function buildSky() {
+    var g = new T.SphereGeometry(4500, 28, 18);
+    var pos = g.attributes.position, cols = new Float32Array(pos.count * 3);
+    skyY = new Float32Array(pos.count);
+    for (var i = 0; i < pos.count; i++) skyY[i] = clamp(pos.getY(i) / 4500, -1, 1);
+    g.setAttribute("color", new T.BufferAttribute(cols, 3));
+    skyMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, depthWrite: false, fog: false });
+    skyMesh = new T.Mesh(g, skyMat); skyMesh.frustumCulled = false; skyMesh.renderOrder = -100;
+    scene.add(skyMesh);
+
+    starsMat = new T.PointsMaterial({ color: 0xeaf2ff, size: 2.1, sizeAttenuation: false, transparent: true, opacity: 0.95, depthWrite: false, fog: false });
+    var sp = new Float32Array(720 * 3), Rs = prng(90210);
+    for (var s = 0; s < 720; s++) {
+      var a = Rs() * TAU, e = Math.acos(2 * Rs() - 1), r = 4200;
+      sp[s * 3] = Math.sin(e) * Math.cos(a) * r; sp[s * 3 + 1] = Math.cos(e) * r; sp[s * 3 + 2] = Math.sin(e) * Math.sin(a) * r;
+    }
+    var sg = new T.BufferGeometry(); sg.setAttribute("position", new T.BufferAttribute(sp, 3));
+    starsObj = new T.Points(sg, starsMat); starsObj.frustumCulled = false; starsObj.renderOrder = -90;
+    scene.add(starsObj);
+
+    var sm = new T.SpriteMaterial({ map: TX.soft, color: 0xfff2cf, transparent: true, opacity: 1, depthWrite: false, fog: false, blending: T.AdditiveBlending });
+    sunGlow = new T.Sprite(sm); sunGlow.scale.set(340, 340, 1); sunGlow.renderOrder = -88; scene.add(sunGlow);
+    var dm = new T.SpriteMaterial({ map: TX.soft, color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, fog: false });
+    sunSprite = new T.Sprite(dm); sunSprite.scale.set(120, 120, 1); sunSprite.renderOrder = -87; scene.add(sunSprite);
+    sunGlow.position.set(SUN_DIR.x * 3600, SUN_DIR.y * 3600, SUN_DIR.z * 3600);
+    sunSprite.position.copy(sunGlow.position);
+  }
+  var SKY_STYLE = {
+    verdant: { day: [0.56, 0.78, 0.95], zen: [0.09, 0.27, 0.62] },
+    ember: { day: [0.78, 0.52, 0.38], zen: [0.24, 0.14, 0.15] },
+    mire: { day: [0.58, 0.74, 0.66], zen: [0.12, 0.24, 0.26] },
+    aurelia: { day: [0.9, 0.74, 0.5], zen: [0.34, 0.23, 0.12] }
+  };
+  function atmoStyle(body) { return SKY_STYLE[body.id] || { day: [0.32, 0.42, 0.56], zen: [0.05, 0.08, 0.16] }; }
+  var skyHorizon = [0.02, 0.04, 0.1];
+  function updateSky(body, k) {
+    var key = body.id + "|" + Math.round(k * 30);
+    if (key !== skyKey) {
+      skyKey = key;
+      var st = atmoStyle(body), glow = hex(body.glow && body.glow.indexOf("rgba") === 0 ? "#8fb8d8" : (body.glow || "#8fb8d8"));
+      var spaceHor = [0.012, 0.02, 0.055], spaceZen = [0.004, 0.008, 0.022];
+      var hor = mixc(st.day, spaceHor, 1 - k), zen = mixc(st.zen, spaceZen, 1 - k);
+      if (k <= 0.01) hor = mixc(spaceHor, glow, 0.035);
+      skyHorizon = hor;
+      var cols = skyMesh.geometry.attributes.color, low = mixc(hor, [0, 0, 0], 0.62);
+      for (var i = 0; i < skyY.length; i++) {
+        var y = skyY[i], c;
+        if (y >= 0) c = mixc(hor, zen, smoothstep(0, 0.78, y));
+        else c = mixc(hor, low, smoothstep(0, -0.4, y));
+        cols.setXYZ(i, c[0], c[1], c[2]);
+      }
+      cols.needsUpdate = true;
+      renderer.setClearColor(new T.Color(hor[0], hor[1], hor[2]));
+    }
+  }
+
+  /* ------------------------------------------------------------ planets (procedural textures) */
+  var planets = {}, patches = {};
+  function planetRadius(b) { return clamp(900 + b.radius * 0.004, 900, 2400); }
+  function planetTex(b) {
+    return canvasTex(512, 256, function (x) {
+      var R = prng((b.id.length + 3) * 7919 + Math.round(b.radius));
+      var c1 = hex(b.col), c2 = hex(b.col2);
+      var g = x.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, css(mixc(c2, [1, 1, 1], 0.22))); g.addColorStop(0.2, css(c1)); g.addColorStop(0.5, css(mixc(c1, c2, 0.35))); g.addColorStop(0.8, css(c2)); g.addColorStop(1, css(mixc(c2, [0.04, 0.05, 0.09], 0.45)));
+      x.fillStyle = g; x.fillRect(0, 0, 512, 256);
+      function blob(cx, cy, rx, ry, color, alpha) {
+        x.globalAlpha = alpha == null ? 1 : alpha; x.fillStyle = color;
+        for (var kk = -1; kk <= 1; kk++) { x.beginPath(); x.ellipse(cx + kk * 512, cy, rx, ry, 0, 0, TAU); x.fill(); }
+        x.globalAlpha = 1;
+      }
+      var gas = b.id === "halcyon" || b.id === "nemeris";
+      if (gas) {
+        for (var i = 0; i < 26; i++) {
+          var yy = 8 + i * 9.4 + (R() - 0.5) * 5, hh = 4 + R() * 9, cc = mixc(c1, c2, R());
+          if (R() < 0.32) cc = mixc(cc, [1, 1, 1], 0.22 + R() * 0.12);
+          blob(256, yy, 330, hh, css(cc), 0.5 + R() * 0.3);
+        }
+        var sx = b.id === "halcyon" ? 332 : 178, sy = b.id === "halcyon" ? 152 : 102;
+        blob(sx, sy, 34, 13, css(mixc(c1, c2, 0.78)), 0.9); blob(sx, sy, 21, 8, css(mixc(c1, [1, 1, 1], 0.3)), 0.88);
+      } else {
+        var sea = b.id === "verdant" || b.id === "moss" || b.id === "mire";
+        for (var k = 0; k < 30; k++) {
+          var cx = R() * 512, cy = 30 + R() * 196, rx = 14 + R() * 54, ry = 8 + R() * 24;
+          var base = sea ? c2 : (b.id === "ember" || b.id === "kiln" || b.id === "aurelia") ? mixc(c2, [0, 0, 0], 0.25) : mixc(c2, c1, R() * 0.55);
+          blob(cx, cy, rx, ry, css(mixc(base, [1, 1, 1], R() * 0.16)), 0.5 + R() * 0.4);
+        }
+        if (b.id === "verdant") {
+          for (var k2 = 0; k2 < 26; k2++) blob(R() * 512, 40 + R() * 180, 16 + R() * 50, 9 + R() * 26, css(mixc(c2, [0.12, 0.42, 0.2], R() * 0.55)), 0.85);
+          for (var k2b = 0; k2b < 14; k2b++) blob(R() * 512, 44 + R() * 172, 10 + R() * 26, 6 + R() * 14, css(mixc(c2, [0.62, 0.58, 0.34], R() * 0.5)), 0.7);
+          for (var k3 = 0; k3 < 70; k3++) blob(R() * 512, 16 + R() * 224, 16 + R() * 46, 3.5 + R() * 8, "rgba(255,255,255," + (0.3 + R() * 0.4) + ")", 1);
+        }
+        if (b.id === "ember" || b.id === "kiln") { blob(R() * 512, 60 + R() * 130, 46, 12, "rgba(255,214,120,.4)", 1); }
+        if (b.id === "moss") { for (var k4 = 0; k4 < 12; k4++) blob(R() * 512, 40 + R() * 176, 20 + R() * 40, 8 + R() * 18, "rgba(120,214,220,.5)", 1); }
+        if (b.id === "mire") { for (var k5 = 0; k5 < 14; k5++) blob(R() * 512, 30 + R() * 196, 26 + R() * 46, 5 + R() * 8, "rgba(226,240,228,.28)", 1); }
+        var catcha = b.id === "ember" || b.id === "kiln" || b.id === "aurelia";
+        if (catcha) {
+          for (var v = 0; v < 12; v++) blob(R() * 512, 20 + R() * 212, 40 + R() * 64, 2 + R() * 4, b.id === "aurelia" ? "rgba(120,74,34,.42)" : "rgba(40,12,8,.5)", 1);
+          if (b.id !== "aurelia") blob(R() * 512, 60 + R() * 130, 28, 7, "rgba(255,190,90,.36)", 1);
+        }
+        if (!sea) {
+          var craters = 56;
+          for (var cr = 0; cr < craters; cr++) {
+            var cx2 = R() * 512, cy2 = 16 + R() * 224, r2 = 3 + R() * 13;
+            for (var kk2 = -1; kk2 <= 1; kk2++) {
+              x.fillStyle = "rgba(0,0,0,.3)"; x.beginPath(); x.ellipse(cx2 + kk2 * 512, cy2, r2, r2 * 0.72, 0, 0, TAU); x.fill();
+              x.strokeStyle = "rgba(255,255,255,.28)"; x.lineWidth = 1.4; x.beginPath(); x.ellipse(cx2 + kk2 * 512, cy2 - 0.8, r2, r2 * 0.72, 0, Math.PI * 1.05, Math.PI * 1.95); x.stroke();
+            }
+          }
+        }
+        if (b.id === "verdant" || b.id === "moss" || b.id === "tessaly" || b.id === "willow" || b.id === "sable" || b.id === "ember") {
+          for (var p2 = 0; p2 < 16; p2++) {
+            blob(R() * 512, 2 + R() * 16, 30 + R() * 44, 7 + R() * 8, "rgba(255,255,255," + (0.5 + R() * 0.35) + ")", 1);
+            blob(R() * 512, 238 + R() * 16, 30 + R() * 44, 7 + R() * 8, "rgba(255,255,255," + (0.5 + R() * 0.35) + ")", 1);
+          }
+        }
+      }
+      for (var n = 0; n < 800; n++) {
+        var a = 0.025 + R() * 0.05;
+        x.fillStyle = R() < 0.5 ? "rgba(255,255,255," + a + ")" : "rgba(0,0,0," + a + ")";
+        x.fillRect(R() * 512, R() * 256, 1 + R() * 2, 1 + R() * 2);
+      }
+    });
+  }
+  function getPlanet(b) {
+    if (planets[b.id]) return planets[b.id];
+    var Rv = planetRadius(b), pivot = new T.Group();
+    /* tilt the globe so mid-latitudes face up toward the rocket instead of a blank pole */
+    var tilt = new T.Group(); tilt.rotation.x = 1.02; tilt.rotation.z = 0.2; pivot.add(tilt);
+    var map = planetTex(b);
+    var pm = new T.MeshLambertMaterial({ map: map });
+    var meshP = new T.Mesh(new T.SphereGeometry(Rv, 40, 26), pm);
+    tilt.add(meshP);
+    var glowCol = 0x8fc8ff;
+    var halo = mesh(pivot, new T.SphereGeometry(Rv * 1.035, 28, 18), new T.MeshBasicMaterial({ color: glowCol, transparent: true, opacity: 0.1, side: T.BackSide, blending: T.AdditiveBlending, depthWrite: false, fog: false }), 0, 0, 0);
+    var ring = null;
+    if (b.ring) {
+      var rm = new T.MeshBasicMaterial({ map: TX.ring, color: new T.Color(b.col), transparent: true, opacity: 0.72, side: T.DoubleSide, depthWrite: false, fog: false });
+      ring = new T.Mesh(new T.RingGeometry(Rv * 1.42, Rv * 2.5, 72, 1), rm);
+      ring.rotation.x = -Math.PI / 2;
+      tilt.add(ring);
+    }
+    scene.add(pivot);
+    planets[b.id] = { pivot: pivot, tilt: tilt, mesh: meshP, halo: halo, ring: ring, Rv: Rv };
+    return planets[b.id];
+  }
+  function getPatch(b) {
+    if (patches[b.id]) return patches[b.id];
+    var Rv = planetRadius(b), R = 240;
+    var g = new T.CircleGeometry(R, 40, 0, TAU);
+    g.rotateX(-Math.PI / 2);
+    var pos = g.attributes.position, cols = new Float32Array(pos.count * 3);
+    var c1 = b.id === "verdant" ? hex("#4f8a52") : hex(b.col), c2 = b.id === "verdant" ? hex("#6ea25e") : hex(b.col2), Rp = prng(b.id.length * 131 + 7);
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), z = pos.getZ(i), r = Math.sqrt(x * x + z * z);
+      var drop = Rv - Math.sqrt(Math.max(1, Rv * Rv - Math.min(r * r, Rv * Rv * 0.98)));
+      var n = Math.sin(x * 0.07 + 1.3) * Math.cos(z * 0.061 - 0.7) * 0.5 + 0.5;
+      pos.setY(i, -drop + (n - 0.5) * 0.5 * smoothstep(30, 160, r));
+      var c = mixc(mixc(c2, c1, n), mixc(c1, [0.05, 0.05, 0.08], 0.3), Rp() * 0.35);
+      var sh = 0.86 + 0.22 * n;
+      cols[i * 3] = c[0] * sh; cols[i * 3 + 1] = c[1] * sh; cols[i * 3 + 2] = c[2] * sh;
+    }
+    g.setAttribute("color", new T.BufferAttribute(cols, 3));
+    g.computeVertexNormals();
+    var grp = new T.Group();
+    var m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true }));
+    grp.add(m);
+    /* scattered boulders for scale around the landing site */
+    var rockA = rgbHex(mixc(c1, [0.35, 0.35, 0.38], 0.45)), rockB = rgbHex(mixc(c2, [0.2, 0.2, 0.24], 0.35));
+    for (var rk = 0; rk < 22; rk++) {
+      var ang = Rp() * TAU, rr = 7 + Rp() * 110, rs = 0.35 + Rp() * 1.5;
+      if (Math.abs(Math.sin(ang)) < 0.13 && rr < 26) ang += 0.5;
+      var rx2 = Math.cos(ang) * rr, rz2 = Math.sin(ang) * rr;
+      var drop2 = Rv - Math.sqrt(Math.max(1, Rv * Rv - rx2 * rx2 - rz2 * rz2));
+      var rm = mesh(grp, new T.DodecahedronGeometry(rs, 0), lam(rk % 3 ? rockA : rockB), rx2, -drop2 + rs * 0.32, rz2);
+      rm.rotation.set(Rp() * 3, Rp() * 3, Rp() * 3);
+    }
+    grp.visible = false; scene.add(grp);
+    patches[b.id] = grp;
+    return grp;
+  }
+
+  /* ------------------------------------------------------------ launch complex */
+  var padGroup = null, cloudGroup = null, cloudDefs = [];
+  function buildPad() {
+    padGroup = new T.Group();
+    /* terrain disc: fields near the pad, sea beyond */
+    var g = new T.CircleGeometry(16000, 72);
+    g.rotateX(-Math.PI / 2);
+    var pos = g.attributes.position, cols = new Float32Array(pos.count * 3);
+    var grass1 = hex("#3d7a46"), grass2 = hex("#5f9a54"), field = hex("#8fae5c"), tan = hex("#b9a878"), sea = hex("#1f5d86"), sea2 = hex("#15466b");
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), z = pos.getZ(i), r = Math.sqrt(x * x + z * z);
+      var n = Math.sin(x * 0.004 + 1.3) * Math.cos(z * 0.0037 - 0.4) * 0.5 + 0.5;
+      var c;
+      if (r < 1400) c = mixc(grass1, grass2, n);
+      else if (r < 3600) { var k = smoothstep(1400, 3600, r); c = mixc(mixc(grass2, field, n), tan, k * 0.55); }
+      else c = mixc(tan, r < 5200 ? sea : sea2, smoothstep(3600, 5600, r));
+      var q = 0.86 + 0.22 * (Math.sin(x * 0.01) + Math.cos(z * 0.012)) * 0.5;
+      cols[i * 3] = c[0] * q; cols[i * 3 + 1] = c[1] * q; cols[i * 3 + 2] = c[2] * q;
+      if (r > 900 && r < 3600) pos.setY(i, Math.sin(x * 0.0035 + 0.7) * Math.cos(z * 0.003 + 1.1) * smoothstep(900, 1600, r) * (1 - smoothstep(2700, 3600, r)) * 42);
+    }
+    g.setAttribute("color", new T.BufferAttribute(cols, 3));
+    g.computeVertexNormals();
+    var terrain = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true }));
+    terrain.position.y = -0.08; padGroup.add(terrain);
+
+    /* concrete pad, apron, flame trench, hazard ring */
+    cyl(padGroup, 62, 68, 4, "#6c7688", 0, -2, 0, 8);
+    cyl(padGroup, 48, 48, 0.3, "#4e586a", 0, 0.06, 0, 28);
+    box(padGroup, 15, 0.3, 96, "#141a28", 0, 0.16, 0);
+    box(padGroup, 10, 0.22, 96, "#0a0e18", 0, 0.24, 0);
+    for (var h = 0; h < 16; h++) { var a = h / 16 * TAU; box(padGroup, 11, 0.16, 1.6, h % 2 ? "#ffb454" : "#262f42", Math.cos(a) * 56, 0.26, Math.sin(a) * 56, -a + Math.PI / 2); }
+    /* hold-down clamps */
+    for (var cidx = 0; cidx < 4; cidx++) {
+      var ca = cidx * Math.PI / 2 + Math.PI / 4;
+      box(padGroup, 0.85, 2.6, 0.85, "#7a8598", Math.cos(ca) * 7.2, 1.3, Math.sin(ca) * 7.2);
+      box(padGroup, 0.9, 0.5, 0.9, "#ffb454", Math.cos(ca) * 7.2, 2.75, Math.sin(ca) * 7.2);
+      box(padGroup, 1.3, 0.45, 1.0, "#3b4660", Math.cos(ca) * 6.35, 2.5, Math.sin(ca) * 6.35, -ca);
+    }
+
+    /* gantry tower */
+    var tx = -27, tz = -5, th = 88, hw = 4.6;
+    [[-hw, -hw], [hw, -hw], [hw, hw], [-hw, hw]].forEach(function (p) { box(padGroup, 0.9, th, 0.9, "#aeb9cc", tx + p[0], th / 2, tz + p[1]); });
+    for (var lv = 6; lv < th; lv += 11) {
+      box(padGroup, hw * 2, 0.45, 0.45, "#8e9aae", tx, lv, tz - hw); box(padGroup, hw * 2, 0.45, 0.45, "#8e9aae", tx, lv, tz + hw);
+      box(padGroup, 0.45, 0.45, hw * 2, "#8e9aae", tx - hw, lv, tz); box(padGroup, 0.45, 0.45, hw * 2, "#8e9aae", tx + hw, lv, tz);
+      var dg = box(padGroup, 13.6, 0.3, 0.3, "#7f8ca2", tx, lv + 5.5, tz + hw);
+      dg.rotation.z = (Math.round(lv / 11) % 2 ? 1 : -1) * Math.atan2(hw * 2, 11);
+    }
+    box(padGroup, 13, 1.3, 13, "#b6c0d2", tx, th, tz);
+    box(padGroup, 20, 0.7, 0.7, "#9aa6be", tx + 13, th - 2, tz);
+    box(padGroup, 18, 0.55, 2.2, "#9aa6be", tx + 14, 39, tz);
+    box(padGroup, 18, 0.55, 2.2, "#9aa6be", tx + 14, 63, tz);
+    box(padGroup, 2.4, 0.7, 2.6, "#ffb454", tx + 23.4, 39, tz);
+    box(padGroup, 2.4, 0.7, 2.6, "#ffb454", tx + 23.4, 63, tz);
+    box(padGroup, 1.8, th - 6, 1.8, "#33405c", tx + 3.4, (th - 6) / 2, tz + 3.4);
+    function beacon(x, y, z) {
+      mesh(padGroup, new T.SphereGeometry(1.15, 8, 6), bas("#ff5a3c"), x, y, z);
+      var sp = new T.Sprite(new T.SpriteMaterial({ map: TX.soft, color: 0xff5a3c, transparent: true, opacity: 0.75, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
+      sp.position.set(x, y, z); sp.scale.set(14, 14, 1); padGroup.add(sp);
+    }
+    beacon(tx, th + 3.4, tz); beacon(tx - hw, 46, tz - hw); beacon(tx + hw, 72, tz + hw);
+
+    /* lightning masts */
+    [[42, 40], [-42, 42], [50, -44]].forEach(function (p) {
+      cyl(padGroup, 0.55, 0.95, 112, "#a8b4c8", p[0], 56, p[1], 8);
+      mesh(padGroup, new T.SphereGeometry(1, 8, 6), bas("#ff5a3c"), p[0], 113.2, p[1]);
+    });
+
+    /* water tower */
+    var wx = -82, wz = 48, wy = 48;
+    [[-5, -5], [5, -5], [5, 5], [-5, 5]].forEach(function (p) { cyl(padGroup, 0.45, 0.6, wy, "#9aa6be", wx + p[0], wy / 2, wz + p[1], 6); });
+    cyl(padGroup, 9.5, 9.5, 18, "#dfe7f5", wx, wy + 9, wz, 16);
+    cyl(padGroup, 9.7, 9.7, 2.2, "#ffb454", wx, wy + 6, wz, 16);
+    mesh(padGroup, new T.ConeGeometry(10.6, 6, 16), lam("#c0503a"), wx, wy + 22, wz);
+
+    /* hangar */
+    var hx = 98, hz = 16;
+    box(padGroup, 60, 24, 42, "#2a3654", hx, 12, hz);
+    box(padGroup, 64, 2.6, 46, "#3c4c70", hx, 25, hz);
+    box(padGroup, 1, 17, 28, "#4d6287", hx - 30.6, 8.5, hz);
+    for (var wn = 0; wn < 5; wn++) box(padGroup, 0.6, 3.2, 6.2, wn % 2 ? "#9fd6ff" : "#ffe7b0", hx - 30.4, 20, hz - 14 + wn * 7);
+
+    /* fuel tanks */
+    [[60, -52], [76, -58]].forEach(function (p, idx) {
+      cyl(padGroup, 6, 6, 17, "#c6d2e6", p[0], 8.5, p[1], 16);
+      sph(padGroup, 6, "#c6d2e6", p[0], 17, p[1], 1, 0.5, 1);
+      cyl(padGroup, 6.15, 6.15, 2.4, "#ffb454", p[0], 11, p[1], 16);
+    });
+
+    /* floodlight masts */
+    [[-74, 66], [74, 66], [-74, -66], [74, -66]].forEach(function (p) {
+      cyl(padGroup, 0.4, 0.55, 30, "#94a0b6", p[0], 15, p[1], 6);
+      box(padGroup, 3.2, 1.5, 1.8, "#ffe7b0", p[0], 30.4, p[1]);
+      var sp = new T.Sprite(new T.SpriteMaterial({ map: TX.soft, color: 0xffe6b0, transparent: true, opacity: 0.5, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
+      sp.position.set(p[0], 30.4, p[1]); sp.scale.set(22, 22, 1); padGroup.add(sp);
+    });
+
+    /* fence posts around the pad */
+    for (var f = 0; f < 26; f++) {
+      var fa = f / 26 * TAU, fr = 168;
+      box(padGroup, 0.5, 4.2, 0.5, "#7c8798", Math.cos(fa) * fr, 2.1, Math.sin(fa) * fr);
+    }
+    scene.add(padGroup);
+    return padGroup;
+  }
+  function buildClouds() {
+    cloudGroup = new T.Group();
+    var R = prng(31415), layers = [1100, 1500, 2100, 2800, 3600, 4600, 5800, 7000];
+    for (var i = 0; i < 32; i++) {
+      var m = new T.SpriteMaterial({ map: TX.cloud, transparent: true, opacity: 0.7, depthWrite: false, fog: true });
+      m.__own = true;
+      var sp = new T.Sprite(m);
+      sp.position.set(0, -9999, 0);
+      cloudGroup.add(sp);
+      cloudDefs.push({ sp: sp, ang: R() * TAU, rad: 650 + R() * 2300, alt: layers[i % layers.length] + R() * 240, size: 190 + R() * 280, baseOp: 0.34 + R() * 0.32, spd: 0.0012 + R() * 0.0026 });
+    }
+    scene.add(cloudGroup);
+  }
+
+  /* ------------------------------------------------------------ rocket */
+  var ROCKET = { sig: "", group: null, flames: [], boosters: [], height: 8, chute: null };
+  var FLAME_KINDS = { chem: 0xffb050, ion: 0x6fc8ff, nuclear: 0xbff0ff, jet: 0xffc98a };
+  function widthFor(id) {
+    var W2 = {
+      pod: 1.7, probe: 1.1, lander: 1.9, cabin: 2.3, finch: 1.15, dove: 1.5, sparrow: 1.8, albatross: 2.1, pelican: 2.35, aurora: 2.65, taper: 1.9, nose: 1.2, pip: 1.3, tern: 1.5, skipper: 1.8, heron: 1.6, gale: 1.7, osprey: 2.4, chute: 0.95, clamp: 2.0, separator: 1.9, heatshield: 1.85, heatshield2: 2.0, docking: 1.6, battery: 1.4, reaction: 1.4, antenna: 1.0, thermo: 0.8, baro: 0.8, magnet: 0.8, goo: 1.3, materials: 1.7, telescope: 1.2, rover: 1.55, fairing: 1.6, jet: 1.45, batteryLarge: 1.5,
+      wren: 1.0, kite: 1.1, thistle: 1.0, kestrelT: 1.9, skua: 1.6, longtank: 2.1, cormorant: 2.8, gannet: 2.3, colossus: 2.7, cedar: 1.5, redwood: 1.9, clampHeavy: 2.6, adapter2: 2.4, noseHeavy: 2.4, fairingBig: 2.6, titan: 3.2, torch: 1.8, atom: 2.0, ion: 1.1, puff: 1.2, squirt: 1.3, reaction2: 1.6, rcsBig: 1.5, truss: 1.7, airlock: 2.0, hub: 2.1, hab: 2.3, cupola: 2.0, delta: 1.8, canard: 1.2, tail: 1.6, heatshield3: 2.4, legsHeavy: 1.8, ridge: 1.6, seismo: 1.1, drill: 1.4, spectro: 0.9, reactor: 1.5, solarHuge: 1.8, antennaBig: 1.4
+    };
+    return W2[id] || 1.6;
+  }
+  var TANK_STYLE = {
+    finch: ["#f4f1e6", "#8fe9f5"], dove: ["#f4f1e6", "#2fd0e0"], sparrow: ["#f4f1e6", "#ffb454"], albatross: ["#f4f1e6", "#ff6b4a"], pelican: ["#f4f1e6", "#ffb454"], aurora: ["#e8edf5", "#c9d6e8"],
+    taper: ["#d5dbe6", "#98a5bd"], wren: ["#f4f1e6", "#5fe3f0"], kestrelT: ["#f4f1e6", "#ffd08a"], longtank: ["#c6d2e6", "#8fa6cf"], cormorant: ["#eef1f4", "#ff9a58"], titan: ["#dfe7f5", "#5fe3f0"], squirt: ["#e8edf5", "#8fa6cf"]
+  };
+  var ENGINE_IDS = { pip: 0.42, tern: 0.44, heron: 0.5, skipper: 0.58, gale: 0.48, osprey: 0.62, jet: 0.44, kite: 0.3, skua: 0.42, gannet: 0.75, colossus: 0.62, torch: 0.46, atom: 0.5, ion: 0.24, puff: 0.26 };
+  function flameKind(id) { return id === "ion" ? "ion" : (id === "atom" ? "nuclear" : (id === "jet" ? "jet" : "chem")); }
+
+  function tankModel(pg, id, w, h) {
+    var st = TANK_STYLE[id] || ["#f4f1e6", "#ffb454"], r = w / 2;
+    cyl(pg, r, r, h * 0.97, st[0], 0, 0, 0, 18);
+    cyl(pg, r * 1.015, r * 1.015, h * 0.055, "#b9c0cd", 0, h * 0.47, 0, 18);
+    cyl(pg, r * 1.015, r * 1.015, h * 0.055, "#8a93a4", 0, -h * 0.47, 0, 18);
+    cyl(pg, r * 1.02, r * 1.02, h * 0.1, st[1], 0, h * 0.24, 0, 18);
+    if (id === "albatross" || id === "pelican" || id === "aurora" || id === "cormorant") cyl(pg, r * 1.02, r * 1.02, h * 0.06, st[1], 0, -h * 0.3, 0, 18);
+    if (id === "cormorant" || id === "titan" || id === "longtank") { cyl(pg, r * 1.025, r * 1.025, h * 0.045, "#2b3448", 0, -h * 0.14, 0, 18); }
+    if (id === "titan") cyl(pg, r * 1.02, r * 1.02, h * 0.07, st[1], 0, 0.08 * h, 0, 18);
+  }
+  function engineModel(pg, id, p, w, h) {
+    var r = w / 2, bf = p && p.airBreathing ? 0.6 : 0.95;
+    if (id === "ion") {
+      cyl(pg, r * 0.3, r * 0.36, h * 0.34, "#3b4660", 0, h * 0.36, 0, 12);
+      cyl(pg, r * 0.26, r * 0.36, h * 0.36, "#7fd6ff", 0, -h * 0.08, 0, 12);
+      mesh(pg, new T.TorusGeometry(r * 0.34, r * 0.06, 6, 14), bas("#6fc8ff"), 0, -h * 0.28, 0).rotation.x = Math.PI / 2;
+      return;
+    }
+    if (id === "colossus") {
+      cyl(pg, r * 0.5, r * 0.52, h * 0.34, "#3b4660", 0, h * 0.36, 0, 14);
+      [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44], [0, 0]].forEach(function (o) {
+        cyl(pg, r * 0.16, r * 0.3, h * 0.56, "#8b97b0", o[0] * w, h * 0.02, o[1] * w, 12, true);
+      });
+      return;
+    }
+    cyl(pg, r * 0.4, r * 0.42, h * 0.24, "#3b4660", 0, h * 0.4, 0, 12);
+    if (id === "atom") {
+      cyl(pg, r * 0.62, r * 0.52, h * 0.3, "#4c5872", 0, h * 0.3, 0, 12);
+      for (var f = 0; f < 8; f++) { var fa = f / 8 * TAU; box(pg, 0.1, h * 0.5, r * 0.55, "#8b97b0", Math.cos(fa) * r * 0.72, h * 0.1, Math.sin(fa) * r * 0.72, -fa); }
+      cyl(pg, r * 0.3, r * 0.62, h * 0.5, "#c8d4ee", 0, -h * 0.2, 0, 14, true);
+      return;
+    }
+    if (id === "torch") {
+      cyl(pg, r * 0.42, r * 0.5, h * 0.42, "#5b6780", 0, h * 0.26, 0, 14);
+      cyl(pg, r * 0.5, r * 0.2, h * 0.36, "#aab6cc", 0, -h * 0.14, 0, 14);
+      cyl(pg, r * 0.2, r * 0.08, h * 0.26, "#ffcf8a", 0, -h * 0.34, 0, 12);
+      return;
+    }
+    if (id === "jet") {
+      cyl(pg, r * 0.78, r * 0.78, h * 0.5, "#9aa6be", 0, h * 0.28, 0, 14);
+      cyl(pg, r * 0.7, r * 0.7, h * 0.12, "#1b3f7a", 0, h * 0.46, 0, 14);
+      cyl(pg, r * 0.6, r * 0.86, h * 0.34, "#4c5872", 0, -h * 0.12, 0, 14, true);
+      cyl(pg, r * 0.62, r * 0.62, h * 0.06, "#5fe3f0", 0, h * 0.16, 0, 14);
+      return;
+    }
+    cyl(pg, r * 0.5 * bf, r * (p && p.thrust > 500 ? 0.98 : 0.78), h * (p && p.thrust > 400 ? 0.72 : 0.68), "#8b97b0", 0, -h * 0.14, 0, 16, true);
+    cyl(pg, r * 0.5 * bf, r * 0.58 * bf, h * 0.1, "#2b3448", 0, -h * 0.44, 0, 12);
+    mesh(pg, new T.TorusGeometry(r * 0.56 * bf, r * 0.05, 6, 16), lam("#4c5872"), 0, -h * 0.3, 0).rotation.x = Math.PI / 2;
+  }
+  function bodyModel(pg, id, p, w, h) {
+    var r = w / 2;
+    if (id === "pod") {
+      cyl(pg, r * 0.96, r * 0.98, h * 0.56, "#f4f1e6", 0, -h * 0.12, 0, 18);
+      cyl(pg, r * 0.2, r * 0.96, h * 0.34, "#f4f1e6", 0, h * 0.33, 0, 18);
+      cyl(pg, r * 1.04, r * 0.84, h * 0.12, "#2b3448", 0, -h * 0.44, 0, 18);
+      cyl(pg, r * 1.01, r * 1.01, h * 0.06, "#ffb454", 0, -h * 0.12, 0, 18);
+      var port = mesh(pg, new T.CylinderGeometry(r * 0.24, r * 0.24, 0.12, 14), lam("#17243f"), 0, h * 0.04, r * 0.92); port.rotation.x = Math.PI / 2;
+      var glass = mesh(pg, new T.CylinderGeometry(r * 0.17, r * 0.17, 0.14, 14), bas("#63cdec"), 0, h * 0.04, r * 0.94); glass.rotation.x = Math.PI / 2;
+      cyl(pg, 0.035, 0.035, h * 0.42, "#c8d4ee", r * 0.4, h * 0.5 + h * 0.16, 0, 6);
+      mesh(pg, new T.SphereGeometry(0.09, 6, 5), bas("#ff6b4a"), r * 0.4, h * 0.5 + h * 0.37, 0);
+    } else if (id === "probe") {
+      cyl(pg, r * 0.9, r * 0.9, h * 0.68, "#c6d2e6", 0, 0, 0, 12);
+      box(pg, r * 2.6, h * 0.5, 0.07, "#1b3f7a", 0, 0, 0);
+      box(pg, r * 2.62, h * 0.52, 0.03, "#8fa6cf", 0, 0, 0);
+      cyl(pg, r * 0.55, r * 0.1, h * 0.16, "#e6edf8", -r * 0.2, h * 0.42, 0, 12);
+      cyl(pg, 0.03, 0.03, h * 0.5, "#c8d4ee", 0, h * 0.55, 0, 5);
+      mesh(pg, new T.SphereGeometry(0.07, 6, 5), bas("#ff6b4a"), 0, h * 0.5 + 0.34, 0);
+    } else if (id === "lander") {
+      cyl(pg, r * 0.98, r * 0.98, h * 0.74, "#f4f1e6", 0, -h * 0.02, 0, 18);
+      mesh(pg, new T.SphereGeometry(r * 0.98, 18, 8, 0, TAU, 0, Math.PI / 2), lam("#f4f1e6"), 0, h * 0.35, 0, 1, 0.5, 1);
+      cyl(pg, r * 1.02, r * 1.02, h * 0.12, "#2b3448", 0, -h * 0.42, 0, 18);
+      cyl(pg, r * 1.01, r * 1.01, h * 0.07, "#ff6b4a", 0, h * 0.12, 0, 18);
+      for (var wi = -1; wi <= 1; wi++) { var wp = mesh(pg, new T.CylinderGeometry(r * 0.2, r * 0.2, 0.1, 12), bas("#5fe3f0"), wi * r * 0.55, -h * 0.06, r * 0.92); wp.rotation.x = Math.PI / 2; }
+    } else if (id === "cabin" || id === "hab") {
+      cyl(pg, r * 0.96, r * 0.96, h * 0.94, id === "hab" ? "#eef1f6" : "#c6d2e6", 0, 0, 0, 18);
+      cyl(pg, r * 1.0, r * 1.0, h * 0.07, "#ffb454", 0, h * 0.34, 0, 18);
+      cyl(pg, r * 1.0, r * 1.0, h * 0.06, "#ffb454", 0, -h * 0.34, 0, 18);
+      var band = mesh(pg, new T.CylinderGeometry(r * 0.82, r * 0.82, h * 0.2, 16, 1, false), bas("#17243f"), 0, 0, r * 0.36); band.scale.set(1, 1, 0.5);
+      for (var wj = -2; wj <= 2; wj++) { var ww = mesh(pg, new T.CylinderGeometry(r * 0.1, r * 0.1, 0.06, 10), bas("#7fdcf2"), wj * r * 0.3, 0, r * 0.93); ww.rotation.x = Math.PI / 2; }
+    } else if (id === "cupola") {
+      cyl(pg, r * 0.92, r * 0.96, h * 0.52, "#c6d2e6", 0, -h * 0.18, 0, 18);
+      var dome = mesh(pg, new T.SphereGeometry(r * 0.86, 16, 9, 0, TAU, 0, Math.PI * 0.5), bas("#7fdcf2"), 0, h * 0.1, 0); dome.scale.set(1, 0.72, 1);
+      mesh(pg, new T.TorusGeometry(r * 0.86, r * 0.07, 6, 18), lam("#4c5872"), 0, h * 0.08, 0).rotation.x = Math.PI / 2;
+    } else if (id === "hub" || id === "airlock") {
+      cyl(pg, r * 0.9, r * 0.9, h * 0.72, "#c6d2e6", 0, 0, 0, 16);
+      if (id === "hub") {
+        [0, Math.PI / 2, Math.PI, -Math.PI / 2].forEach(function (a) {
+          var port = mesh(pg, new T.CylinderGeometry(r * 0.34, r * 0.34, r * 0.55, 12), lam("#8fa0ba"), Math.cos(a) * r * 0.95, 0, Math.sin(a) * r * 0.95);
+          port.rotation.z = Math.PI / 2; port.rotation.y = -a;
+        });
+      } else {
+        box(pg, r * 0.5, h * 0.34, 0.16, "#33405c", 0, 0, r * 0.92);
+      }
+      cyl(pg, r * 0.93, r * 0.93, h * 0.06, "#ffb454", 0, h * 0.28, 0, 16);
+    } else if (id === "chute") {
+      cyl(pg, r * 0.8, r * 0.8, h * 0.44, "#c6d2e6", 0, -h * 0.24, 0, 14);
+      cyl(pg, r * 0.18, r * 0.88, h * 0.56, "#ffb454", 0, h * 0.2, 0, 14);
+      cyl(pg, r * 0.9, r * 0.9, h * 0.06, "#ff6b4a", 0, -h * 0.12, 0, 14);
+      mesh(pg, new T.SphereGeometry(0.09, 6, 5), bas("#5fe3f0"), r * 0.5, h * 0.05, r * 0.62);
+    } else if (id === "clamp" || id === "separator" || id === "clampHeavy" || p.decoupler) {
+      cyl(pg, r * 0.98, r * 0.98, h * 0.78, "#2b3448", 0, 0, 0, 18);
+      cyl(pg, r * 1.03, r * 1.03, h * 0.34, "#ffb454", 0, 0, 0, 18);
+      for (var bi = 0; bi < 10; bi++) { var ba = bi / 10 * TAU; box(pg, 0.2, 0.24, 0.2, "#151b2c", Math.cos(ba) * r * 1.05, 0, Math.sin(ba) * r * 1.05, -ba); }
+    } else if (id === "nose" || id === "noseHeavy" || id === "fairing" || id === "fairingBig") {
+      var big = id === "fairing" || id === "fairingBig", nr = big ? r : r;
+      cyl(pg, nr * 0.96, nr * 0.96, h * (big ? 0.42 : 0.18), "#f4f1e6", 0, -h * (big ? 0.29 : 0.4), 0, 18);
+      cyl(pg, nr * 0.08, nr * 0.96, h * (big ? 0.58 : 0.8), "#f4f1e6", 0, h * (big ? 0.21 : 0.1), 0, 18);
+      if (big) { cyl(pg, nr * 0.97, nr * 0.97, h * 0.07, "#ffb454", 0, -h * 0.36, 0, 18); }
+    } else if (id === "taper" || id === "adapter2") {
+      cyl(pg, r * 0.62, r * 0.98, h * 0.94, id === "taper" ? "#c6d2e6" : "#dfe7f5", 0, 0, 0, 18);
+      cyl(pg, r * 0.65, r * 0.65, h * 0.06, "#8fa0ba", 0, h * 0.44, 0, 18);
+    } else if (id === "heatshield" || id === "heatshield2" || id === "heatshield3" || p.heatShield) {
+      cyl(pg, r * 0.98, r * 0.98, h * 0.4, "#30364a", 0, h * 0.24, 0, 18);
+      var hd = mesh(pg, new T.SphereGeometry(r, 18, 8, 0, TAU, Math.PI * 0.5, Math.PI * 0.5), lam("#3a2a24"), 0, h * 0.06, 0); hd.scale.set(1, 0.5, 1);
+      mesh(pg, new T.TorusGeometry(r * 0.86, r * 0.08, 6, 20), lam("#5a3a2a"), 0, h * 0.05, 0).rotation.x = Math.PI / 2;
+    } else if (id === "docking") {
+      cyl(pg, r * 0.94, r * 0.94, h * 0.8, "#c6d2e6", 0, 0, 0, 18);
+      mesh(pg, new T.TorusGeometry(r * 0.62, r * 0.12, 8, 18), lam("#8b97b0"), 0, h * 0.44, 0).rotation.x = Math.PI / 2;
+      cyl(pg, r * 0.5, r * 0.5, h * 0.14, "#151b2c", 0, h * 0.46, 0, 16);
+      cyl(pg, r * 0.96, r * 0.96, h * 0.07, "#ffb454", 0, 0, 0, 18);
+    } else if (id === "truss") {
+      var tr = r * 0.82;
+      [[-tr, -tr], [tr, -tr], [tr, tr], [-tr, tr]].forEach(function (o) { box(pg, 0.22, h * 0.98, 0.22, "#c6d2e6", o[0], 0, o[1]); });
+      [[-1, 1], [1, 1], [1, -1], [-1, -1]].forEach(function (o) { box(pg, tr, 0.16, 0.16, "#8fa0ba", o[0] * tr * 0.5, h, o[1] * tr); box(pg, 0.16, 0.16, tr, "#8fa0ba", o[0] * tr, h, o[1] * tr * 0.5); box(pg, tr, 0.16, 0.16, "#8fa0ba", o[0] * tr * 0.5, -h, o[1] * tr); box(pg, 0.16, 0.16, tr, "#8fa0ba", o[0] * tr, -h, o[1] * tr * 0.5); });
+    } else if (id === "battery" || id === "batteryLarge" || id === "reactor" || p.kind === "Power") {
+      cyl(pg, r * 0.86, r * 0.86, h * 0.84, id === "reactor" ? "#3b4660" : "#c6d2e6", 0, 0, 0, 14);
+      cyl(pg, r * 0.9, r * 0.9, h * 0.12, id === "reactor" ? "#5fe3f0" : "#ffb454", 0, h * 0.2, 0, 14);
+      cyl(pg, r * 0.9, r * 0.9, h * 0.08, "#5fe3f0", 0, -h * 0.22, 0, 14);
+      if (id === "reactor") { for (var rf = 0; rf < 6; rf++) { var ra = rf / 6 * TAU; box(pg, 0.1, h * 0.5, r * 0.5, "#8b97b0", Math.cos(ra) * r * 0.95, 0, Math.sin(ra) * r * 0.95, -ra); } }
+    } else if (id === "antenna" || id === "antennaBig" || p.antenna) {
+      cyl(pg, r * 0.55, r * 0.8, h * 0.44, "#6c7688", 0, -h * 0.2, 0, 10);
+      cyl(pg, 0.07, 0.07, h * 0.4, "#c8d4ee", 0, h * 0.1, 0, 6);
+      var dishR = id === "antennaBig" ? r * 1.9 : r * 1.15;
+      cyl(pg, dishR, dishR * 0.2, h * 0.3, "#dfe7f5", 0, h * 0.36, 0, 16, true);
+      mesh(pg, new T.SphereGeometry(0.1, 6, 5), bas("#ff6b4a"), 0, h * 0.36 + h * 0.1, 0);
+    } else if (p.kind === "Rover") {
+      box(pg, r * 1.5, h * 0.5, r * 1.1, id === "ridge" ? "#ffd08a" : "#f4f1e6", 0, 0.1, 0);
+      box(pg, r * 1.5, h * 0.12, r * 1.12, "#ffb454", 0, 0.1, 0);
+      cyl(pg, 0.06, 0.06, h * 0.7, "#c8d4ee", r * 0.4, h * 0.3, 0.2, 6);
+      mesh(pg, new T.SphereGeometry(0.11, 6, 5), bas("#5fe3f0"), r * 0.4, h * 0.3 + h * 0.36, 0.2);
+      for (var rw = -1; rw <= 1; rw += 2) for (var rw2 = -1; rw2 <= 1; rw2 += 2) { var wheel = mesh(pg, new T.CylinderGeometry(h * 0.18, h * 0.18, 0.16, 10), lam("#1b2233"), rw * r * 0.55, -h * 0.28, rw2 * r * 0.42); wheel.rotation.x = Math.PI / 2; }
+    } else if (p.kind === "Control") {
+      cyl(pg, r * 0.8, r * 0.8, h * 0.66, "#4a5670", 0, 0, 0, 12);
+      for (var rc = 0; rc < 4; rc++) { var rca = rc / 4 * TAU + Math.PI / 4; cyl(pg, 0.06, 0.1, 0.22, "#2b3448", Math.cos(rca) * r * 0.9, 0, Math.sin(rca) * r * 0.9, 6); }
+    } else if (p.kind === "Science") {
+      cyl(pg, r * 0.82, r * 0.82, h * 0.84, "#c6d2e6", 0, 0, 0, 12);
+      var sciCol = { thermo: "#ff6b4a", baro: "#5fe3f0", goo: "#7fe08a", materials: "#ffd166", telescope: "#eef1f6", magnet: "#b48cff", spectro: "#ffb454", seismo: "#90a0b8", drill: "#ff9a58" }[id] || "#9fe6b8";
+      if (id === "goo") sph(pg, h * 0.42, "#7fe08a", 0, 0, r * 0.86, 1, 1, 1);
+      else if (id === "materials") box(pg, r * 0.9, h * 0.5, r * 0.5, sciCol, 0, 0, r * 0.8);
+      else if (id === "telescope") { var tel = cyl(pg, r * 0.22, r * 0.22, h * 0.9, sciCol, r * 0.8, h * 0.1, r * 0.6, 10); tel.rotation.z = -0.5; }
+      else if (id === "magnet") { box(pg, r * 0.5, h * 0.4, r * 0.5, sciCol, r * 0.9, 0, r * 0.6); cyl(pg, 0.04, 0.04, 0.8, "#c8d4ee", r * 0.9, h * 0.45, r * 0.6, 6); }
+      else if (id === "seismo") { box(pg, r * 0.6, h * 0.5, r * 0.5, sciCol, r * 0.85, 0, r * 0.5); for (var sl = 0; sl < 3; sl++) { var sa = sl / 3 * TAU; box(pg, 0.07, 0.06, 0.5, "#90a0b8", r * 0.85 + Math.cos(sa) * 0.35, -h * 0.3, r * 0.5 + Math.sin(sa) * 0.35, -sa); } }
+      else if (id === "drill") { cyl(pg, r * 0.3, r * 0.12, h * 0.9, "#c6d2e6", r * 0.85, 0, r * 0.5, 10); cyl(pg, r * 0.14, 0.02, h * 0.34, "#ff9a58", r * 0.85, -h * 0.5, r * 0.5, 8); }
+      else { cyl(pg, r * 0.2, r * 0.2, 0.05, sciCol, 0, 0, r * 0.95, 10).rotation.x = Math.PI / 2; box(pg, r * 0.4, h * 0.3, r * 0.22, "#2b3448", r * 0.75, 0, r * 0.6); }
+    } else {
+      cyl(pg, r * 0.9, r * 0.9, h * 0.9, "#c6d2e6", 0, 0, 0, 14);
+      cyl(pg, r * 0.93, r * 0.93, h * 0.08, "#ffb454", 0, 0, 0, 14);
+    }
+  }
+
+  var flameMats = {};
+  function flameMaterial(kind, core) {
+    var key = kind + (core ? "|c" : "");
+    if (!flameMats[key]) {
+      flameMats[key] = new T.MeshBasicMaterial({ map: TX.flame, color: core ? 0xe6f7ff : (FLAME_KINDS[kind] || 0xffb050), transparent: true, opacity: core ? 0.92 : 0.88, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+    }
+    return flameMats[key];
+  }
+  function addFlame(list, x, y, z, nr, kind) {
+    var g = new T.Group(); g.position.set(x, y, z);
+    var outer = mesh(g, new T.CylinderGeometry(nr, 0.02, 1, 10, 1, true), flameMaterial(kind, false), 0, -0.5, 0);
+    var core = mesh(g, new T.CylinderGeometry(nr * 0.55, 0.01, 0.7, 8, 1, true), flameMaterial(kind, true), 0, -0.35, 0);
+    var glow = new T.Sprite(new T.SpriteMaterial({ map: TX.soft, color: FLAME_KINDS[kind] || 0xffb050, transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+    glow.scale.set(nr * 6, nr * 6, 1); g.add(glow);
+    g.visible = false;
+    list.push({ g: g, outer: outer, core: core, glow: glow, nr: nr, kind: kind, seed: list.length * 1.7 });
+    return g;
+  }
+  function buildRocket(vd) {
+    if (ROCKET.group) { scene.remove(ROCKET.group); disposeGeos(ROCKET.group); }
+    if (ROCKET.chute) { scene.remove(ROCKET.chute); disposeGeos(ROCKET.chute); ROCKET.chute = null; }
+    var grp = new T.Group();
+    var stack = vd.stack || [], radials = vd.radials || [];
+    var y = 0, anchors = [], flames = [], boosters = [];
+    var lastY = 0;
+    for (var i = stack.length - 1; i >= 0; i--) {
+      var q = stack[i], p = PARTS[q.id]; if (!p) continue;
+      var h = p.h || 1.2, w = widthFor(q.id);
+      anchors[i] = { y: y, r: w / 2 };
+      var pg = new T.Group(); pg.position.y = y + h / 2; grp.add(pg);
+      if (p.kind === "Tank") tankModel(pg, q.id, w, h);
+      else if (p.kind === "Engine") engineModel(pg, q.id, p, w, h);
+      else bodyModel(pg, q.id, p, w, h);
+      if (p.thrust && p.kind === "Engine") {
+        var ek = flameKind(q.id), er = (ENGINE_IDS[q.id] || 0.4) * w * 0.55;
+        if (q.id === "colossus") {
+          [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44], [0, 0]].forEach(function (o) { addFlame(flames, o[0] * w, y - 0.06, o[1] * w, er * 0.42, ek).__core = true; grp.add(flames[flames.length - 1].g); });
+        } else { addFlame(flames, 0, y - 0.06, 0, er, ek).__core = true; grp.add(flames[flames.length - 1].g); }
+      }
+      y += h; lastY = y;
+    }
+    var Hm = Math.max(1.6, lastY);
+    ROCKET.height = Hm;
+
+    /* radials grouped by anchor, spread around the core */
+    var byAnchor = {};
+    for (i = 0; i < radials.length; i++) {
+      var r = radials[i], rp = PARTS[r.id]; if (!rp) continue;
+      var a = clamp(r.anchor == null ? stack.length - 1 : r.anchor, 0, Math.max(0, stack.length - 1));
+      if (!anchors[a]) continue;
+      (byAnchor[a] = byAnchor[a] || []).push(r);
+    }
+    Object.keys(byAnchor).forEach(function (aKey) {
+      var list = byAnchor[aKey], n = list.length, anc = anchors[aKey];
+      for (var k = 0; k < n; k++) {
+        var rr = list[k], rp = PARTS[rr.id]; if (!rp) continue;
+        var th = (k / n) * TAU;
+        var rg = new T.Group(); rg.rotation.y = -th; grp.add(rg);
+        var cr = anc.r, x0 = cr * 0.96;
+        if (rp.thrust && rp.radial) {
+          var bw = widthFor(rr.id), bh = rp.h || 3.4, br = bw / 2;
+          var bx = cr + br + 0.2;
+          var bg = new T.Group(); bg.position.set(bx, anc.y, 0); rg.add(bg);
+          cyl(bg, br * 0.96, br * 0.96, bh * 0.84, "#f4f1e6", 0, bh * 0.42, 0, 14);
+          cyl(bg, br * 0.14, br * 0.96, bh * 0.16, "#ffb454", 0, bh * 0.92, 0, 14);
+          cyl(bg, br * 1.02, br * 1.02, bh * 0.08, rr.id === "thistle" ? "#5fe3f0" : "#ff6b4a", 0, bh * 0.62, 0, 14);
+          cyl(bg, br * 1.02, br * 1.02, bh * 0.05, "#2b3448", 0, bh * 0.34, 0, 14);
+          cyl(bg, br * 0.34, br * 0.46, bh * 0.06, "#2b3448", 0, -bh * 0.03, 0, 10);
+          var worldX = Math.cos(th) * bx, worldZ = Math.sin(th) * bx;
+          var bf = addFlame(flames, worldX, anc.y - 0.14, worldZ, br * 0.62, "chem");
+          bf.__booster = boosters.length; grp.add(bf);
+          boosters.push({ x: worldX, z: worldZ, y: anc.y, r: br });
+        } else if (rr.id === "fin" || rr.id === "wing" || rr.id === "delta" || rr.id === "canard" || rr.id === "tail") {
+          var fcol = rr.id === "fin" ? "#ff8a4c" : (rr.id === "wing" ? "#dfe4ec" : (rr.id === "delta" ? "#e8a05a" : (rr.id === "canard" ? "#ffb454" : "#c6d2e6")));
+          var span = rr.id === "wing" ? 2.8 : (rr.id === "delta" ? 2.4 : (rr.id === "fin" ? 1.7 : (rr.id === "tail" ? 1.2 : 0.95)));
+          var hgt = rr.id === "fin" ? 2.1 : (rr.id === "wing" ? 1.15 : (rr.id === "delta" ? 1.5 : (rr.id === "tail" ? 2.1 : 0.75)));
+          var yb = anc.y + 0.05, yt = anc.y + hgt;
+          var geo = prismGeo(x0, yb, yt, x0 + span, yb + hgt * 0.32, yt - hgt * 0.28, 0.14);
+          mesh(rg, geo, lam(fcol, { side: T.DoubleSide }), 0, 0, 0);
+          if (rr.id === "wing" || rr.id === "delta") box(rg, 0.32, hgt * 0.5, 0.18, "#ff6b4a", x0 + span - 0.14, anc.y + hgt * 0.28, 0);
+        } else if (rr.id === "legs" || rr.id === "legsHeavy" || rp.legs) {
+          var out = rr.id === "legsHeavy" ? 2.1 : 1.35, topY = anc.y + 1.3, L = Math.sqrt(out * out + topY * topY);
+          var strut = box(rg, L, 0.17, 0.17, "#9aa6be", x0 + out / 2, topY / 2, 0); strut.rotation.z = Math.atan2(-topY, out);
+          box(rg, 0.2, 0.2, 0.9, "#5b6780", x0 + out * 0.55, topY * 0.5, 0).rotation.z = Math.atan2(-topY, out);
+          cyl(rg, 0.5, 0.6, 0.14, "#3a4358", x0 + out, 0.08, 0, 10);
+        } else if (rr.id === "rcs" || rr.id === "rcsBig" || rp.rcs) {
+          var big2 = rr.id === "rcsBig";
+          box(rg, big2 ? 0.7 : 0.5, big2 ? 0.85 : 0.6, big2 ? 0.62 : 0.44, "#2b3448", x0 + 0.26, anc.y + 0.55, 0);
+          box(rg, 0.18, 0.16, 0.18, "#ffb454", x0 + 0.52, anc.y + 0.55, 0.2);
+          cyl(rg, 0.05, 0.09, 0.2, "#151b2c", x0 + 0.6, anc.y + 0.8, 0, 6).rotation.z = -Math.PI / 2;
+        } else if (rr.id === "solar" || rr.id === "solarLarge" || rr.id === "solarHuge" || rp.gen) {
+          var sp = rr.id === "solarHuge" ? 4.0 : (rr.id === "solarLarge" ? 3.0 : 2.0), sh = rr.id === "solarHuge" ? 1.9 : 1.25;
+          box(rg, 0.2, 0.2, 0.2, "#c6d2e6", x0 + 0.1, anc.y + 0.68, 0);
+          box(rg, sp, sh, 0.07, "#1b3f7a", x0 + 0.2 + sp / 2, anc.y + 0.68, 0);
+          box(rg, sp + 0.08, 0.08, 0.1, "#8fa6cf", x0 + 0.2 + sp / 2, anc.y + 0.68 + sh / 2, 0);
+          box(rg, sp + 0.08, 0.08, 0.1, "#8fa6cf", x0 + 0.2 + sp / 2, anc.y + 0.68 - sh / 2, 0);
+          box(rg, 0.07, sh, 0.1, "#5fe3f0", x0 + 0.2 + sp * 0.5, anc.y + 0.68, 0);
+        } else if (rr.id === "ladder" || rp.ladder) {
+          box(rg, 0.08, 1.7, 0.08, "#c6d2e6", x0 + 0.16, anc.y + 0.85, -0.22);
+          box(rg, 0.08, 1.7, 0.08, "#c6d2e6", x0 + 0.16, anc.y + 0.85, 0.22);
+          for (var lg = 0; lg < 5; lg++) box(rg, 0.07, 0.06, 0.5, "#c6d2e6", x0 + 0.16, anc.y + 0.25 + lg * 0.34, 0);
+        }
+      }
+    });
+
+    /* parachute */
+    var hasChute = stack.some(function (q) { var pp = PARTS[q.id]; return pp && (pp.kind === "Recovery" || q.id === "chute"); });
+    if (hasChute) ROCKET.chute = buildChute();
+
+    scene.add(grp);
+    ROCKET.group = grp; ROCKET.flames = flames; ROCKET.boosters = boosters; ROCKET.anchorCount = stack.length;
+    last.built = true;
+    return ROCKET;
+  }
+  function buildChute() {
+    var g = new T.Group();
+    var can = new T.Mesh(new T.SphereGeometry(4.4, 18, 8, 0, TAU, 0, Math.PI * 0.44), new T.MeshLambertMaterial({ map: TX.chute, side: T.DoubleSide }));
+    can.position.y = 5.5; g.add(can);
+    var pts = [];
+    for (var i = 0; i < 10; i++) {
+      var a = i / 10 * TAU, cx = Math.cos(a) * 4.25, cz = Math.sin(a) * 4.25;
+      pts.push(cx, 5.55, cz, cx * 0.1, 0.25, cz * 0.1);
+    }
+    var lg = new T.BufferGeometry(); lg.setAttribute("position", new T.BufferAttribute(new Float32Array(pts), 3));
+    g.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0xece6d8, transparent: true, opacity: 0.8 })));
+    g.visible = false; scene.add(g);
+    return g;
+  }
+
+  /* ------------------------------------------------------------ astronaut, station, flags, rover, explosion */
+  var ASTRONAUT = null, STATION = null, stationLabel = null, flagGroup = null, flagKey = "";
+  var roverObj = null, explosion = null;
+  function buildAstronaut() {
+    var g = new T.Group();
+    sph(g, 0.31, "#f2f5fa", 0, 1.5, 0, 1, 1, 1);
+    sphereCap(g, 0.26, 0, 1.5, 0.12);
+    box(g, 0.62, 0.72, 0.42, "#eef2f8", 0, 0.96, 0);
+    box(g, 0.5, 0.6, 0.28, "#aab6cc", 0, 1.0, -0.34);
+    box(g, 0.34, 0.22, 0.07, "#1c2742", 0, 1.1, 0.23);
+    box(g, 0.12, 0.06, 0.08, "#5fe3f0", 0, 1.13, 0.25);
+    box(g, 0.16, 0.12, 0.06, "#ffb454", 0, 0.9, 0.23);
+    for (var s = -1; s <= 1; s += 2) {
+      box(g, 0.2, 0.62, 0.24, "#eef2f8", s * 0.42, 1.0, 0);
+      box(g, 0.22, 0.7, 0.26, "#e3e9f2", s * 0.17, 0.38, 0);
+      box(g, 0.24, 0.18, 0.34, "#2b3448", s * 0.17, 0.09, 0.04);
+      mesh(g, new T.SphereGeometry(0.13, 8, 6), lam("#ffb454"), s * 0.43, 0.68, 0);
+    }
+    return g;
+  }
+  function sphereCap(g, r, x, y, z) {
+    var v = mesh(g, new T.SphereGeometry(r, 12, 8), bas("#e8b24a"), x, y, z); v.scale.set(0.86, 0.72, 0.55);
+  }
+  function buildStation() {
+    var g = new T.Group();
+    var tr = mesh(g, new T.CylinderGeometry(0.6, 0.6, 22, 8), lam("#c6d2e6"), 0, 0, 0); tr.rotation.z = Math.PI / 2;
+    for (var i = -1; i <= 1; i++) {
+      cyl(g, 2.3, 2.3, 6.2, i === 0 ? "#eef2f8" : "#dfe7f5", i * 7.4, 0, 0, 14);
+      cyl(g, 2.36, 2.36, 0.5, "#ffb454", i * 7.4, 2.2, 0, 14);
+    }
+    cyl(g, 2.0, 2.0, 5.4, "#dfe7f5", 0, 4.2, 0, 14);
+    sph(g, 2.0, "#dfe7f5", 0, 6.9, 0, 1, 0.55, 1);
+    mesh(g, new T.TorusGeometry(1.4, 0.34, 8, 16), lam("#8b97b0"), 0, -3.1, 0).rotation.x = Math.PI / 2;
+    cyl(g, 1.05, 1.05, 0.5, "#151b2c", 0, -3.3, 0, 14);
+    for (var s = -1; s <= 1; s += 2) {
+      box(g, 9, 0.12, 4.6, "#1b3f7a", s * 13.2, 0, 0);
+      box(g, 9.1, 0.16, 0.2, "#8fa6cf", s * 13.2, 0, 2.25);
+      box(g, 9.1, 0.16, 0.2, "#8fa6cf", s * 13.2, 0, -2.25);
+      box(g, 0.3, 0.3, 0.3, "#c6d2e6", s * 8.5, 0, 0);
+    }
+    cyl(g, 0.09, 0.09, 7, "#c8d4ee", 0, 10.5, 0, 6);
+    mesh(g, new T.SphereGeometry(0.28, 8, 6), bas("#ff5a3c"), 0, 14.1, 0);
+    var dish = mesh(g, new T.ConeGeometry(1.9, 1.2, 14, 1, true), lam("#dfe7f5", { side: T.DoubleSide }), 7, 4.4, 0); dish.rotation.x = Math.PI;
+    scene.add(g);
+    return g;
+  }
+  function makeLabelSprite(text, color, w, h) {
+    var cvs = makeCanvas(256, 64, function (x) {
+      x.font = "700 28px ui-monospace, Menlo, monospace"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillStyle = "rgba(4,8,18,.52)"; var tw = Math.min(244, x.measureText(text).width + 22); x.fillRect(128 - tw / 2, 12, tw, 40);
+      x.fillStyle = color || "#dbe9ff"; x.fillText(text, 128, 33);
+    });
+    var tex = new T.CanvasTexture(cvs); tex.__own = true;
+    var mat = new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }); mat.__own = true;
+    var sp = new T.Sprite(mat); sp.scale.set(w, h, 1); sp.renderOrder = -80;
+    scene.add(sp);
+    return sp;
+  }
+  function setLabel(sp, text) { if (!sp || sp.__t === text) return; sp.__t = text; var tex = sp.material.map; tex.image = makeCanvas(256, 64, function (x) { x.clearRect(0, 0, 256, 64); x.font = "700 28px ui-monospace, Menlo, monospace"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "rgba(4,8,18,.52)"; var tw = Math.min(244, x.measureText(text).width + 22); x.fillRect(128 - tw / 2, 12, tw, 40); x.fillStyle = sp.__col || "#dbe9ff"; x.fillText(text, 128, 33); }); tex.needsUpdate = true; }
+  function buildRover() {
+    var g = new T.Group();
+    box(g, 3.4, 0.8, 1.8, "#f4f1e6", 0, 1.0, 0);
+    box(g, 3.44, 0.18, 1.84, "#ffb454", 0, 1.02, 0);
+    box(g, 1.3, 0.75, 1.5, "#dfe7f5", -0.3, 1.7, 0);
+    box(g, 1.1, 0.32, 0.06, "#7fdcf2", -0.3, 1.74, 0.77);
+    box(g, 0.16, 0.16, 1.4, "#c6d2e6", -1.1, 1.2, 0);
+    cyl(g, 0.06, 0.06, 1.5, "#c8d4ee", 1.25, 2.0, 0, 6);
+    mesh(g, new T.SphereGeometry(0.16, 8, 6), bas("#5fe3f0"), 1.25, 2.78, 0);
+    box(g, 2.2, 0.08, 1.5, "#1b3f7a", 0.1, 2.2, -0.35).rotation.x = -0.28;
+    var wheels = [];
+    [[-1.25, 1], [-1.25, -1], [0, 1], [0, -1], [1.25, 1], [1.25, -1]].forEach(function (p) {
+      var wgeo = new T.CylinderGeometry(0.56, 0.56, 0.42, 14); wgeo.rotateX(Math.PI / 2);
+      var wm = mesh(g, wgeo, lam("#1b2233"), p[0], 0.56, p[1] * 0.96);
+      var hgeo = new T.CylinderGeometry(0.26, 0.26, 0.44, 10); hgeo.rotateX(Math.PI / 2);
+      mesh(wm, hgeo, lam("#8b98b5"), 0, 0, 0);
+      wheels.push(wm);
+    });
+    g.__wheels = wheels;
+    g.visible = false; scene.add(g);
+    return g;
+  }
+  function buildExplosion() {
+    var m = new T.SpriteMaterial({ map: TX.soft, color: 0xffa050, transparent: true, opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending, fog: false });
+    explosion = new T.Sprite(m); explosion.scale.set(18, 18, 1); explosion.visible = false; scene.add(explosion);
+  }
+  function getRoverGround(body) {
+    if (roverObj && roverObj.__body === body.id) return roverObj;
+    if (roverObj) { scene.remove(roverObj); disposeGeos(roverObj); }
+    var g = buildRover();
+    var Rv = planetRadius(body), R = 150;
+    var geo = new T.CircleGeometry(R, 36).rotateX(-Math.PI / 2);
+    var pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), c1 = hex(body.col), c2 = hex(body.col2), Rp = prng(body.id.length * 771 + 3);
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), z = pos.getZ(i);
+      var n = Math.sin(x * 0.09 + 0.6) * Math.cos(z * 0.08 - 1.1) * 0.5 + 0.5;
+      pos.setY(i, (n - 0.5) * 1.6 * smoothstep(4, 26, Math.abs(x)) + Math.sin(x * 0.02) * 0.8);
+      var c = mixc(mixc(c2, c1, n), mixc(c1, [0.04, 0.05, 0.08], 0.25), Rp() * 0.3);
+      cols[i * 3] = c[0] * 0.92; cols[i * 3 + 1] = c[1] * 0.92; cols[i * 3 + 2] = c[2] * 0.92;
+    }
+    geo.setAttribute("color", new T.BufferAttribute(cols, 3)); geo.computeVertexNormals();
+    var ground = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true })); g.add(ground);
+    var rockCol = mixc(c1, [0.25, 0.25, 0.27], 0.55), rockMat = lam(rgbHex(rockCol));
+    var rocks = [];
+    for (var k = 0; k < 18; k++) {
+      var rx = (Rp() - 0.5) * 130, rz = (Rp() - 0.5) * 130, rs = 0.5 + Rp() * 1.6;
+      if (Math.abs(rz) < 4) rz += rz > 0 ? 5 : -5;
+      var rk = mesh(g, new T.DodecahedronGeometry(rs, 0), rockMat, rx, rs * 0.35, rz);
+      rk.rotation.set(Rp() * 3, Rp() * 3, Rp() * 3); rk.userData.sx = rx; rk.userData.rs = rs; rocks.push(rk);
+    }
+    mesh(g, new T.ConeGeometry(70, 34, 14, 1, true), lam(rgbHex(mixc(c2, [0.1, 0.1, 0.12], 0.35)), { side: T.DoubleSide }), 0, 12, -95);
+    g.__rocks = rocks; g.__body = body.id;
+    roverObj = g;
+    return g;
+  }
+
+  /* ------------------------------------------------------------ smoke pool */
+  var smokes = [], EXPL = null;
+  function spawnSmoke(x, y, z, vx, vy, vz, size, life, colr) {
+    if (smokes.length >= 24) { var old = smokes.shift(); scene.remove(old.sp); old.sp.material.dispose(); }
+    var m = new T.SpriteMaterial({ map: TX.smoke, color: colr || 0xe8e4dc, transparent: true, opacity: 0.72, depthWrite: false, fog: true });
+    m.__own = true;
+    var sp = new T.Sprite(m); sp.position.set(x, y, z); sp.scale.set(size, size, 1);
+    scene.add(sp);
+    smokes.push({ sp: sp, vx: vx, vy: vy, vz: vz, life: life, max: life, size0: size });
+  }
+
+  /* ------------------------------------------------------------ init */
+  function tryInit() {
+    if (renderer) return true;
+    if (failed) return false;
+    try {
+      if (!T) { failed = true; return false; }
+      canvas = document.getElementById("scene3d");
+      if (!canvas) {
+        canvas = document.createElement("canvas");
+        canvas.id = "scene3d"; canvas.setAttribute("aria-hidden", "true");
+        var sc = document.getElementById("scene");
+        sc.parentNode.insertBefore(canvas, sc);
+      }
+      renderer = new T.WebGLRenderer({ canvas: canvas, antialias: false, alpha: false, powerPreference: "high-performance", stencil: false });
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+      renderer.setPixelRatio(pixelRatio);
+      renderer.autoClear = true;
+      renderer.setClearColor(0x070b18, 1);
+      scene = new T.Scene();
+      scene.fog = new T.FogExp2(0x9fc8e8, 0.0002);
+      camera = new T.PerspectiveCamera(48, 1, 0.35, 9000);
+      camera.position.set(10, 12, 40);
+      ambient = new T.AmbientLight(0xffffff, 0.42); scene.add(ambient);
+      sunLight = new T.DirectionalLight(0xffffff, 0.95); sunLight.position.set(SUN_DIR.x * 100, SUN_DIR.y * 100, SUN_DIR.z * 100); scene.add(sunLight);
+      buildTextures();
+      buildSky();
+      buildPad();
+      buildClouds();
+      ASTRONAUT = buildAstronaut(); ASTRONAUT.visible = false; scene.add(ASTRONAUT);
+      STATION = buildStation(); STATION.visible = false;
+      stationLabel = makeLabelSprite("STARLIFT STATION", "#bfe9f5", 150, 38); stationLabel.visible = false; stationLabel.__col = "#bfe9f5";
+      buildExplosion();
+      wireInput();
+      last.webgl = renderer.capabilities.isWebGL2 ? 2 : 1;
+      return true;
+    } catch (e) {
+      failed = true; renderer = null;
+      try { if (window.console && console.warn) console.warn("SL3D init failed, using 2D view:", e && e.message); } catch (e2) {}
+      return false;
+    }
+  }
+  function wireInput() {
+    var ev = document.getElementById("scene"); if (!ev || ev.__sl3d) return; ev.__sl3d = true;
+    var drag = null, touches = {};
+    function pinchDist() { var k = Object.keys(touches); if (k.length < 2) return 0; var a = touches[k[0]], b = touches[k[1]]; return Math.hypot(a.x - b.x, a.y - b.y); }
+    ev.addEventListener("pointerdown", function (e) {
+      if (!active) return;
+      touches[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(touches).length === 1) drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      else if (Object.keys(touches).length === 2) { drag = { pinch: pinchDist(), zoom: cam.zoom }; }
+    });
+    ev.addEventListener("pointermove", function (e) {
+      if (!active || !drag) return;
+      if (touches[e.pointerId]) { touches[e.pointerId].x = e.clientX; touches[e.pointerId].y = e.clientY; }
+      if (drag.pinch) { var d = pinchDist(); if (d > 0) cam.zoom = clamp(drag.zoom * drag.pinch / d, 0.55, 3.2); return; }
+      if (e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+      cam.yaw = clamp(cam.yaw - dx * 0.006, -1.5, 1.5);
+      cam.pitch = clamp(cam.pitch + dy * 0.004, -0.22, 0.85);
+    });
+    function up(e) { delete touches[e.pointerId]; if (Object.keys(touches).length < 2) drag = Object.keys(touches).length === 1 ? null : null; if (Object.keys(touches).length === 0) drag = null; }
+    ev.addEventListener("pointerup", up); ev.addEventListener("pointercancel", up); ev.addEventListener("pointerleave", function (e) { if (drag && drag.id === e.pointerId) { up(e); } });
+    ev.addEventListener("wheel", function (e) { if (!active) return; e.preventDefault(); cam.zoom = clamp(cam.zoom * (1 + clamp(e.deltaY, -120, 120) * 0.0012), 0.55, 3.2); }, { passive: false });
+    ev.addEventListener("dblclick", function () { if (active) { cam.yaw = 0.42; cam.pitch = 0.15; cam.zoom = 1; } });
+  }
+
+  /* ------------------------------------------------------------ render */
+  function render(sim, s, vd, opts) {
+    if (!renderer && !tryInit()) return false;
+    opts = opts || {};
+    var dt = clamp(opts.dt || 0.016, 0.001, 0.05), t = opts.time || 0, time = t;
+    clockT = t;
+    W = Math.max(2, opts.W || W); H = Math.max(2, opts.H || H);
+    if (VW !== W || VH !== H) { VW = W; VH = H; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
+    var body = D.BODY[s.body] || D.BODY.verdant, tb = sim.missionTime || 0;
+    var bp = D.bodyPos(body, tb);
+    var rx = sim.x - bp.x, ry = sim.y - bp.y, rd = Math.sqrt(rx * rx + ry * ry) || 1;
+    var Ux = rx / rd, Uy = ry / rd, Rx = Uy, Ry = -Ux;
+    var alt = Math.max(0, s.inBodySOI ? s.relAlt : s.alt);
+    var atmo = body.atmo || 0;
+    var k = atmo > 0 ? clamp(1 - alt / atmo, 0, 1) : 0;
+    function loc(dx, dy) { return { x: dx * Rx + dy * Ry, y: dx * Ux + dy * Uy }; }
+
+    last.body = body.id; last.mode = s.rov && !s.crashed ? "rover" : "rocket";
+    var bank = Math.round(t / 2);
+    var key = body.id + "|" + (k > 0.6 ? 2 : (k > 0.2 ? 1 : 0)) + "|" + alt.toFixed(0).slice(0, -1) + "|" + bank;
+
+    /* sky, fog, lights, sun */
+    updateSky(body, k);
+    skyMesh.position.copy(camera.position);
+    starsMat.opacity = clamp((1 - k * 1.1) * 0.95, 0.02, 0.95);
+    sunSprite.material.opacity = 1; sunGlow.material.opacity = 0.5;
+    sunGlow.position.set(SUN_DIR.x * 3600, SUN_DIR.y * 3600, SUN_DIR.z * 3600);
+    sunSprite.position.copy(sunGlow.position);
+    scene.fog.color.setRGB(skyHorizon[0], skyHorizon[1], skyHorizon[2]);
+    scene.fog.density = k > 0.01 ? 0.00034 * k + 0.000015 : 0.0000012;
+    sunLight.intensity = 0.86 + 0.24 * (1 - k);
+    ambient.intensity = 0.32 + 0.12 * k;
+
+    /* hide all planets and patches, then show the current one */
+    for (var pk in planets) planets[pk].pivot.visible = false;
+    for (var qk in patches) patches[qk].visible = false;
+    var isRover = !!(s.rov && !s.crashed);
+    var P = getPlanet(body);
+    P.pivot.visible = false;
+    /* Planet below: true altitude near the ground, then a compressed orbit diorama so the limb fills the lower view. */
+    var RvP = P.Rv, dvBase = clamp(RvP * 0.065, 40, 160), depthP;
+    if (alt <= 800) depthP = alt;
+    else if (alt >= 3200) depthP = dvBase;
+    else { var ttP = (alt - 800) / 2400; ttP = ttP * ttP * (3 - 2 * ttP); depthP = lerp(800, dvBase, ttP); }
+    P.pivot.position.set(0, -(depthP + RvP), 0);
+    setPlanetOpacity(P, 1);
+    P.pivot.visible = !isRover;
+    last.planet = P.pivot.visible; last.planetDepth = depthP; last.planetId = P.pivot.visible ? body.id : "";
+    var padLoc = { x: 0, y: 0 };
+    if (body.id === "verdant") {
+      padLoc = loc(-sim.x, C.R - sim.y);
+      if (padGroup) {
+        padGroup.visible = alt < 5600 && Math.abs(padLoc.x) < 7000 && !isRover;
+        padGroup.position.set(padLoc.x, -alt, 0);
+      }
+      if (alt < 360 && !isRover && Math.abs(padLoc.x) >= 7000) {
+        var ptv = getPatch(body);
+        ptv.visible = true; ptv.position.set(0, -alt, 0);
+      }
+    } else if (alt < 360 && !isRover) {
+      var pt = getPatch(body);
+      pt.visible = true; pt.position.set(0, -alt, 0);
+    }
+    P.mesh.rotation.y = t * 0.012;
+
+    /* clouds (atmosphere only) */
+    var tint = body.id === "verdant" ? [1, 1, 1] : body.id === "ember" ? [1, 0.78, 0.66] : body.id === "mire" ? [0.86, 1, 0.92] : [1, 0.9, 0.74];
+    for (var ci = 0; ci < cloudDefs.length; ci++) {
+      var cd = cloudDefs[ci], cy = cd.alt - alt;
+      if (atmo <= 0 || isRover || cy < -140 || cy > 7200) { cd.sp.visible = false; continue; }
+      var ca = cd.ang + t * cd.spd;
+      cd.sp.visible = true;
+      cd.sp.position.set(Math.cos(ca) * cd.rad, cy, Math.sin(ca) * cd.rad);
+      var fade = smoothstep(-140, 260, cy) * (1 - smoothstep(4200, 7200, cy)) * clamp(k * 1.25, 0, 1);
+      cd.sp.material.opacity = cd.baseOp * fade;
+      cd.sp.material.color.setRGB(tint[0], tint[1], tint[2]);
+      var sc = cd.size * (0.9 + 0.2 * Math.sin(cd.ang));
+      cd.sp.scale.set(sc, sc * 0.62, 1);
+    }
+
+    /* rocket */
+    var sig = (vd.stack || []).map(function (q) { return q.uid + q.id; }).join(",") + "|" + (vd.radials || []).map(function (r) { return r.uid + r.id + ":" + r.anchor; }).join(",");
+    if (sig !== ROCKET.sig || !ROCKET.group) { ROCKET.sig = sig; buildRocket(vd); }
+    var R = ROCKET;
+    var rocketVisible = !s.crashed && !isRover;
+    if (R.group) {
+      R.group.visible = rocketVisible;
+      R.group.rotation.z = -s.angle;
+      R.group.position.set(0, 0, 0);
+    }
+    if (R.chute) R.chute.visible = !!(s.chuteDeployed && !s.crashed && !isRover);
+    if (R.chute && R.chute.visible) {
+      var open = clamp(s.chuteOpen == null ? 1 : s.chuteOpen, 0, 1), topX = Math.sin(s.angle) * R.height, topY = Math.cos(s.angle) * R.height;
+      R.chute.position.set(topX + Math.sin(t * 1.5) * 0.4 * open, topY + 1.2 + 5.6 * open, 0);
+      R.chute.scale.setScalar(0.22 + 0.78 * open);
+      R.chute.rotation.z = Math.sin(t * 1.2) * 0.06 * open;
+    }
+
+    /* flames */
+    var info = sim.engineInfo ? sim.engineInfo() : { coreOn: s.thrust > 0, boosterAlive: 0 };
+    var th = s.throttle || 0, burningCore = !!(s.active && !s.eva && !s.crashed && th > 0.02 && info.coreOn);
+    var burningBoost = !!(s.active && !s.eva && !s.crashed && th > 0.02 && info.boosterAlive > 0);
+    for (var fi = 0; fi < R.flames.length; fi++) {
+      var fo = R.flames[fi], on = fo.__booster != null ? burningBoost : burningCore;
+      fo.g.visible = !!on && rocketVisible;
+      if (!on) continue;
+      var flick = 0.86 + 0.1 * Math.sin(t * 43 + fo.seed) + 0.07 * Math.sin(t * 71 + fo.seed * 2.3);
+      var len = (1.3 + th * 3.4) * (fo.kind === "ion" ? 0.75 : 1) * flick * Math.max(1.4, fo.nr * 2.2);
+      fo.outer.scale.set(1, len, 1); fo.core.scale.set(1, len, 1);
+      fo.outer.material.opacity = 0.9; fo.core.material.opacity = 0.92;
+      fo.glow.scale.set(fo.nr * 6.5 * (0.85 + 0.2 * flick), fo.nr * 6.5 * (0.85 + 0.2 * flick), 1);
+    }
+
+    /* engine smoke on the pad and low in the air (kept small so it reads as a plume, not a whiteout) */
+    if ((burningCore || burningBoost) && alt < 450 && Math.random() < 0.8) {
+      spawnSmoke((Math.random() - 0.5) * 14, Math.random() * 2, (Math.random() - 0.5) * 8, (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 12), 2 + Math.random() * 5, (Math.random() - 0.5) * 5, 2.6 + Math.random() * 3.4, 0.9 + Math.random() * 0.8);
+    }
+    var highUp = alt > 900;
+    for (var si = smokes.length - 1; si >= 0; si--) {
+      var smk = smokes[si]; smk.life -= dt * (highUp ? 7 : 1);
+      if (smk.life <= 0) { scene.remove(smk.sp); smk.sp.material.dispose(); smokes.splice(si, 1); continue; }
+      smk.sp.position.x += smk.vx * dt; smk.sp.position.y += smk.vy * dt; smk.sp.position.z += smk.vz * dt;
+      smk.vx *= Math.exp(-0.6 * dt); smk.vy *= Math.exp(-0.4 * dt);
+      var sk = smk.life / smk.max, ssize = smk.size0 * (1.5 - sk * 0.7);
+      smk.sp.scale.set(ssize, ssize, 1); smk.sp.material.opacity = 0.34 * sk;
+    }
+
+    /* explosion on a crash */
+    if (explosion) {
+      explosion.visible = !!s.crashed;
+      if (s.crashed) { var ek2 = 0.8 + 0.2 * Math.sin(t * 23); explosion.position.set(0, R.height * 0.3, 0); explosion.scale.set(16 * ek2, 16 * ek2, 1); explosion.material.opacity = 0.75 + 0.2 * Math.sin(t * 31); }
+    }
+
+    /* distant bodies in the sky */
+    updateSkyBodies(body, tb, sim, Ux, Uy, Rx, Ry, loc, k);
+
+    /* astronaut and flags */
+    var curvOf = function (x) { if (body.id === "verdant") return 0; var rv2 = planetRadius(body), ax2 = Math.min(Math.abs(x), rv2 * 0.9); return rv2 - Math.sqrt(rv2 * rv2 - ax2 * ax2); };
+    if (ASTRONAUT) {
+      ASTRONAUT.visible = !!(s.eva && !isRover && rocketVisible);
+      if (ASTRONAUT.visible) {
+        var d = { x: s.eva.x - sim.x, y: s.eva.y - sim.y }, lp = loc(d.x, d.y);
+        ASTRONAUT.position.set(lp.x, lp.y - (s.eva.onGround ? curvOf(lp.x) : 0), 0);
+        ASTRONAUT.rotation.y = s.eva.onGround && sim.eva ? Math.atan2((sim.eva.ax || 0) * Rx + (sim.eva.ay || 0) * Ry, 0.0) : Math.sin(t * 0.4) * 0.6;
+        if (s.eva.onGround && sim.eva && (Math.abs(sim.eva.ax) > 0.1 || Math.abs(sim.eva.ay) > 0.1)) {
+          var fx2 = (sim.eva.ax || 0) * Rx + (sim.eva.ay || 0) * Ry, fy2 = (sim.eva.ax || 0) * Ux + (sim.eva.ay || 0) * Uy;
+          ASTRONAUT.rotation.y = Math.atan2(fx2, fy2);
+        }
+      }
+    }
+    var flags = sim.flags || [], fkey = body.id + "|" + flags.length;
+    if (fkey !== flagKey) {
+      flagKey = fkey;
+      if (flagGroup) { scene.remove(flagGroup); disposeGeos(flagGroup); }
+      flagGroup = new T.Group();
+      for (var fg = 0; fg < flags.length; fg++) {
+        var one = new T.Group();
+        mesh(one, new T.CylinderGeometry(0.05, 0.06, 2.8, 6), lam("#e8e4f2"), 0, 1.4, 0);
+        box(one, 1.5, 0.85, 0.05, "#ffb454", 0.78, 2.3, 0);
+        box(one, 0.4, 0.24, 0.06, "#1c2742", 0.62, 2.3, 0.01);
+        mesh(one, new T.SphereGeometry(0.1, 6, 5), bas("#ffd27a"), 0, 2.86, 0);
+        flagGroup.add(one);
+      }
+      scene.add(flagGroup);
+    }
+    if (flagGroup) {
+      flagGroup.visible = !isRover && !s.crashed;
+      for (var fj = 0; fj < flags.length; fj++) {
+        var f = flags[fj], fgObj = flagGroup.children[fj]; if (!fgObj) continue;
+        if (f.body !== sim.body) { fgObj.visible = false; continue; }
+        fgObj.visible = true;
+        var fb = D.BODY[f.body] || body;
+        var fpos = loc(f.x - sim.x, f.y - sim.y);
+        fgObj.position.set(fpos.x, fpos.y - curvOf(fpos.x), 0);
+        fgObj.rotation.y = Math.sin(t * 1.2 + fj) * 0.15;
+      }
+    }
+
+    /* station in orbit (real offset when close, direction marker when far) */
+    if (STATION) {
+      var sr = sim.stationRelative ? sim.stationRelative() : null;
+      var showSt = !!(sr && body.id === "verdant" && sr.dist < 80000 && !isRover && !s.crashed);
+      STATION.visible = false; stationLabel.visible = false;
+      if (showSt) {
+        var sd = loc(-sr.x, -sr.y);
+        if (sr.dist < 2400) {
+          STATION.visible = true; STATION.position.set(sd.x, sd.y, 0); STATION.rotation.y = 0.5 + Math.sin(t * 0.1) * 0.1; STATION.scale.setScalar(1);
+          stationLabel.visible = true; stationLabel.position.set(sd.x, sd.y + 13, 0);
+          var lw2 = clamp(sr.dist * 0.3, 10, 64); stationLabel.scale.set(lw2, lw2 * 0.25, 1);
+          stationLabel.__col = "#bfe9f5"; setLabel(stationLabel, "STARLIFT STATION · " + fmtDistShort(sr.dist));
+        } else {
+          var sl = Math.sqrt(sd.x * sd.x + sd.y * sd.y) || 1, bx2 = sd.x / sl * 1500, by2 = sd.y / sl * 1500;
+          STATION.visible = true; STATION.position.set(bx2, by2, 0); STATION.scale.setScalar(3.2);
+          stationLabel.visible = true; stationLabel.position.set(bx2, by2 + 46, 0); stationLabel.scale.set(210, 52, 1);
+          stationLabel.__col = "#bfe9f5"; setLabel(stationLabel, "STARLIFT STATION · " + fmtDistShort(sr.dist));
+        }
+      }
+    }
+
+    /* rover mode */
+    if (isRover) {
+      var robj = getRoverGround(body);
+      robj.visible = true;
+      robj.position.set(0, 0, 0);
+      var rv = s.rov.rv || 0, spin = (sim.rov && sim.rov.wheel) || t * rv;
+      if (robj.__wheels) for (var wi2 = 0; wi2 < robj.__wheels.length; wi2++) robj.__wheels[wi2].rotation.z = -spin;
+      /* drift rocks past the rover */
+      if (robj.__rocks) for (var ri = 0; ri < robj.__rocks.length; ri++) {
+        var rk2 = robj.__rocks[ri]; rk2.position.x -= rv * dt; if (rk2.position.x < -68) rk2.position.x += 136; if (rk2.position.x > 68) rk2.position.x -= 136;
+      }
+      if (Math.abs(rv) > 1 && Math.random() < 0.5) spawnSmoke((rv > 0 ? -1 : 1) * (1.6 + Math.random() * 0.6), 0.4, (Math.random() - 0.5) * 1.8, (rv > 0 ? -1 : 1) * 2.5, 0.8 + Math.random(), (Math.random() - 0.5), 0.7 + Math.random() * 0.6, 0.9 + Math.random() * 0.5, 0xd8cfc0);
+    } else if (roverObj) {
+      roverObj.visible = false;
+    }
+
+    /* camera */
+    var shake = 0, zf = 1;
+    if (opts.launchCine && opts.launchCine.active && alt < 9000) {
+      var kk = clamp(opts.launchCine.t / 1.6, 0, 1), amp = (1 - kk) * 0.24 + 0.035;
+      shake = amp; zf = 1 + (1 - kk) * 0.2;
+    }
+    if (isRover) {
+      var distR = 11.5 * (0.6 + 0.4 * cam.zoom);
+      camera.position.set(Math.sin(cam.yaw) * distR, 3.4 + Math.sin(cam.pitch) * 9, Math.cos(cam.yaw) * distR);
+      camera.lookAt(0, 1.3, 0);
+      camera.fov = 46;
+    } else {
+      var tgt = { x: 0, y: R.height * 0.46, z: 0 };
+      var base = R.height * 1.65 + 12;
+      var dist = base * cam.zoom * zf;
+      var cp = Math.cos(cam.pitch + (shake ? Math.sin(t * 53) * shake * 0.03 : 0)), sp2 = Math.sin(cam.pitch);
+      camera.position.set(Math.sin(cam.yaw) * cp * dist + Math.sin(t * 61) * shake * 0.5, tgt.y + sp2 * dist + Math.sin(t * 47) * shake * 0.4, Math.cos(cam.yaw) * cp * dist);
+      camera.lookAt(tgt.x, tgt.y, tgt.z);
+      camera.fov = W / H < 0.7 ? 58 : 48;
+    }
+    camera.near = 0.3; camera.far = 9500; camera.updateProjectionMatrix();
+
+    renderer.render(scene, camera);
+    last.calls = renderer.info.render.calls; last.tris = renderer.info.render.triangles;
+    last.yaw = cam.yaw; last.pitch = cam.pitch; last.zoom = cam.zoom; last.rocketParts = R.anchorCount || 0; last.alt = alt;
+    return true;
+  }
+  function fmtDistShort(m) { if (m >= 1000) return (m / 1000).toFixed(m >= 10000 ? 0 : 1) + " km"; return Math.round(m) + " m"; }
+  function setPlanetOpacity(P, op) {
+    op = clamp(op, 0, 1);
+    var tr = op < 0.999;
+    var mats = [P.mesh.material, P.halo.material]; if (P.ring) mats.push(P.ring.material);
+    for (var i = 0; i < mats.length; i++) { mats[i].transparent = tr; mats[i].opacity = (i === 0 ? 1 : (i === 1 ? 0.1 : 0.72)) * op; }
+    P.pivot.visible = op > 0.01;
+  }
+  var skyBodies = {}, skyLabelGroup = null;
+  function updateSkyBodies(body, tb, sim, Ux, Uy, Rx, Ry, loc, k) {
+    if (!skyLabelGroup) { skyLabelGroup = new T.Group(); scene.add(skyLabelGroup); }
+    var vis = clamp(0.25 + 0.75 * (1 - k), 0, 0.96);
+    var ids = ["verdant", "cinder", "moss", "ember", "halcyon", "kiln", "willow", "nemeris"];
+    for (var n = 0; n < ids.length; n++) {
+      var id = ids[n], ob = D.BODY[id];
+      if (!ob || !D.bodyPos) continue;
+      if (id === body.id) { hideSky(id); continue; }
+      var op2 = id === "verdant" ? { x: 0, y: 0 } : D.bodyPos(id, tb);
+      var dx = op2.x - sim.x, dy = op2.y - sim.y;
+      var lp = loc(dx, dy), l = Math.sqrt(lp.x * lp.x + lp.y * lp.y) || 1;
+      var dirx = lp.x / l, diry = lp.y / l;
+      var size = clamp(9 + Math.sqrt(ob.radius) * 0.05, 12, 74);
+      var sb = skyBodies[id];
+      if (!sb) {
+        sb = skyBodies[id] = { mesh: new T.Mesh(new T.SphereGeometry(1, 20, 14), new T.MeshBasicMaterial({ color: new T.Color(ob.col), fog: false, transparent: true, opacity: 1 })), label: null };
+        scene.add(sb.mesh);
+        sb.label = makeLabelSprite(ob.name.toUpperCase(), "#cfe2ff", 120, 30); sb.label.__col = "#cfe2ff";
+      }
+      var px = dirx * 3100, py = diry * 3100;
+      sb.mesh.visible = true; sb.mesh.position.set(px, py, 0); sb.mesh.scale.setScalar(size);
+      sb.mesh.material.opacity = vis;
+      sb.label.visible = true; sb.label.position.set(px, py - size - 26, 0); sb.label.scale.set(size * 3.2 + 40, size * 0.8 + 10, 1);
+    }
+    function hideSky(id) { var sb = skyBodies[id]; if (sb) { sb.mesh.visible = false; sb.label.visible = false; } }
+  }
+
+  /* ------------------------------------------------------------ public API */
+  S.available = function () { return !failed && !!T; };
+  S.init = function () { return tryInit(); };
+  S.setActive = function (on) {
+    on = !!on;
+    if (on === active && document.body && document.body.classList.contains("mode-3d") === on) return;
+    active = on;
+    if (document.body) document.body.classList.toggle("mode-3d", active);
+    if (active && !renderer) tryInit();
+  };
+  S.resize = function (w, h) { W = Math.max(2, w || W); H = Math.max(2, h || H); };
+  S.resetCamera = function () { cam.yaw = 0.42; cam.pitch = 0.15; cam.zoom = 1; };
+  S.orbit = function (yaw, pitch, zoom) { if (yaw != null) cam.yaw = clamp(yaw, -1.5, 1.5); if (pitch != null) cam.pitch = clamp(pitch, -0.22, 0.85); if (zoom != null) cam.zoom = clamp(zoom, 0.55, 3.2); return { yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom }; };
+  S.clearEffects = function () {
+    for (var i = smokes.length - 1; i >= 0; i--) { scene.remove(smokes[i].sp); smokes[i].sp.material.dispose(); }
+    smokes.length = 0;
+    if (explosion) explosion.visible = false;
+  };
+  S.render = render;
+  S.info = function () {
+    return {
+      available: !failed && !!T, active: active, webgl: last.webgl || 0, calls: last.calls, triangles: last.tris,
+      rocketParts: last.rocketParts || 0, rocketHeight: ROCKET.height || 0, yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom,
+      body: last.body, mode: last.mode, planet: !!last.planet, planetId: last.planetId || "", planetDepth: last.planetDepth || 0,
+      canvas: !!canvas, canvasW: canvas ? canvas.width : 0, canvasH: canvas ? canvas.height : 0, alt: last.alt || 0, failed: failed
+    };
+  };
+})();

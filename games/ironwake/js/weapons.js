@@ -13,7 +13,11 @@
     { id: "ion", name: "ION", sub: "PLASMA RIFLE", slot: "6", ammo: "cells", use: 1, projectile: "p_plasma", projSpeed: 46, dmg: 26, splash: 10, splashR: 1.3, basePos: [0.3, -0.27, -0.64], baseRot: [0.03, -0.07, -0.02], scale: 0.6, recoil: 0.6, flashScale: 0.42, fireRate: 0.095, spread: 0.008, cool: true },
     { id: "twin", name: "TWIN", sub: "COACH GUN", slot: "7", ammo: "shells", use: 2, basePos: [0.31, -0.295, -0.7], baseRot: [0.035, -0.065, -0.035], scale: 0.6, recoil: 2.4, flashScale: 0.68, fireRate: 1.05, dmg: 12, pellets: 9, spread: 0.085, twin: true },
     { id: "ripper", name: "RIPPER", sub: "CHAIN RIPPER", slot: "8", ammo: null, melee: true, dmg: 14, fireRate: 0.105, range: 2.45, basePos: [0.3, -0.32, -0.64], baseRot: [0.02, -0.06, -0.02], scale: 0.58, recoil: 0.5, flashScale: 0, ripper: true },
-    { id: "sunfire", name: "SUNFIRE", sub: "SIEGE LANCE", slot: "9", ammo: "cells", use: 12, projectile: "p_sunfire", projSpeed: 30, dmg: 380, splash: 380, splashR: 7, basePos: [0.33, -0.34, -0.58], baseRot: [0.02, -0.075, -0.02], scale: 0.66, recoil: 2.7, flashScale: 0.95, fireRate: 1.55, sunfire: true }
+    { id: "sunfire", name: "SUNFIRE", sub: "SIEGE LANCE", slot: "9", ammo: "cells", use: 12, projectile: "p_sunfire", projSpeed: 30, dmg: 380, splash: 380, splashR: 7, basePos: [0.33, -0.34, -0.58], baseRot: [0.02, -0.075, -0.02], scale: 0.66, recoil: 2.7, flashScale: 0.95, fireRate: 1.55, sunfire: true },
+    { id: "rail", name: "RAILSPIKE", sub: "ELECTROMAGNETIC LANCE", slot: "0", ammo: "cells", use: 4, basePos: [0.3, -0.3, -0.62], baseRot: [0.02, -0.07, -0.02], scale: 0.62, recoil: 2.3, flashScale: 0.8, fireRate: 0.95, dmg: 150, pierce: 4, lance: true },
+    { id: "rime", name: "RIME", sub: "CRYO PROJECTOR", slot: "-", ammo: "fuel", use: 1, basePos: [0.3, -0.3, -0.66], baseRot: [0.03, -0.075, -0.02], scale: 0.62, recoil: 0.34, flashScale: 0.44, fireRate: 0.055, dmg: 8, pellets: 2, spread: 0.085, maxRange: 9.5, chill: 2.6, cryo: true },
+    { id: "thumper", name: "THUMPER", sub: "SHOCK GRENADE", slot: "=", ammo: "rockets", use: 1, projectile: "p_grenade", projSpeed: 26, dmg: 80, splash: 110, splashR: 4.2, chill: 3.6, basePos: [0.31, -0.3, -0.64], baseRot: [0.03, -0.075, -0.03], scale: 0.62, recoil: 2.2, flashScale: 0.72, fireRate: 1.05, thumper: true },
+    { id: "arc", name: "ARC", sub: "TESLA DRIVER", slot: "F", ammo: "cells", use: 3, basePos: [0.3, -0.29, -0.62], baseRot: [0.025, -0.07, -0.02], scale: 0.62, recoil: 1.2, flashScale: 0.56, fireRate: 0.64, dmg: 58, chain: 4, arc: true }
   ];
 
   function shapeGeo(pts) { var s = new THREE.Shape(); for (var i = 0; i < pts.length; i++) { if (i) s.lineTo(pts[i][0], pts[i][1]); else s.moveTo(pts[i][0], pts[i][1]); } s.closePath(); return s; }
@@ -401,6 +405,97 @@
     return { root: root, refs: { flash: flash }, muzzle: new THREE.Vector3(0, 0.2, -1.02) };
   }
 
+  function buildRail() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // long angular lance frame
+    ms(g, sideGeo([[-0.22, 0.04], [0.34, 0.07], [0.44, 0.14], [0.36, 0.2], [0.1, 0.22], [-0.16, 0.17], [-0.26, 0.09]], 0.11, 0.014), M.steel, 0, 0.06, 0);
+    ms(g, sideGeo([[-0.16, 0.16], [0.22, 0.19], [0.26, 0.25], [0.02, 0.27], [-0.16, 0.23]], 0.08, 0.012), M.dark, 0, 0.06, 0);
+    // twin accelerator rails
+    [-0.05, 0.05].forEach(function (xx) { ms(g, cylZ(0.034, 0.034, 0.66, 8), M.steel, xx, 0.2, -0.3); ms(g, cylZ(0.05, 0.04, 0.08, 8), M.brass, xx, 0.2, -0.92); });
+    ms(g, cylZ(0.062, 0.062, 0.2, 10), M.dark, 0, 0.2, -0.36);
+    // glowing accelerator coils
+    [-0.48, -0.6, -0.72].forEach(function (zz, i) { var c = ms(g, new THREE.TorusGeometry(0.112, 0.022, 6, 16), M.cool, 0, 0.2, zz); c.rotation.y = i * 0.05; });
+    // side capacitors + energy window
+    [-0.07, 0.07].forEach(function (xx) { ms(g, sideGeo([[0.02, 0.06], [0.22, 0.07], [0.22, 0.17], [0.02, 0.16]], 0.028, 0.006), M.cool, xx, 0.1, -0.12); });
+    // grip, stock and trigger
+    ms(g, sideGeo([[-0.08, 0.06], [0.04, 0.06], [0.02, -0.04], [-0.08, -0.3], [-0.24, -0.28], [-0.2, -0.1], [-0.15, 0.02]], 0.1, 0.018), M.grip, 0, 0.05, 0.02);
+    ms(g, sideGeo([[-0.24, 0.2], [0.06, 0.24], [0.08, 0.3], [-0.22, 0.31], [-0.34, 0.26]], 0.09, 0.016), M.dark, 0, 0.05, 0.04);
+    ms(g, tube([[-0.02, 0.04, 0.0], [-0.035, -0.025, 0.02], [0.005, -0.05, 0.03], [0.055, -0.02, 0.02], [0.072, 0.035, 0.0]], 0.011, 10), M.brass, 0, 0.1, 0);
+    ms(g, sideGeo([[0.27, 0.3], [0.33, 0.3], [0.3, 0.38], [0.26, 0.38]], 0.03, 0.006), M.brass, 0, 0.06, 0);
+    addArm(g, [0.3, -0.6, 0.5], [0.1, -0.14, 0.2], 0.07, 0.052, [0.0, -0.06, 0.1], { side: 1 });
+    addArm(g, [-0.34, -0.64, 0.38], [-0.12, -0.14, -0.2], 0.07, 0.05, [0.0, -0.04, -0.4], { side: -1 });
+    var flash = addFlash(g, 0, 0.2, -0.98, 0.82);
+    return { root: root, refs: { flash: flash }, muzzle: new THREE.Vector3(0, 0.2, -0.98) };
+  }
+  function buildRime() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // wide frost projector housing
+    ms(g, sideGeo([[-0.2, 0.03], [0.28, 0.05], [0.4, 0.1], [0.4, 0.2], [0.2, 0.26], [-0.14, 0.22], [-0.24, 0.1]], 0.16, 0.02), M.steel, 0, 0.06, 0);
+    // cryo tank slung under the barrel
+    ms(g, latheZ([[0.0, 0.0], [0.075, 0.0], [0.1, 0.03], [0.1, 0.34], [0.075, 0.38], [0.0, 0.38]], 10), M.cool, -0.085, 0.09, -0.22);
+    [-0.24, -0.34, -0.46].forEach(function (zz) { ms(g, new THREE.TorusGeometry(0.102, 0.018, 5, 12), M.brass, -0.085, 0.09, zz); });
+    ms(g, cylZ(0.06, 0.048, 0.24, 8), M.brass, -0.085, 0.09, -0.55, 0, 0, 0);
+    // flared nozzle with brass ring and inner glow
+    ms(g, latheZ([[0.07, 0], [0.1, 0.04], [0.13, 0.12], [0.17, 0.2], [0.14, 0.22], [0.09, 0.1], [0.06, 0.04]], 12), M.dark, 0, 0.16, -0.64);
+    ms(g, new THREE.TorusGeometry(0.172, 0.026, 6, 16), M.brass, 0, 0.16, -0.64 + 0.22).rotation.x = 0;
+    ms(g, latheZ([[0.0, 0], [0.085, 0], [0.1, 0.03], [0.1, 0.16], [0.085, 0.19], [0.0, 0.19]], 10), M.cool, 0, 0.16, -0.56);
+    // frost vents + gauge
+    [-0.09, 0.09].forEach(function (xx) { ms(g, sideGeo([[0.0, 0.08], [0.16, 0.08], [0.16, 0.15], [0.0, 0.15]], 0.03, 0.005), M.cool, xx, 0.14, -0.03); });
+    ms(g, new THREE.SphereGeometry(0.026, 7, 6), M.heat, 0.075, 0.3, 0.02);
+    // grip, stock and trigger
+    ms(g, sideGeo([[-0.08, 0.06], [0.05, 0.06], [0.03, -0.04], [-0.07, -0.3], [-0.24, -0.28], [-0.2, -0.1], [-0.15, 0.02]], 0.11, 0.02), M.grip, 0, 0.07, 0.02);
+    ms(g, sideGeo([[-0.22, 0.2], [0.08, 0.22], [0.1, 0.3], [-0.2, 0.31], [-0.34, 0.26]], 0.1, 0.018), M.dark, 0, 0.07, 0.03);
+    ms(g, tube([[-0.02, 0.04, 0.0], [-0.035, -0.025, 0.02], [0.005, -0.05, 0.03], [0.055, -0.02, 0.02], [0.072, 0.035, 0.0]], 0.012, 10), M.brass, 0, 0.13, 0);
+    addArm(g, [0.3, -0.6, 0.5], [0.1, -0.14, 0.2], 0.07, 0.052, [0.0, -0.06, 0.1], { side: 1 });
+    addArm(g, [-0.34, -0.64, 0.38], [-0.13, -0.13, -0.24], 0.07, 0.052, [0.0, -0.02, -0.46], { side: -1 });
+    var flash = addFlash(g, 0, 0.16, -0.9, 0.52);
+    var ind = ms(g, new THREE.SphereGeometry(0.024, 7, 6), M.cool, 0.09, 0.3, 0.02);
+    return { root: root, refs: { flash: flash, ind: ind }, muzzle: new THREE.Vector3(0, 0.16, -0.9) };
+  }
+  function buildThumper() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // stubby launcher body
+    ms(g, sideGeo([[-0.19, 0.04], [0.26, 0.06], [0.36, 0.12], [0.34, 0.2], [0.1, 0.25], [-0.14, 0.2], [-0.24, 0.1]], 0.17, 0.022), M.dark, 0, 0.06, 0);
+    ms(g, sideGeo([[-0.08, 0.18], [0.2, 0.2], [0.24, 0.27], [0.02, 0.28], [-0.12, 0.24]], 0.1, 0.014), M.steel, 0, 0.06, 0);
+    // revolving six-shot drum
+    ms(g, latheZ([[0.0, 0.0], [0.11, 0.0], [0.135, 0.03], [0.135, 0.26], [0.11, 0.3], [0.0, 0.3]], 12), M.steel, 0, 0.17, -0.42);
+    for (var k = 0; k < 6; k++) { var a = k / 6 * Math.PI * 2; ms(g, cylZ(0.036, 0.036, 0.06, 8), M.brass, Math.cos(a) * 0.078, 0.17 + Math.sin(a) * 0.078, -0.7); }
+    ms(g, latheZ([[0.05, 0.0], [0.058, 0.0], [0.07, 0.04], [0.07, 0.12], [0.05, 0.14]], 10), M.brass, 0, 0.17, -0.72);
+    ms(g, new THREE.TorusGeometry(0.138, 0.022, 5, 16), M.brass, 0, 0.17, -0.55);
+    // leaf sight + wooden grip + stock
+    ms(g, sideGeo([[0.2, 0.28], [0.26, 0.28], [0.24, 0.37], [0.19, 0.37]], 0.03, 0.006), M.brass, 0, 0.06, 0);
+    ms(g, sideGeo([[-0.08, 0.06], [0.05, 0.06], [0.03, -0.04], [-0.08, -0.3], [-0.24, -0.28], [-0.2, -0.1], [-0.15, 0.02]], 0.11, 0.02), M.wood, 0, 0.05, 0.02);
+    ms(g, sideGeo([[-0.24, 0.2], [0.06, 0.23], [0.08, 0.3], [-0.2, 0.32], [-0.34, 0.26]], 0.1, 0.018), M.wood, 0, 0.05, 0.04);
+    ms(g, tube([[-0.02, 0.04, 0.0], [-0.035, -0.025, 0.02], [0.005, -0.05, 0.03], [0.055, -0.02, 0.02], [0.072, 0.035, 0.0]], 0.012, 10), M.brass, 0, 0.1, 0);
+    addArm(g, [0.3, -0.6, 0.5], [0.1, -0.14, 0.2], 0.07, 0.052, [0.0, -0.06, 0.1], { side: 1 });
+    addArm(g, [-0.34, -0.64, 0.36], [-0.13, -0.11, -0.24], 0.07, 0.054, [0.0, 0.0, -0.46], { side: -1 });
+    var flash = addFlash(g, 0, 0.17, -0.86, 0.74);
+    return { root: root, refs: { flash: flash }, muzzle: new THREE.Vector3(0, 0.17, -0.86) };
+  }
+  function buildArc() {
+    var root = new THREE.Group(), g = new THREE.Group(); root.add(g);
+    // tesla driver frame
+    ms(g, sideGeo([[-0.2, 0.04], [0.3, 0.06], [0.4, 0.12], [0.36, 0.2], [0.12, 0.24], [-0.14, 0.2], [-0.24, 0.1]], 0.13, 0.018), M.steel, 0, 0.06, 0);
+    ms(g, sideGeo([[-0.1, 0.18], [0.2, 0.2], [0.24, 0.27], [0.0, 0.3], [-0.14, 0.24]], 0.09, 0.014), M.dark, 0, 0.06, 0);
+    // coil stack
+    [0.1, 0.2, 0.3].forEach(function (zz, i) { ms(g, new THREE.TorusGeometry(0.082 + i * 0.012, 0.022, 6, 16), M.brass, 0, 0.2, -zz); });
+    ms(g, cylZ(0.05, 0.05, 0.42, 10), M.dark, 0, 0.2, -0.08);
+    // two prongs with a glowing arc orb between them
+    [-0.085, 0.085].forEach(function (xx) { ms(g, cylZ(0.024, 0.012, 0.4, 7), M.brass, xx, 0.2 + Math.abs(xx) * 0.3, -0.5); ms(g, new THREE.SphereGeometry(0.032, 7, 6), M.brass, xx, 0.2 + Math.abs(xx) * 0.3, -0.72); });
+    ms(g, new THREE.SphereGeometry(0.06, 9, 7), M.cool, 0, 0.23, -0.64);
+    ms(g, new THREE.TorusGeometry(0.115, 0.018, 5, 14), M.cool, 0, 0.2, -0.56);
+    // capacitors, grip, stock and trigger
+    [-0.075, 0.075].forEach(function (xx) { ms(g, sideGeo([[0.0, 0.07], [0.16, 0.07], [0.16, 0.16], [0.0, 0.16]], 0.03, 0.006), M.lime, xx, 0.12, -0.02); });
+    ms(g, sideGeo([[-0.08, 0.06], [0.05, 0.06], [0.03, -0.04], [-0.08, -0.3], [-0.24, -0.28], [-0.2, -0.1], [-0.15, 0.02]], 0.11, 0.02), M.grip, 0, 0.05, 0.02);
+    ms(g, sideGeo([[-0.24, 0.2], [0.06, 0.23], [0.08, 0.3], [-0.2, 0.32], [-0.34, 0.26]], 0.1, 0.018), M.dark, 0, 0.05, 0.04);
+    ms(g, tube([[-0.02, 0.04, 0.0], [-0.035, -0.025, 0.02], [0.005, -0.05, 0.03], [0.055, -0.02, 0.02], [0.072, 0.035, 0.0]], 0.012, 10), M.brass, 0, 0.1, 0);
+    addArm(g, [0.3, -0.6, 0.5], [0.1, -0.14, 0.2], 0.07, 0.052, [0.0, -0.06, 0.1], { side: 1 });
+    addArm(g, [-0.34, -0.64, 0.38], [-0.13, -0.13, -0.24], 0.07, 0.052, [0.0, -0.02, -0.46], { side: -1 });
+    var flash = addFlash(g, 0, 0.22, -0.78, 0.62);
+    var ind = ms(g, new THREE.SphereGeometry(0.03, 8, 6), M.lime, 0.0, 0.31, 0.05);
+    return { root: root, refs: { flash: flash, ind: ind }, muzzle: new THREE.Vector3(0, 0.22, -0.78) };
+  }
+
   W.build = function () {
     initMats();
     var scene = new THREE.Scene();
@@ -410,7 +505,7 @@
     var rim = new THREE.DirectionalLight(0xff9a4a, 1.15); rim.position.set(1.8, -0.4, -1.4); scene.add(rim);
     var warm = new THREE.PointLight(0xff9a4a, 1.1, 4.5, 1.4); warm.position.set(-0.35, 0.0, -0.7); scene.add(warm);
     var models = [];
-    [buildGauntlet, buildRivet, buildBreacher, buildVulcan, buildHammer, buildIon, buildTwin, buildRipper, buildSunfire].forEach(function (fn, i) {
+    [buildGauntlet, buildRivet, buildBreacher, buildVulcan, buildHammer, buildIon, buildTwin, buildRipper, buildSunfire, buildRail, buildRime, buildThumper, buildArc].forEach(function (fn, i) {
       var m = fn();
       T.mergeRigid(m.root, m.refs.ind ? [m.refs.ind] : []);
       m.root.visible = i === 1; m.root.scale.setScalar(W.LIST[i].scale || 1); scene.add(m.root);
@@ -437,6 +532,7 @@
     if (m.def.twin) st.pumpT = 0.85;
     else if (m.def.rocket) st.pumpT = 0.95;
     else if (m.def.breacher) st.pumpT = 0.62;
+    else if (m.def.thumper) st.pumpT = 0.72;
     var fl = m.refs.flash;
     if (!fl || !(m.def.flashScale > 0)) return;
     fl.core.material.rotation = Math.random() * Math.PI * 2;

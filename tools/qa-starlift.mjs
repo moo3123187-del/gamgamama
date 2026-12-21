@@ -223,6 +223,21 @@ async function desktop() {
   // ---- launch 1: Kestrel I suborbital hop -> First Flight contract
   let st = await launchAndSkipCine(H, page);
   check(st.screen === 'flight' && st.flight, 'Launch button starts the flight');
+  // 3D flight view checks
+  const r3a = await ev(() => window.__starlift.render3d());
+  check(!!r3a && r3a.available && r3a.active && r3a.webgl >= 1, 'flight view uses the 3D WebGL renderer', JSON.stringify({ webgl: r3a && r3a.webgl, calls: r3a && r3a.calls, tris: r3a && r3a.triangles }));
+  check(!!r3a && r3a.calls > 20 && r3a.triangles > 800 && r3a.rocketParts >= 4, '3D scene draws the rocket and the launch pad', 'calls ' + (r3a && r3a.calls) + ' tris ' + (r3a && r3a.triangles) + ' parts ' + (r3a && r3a.rocketParts));
+  const c3 = await ev(() => { const c = document.getElementById('scene3d'); const r = c.getBoundingClientRect(); return { shown: getComputedStyle(c).display !== 'none', w: Math.round(r.width), h: Math.round(r.height), body: document.body.classList.contains('mode-3d') }; });
+  check(c3.shown && c3.body && c3.w > 800 && c3.h > 500, '3D canvas is visible behind the HUD', JSON.stringify(c3));
+  const hud3 = await ev(() => ({ q: document.getElementById('tQ').textContent, twr: document.getElementById('tTwr').textContent, orb: document.getElementById('tOrbit').textContent }));
+  check(/(Pa|kPa)/.test(hud3.q) && /M\d/.test(hud3.q) && parseFloat(hud3.twr) > 0.5 && /^\+/.test(hud3.orb), 'HUD shows dynamic pressure, Mach, TWR and time to apoapsis', JSON.stringify(hud3));
+  const cam0 = await ev(() => window.__starlift.render3d());
+  await page.mouse.move(590, 420); await page.mouse.down(); await page.mouse.move(660, 440, { steps: 4 }); await page.mouse.up();
+  await page.mouse.wheel({ deltaY: 180 }); await sleep(180);
+  const cam1 = await ev(() => window.__starlift.render3d());
+  check(Math.abs(cam1.yaw - cam0.yaw) > 0.1 && cam1.zoom > cam0.zoom + 0.05, 'dragging and the mouse wheel orbit and zoom the 3D camera', 'yaw ' + cam0.yaw.toFixed(2) + '->' + cam1.yaw.toFixed(2) + ' zoom ' + cam0.zoom.toFixed(2) + '->' + cam1.zoom.toFixed(2));
+  await ev(() => window.__starlift.resetCamera()); await sleep(150);
+  await shot(page, '01b-flight-3d');
   let hopCut = false, hopChute = false;
   await fly((t, i) => {
     if (!hopCut && t.alt < 5200) return { pressZ: t.thr < 0.99, stop: i > 900 };
@@ -259,6 +274,8 @@ async function desktop() {
   s = await snap();
   check(s.completed.includes('reach_space'), 'Reach Space contract completes', s.completed.join(','));
   check(s.completed.includes('orbit_verdant'), 'Orbit Verdant contract completes after holding orbit', s.completed.join(',') + ' pe ' + Math.round(s.flight.pe));
+  const r3o = await ev(() => window.__starlift.render3d());
+  check(!!r3o && r3o.active && r3o.planet && r3o.planetId === 'verdant' && r3o.triangles > 2500, 'orbit view shows the 3D planet below the ship', JSON.stringify({ planet: r3o && r3o.planet, tris: r3o && r3o.triangles, depth: r3o && Math.round(r3o.planetDepth) }));
   await shot(page, '03-orbit');
   // EVA + EVA report
   await page.keyboard.press('KeyV'); await sleep(120);
@@ -336,6 +353,8 @@ async function desktop() {
   s = await snap();
   check(s.flight.landed && s.flight.landedOn === 'cinder' && !s.flight.crashed, 'Landing Assist sets the ship down softly on Cinder', 'result ' + s.flight.result + ' impact ' + (s.flight.lastImpact || 0));
   check(!!s.flight.rov === false && s.flight.canDeployRover, 'rover is ready to deploy after landing');
+  const r3c = await ev(() => window.__starlift.render3d());
+  check(!!r3c && r3c.active && r3c.body === 'cinder' && r3c.planet && r3c.mode === 'rocket', 'Cinder landing renders the 3D moon surface', JSON.stringify({ body: r3c && r3c.body, planet: r3c && r3c.planet, alt: r3c && Math.round(r3c.alt) }));
   await shot(page, '07-cinder-landed');
   // EVA, sample, flag, back aboard
   await page.keyboard.press('KeyV'); await sleep(120);
@@ -433,6 +452,8 @@ async function desktop() {
   await page.keyboard.up('KeyD'); await sleep(60);
   f1 = (await snap()).flight;
   check(f1.rov && f1.rov.odo > 1 && Math.abs(f1.rov.rv) > 0.2, 'holding D drives the rover across Cinder', 'odo ' + (f1.rov ? f1.rov.odo.toFixed(1) : 0) + ' m, speed ' + (f1.rov ? f1.rov.rv.toFixed(1) : 0));
+  const r3rv = await ev(() => window.__starlift.render3d());
+  check(!!r3rv && r3rv.active && r3rv.mode === 'rover' && r3rv.calls > 10, 'rover deploy switches to the 3D rover view', JSON.stringify({ mode: r3rv && r3rv.mode, calls: r3rv && r3rv.calls }));
   await shot(page, '11-rover');
   await click('#hudScienceBtn'); await sleep(200);
   const roverExp = await ev(() => { const b = document.querySelector('.sci-run[data-exp="rover"]'); return b && !b.disabled; });
@@ -595,6 +616,8 @@ async function phone() {
   s = await snap();
   check(s.screen === 'flight' && s.flight, 'phone: tapping Launch starts the flight');
   await sleep(250);
+  const pr3 = await ev(() => window.__starlift.render3d());
+  check(!!pr3 && pr3.active && pr3.webgl >= 1 && pr3.calls > 15 && pr3.canvasW >= 390, 'phone: 3D flight view renders on the touch layout', JSON.stringify({ calls: pr3 && pr3.calls, canvas: (pr3 && pr3.canvasW) + 'x' + (pr3 && pr3.canvasH) }));
   // HUD layout check
   const rc = await rectInfo();
   check(rc.overlaps.length === 0, 'phone: flight HUD panels and touch controls do not overlap', JSON.stringify(rc.overlaps));
@@ -681,8 +704,83 @@ async function phone() {
   await page.close();
 }
 
+/* ================================================================== CONTENT CHAPTER */
+async function contentChecks() {
+  out('\n===== CONTENT: NEW PARTS, EXPERIMENTS, EPILOGUE =====');
+  const { page, errors } = await newPage(false);
+  const H = helpers(page);
+  const { ev, snap, clearCine, click } = H;
+  await page.goto(base, { waitUntil: 'load', timeout: 30000 });
+  await sleep(800);
+  const data = await ev(() => {
+    const D = window.SLData, P = window.SLPhysics;
+    const ids = Object.keys(D.PARTS);
+    const inTech = {};
+    D.TECHS.forEach(t => t.parts.forEach(id => { if (inTech[id]) inTech[id] += ',' + t.id; else inTech[id] = t.id; }));
+    function mk(extra) { const d = D.starterDesign(); (extra || []).forEach((id, i) => d.stack.push({ uid: 'x' + i + id, id })); return new P.SLSim(d); }
+    const air = mk(['seismo', 'drill', 'spectro']); air.active = true; air.airborne = true;
+    const seismoAir = air.expAvailable('seismo'), drillAir = air.expAvailable('drill'), specAir = air.expAvailable('spectro');
+    air.teleportRelative('cinder', 2, true); air.landed = true; air.airborne = false;
+    const seismoGround = air.expAvailable('seismo'), drillGround = air.expAvailable('drill'), specGround = air.expAvailable('spectro');
+    const bare = mk([]); bare.active = true; bare.airborne = true;
+    return {
+      parts: ids.length, order: D.PART_ORDER.length,
+      noTech: ids.filter(id => !inTech[id]), mismatch: ids.filter(id => inTech[id] !== D.PARTS[id].tech),
+      techs: D.TECHS.length, bodies: D.BODIES.map(b => b.id), experiments: D.EXPERIMENTS.length,
+      story: D.STORY.length, side: D.SIDE.length, epilogue: D.EPILOGUE.length, milestones: D.MILESTONES.length,
+      allByTech: D.partsForTechs(D.TECHS.map(t => t.id)).length,
+      seismoAir: seismoAir.ok, drillAir: drillAir.ok, specAir: specAir.ok,
+      seismoGround: seismoGround.ok, drillGround: drillGround.ok, specGround: specGround.ok,
+      bareSeismo: bare.expAvailable('seismo').ok,
+      techParts: { surface: D.techParts('surface'), deepspace: D.techParts('deepspace'), propulsion: D.techParts('propulsion'), orbital: D.techParts('orbital'), aeronautics: D.techParts('aeronautics'), basic: D.techParts('basic'), heavy: D.techParts('heavy'), rocketry: D.techParts('rocketry'), science: D.techParts('science') }
+    };
+  });
+  check(data.parts === 86 && data.order === 86 && data.allByTech === 86, '86 rocket parts, all in PART_ORDER and unlocked by the tech tree', 'parts ' + data.parts + ' byTech ' + data.allByTech);
+  check(data.noTech.length === 0 && data.mismatch.length === 0, 'every part belongs to its matching technology', 'missing ' + data.noTech.join(',') + ' mismatch ' + data.mismatch.join(','));
+  check(['seismo', 'drill', 'heatshield3', 'legsHeavy', 'ridge'].every(id => data.techParts.surface.includes(id)) && data.techParts.science.includes('spectro'), 'Surface Operations unlocks the new surface parts and Field Science the spectrometer', data.techParts.surface.join(',') + ' / science ' + data.techParts.science.join(','));
+  check(['titan', 'reactor', 'solarHuge', 'antennaBig'].every(id => data.techParts.deepspace.includes(id)) && data.techParts.propulsion.includes('atom') && data.techParts.orbital.includes('hub') && data.techParts.heavy.includes('colossus'), 'Deep Space, Advanced Propulsion, Orbital Construction and Heavy Lift unlock their parts');
+  check(['delta', 'canard', 'tail'].every(id => data.techParts.aeronautics.includes(id)) && ['wren', 'kite', 'thistle'].every(id => data.techParts.basic.includes(id)) && ['kestrelT', 'skua'].every(id => data.techParts.rocketry.includes(id)), 'Aeronautics, Start and Rocketry unlock the new aero, starter and rocket parts');
+  check(data.techs === 14 && data.bodies.length === 14 && data.experiments === 13 && data.side === 27 && data.epilogue === 8 && data.milestones === 33, 'fourteen techs, fourteen worlds, thirteen experiments, 27 side and 8 epilogue contracts, 33 milestones', 'techs ' + data.techs + ' bodies ' + data.bodies.length + ' exp ' + data.experiments);
+  check(data.specAir && !data.seismoAir && !data.drillAir && data.seismoGround && data.drillGround && !data.bareSeismo, 'seismometer and core drill need a landing; spectrometer works in flight; missing parts block experiments', JSON.stringify({ air: [data.seismoAir, data.drillAir, data.specAir], ground: [data.seismoGround, data.drillGround, data.specGround], bare: data.bareSeismo }));
+  // epilogue: finish the story with the debug hook, then land on Willow for the first epilogue contract
+  await ev(() => window.__starlift.newCareer()); await sleep(300); await clearCine();
+  for (let i = 0; i < 12; i++) { const id = await ev(() => window.__starlift.completeActiveContract()); if (!id) break; }
+  await clearCine();
+  let info = await ev(() => window.__starlift.storyInfo());
+  check(info.completed.length === 10 && info.story === null, 'all ten story contracts complete', info.completed.join(','));
+  check(info.epilogue === 'ep_willow', 'epilogue contracts open after the story', String(info.epilogue));
+  await ev(() => window.__starlift.openOverlay('contracts')); await sleep(220);
+  const epRow = await ev(() => { const r = document.querySelector('#contractsList [data-epilogue="ep_willow"]'); return { has: !!r, active: !!(r && r.classList.contains('active')), rows: document.querySelectorAll('#contractsList [data-epilogue]').length }; });
+  check(epRow.has && epRow.active && epRow.rows === 8, 'Mission Control lists the eight epilogue contracts with the next one active', JSON.stringify(epRow));
+  await ev(() => window.__starlift.closeOverlay()); await sleep(120);
+  await ev(() => window.__starlift.landOn('willow', 2)); await sleep(150);
+  let landedW = false;
+  for (let i = 0; i < 30 && !landedW; i++) {
+    const r = await ev(() => { window.__starlift.tick(0.2); const st = window.__starlift.getState(); return { landed: !!(st.flight && (st.flight.landed || st.flight.crashed)) }; });
+    if (r.landed) landedW = true;
+  }
+  await clearCine();
+  info = await ev(() => window.__starlift.storyInfo());
+  const stW = await ev(() => window.__starlift.getState());
+  check(landedW && stW.flight && stW.flight.landedOn === 'willow' && !stW.flight.crashed, 'ship lands on the new moon Willow', 'result ' + (stW.flight && stW.flight.result));
+  check(info.epiDone.includes('ep_willow'), 'Epilogue · Willow contract completes on landing', info.epiDone.join(','));
+  check(stW.milestones.includes('land_willow'), 'Willow landing milestone is granted', stW.milestones.filter(m => /willow/.test(m)).join(','));
+  await shot(page, '20-willow-epilogue');
+  // sandbox hangar: all 86 parts unlocked, and a rocket built from the new parts is valid
+  await ev(() => window.__starlift.startSandbox()); await sleep(350); await clearCine();
+  const pal = await ev(() => { const cards = [...document.querySelectorAll('#vabPalette .part-card')]; return { n: cards.length, locked: cards.filter(c => c.classList.contains('locked')).length, hasNew: ['titan', 'colossus', 'atom', 'ion', 'hab', 'seismo', 'ridge'].every(id => !!document.querySelector('#vabPalette .part-card[data-part="' + id + '"]')) }; });
+  check(pal.n === 86 && pal.locked === 0 && pal.hasNew, 'sandbox hangar shows all 86 parts unlocked', JSON.stringify(pal));
+  await click('#vabClearBtn');
+  for (const id of ['chute', 'cupola', 'hab', 'hub', 'titan', 'colossus']) await click(`#vabPalette .part-card[data-part="${id}"]`);
+  const stB = await snap();
+  check(stB.designStats.valid && stB.designStats.dv > 2500, 'heavy station rocket from new parts is valid in the hangar', 'dv ' + Math.round(stB.designStats.dv) + ' twr ' + stB.designStats.twr.toFixed(2));
+  check(errors.length === 0, 'content checks had no page errors', JSON.stringify(errors.slice(0, 3)));
+  await page.close();
+}
+
 try {
   if (only.includes('desktop')) await desktop();
+  if (only.includes('desktop') || only.includes('content')) await contentChecks();
   if (only.includes('phone')) await phone();
 } catch (e) {
   failN++; failures.push('FATAL ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e));

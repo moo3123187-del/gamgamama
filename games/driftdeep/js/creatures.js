@@ -62,7 +62,10 @@
       { ax: 3.2, ay: -5.0, az: 1.8, rx: 7.6, rz: 5.0, speed: 0.33, phase: 0.55, n: 18, spread: 2.3 },
       { ax: -9.5, ay: -5.2, az: -6.0, rx: 8.8, rz: 5.8, speed: -0.26, phase: 2.2, n: 16, spread: 2.5 },
       { ax: -27, ay: -7.1, az: -13, rx: 7.5, rz: 6.5, speed: 0.24, phase: 4.1, n: 14, spread: 2.2 },
-      { ax: -39, ay: -3.8, az: -33, rx: 6.5, rz: 5.0, speed: 0.3, phase: 1.4, n: 12, spread: 2.0 }
+      { ax: -39, ay: -3.8, az: -33, rx: 6.5, rz: 5.0, speed: 0.3, phase: 1.4, n: 12, spread: 2.0 },
+      { ax: 150, ay: -5.2, az: 20, rx: 10.5, rz: 8.0, speed: 0.27, phase: 5.3, n: 16, spread: 2.4 },
+      { ax: -20, ay: -5.6, az: -160, rx: 9.5, rz: 7.5, speed: -0.22, phase: 3.1, n: 14, spread: 2.2 },
+      { ax: 42, ay: -90, az: 165, rx: 8.5, rz: 6.5, speed: 0.21, phase: 1.2, n: 12, spread: 2.0 }
     ];
     var schools = [];
     function schoolCenter(def, t, out) {
@@ -209,7 +212,9 @@
     var mat = DW.smat({ vertexColors: true, roughness: 0.48, metalness: 0.12, side: T.DoubleSide, emissive: new T.Color(0x0b1540), emissiveIntensity: 0.6 });
     var defs = [
       { cx: 8.5, cy: -4.4, cz: -2.5, rx: 13.5, rz: 8.5, speed: 0.16, phase: 0.35, scale: 0.86, bob: 1.0 },
-      { cx: -24, cy: -8.0, cz: -14, rx: 16, rz: 13, speed: -0.13, phase: 2.65, scale: 0.84, bob: 1.25 }
+      { cx: -24, cy: -8.0, cz: -14, rx: 16, rz: 13, speed: -0.13, phase: 2.65, scale: 0.84, bob: 1.25 },
+      { cx: 150, cy: -3.8, cz: 20, rx: 13, rz: 9, speed: -0.15, phase: 4.0, scale: 0.78, bob: 0.85 },
+      { cx: -150, cy: -52, cz: -80, rx: 14, rz: 10, speed: 0.14, phase: 1.4, scale: 1.05, bob: 1.1 }
     ];
     var rays = [];
     defs.forEach(function (def, i) {
@@ -571,8 +576,8 @@
       return list;
     }
     return {
-      stalkers: makeSet("stalker", 3, 0.64, 0x4a1c0e, [0.7, 2.6, 4.9]),
-      leviathans: makeSet("leviathan", 2, 2.35, 0x4a0c12, [1.3, 3.8])
+      stalkers: makeSet("stalker", 5, 0.64, 0x4a1c0e, [0.7, 2.6, 4.9, 1.8, 3.6]),
+      leviathans: makeSet("leviathan", 3, 2.35, 0x4a0c12, [1.3, 3.8, 0.4])
     };
   }
 

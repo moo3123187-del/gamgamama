@@ -107,6 +107,10 @@ await waitFor(page, () => window.__crownbreakers && window.__crownbreakers.ready
 await sleep(500);
 ok('desktop title screen', await SCREEN(page) === 'title');
 ok('title has Boss Rush button', await page.$eval('#rushBtn', e => /boss rush/i.test(e.textContent) && e.getBoundingClientRect().width > 40));
+ok('title has Endless Horde button', await page.$eval('#hordeBtn', e => /endless horde/i.test(e.textContent) && e.getBoundingClientRect().width > 40 && e.getBoundingClientRect().right <= innerWidth));
+ok('title feats list 10 knights and 16 stages', await page.$eval('#titleFeats', e => /10 knights/.test(e.textContent) && /16 stages/.test(e.textContent) && /horde/i.test(e.textContent)), await page.$eval('#titleFeats', e => e.textContent.replace(/\s+/g, ' ')));
+const contentCounts = await page.evaluate(() => { const C = window.CBContent; return { stages: C.STAGES.length, knights: C.KNIGHTS.length, weapons: C.WEAPONS.length, shields: C.SHIELDS.length, pets: C.PETS.length, enemies: Object.keys(C.ENEMIES).length, bosses: new Set(C.STAGES.map(s => s.boss.kind)).size, rush: C.RUSH.order.length }; });
+ok('content expanded: 16 stages, 10 knights, 20 enemies, 16 bosses', contentCounts.stages === 16 && contentCounts.knights === 10 && contentCounts.enemies >= 20 && contentCounts.bosses >= 16 && contentCounts.rush >= 16, JSON.stringify(contentCounts));
 
 // Start adventure with real clicks + Space through the intro cutscene
 await realClick(page, '#startBtn');
@@ -132,28 +136,58 @@ ok('select: P2 button can leave (Off) and rejoin as Marigold', offSeen && p2Rejo
 await realClick(page, '#confirmKnight');
 await waitScreen(page, 'map', 3000, 'map');
 ok('new adventure opens the map', true);
+const mapInfo = await page.evaluate(() => {
+  const board = document.querySelector('.map-parchment').getBoundingClientRect();
+  const nodes = [...document.querySelectorAll('#mapNodes .map-node')].map(el => {
+    const r = el.getBoundingClientRect(), lr = el.querySelector('.nlabel').getBoundingClientRect();
+    return { key: (el.getAttribute('data-stage') != null ? 's' + el.getAttribute('data-stage') : el.getAttribute('data-shop') != null ? 'shop' + el.getAttribute('data-shop') : el.getAttribute('data-arena') ? 'arena' : el.getAttribute('data-rush') ? 'rush' : 'horde'), nr: [r.left, r.top, r.right, r.bottom], lr: [lr.left, lr.top, lr.right, lr.bottom] };
+  });
+  const inside = a => a[0] >= board.left - 1 && a[1] >= board.top - 1 && a[2] <= board.right + 1 && a[3] <= board.bottom + 1;
+  const ov = (a, c) => Math.min(a[2], c[2]) - Math.max(a[0], c[0]) > 1.5 && Math.min(a[3], c[3]) - Math.max(a[1], c[1]) > 1.5;
+  const out = [], over = [];
+  for (const n of nodes) { if (!inside(n.nr)) out.push(n.key + ':node'); if (!inside(n.lr)) out.push(n.key + ':label'); }
+  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+    const a = nodes[i], b = nodes[j];
+    if (ov(a.nr, b.nr)) over.push(a.key + 'N x ' + b.key + 'N');
+    if (ov(a.lr, b.nr)) over.push(a.key + 'L x ' + b.key + 'N');
+    if (ov(a.nr, b.lr)) over.push(a.key + 'N x ' + b.key + 'L');
+    if (ov(a.lr, b.lr)) over.push(a.key + 'L x ' + b.key + 'L');
+  }
+  return { stages: nodes.filter(n => /^s\d+$/.test(n.key)).length, kiosks: nodes.filter(n => !/^s\d+$/.test(n.key)).length, out, over };
+});
+ok('map shows 16 stage nodes, 3 shops, arena, horde and rush', mapInfo.stages === 16 && mapInfo.kiosks === 6, mapInfo.stages + ' stages, ' + mapInfo.kiosks + ' kiosks');
+ok('map nodes and labels do not overlap or leave the board', mapInfo.out.length === 0 && mapInfo.over.length === 0, JSON.stringify({ out: mapInfo.out, over: mapInfo.over }));
+await page.screenshot({ path: 'verification/cb4-map.png' });
 
 // Grant starting gold once (shorten grind only), then real shop purchases
-await page.evaluate(() => window.__crownbreakers.addGold(900));
+await page.evaluate(() => window.__crownbreakers.addGold(2600));
 await realClick(page, '.shop-node');
 await waitScreen(page, 'shop', 3000, 'shop');
 await realClick(page, '.shop-tab[data-tab="orbs"]');
 const petNames = await page.$$eval('#shopList .srow-info b', els => els.map(e => e.textContent));
-ok('shop lists new companions (Dusk Bat, Clockwork Bee)', petNames.includes('Dusk Bat') && petNames.includes('Clockwork Bee'), petNames.length + ' pets');
+ok('shop lists new companions (Dusk Bat, Clockwork Bee, Coral Otter, Lantern Owl, Pebble Golem)', ['Dusk Bat', 'Clockwork Bee', 'Coral Otter', 'Lantern Owl', 'Pebble Golem'].every(n => petNames.includes(n)), petNames.length + ' pets');
 const buyBat = await page.$('#shopList .srow-btn[data-shop-kind="pet"][data-shop-id="bat"]');
 await buyBat.click(); await sleep(150);
+const buyOwl = await page.$('#shopList .srow-btn[data-shop-kind="pet"][data-shop-id="lantern"]');
+if (buyOwl) { await buyOwl.click(); await sleep(150); }
 await realClick(page, '.shop-tab[data-tab="weapons"]');
 const weaponNames = await page.$$eval('#shopList .srow-info b', els => els.map(e => e.textContent));
 ok('shop lists new weapons', ['Briarwood Scepter', 'Emberbell Maul', 'Sunpetal Kris', 'Stormcaller Trident'].every(n => weaponNames.includes(n)), weaponNames.length + ' rows');
+ok('shop lists eight expansion weapons', ['Tideglass Glaive', 'Brasswork Maul', 'Moonpetal Fans', 'Grotto Carver', 'Duskmoth Edge', 'Sunshard Scepter', 'Aurora Pike', 'Cogbreaker'].every(n => weaponNames.includes(n)), weaponNames.length + ' weapons');
 const buyWeapon = await page.$('#shopList .srow-btn[data-shop-kind="weapon"][data-shop-id="iron_sword"]');
 await buyWeapon.click(); await sleep(150);
 await realClick(page, '.shop-tab[data-tab="shields"]');
+const shieldNames = await page.$$eval('#shopList .srow-info b', els => els.map(e => e.textContent));
+ok('shop lists new shields (Tideglass Ward, Aurora Bulwark)', ['Tideglass Ward', 'Aurora Bulwark'].every(n => shieldNames.includes(n)), shieldNames.length + ' rows');
 const buyShield = await page.$('#shopList .srow-btn[data-shop-kind="shield"][data-shop-id="buckler"]');
 if (buyShield) { await buyShield.click(); await sleep(120); }
+const buyWard = await page.$('#shopList .srow-btn[data-shop-kind="shield"][data-shop-id="aurora"]');
+if (buyWard) { await buyWard.click(); await sleep(150); }
 await realClick(page, '#shopClose');
 await waitScreen(page, 'map', 3000, 'map after shop');
 let st = await ST(page);
 ok('real shop purchases apply to hero', st.ownedPets.includes('bat') && st.ownedWeapons.includes('iron_sword'), 'gold left ' + st.gold + ', pets ' + st.ownedPets.join(','));
+ok('new expansion gear can be bought and equipped', st.ownedShields.includes('aurora') && st.ownedPets.includes('lantern') && st.heroes.cinder.shield === 'aurora' && st.heroes.cinder.pet === 'lantern', 'shields ' + st.ownedShields.join(',') + ' | pets ' + st.ownedPets.join(','));
 // camp upgrade with real click
 await realClick(page, '.u-buy[data-buy="vitality"]'); await sleep(150);
 st = await ST(page);
@@ -266,8 +300,10 @@ ok('continue restores cleared stage and unlock', st.cleared[0] === true && st.un
 
 // pause + save & quit to title (real keys/clicks)
 await realClick(page, '#toBattleBtn'); await waitScreen(page, 'playing', 3000, 'stage 2 start');
-await sleep(300); await page.keyboard.press('Space'); await sleep(500);
+await sleep(300); await page.keyboard.press('Space'); await sleep(450);
+if (await page.evaluate(() => window.__crownbreakers.state.intro)) { await page.evaluate(() => window.__crownbreakers.skipIntro()); await sleep(450); }
 await page.keyboard.press('Escape'); await sleep(300);
+if (await SCREEN(page) !== 'pause') { await page.keyboard.press('Escape'); await sleep(300); }
 const pauseOk = await SCREEN(page) === 'pause';
 await realClick(page, '#quitBtn'); await waitScreen(page, 'title', 3000, 'title after quit');
 ok('Escape pauses and Save & Quit returns to title', pauseOk);
@@ -285,8 +321,9 @@ ok('mute button toggles sound and persists', (muteBefore.ls === 'false' || muteB
 // ---- Campaign stages 2..12 ----
 await realClick(page, '#continueBtn'); await waitScreen(page, 'map', 3000, 'map');
 // level the party up (shorten grind); gear stays as bought
-await page.evaluate(() => window.__crownbreakers.setLevel(26));
-for (let stage = 1; stage < 12; stage++) {
+await page.evaluate(() => window.__crownbreakers.setLevel(36));
+const newBossKinds = {};
+for (let stage = 1; stage < 16; stage++) {
   // select stage node on the map with a real click
   const nodeSel = '.map-node[data-stage="' + stage + '"]';
   await page.waitForSelector(nodeSel, { visible: true, timeout: 5000 });
@@ -304,6 +341,7 @@ for (let stage = 1; stage < 12; stage++) {
   if (await SCREEN(page) === 'playing') {
     await page.evaluate(() => window.__crownbreakers.jumpToZone(3));
     await sleep(500); await page.keyboard.press('Space'); await sleep(850);
+    if ([10, 11, 12, 13].includes(stage)) newBossKinds[stage] = await page.evaluate(() => window.__crownbreakers.state.boss && window.__crownbreakers.state.boss.kind);
     await fight(page, { maxMs: 55000, coop: true, stop: () => { const c = window.__crownbreakers; const s = c.state; return c.screen !== 'playing' || (s.boss && s.boss.dead && s.zonePhase === 'cleared'); } });
   }
   // handle possible game over with real Retry + hook-revive shortcut
@@ -317,10 +355,13 @@ for (let stage = 1; stage < 12; stage++) {
   await waitScreen(page, 'results', 9000, 'stage ' + (stage + 1) + ' results');
   st = await ST(page);
   ok('stage ' + (stage + 1) + ' cleared with real boss fight', st.results && st.stage === stage && st.cleared[stage], 'rank ' + st.results.rank + ' xp +' + st.results.xp + ' coins ' + st.results.gold + ' retries ' + tries);
+  if (stage === 12) ok('Juniper unlocks after Duskmoth Garden', st.unlocks.includes('juniper'), st.unlocks.join(','));
+  if (stage === 13) ok('Sable unlocks after Aurora Bastion', st.unlocks.includes('sable'), st.unlocks.join(','));
   await realClick(page, '#resNextBtn'); await sleep(300);
   if (await SCREEN(page) === 'storyCard') { const line = await page.$eval('#storyTitle', e => e.textContent); ok('princess card shown after stage ' + (stage + 1), /Princess/.test(line), line); await realClick(page, '#storyNext'); await sleep(350); }
-  if (stage < 11) await waitScreen(page, 'map', 4000, 'map after stage ' + (stage + 1));
+  if (stage < 15) await waitScreen(page, 'map', 4000, 'map after stage ' + (stage + 1));
 }
+ok('new chapter bosses fought in sequence', newBossKinds[10] === 'tidewarden' && newBossKinds[11] === 'automaton' && newBossKinds[12] === 'mothqueen' && newBossKinds[13] === 'sentinel', JSON.stringify(newBossKinds));
 
 // ---- Ending ----
 await waitScreen(page, 'cutscene', 4000, 'ending cutscene');
@@ -331,18 +372,66 @@ const vicTxt = await page.$eval('.victory-panel', e => e.textContent);
 ok('ending cutscene plays and victory screen appears', /Crown is broken/i.test(vicTxt) || /Lord Maledict falls/.test(vicTxt), 'slides ' + endSlides + ', ' + vicTxt.replace(/\s+/g, ' ').slice(0, 90));
 st = await ST(page);
 ok('campaign completion saved', st.completed === true && st.cleared.every(Boolean), 'wins in save: ' + await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.crownbreakers.v2')).wins));
+ok('both new knights unlocked by the campaign', st.unlocks.includes('juniper') && st.unlocks.includes('sable'), st.unlocks.join(','));
 await realClick(page, '#vicCampBtn'); await waitScreen(page, 'map', 3000, 'map after victory');
+const mapSub = await page.$eval('#mapSub', e => e.textContent);
+ok('camp map summary shows the nine story knights after the campaign', /9\/10 knights/.test(mapSub) && /4\/4 princesses/.test(mapSub), mapSub);
+
+// ---- Camp training depth + max level ----
+await page.evaluate(() => window.__crownbreakers.addGold(6000)); await sleep(120);
+await realClick(page, '.u-buy[data-buy="damage"]'); await sleep(150);
+const upTxt = await page.$eval('.upg[data-up="damage"] .u-name', e => e.textContent.replace(/\s+/g, ' '));
+ok('camp training lists seven levels', /\/ 7/.test(upTxt), upTxt);
+const upRes = await page.evaluate(() => { const c = window.__crownbreakers; let n = 0; for (let i = 0; i < 10; i++) if (c.buyUpgrade('damage')) n++; return { n, lv: c.state.upgrades.damage }; });
+ok('camp training buys up to level 7 and then stops', upRes.lv === 7 && upRes.n === 6, JSON.stringify(upRes));
+const lv40 = await page.evaluate(() => { const c = window.__crownbreakers; c.setLevel(40); c.openHero('map'); const t = document.getElementById('heroLevel').textContent + ' | ' + document.getElementById('heroXpText').textContent; c.closeHero(); return t; });
+ok('knights reach the new level cap of 40', /Lv 40 \(max\)/.test(lv40) && /Max level/.test(lv40), lv40);
+await waitScreen(page, 'map', 3000, 'map after hero sheet');
+
+// ---- New knights and new enemies in play ----
+await page.evaluate(() => window.__crownbreakers.setHero(8)); await sleep(150);
+await realClick(page, '.map-node[data-stage="12"]'); await sleep(150);
+await realClick(page, '#toBattleBtn'); await waitScreen(page, 'playing', 4000, 'juniper stage start'); await sleep(300); await page.keyboard.press('Space'); await sleep(700);
+st = await ST(page);
+ok('Juniper takes the field with a spear and venom magic', st.heroId === 'juniper' && st.player.wtype === 'spear' && st.element === 'venom', st.heroId + ' ' + st.player.wtype + ' ' + st.element);
+await page.evaluate(() => window.__crownbreakers.setMana(200)); await sleep(120);
+const jm0 = (await ST(page)).player.mana;
+await page.keyboard.press('KeyL'); await sleep(480);
+st = await ST(page);
+ok('Juniper casts her bolt spell with real input', st.player.mana < jm0 || st.player.magicKind === 'bolt', 'mana ' + jm0 + ' -> ' + Math.round(st.player.mana));
+await page.screenshot({ path: 'verification/cb4-knight-juniper.png' });
+await sleep(800);
+await page.evaluate(() => { const c = window.__crownbreakers; c.setGod(true); c.setAlly(false); const p = c.state.player; ['lurker', 'pearlguard', 'clockwork', 'duskmoth', 'shardling'].forEach((t, i) => c.spawnEnemy(t, p.x + 210 + i * 84, 492 + (i % 2) * 66)); });
+await sleep(160);
+st = await ST(page);
+ok('all five new enemy types spawn and render', ['lurker', 'pearlguard', 'clockwork', 'duskmoth', 'shardling'].every(t => st.enemyList.some(e => e.type === t)), st.enemyList.map(e => e.type).join(','));
+await sleep(650);
+await page.screenshot({ path: 'verification/cb4-enemies.png' });
+await page.evaluate(() => window.__crownbreakers.openMap()); await waitScreen(page, 'map', 3000, 'map after juniper');
+await page.evaluate(() => window.__crownbreakers.setHero(9)); await sleep(120);
+await realClick(page, '.map-node[data-stage="13"]'); await sleep(150);
+await realClick(page, '#toBattleBtn'); await waitScreen(page, 'playing', 4000, 'sable stage start'); await sleep(300); await page.keyboard.press('Space'); await sleep(700);
+st = await ST(page);
+ok('Sable takes the field with a staff and storm magic', st.heroId === 'sable' && st.player.wtype === 'staff' && st.element === 'storm', st.heroId + ' ' + st.player.wtype + ' ' + st.element);
+await page.evaluate(() => window.__crownbreakers.setMana(200)); await sleep(120);
+const sm0 = (await ST(page)).player.mana;
+await page.keyboard.press('KeyL'); await sleep(480);
+st = await ST(page);
+ok('Sable casts her storm bolt with real input', st.player.mana < sm0 || st.player.magicKind === 'bolt', 'mana ' + sm0 + ' -> ' + Math.round(st.player.mana));
+await page.screenshot({ path: 'verification/cb4-knight-sable.png' });
+await page.evaluate(() => window.__crownbreakers.openMap()); await waitScreen(page, 'map', 3000, 'map after new knights');
 
 // ---- Arena + Boss Rush on desktop ----
 await realClick(page, '#mapBackBtn'); await waitScreen(page, 'title', 3000, 'title');
 await realClick(page, '#rushBtn'); await waitScreen(page, 'playing', 3000, 'boss rush start'); await sleep(500);
 st = await ST(page);
 const rushStart = st.rush && st.boss && st.rushIdx === 0;
-const rushKinds = []; for (let i = 0; i < 12; i++) { const b = await page.evaluate(() => window.__crownbreakers.state.boss && window.__crownbreakers.state.boss.kind); rushKinds.push(b); await page.evaluate(() => window.__crownbreakers.killBoss()); await sleep(1650); if (await SCREEN(page) === 'results') break; }
+const rushKinds = []; for (let i = 0; i < 16; i++) { const b = await page.evaluate(() => window.__crownbreakers.state.boss && window.__crownbreakers.state.boss.kind); rushKinds.push(b); await page.evaluate(() => window.__crownbreakers.killBoss()); await sleep(1650); if (await SCREEN(page) === 'results') break; }
 const rushKicker = await page.$eval('#resKicker', e => e.textContent);
 st = await ST(page);
-ok('boss rush: all 12 champions in sequence -> results', rushStart && rushKinds.length === 12 && new Set(rushKinds).size === 12 && st.rushBest === 12 && /ALL CHAMPIONS/.test(rushKicker), rushKinds.join(',') + ' | ' + rushKicker);
-await page.screenshot({ path: 'verification/cb3-rush-results.png' });
+ok('boss rush: all 16 champions in sequence -> results', rushStart && rushKinds.length === 16 && new Set(rushKinds).size === 16 && st.rushBest === 16 && /ALL CHAMPIONS/.test(rushKicker), rushKinds.join(',') + ' | ' + rushKicker);
+ok('boss rush includes the four new champions', ['tidewarden', 'automaton', 'mothqueen', 'sentinel'].every(k => rushKinds.includes(k)), rushKinds.join(','));
+await page.screenshot({ path: 'verification/cb4-rush-results.png' });
 await realClick(page, '#resNextBtn'); await waitScreen(page, 'map', 3000, 'map after rush');
 await realClick(page, '#mapBackBtn'); await waitScreen(page, 'title', 3000, 'title');
 await realClick(page, '#arenaBtn'); await waitScreen(page, 'playing', 3000, 'arena start'); await sleep(1900);
@@ -354,6 +443,43 @@ st = await ST(page);
 ok('trial arena: wave 1 cleared with real attacks -> wave 2', arenaWave1 && st.arenaWave >= 2, 'wave ' + st.arenaWave + ' kos ' + st.kos);
 await page.evaluate(() => window.__crownbreakers.endArena()); await waitScreen(page, 'results', 3000, 'arena results');
 await realClick(page, '#resNextBtn'); await waitScreen(page, 'map', 3000, 'map after arena');
+
+// ---- Endless Horde (solo + co-op) ----
+await page.evaluate(() => window.__crownbreakers.setCoop(true, 1)); await sleep(200);
+await realClick(page, '.map-node[data-horde]');
+await waitScreen(page, 'playing', 3000, 'horde start'); await sleep(2600);
+st = await ST(page);
+ok('endless horde starts from the map node in co-op', st.horde && st.hordeWave >= 1 && st.enemyList.length > 0 && !!st.p2, 'wave ' + st.hordeWave + ' foes ' + st.enemyList.map(e => e.type).join(','));
+const hh = await page.evaluate(() => ({ stage: document.getElementById('stageName').textContent, obj: document.getElementById('objectiveText').textContent, p2hud: !document.getElementById('hudP2').classList.contains('hidden') }));
+ok('horde HUD shows the mode and wave behind both HUDs', /Endless Horde/.test(hh.stage) && /Horde wave 1/.test(hh.obj) && hh.p2hud, JSON.stringify(hh));
+await page.screenshot({ path: 'verification/cb4-horde.png' });
+for (let k = 0; k < 3; k++) { await page.evaluate(() => { const c = window.__crownbreakers; c.damageAll(9999); if (c.state.boss) c.killBoss(); }); await sleep(2400); }
+st = await ST(page);
+ok('horde reaches wave 4 with its first champion', st.hordeWave >= 4 && st.boss && st.boss.kind === 'tidewarden', 'wave ' + st.hordeWave + ' boss ' + (st.boss && st.boss.kind));
+await sleep(800);
+await page.screenshot({ path: 'verification/cb4-horde-boss.png' });
+await page.evaluate(() => window.__crownbreakers.killBoss()); await sleep(2600);
+st = await ST(page);
+ok('wave 5 starts after the champion falls with elite foes', st.hordeWave >= 5 && st.enemyList.length > 0 && st.hordeBest >= 5, 'wave ' + st.hordeWave + ' foes ' + st.enemyList.length + ' best ' + st.hordeBest);
+await page.evaluate(() => window.__crownbreakers.endHorde()); await waitScreen(page, 'results', 3000, 'horde results');
+const hRes = await page.evaluate(() => ({ kicker: document.getElementById('resKicker').textContent, title: document.getElementById('resTitle').textContent, xp: document.getElementById('resXp').textContent, saved: JSON.parse(localStorage.getItem('arcade.crownbreakers.v2')).hordeBest }));
+st = await ST(page);
+ok('endless horde results screen and saved best', st.results && st.results.horde && /ENDLESS HORDE/.test(hRes.kicker) && hRes.title === 'Endless Horde' && /horde wave/.test(hRes.xp) && hRes.saved >= 5, JSON.stringify(hRes));
+await realClick(page, '#resReplayBtn'); await waitScreen(page, 'playing', 3000, 'horde replay'); await sleep(500);
+st = await ST(page);
+ok('horde Try Again restarts the mode', st.horde === true, 'wave ' + st.hordeWave);
+await page.evaluate(() => window.__crownbreakers.endHorde()); await waitScreen(page, 'results', 3000, 'horde results 2');
+await realClick(page, '#resNextBtn'); await waitScreen(page, 'map', 3000, 'map after horde');
+const hNode = await page.evaluate(() => { const n = document.querySelector('.map-node[data-horde]'); return n ? n.textContent : ''; });
+ok('map horde node shows the saved best', /Horde/.test(hNode) && /best/.test(hNode), hNode);
+await realClick(page, '#mapBackBtn'); await waitScreen(page, 'title', 3000, 'title after horde');
+const hBtnTxt = await page.$eval('#hordeBtn', e => e.textContent);
+ok('title Endless Horde button shows the best', /Endless Horde/.test(hBtnTxt) && /best/.test(hBtnTxt), hBtnTxt);
+await realClick(page, '#hordeBtn'); await waitScreen(page, 'playing', 3000, 'horde from title'); await sleep(500);
+st = await ST(page);
+ok('title Endless Horde button starts the mode', st.horde === true, 'screen ' + (await SCREEN(page)));
+await page.evaluate(() => window.__crownbreakers.endHorde()); await waitScreen(page, 'results', 3000, 'horde results 3');
+await realClick(page, '#resNextBtn'); await waitScreen(page, 'map', 3000, 'map after title horde');
 
 // game over flow: start stage 12, let P1 fall (hook damage), verify Game Over -> Retry works
 await page.evaluate(() => { const c = window.__crownbreakers; c.setCoop(false); });
@@ -377,6 +503,7 @@ const phone = await newPage({ width: 390, height: 844, isMobile: true, hasTouch:
 await phone.goto(URL, { waitUntil: 'load' });
 await sleep(900);
 const touchTitle = await phone.$eval('#startBtn', e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= 390 && r.bottom <= 844; });
+ok('phone: Endless Horde button fits on the title screen', await phone.$eval('#hordeBtn', e => { const r = e.getBoundingClientRect(); return r.width > 40 && r.left >= 0 && r.top >= 0 && r.right <= 390 && r.bottom <= 844; }));
 await phone.tap('#startBtn'); await sleep(650);
 for (let i = 0; i < 4; i++) { await phone.tap('#cutNext'); await sleep(240); }
 await waitScreen(phone, 'select', 3000, 'phone select');
@@ -431,6 +558,21 @@ await sleep(420); await phone.tap('#tJump'); await sleep(170);
 const jumpZ = await phone.evaluate(() => window.__crownbreakers.state.player.z);
 ok('phone: LIGHT/HEAVY/BOLT/BURST/ULT buttons all act', acted.every(a => /:ok$/.test(a)), acted.join(' '));
 ok('phone: BLOCK hold, DODGE and JUMP buttons work', blockState === 'block' && ['dodge', 'idle', 'run'].includes(dodgeState) && jumpZ > 0, 'block=' + blockState + ' dodge=' + dodgeState + ' jumpZ=' + Math.round(jumpZ));
+// phone: Endless Horde via a real tap on the map node
+await phone.evaluate(() => { window.__crownbreakers.setCoop(false); window.__crownbreakers.openMap(); });
+await waitScreen(phone, 'map', 3000, 'phone map for horde'); await sleep(400);
+await phone.evaluate(() => { const ml = document.querySelector('.map-layout'); if (ml) ml.scrollTop = 0; }); await sleep(350);
+await phone.screenshot({ path: 'verification/cb4-phone-map.png' });
+const phoneMapFit = await phone.evaluate(() => { const b = document.querySelector('.map-parchment').getBoundingClientRect(); const ns = [...document.querySelectorAll('#mapNodes .map-node')].map(e => e.getBoundingClientRect()); return { total: ns.length, out: ns.filter(r => r.left < b.left - 1 || r.top < b.top - 1 || r.right > b.right + 1 || r.bottom > b.bottom + 1).length }; });
+ok('phone: all 22 map markers fit inside the map board', phoneMapFit.total === 22 && phoneMapFit.out === 0, JSON.stringify(phoneMapFit));
+await phone.evaluate(() => { const n = document.querySelector('.map-node[data-horde]'); if (n) n.scrollIntoView({ block: 'center' }); }); await sleep(400);
+await phone.tap('.map-node[data-horde]');
+await waitScreen(phone, 'playing', 3000, 'phone horde start'); await sleep(2500);
+const phH = await phone.evaluate(() => { const s = window.__crownbreakers.state; return { horde: s.horde, wave: s.hordeWave, foes: s.enemyList.length, touch: !document.getElementById('touch').classList.contains('hidden'), stage: document.getElementById('stageName').textContent }; });
+ok('phone: Endless Horde runs with touch controls', phH.horde && phH.wave >= 1 && phH.foes > 0 && phH.touch && /Endless Horde/.test(phH.stage), JSON.stringify(phH));
+await phone.screenshot({ path: 'verification/cb4-phone-horde.png' });
+await phone.evaluate(() => window.__crownbreakers.endHorde()); await sleep(500);
+await phone.screenshot({ path: 'verification/cb4-phone-horde-results.png' });
 ok('phone run: no page errors', phone.errs.length === 0, JSON.stringify(phone.errs.slice(0, 5)));
 await phone.screenshot({ path: 'verification/cb3-phone-final.png' });
 await phone.close();

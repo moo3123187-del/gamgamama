@@ -81,8 +81,8 @@
 
   /* Campaign data comes from content.js; these rebindings replace the short starter lists above. */
   KNIGHTS = C.KNIGHTS; STAGES = C.STAGES; UPGRADES = C.UPGRADES; ENEMY = C.ENEMIES;
-  var ELEMENTS = C.ELEMENTS, WEAPONS = C.WEAPONS, SHIELDS = C.SHIELDS, PETS = C.PETS, SUPPLIES = C.SUPPLIES, STAT_INFO = C.STAT_INFO, STORY = C.STORY, DIFFICULTY = C.DIFFICULTY, ARENA = C.ARENA, RUSH = C.RUSH;
-  var NSTAGES = STAGES.length, LAST_STAGE = NSTAGES - 1, MAX_LEVEL = 30;
+  var ELEMENTS = C.ELEMENTS, WEAPONS = C.WEAPONS, SHIELDS = C.SHIELDS, PETS = C.PETS, SUPPLIES = C.SUPPLIES, STAT_INFO = C.STAT_INFO, STORY = C.STORY, DIFFICULTY = C.DIFFICULTY, ARENA = C.ARENA, RUSH = C.RUSH, HORDE = C.HORDE;
+  var NSTAGES = STAGES.length, LAST_STAGE = NSTAGES - 1, MAX_LEVEL = 40;
   var PRINCESS_IDS = ["poppy", "rosalind", "isolde", "celeste"];
   function byId(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
   function weaponById(id) { return id ? byId(WEAPONS, id) : null; }
@@ -99,7 +99,7 @@
       upgrades: { damage: 0, vitality: 0, focus: 0, fortune: 0 }, gold: 0, bestScore: 0, bestCombo: 0, totalKos: 0, wins: 0,
       heroes: heroes, ownedWeapons: [], ownedShields: [], ownedPets: [], inventory: { feather: 0 },
       princesses: [false, false, false, false], completed: false, seenIntro: false, insane: false,
-      options: { shake: true, numbers: true }, arenaBest: 0, rushBest: 0, p2: { on: false, knight: 1 } };
+      options: { shake: true, numbers: true }, arenaBest: 0, rushBest: 0, hordeBest: 0, p2: { on: false, knight: 1 } };
   }
   function sanitizeHero(h) {
     var o = starterHero(); if (!h || typeof h !== "object") return o;
@@ -120,10 +120,11 @@
     p.bestScore = Math.max(0, parseInt(d.bestScore, 10) || 0); p.bestCombo = Math.max(0, parseInt(d.bestCombo, 10) || 0);
     p.totalKos = Math.max(0, parseInt(d.totalKos, 10) || 0); p.wins = Math.max(0, parseInt(d.wins, 10) || 0);
     p.arenaBest = Math.max(0, parseInt(d.arenaBest, 10) || 0);
-    p.rushBest = clamp(parseInt(d.rushBest, 10) || 0, 0, RUSH ? RUSH.order.length : 12);
+    p.rushBest = clamp(parseInt(d.rushBest, 10) || 0, 0, RUSH ? RUSH.order.length : 16);
+    p.hordeBest = Math.max(0, parseInt(d.hordeBest, 10) || 0);
     if (d.p2 && typeof d.p2 === "object") { p.p2.on = !!d.p2.on; p.p2.knight = clamp(parseInt(d.p2.knight, 10) || 1, 0, KNIGHTS.length - 1); }
     if (Array.isArray(d.cleared)) for (var i = 0; i < NSTAGES; i++) p.cleared[i] = !!d.cleared[i];
-    if (d.upgrades) for (var k in p.upgrades) p.upgrades[k] = clamp(parseInt(d.upgrades[k], 10) || 0, 0, 5);
+    if (d.upgrades) for (var k in p.upgrades) p.upgrades[k] = clamp(parseInt(d.upgrades[k], 10) || 0, 0, 7);
     if (d.heroes && typeof d.heroes === "object") for (var hid in d.heroes) { var idx = knightIndex(hid); if (KNIGHTS[idx] && KNIGHTS[idx].id === hid) p.heroes[hid] = sanitizeHero(d.heroes[hid]); }
     for (var di = 0; di < KNIGHTS.length; di++) if (KNIGHTS[di].unlock.type === "default" && !p.heroes[KNIGHTS[di].id]) p.heroes[KNIGHTS[di].id] = starterHero();
     var wi, si, pi;
@@ -148,7 +149,7 @@
     p.currentStage = clamp(parseInt(d.currentStage, 10) || 0, 0, p.unlockedStage);
     p.gold = Math.max(0, parseInt(d.gold, 10) || 0); p.bestScore = Math.max(0, parseInt(d.bestScore, 10) || 0);
     p.bestCombo = Math.max(0, parseInt(d.bestCombo, 10) || 0); p.totalKos = Math.max(0, parseInt(d.totalKos, 10) || 0); p.wins = Math.max(0, parseInt(d.wins, 10) || 0);
-    if (d.upgrades) for (var k in p.upgrades) p.upgrades[k] = clamp(parseInt(d.upgrades[k], 10) || 0, 0, 5);
+    if (d.upgrades) for (var k in p.upgrades) p.upgrades[k] = clamp(parseInt(d.upgrades[k], 10) || 0, 0, 7);
     return p;
   }
   function loadProfile() {
@@ -172,16 +173,16 @@
     var lvl = h.lvl || 1, xpNeed = xpNeedFor(lvl);
     var hp = Math.round(k.base.hp + 7 * (h.def || 0) + 15 * (up.vitality || 0) + (sh && sh.hp ? sh.hp : 0));
     var mana = Math.round(k.base.mana + 2.5 * (h.mag || 0) + 10 * (up.focus || 0) + (pet && pet.fx === "mana" ? 15 : 0) + (w && (w.mana || (w.id === "pilgrim_staff" ? 15 : 0)) ? (w.mana || 15) : 0));
-    var dmg = (k.base.dmg + 2.2 * (h.str || 0)) * (1 + 0.08 * (up.damage || 0)) * (w ? w.dmg : 1) * (sh ? sh.dmg : 1) * (pet && pet.fx === "damage" ? 1.12 : 1);
+    var dmg = (k.base.dmg + 2.2 * (h.str || 0)) * (1 + 0.08 * (up.damage || 0)) * (w ? w.dmg : 1) * (sh ? sh.dmg : 1) * (pet && pet.fx === "damage" ? 1.12 : 1) * (pet && pet.fx === "crit2" ? 1.08 : 1);
     var speed = (k.base.speed + 1.8 * (h.agi || 0)) * (w ? w.speed : 1) * (sh && sh.speed ? 1 + sh.speed / 100 : 1);
-    var crit = 4 + 0.5 * (h.str || 0) + (w ? w.crit || 0 : 0) + (pet && pet.fx === "crit" ? 10 : 0);
+    var crit = 4 + 0.5 * (h.str || 0) + (w ? w.crit || 0 : 0) + (pet && pet.fx === "crit" ? 10 : 0) + (pet && pet.fx === "crit2" ? 15 : 0);
     var spellPower = 1 + 0.03 * (h.mag || 0) + (w && (w.spell || (w.id === "pilgrim_staff" ? 0.10 : 0)) ? (w.spell || 0.10) : 0);
-    var defense = Math.max(0.35, 1 - 0.007 * (h.def || 0) - (pet && pet.fx === "armor" ? 0.10 : 0));
+    var defense = Math.max(0.35, 1 - 0.007 * (h.def || 0) - (pet && pet.fx === "armor" ? 0.10 : 0) - (pet && pet.fx === "armor2" ? 0.16 : 0));
     var manaRegen = 9 + 0.4 * (h.mag || 0) + 3 * (up.focus || 0) + (pet && pet.fx === "mana" ? 3 : 0);
     var goldMult = (1 + 0.1 * (up.fortune || 0)) * (pet && pet.fx === "gold" ? 1.15 : 1);
     return { level: lvl, xp: h.xp || 0, xpNeed: xpNeed, points: h.points || 0, stats: h, hp: hp, mana: mana, dmg: dmg, speed: speed,
       reach: k.base.reach + (w ? w.reach || 0 : 0), manaRegen: manaRegen, crit: crit, spellPower: spellPower, defense: defense,
-      blockPct: sh ? sh.block : 40, goldMult: goldMult, xpMult: pet && pet.fx === "xp" ? 1.15 : 1, regen: pet && pet.fx === "regen" ? 1.2 : 0,
+      blockPct: sh ? sh.block : 40, goldMult: goldMult, xpMult: pet && pet.fx === "xp" ? 1.15 : pet && pet.fx === "xp2" ? 1.20 : 1, regen: pet && pet.fx === "regen" ? 1.2 : pet && pet.fx === "regen2" ? 2.0 : 0,
       revivePet: !!(pet && pet.fx === "revive"), leech: pet && pet.fx === "leech" ? 0.06 : 0, attackSpeed: (1 + 0.008 * (h.agi || 0)) * (pet && pet.fx === "speed" ? 1.10 : 1), weaponType: w ? w.type : k.weapon, shieldId: sh ? sh.id : "", petId: pet ? pet.id : "",
       weapon: w, shield: sh, pet: pet, element: k.element, elementName: el.name };
   }
@@ -340,7 +341,7 @@
     waveT: 0, lastRank: "A", results: null, transitionT: 0,
     intro: 0, introDur: 2.3, introOut: 0, introCamFrom: 0, introLanded: false,
     bossCardT: 0, bossCardDur: 1.95, bossCardOut: 0, bossCardSeen: false, comboRankIdx: 0,
-    arena: false, arenaWave: 0, arenaXp: 0, rush: false, rushIdx: 0, rushDefeated: 0, rushXp: 0, reviveT: 0, reviveNeedAlly: false, ult: null, ultAcc: 0, storyNext: null, cut: null,
+    arena: false, arenaWave: 0, arenaXp: 0, rush: false, rushIdx: 0, rushDefeated: 0, rushXp: 0, horde: false, hordeWave: 0, hordeXp: 0, reviveT: 0, reviveNeedAlly: false, ult: null, ultAcc: 0, storyNext: null, cut: null,
     heroReturn: "map", shopReturn: "map", optReturn: "title", heroSel: 0, shopTab: "weapons", pauseFrom: "playing", newUnlocks: [],
     stageXp: 0, stageLvlBefore: 1, stageLevelUps: 0, debugUnlock: false, mapInfo: null
   };
@@ -363,7 +364,7 @@
    "goldText","scoreText","comboWrap","comboNum","comboFill","bossBar","bossTitle","bossName","bossFill","goPrompt","hintBar",
    "intro","introKicker","introTitle","introZone","introGoal","introStory","bossCard","bossCardTitle","bossCardName","bossCardSub",
    "flash","stick","stickKnob","tDodge","tJump","tMagic","tHeavy","tLight","tBlock","tBurst","tUlt",
-   "arenaBtn","optBtn","diffToggle","titleFeats",
+   "arenaBtn","hordeBtn","optBtn","diffToggle","titleFeats",
    "cutscene","cutCanvas","cutKicker","cutTitle","cutText","cutNext","cutSkip","cutStep",
    "storyCard","storyCanvas","storyKicker","storyTitle","storyText","storyNext","storyTag",
    "hero","heroClose","heroPortrait","heroName","heroTitle","heroTabs","heroLevel","heroXpFill","heroXpText","heroPoints",
@@ -445,6 +446,8 @@
       tx(EL.titleBest, "No tale written yet. Pick a knight and make some trouble.");
       if (EL.continueBtn) EL.continueBtn.classList.add("hidden");
     }
+    var hb = (sv && sv.hordeBest) || 0;
+    if (EL.hordeBtn) tx(EL.hordeBtn, hb ? "Endless Horde · best " + hb : "Endless Horde");
   }
   function openHow(fromPause) {
     S.howReturn = fromPause ? "pause" : (S.screen === "select" || S.screen === "map" ? S.screen : "title");
@@ -538,21 +541,22 @@
   }
   function syncDiffToggle() {
     if (EL.diffToggle) tx(EL.diffToggle, "Mode: " + (profile.insane ? "Insane" : "Adventure"));
-    if (EL.titleFeats) tx(EL.titleFeats, "◆ " + KNIGHTS.length + " knights   ◆ " + NSTAGES + " stages   ◆ 2-player co-op   ◆ Boss Rush & arena");
+    if (EL.titleFeats) tx(EL.titleFeats, "◆ " + KNIGHTS.length + " knights   ◆ " + NSTAGES + " stages   ◆ 2-player co-op   ◆ Boss Rush, arena & horde");
   }
 
   /* ------------------------------------------------------------ world map + camp */
-  var NODE_POS = [[9, 80], [22, 72], [35, 80], [48, 72], [60, 78], [72, 68], [86, 57], [82, 44], [68, 50], [56, 40], [44, 30], [78, 19]];
-  var SHOP_POS = [[28, 64], [68, 64], [62, 33]];
-  var ARENA_POS = [11, 56];
+  var NODE_POS = [[7, 84], [22, 72], [39, 82], [44, 68], [62, 80], [72, 67], [86, 58], [83, 43], [69, 54], [57, 40], [40, 54], [31, 41], [19, 28], [33, 17], [52, 26], [68, 12]];
+  var SHOP_POS = [[22, 56], [74, 91], [48, 12]];
+  var ARENA_POS = [8, 64];
+  var HORDE_POS = [88, 16];
   var SHOP_NAMES = ["Wayfarer's Wares", "Bridgefoot Bazaar", "The Spire Outfitter"];
   var PRINCESS_META = {
     poppy: { color: "#ff8ab0", dark: "#d65a8a", light: "#ffd6e4" }, rosalind: { color: "#b08ae0", dark: "#7a5ab0", light: "#e6d6ff" },
     isolde: { color: "#4fb8b0", dark: "#2f8a86", light: "#c6f4ee" }, celeste: { color: "#5a86e0", dark: "#3a5ab0", light: "#d6e4ff" }
   };
-  function upgradeCost(up) { var lv = profile.upgrades[up.id] || 0; return lv >= 5 ? null : up.costs[lv]; }
+  function upgradeCost(up) { var lv = profile.upgrades[up.id] || 0; return lv >= up.costs.length ? null : up.costs[lv]; }
   function openMap() {
-    profile = loadProfile() || profile; S.arena = false; S.rush = false; S.reviveT = 0; S.ult = null;
+    profile = loadProfile() || profile; S.arena = false; S.rush = false; S.horde = false; S.reviveT = 0; S.ult = null;
     S.mapSel = clamp(profile.currentStage || 0, 0, profile.unlockedStage || 0);
     showScreen("map"); renderMap(); music("map");
     initAudio();
@@ -586,7 +590,8 @@
       nodes += '<button type="button" class="map-node kiosk shop-node" data-shop="' + sh + '" style="left:' + SHOP_POS[sh][0] + '%;top:' + SHOP_POS[sh][1] + '%" aria-label="Shop: ' + SHOP_NAMES[sh] + '"><span class="nnum">$</span><span class="nlabel">' + SHOP_NAMES[sh] + '</span></button>';
     }
     nodes += '<button type="button" class="map-node kiosk arena-node" data-arena="1" style="left:' + ARENA_POS[0] + '%;top:' + ARENA_POS[1] + '%" aria-label="Trial Arena"><span class="nnum">⚔</span><span class="nlabel">Arena' + (profile.arenaBest ? ' · best ' + profile.arenaBest : '') + '</span></button>';
-    nodes += '<button type="button" class="map-node kiosk rush-node" data-rush="1" style="left:88%;top:34%" aria-label="Boss Rush"><span class="nnum">♛</span><span class="nlabel">Boss Rush' + (profile.rushBest ? ' · ' + profile.rushBest + '/' + RUSH.order.length : '') + '</span></button>';
+    nodes += '<button type="button" class="map-node kiosk rush-node" data-rush="1" style="left:91%;top:31%" aria-label="Boss Rush"><span class="nnum">♛</span><span class="nlabel">Boss Rush' + (profile.rushBest ? ' · ' + profile.rushBest + '/' + RUSH.order.length : '') + '</span></button>';
+    nodes += '<button type="button" class="map-node kiosk horde-node" data-horde="1" style="left:' + HORDE_POS[0] + '%;top:' + HORDE_POS[1] + '%" aria-label="Endless Horde"><span class="nnum">☠</span><span class="nlabel">Horde' + (profile.hordeBest ? ' · best ' + profile.hordeBest : '') + '</span></button>';
     EL.mapNodes.innerHTML = nodes;
     EL.mapMarker.style.left = NODE_POS[S.mapSel][0] + "%"; EL.mapMarker.style.top = NODE_POS[S.mapSel][1] + "%";
     EL.mapMarker.style.setProperty("--kc", Art.KSTYLE[k.id].color);
@@ -594,8 +599,8 @@
     var upHtml = "";
     for (var u = 0; u < UPGRADES.length; u++) {
       var up = UPGRADES[u], lv = profile.upgrades[up.id] || 0, cost = upgradeCost(up), pips = "";
-      for (var p = 0; p < 5; p++) pips += '<i class="' + (p < lv ? "on" : "") + '"></i>';
-      upHtml += '<div class="upg" data-up="' + up.id + '"><div class="u-name">' + up.icon + ' ' + up.name + ' <em>Lv ' + lv + ' / 5</em></div>' +
+      for (var p = 0; p < up.costs.length; p++) pips += '<i class="' + (p < lv ? "on" : "") + '"></i>';
+      upHtml += '<div class="upg" data-up="' + up.id + '"><div class="u-name">' + up.icon + ' ' + up.name + ' <em>Lv ' + lv + ' / ' + up.costs.length + '</em></div>' +
         '<div class="u-desc">' + up.desc + '</div><div class="u-pips">' + pips + '</div>' +
         '<button type="button" class="btn u-buy' + (cost == null ? " maxed" : "") + '" data-buy="' + up.id + '"' + (cost == null ? " disabled" : "") + '>' +
         (cost == null ? "MAXED" : "Buy<small>" + cost + " gold</small>") + '</button></div>';
@@ -713,7 +718,7 @@
         if (seq) ss = { act: "equip", label: "Equipped", cls: "equipped", disabled: false };
         else if (so) ss = { act: "equip", label: "Equip", cls: "owned", disabled: false };
         else ss = { act: "buy", label: "Buy · " + sd.cost + "g", cls: profile.gold >= sd.cost ? "buy" : "cant", disabled: profile.gold < sd.cost };
-        html += shopRow("shield", sd.id, sd.name, sd.desc, sd.cost, ss, "Block " + sd.block + "%" + (sd.hp ? " · +" + sd.hp + " HP" : "") + (sd.dmg > 1 ? " · +5% damage" : ""));
+        html += shopRow("shield", sd.id, sd.name, sd.desc, sd.cost, ss, "Block " + sd.block + "%" + (sd.hp ? " · +" + sd.hp + " HP" : "") + (sd.dmg > 1 ? " · +" + Math.round((sd.dmg - 1) * 100) + "% damage" : ""));
       }
     } else {
       for (var ui = 0; ui < SUPPLIES.length; ui++) {
@@ -1006,7 +1011,7 @@
     idx = clamp(parseInt(idx, 10) || 0, 0, LAST_STAGE);
     if (idx > (profile.unlockedStage || 0) && !S.debugUnlock) idx = clamp(profile.unlockedStage || 0, 0, LAST_STAGE);
     if (!profile.heroes[KNIGHTS[profile.knight].id]) profile.knight = unlockedKnightList()[0] || 0;
-    resetStageArrays(); clearInput(); S.arena = false; S.rush = false;
+    resetStageArrays(); clearInput(); S.arena = false; S.rush = false; S.horde = false;
     S.stageIdx = idx; profile.currentStage = idx;
     S.zone = 0; S.zonePhase = "idle"; S.stageTime = 0; S.camX = 0; S.camTX = 0; S.runGold = 0; S.score = 0; S.combo = 0; S.comboT = 0;
     S.maxCombo = 0; S.kos = 0; S.hits = 0; S.dealt = 0; S.shake = 0; S.hitStop = 0; S.slowmo = 1; S.slowmoT = 0; S.finishT = 0; S.deadT = 0;
@@ -1055,7 +1060,7 @@
   function spawnWave(types) {
     var zs = S.zone * ZONE_W, n = types.length;
     for (var i = 0; i < n; i++) {
-      var type = types[i], ranged = type === "archer" || type === "hexer";
+      var type = types[i], tkind = (ENEMY[type] || {}).kind, ranged = tkind === "archer" || tkind === "caster";
       var x = zs + 720 + ((i * 137 + S.stageIdx * 53 + S.zone * 71) % 420) + (ranged ? 70 : 0);
       var y = GROUND_TOP + 38 + ((i * 67 + S.zone * 43 + S.stageIdx * 29) % 170);
       spawnEnemy(type, x, y, i % 2 === 0);
@@ -1118,8 +1123,8 @@
   function pauseGame() {
     if (S.screen !== "playing") return;
     clearInput(); showScreen("pause");
-    tx(EL.pauseSub, S.rush ? RUSH.name + " · Champion " + Math.min(RUSH.order.length, (S.rushIdx || 0) + 1) + " / " + RUSH.order.length : S.arena ? ARENA.name + " · Wave " + Math.max(1, S.arenaWave || 1) : STAGES[S.stageIdx].name + " · " + STAGES[S.stageIdx].zoneNames[S.zone]);
-    if (EL.restartBtn) tx(EL.restartBtn, S.rush ? "Restart Rush" : S.arena ? "Restart Arena" : "Restart Stage");
+    tx(EL.pauseSub, S.rush ? RUSH.name + " · Champion " + Math.min(RUSH.order.length, (S.rushIdx || 0) + 1) + " / " + RUSH.order.length : S.arena ? ARENA.name + " · Wave " + Math.max(1, S.arenaWave || 1) : S.horde ? HORDE.name + " · Wave " + Math.max(1, S.hordeWave || 1) : STAGES[S.stageIdx].name + " · " + STAGES[S.stageIdx].zoneNames[S.zone]);
+    if (EL.restartBtn) tx(EL.restartBtn, S.rush ? "Restart Rush" : S.arena ? "Restart Arena" : S.horde ? "Restart Horde" : "Restart Stage");
     if (A) A.pauseMusic();
   }
   function resumeGame() {
@@ -1127,9 +1132,9 @@
     showScreen("playing"); lastT = performance.now();
     if (A) { A.resumeMusic(); A.resume(); }
   }
-  function restartStage() { if (A) A.resumeMusic(); if (S.rush) { saveProfile(); startRush(); return; } if (S.arena) { saveProfile(); startArena(); return; } startStage(S.stageIdx); }
+  function restartStage() { if (A) A.resumeMusic(); if (S.rush) { saveProfile(); startRush(); return; } if (S.arena) { saveProfile(); startArena(); return; } if (S.horde) { saveProfile(); startHorde(); return; } startStage(S.stageIdx); }
   function quitToTitle() {
-    clearInput(); resetStageArrays(); BOT = null; P2 = null; ACT2 = null; S.rush = false; S.paused = false; S.slowmo = 1; S.slowmoT = 0; S.deadT = 0; S.finishT = 0; S.arena = false; S.reviveT = 0; S.ult = null;
+    clearInput(); resetStageArrays(); BOT = null; P2 = null; ACT2 = null; S.rush = false; S.paused = false; S.slowmo = 1; S.slowmoT = 0; S.deadT = 0; S.finishT = 0; S.arena = false; S.horde = false; S.reviveT = 0; S.ult = null;
     S.intro = 0; S.introOut = 0; S.bossCardT = 0; S.bossCardOut = 0;
     profile = loadProfile() || profile; saveProfile();
     showScreen("title"); refreshTitle(); music("title"); if (A) A.resume();
@@ -1148,6 +1153,7 @@
     if (S.stageCleared || S.screen !== "playing") return;
     if (S.arena) { arenaEnd(); return; }
     if (S.rush) { rushNext(); return; }
+    if (S.horde) { hordeEnd(); return; }
     S.stageCleared = true; S.zonePhase = "cleared"; S.finishT = 0; S.slowmo = 1; S.slowmoT = 0; clearInput();
     toggle(EL.goPrompt, false); toggle(EL.bossBar, false); hazards.length = 0; projectiles.length = 0;
     var st = STAGES[S.stageIdx], diff = DIFFICULTY[profile.insane ? "insane" : "normal"], bonus = Math.round((40 + S.stageIdx * 14) * diff.gold);
@@ -1179,26 +1185,27 @@
   }
   function fillResults(r) {
     var st = r.stage || STAGES[0];
-    tx(EL.resKicker, r.rush ? (r.rank === "S" ? "BOSS RUSH · ALL CHAMPIONS" : "BOSS RUSH · GAUNTLET") : r.arena ? "TRIAL ARENA" : (r.rank === "S" ? "STAGE CLEAR · PERFECT" : "STAGE CLEAR"));
-    tx(EL.resTitle, r.rush ? RUSH.name : r.arena ? ARENA.name : st.name); tx(EL.resRank, r.rush ? (r.rank === "S" ? "S" : "★") : r.arena ? "★" : r.rank);
+    tx(EL.resKicker, r.rush ? (r.rank === "S" ? "BOSS RUSH · ALL CHAMPIONS" : "BOSS RUSH · GAUNTLET") : r.arena ? "TRIAL ARENA" : r.horde ? "ENDLESS HORDE" : (r.rank === "S" ? "STAGE CLEAR · PERFECT" : "STAGE CLEAR"));
+    tx(EL.resTitle, r.rush ? RUSH.name : r.arena ? ARENA.name : r.horde ? HORDE.name : st.name); tx(EL.resRank, r.rush ? (r.rank === "S" ? "S" : "★") : (r.arena || r.horde) ? "★" : r.rank);
     EL.resRank.className = "rank-badge" + (!r.arena && !r.rush && r.rank === "A" ? " rank-a" : !r.arena && !r.rush && r.rank === "B" ? " rank-b" : "");
     tx(EL.resQuip, r.quip || ""); tx(EL.resTime, fmtTime(r.time || 0)); tx(EL.resKos, String(r.kos || 0)); tx(EL.resCombo, String(r.combo || 0));
     tx(EL.resGold, "+" + (r.gold || 0)); tx(EL.resScore, (r.score || 0).toLocaleString());
-    if (EL.resXp) tx(EL.resXp, r.rush ? "+" + (r.xp || 0) + " XP · " + (r.wave || 0) + " / " + RUSH.order.length + " champions" : r.arena ? "+" + (r.xp || 0) + " XP · wave " + r.wave : "+" + (r.xp || 0) + " XP" + (r.levelUps > 0 ? " · LEVEL UP ×" + r.levelUps : ""));
+    if (EL.resXp) tx(EL.resXp, r.rush ? "+" + (r.xp || 0) + " XP · " + (r.wave || 0) + " / " + RUSH.order.length + " champions" : r.arena ? "+" + (r.xp || 0) + " XP · wave " + r.wave : r.horde ? "+" + (r.xp || 0) + " XP · horde wave " + r.wave : "+" + (r.xp || 0) + " XP" + (r.levelUps > 0 ? " · LEVEL UP ×" + r.levelUps : ""));
     if (EL.resXpFill) wid(EL.resXpFill, P ? clamp(P.xp / P.xpNeed * 100, 0, 100) : 0);
     var notes = [];
     if (r.unlocked && r.unlocked.length) notes.push("New knight unlocked: " + r.unlocked.join(", ") + "!");
     if (r.rescued) notes.push(r.rescued.name + " is safe!");
     if (r.arena && r.wave >= ARENA.unlockWave) notes.push("Trial Arena best: wave " + r.wave + "!");
+    if (r.horde) notes.push("Endless Horde best: wave " + r.wave + "!");
     if (r.points > 0) notes.push(r.points + " stat point" + (r.points > 1 ? "s" : "") + " to spend — open Hero to level up.");
     if (EL.resNew) { EL.resNew.textContent = notes.join(" "); EL.resNew.classList.toggle("hidden", notes.length === 0); }
     if (EL.resLevelBtn) EL.resLevelBtn.classList.toggle("hidden", !(r.points > 0) || r.arena);
-    tx(EL.resNextBtn, (r.arena || r.rush) ? "Back to Map →" : (r.stageIdx === LAST_STAGE ? "See the Ending →" : "Continue Journey →"));
-    tx(EL.resReplayBtn, (r.arena || r.rush) ? "Try Again" : "Replay Stage");
+    tx(EL.resNextBtn, (r.arena || r.rush || r.horde) ? "Back to Map →" : (r.stageIdx === LAST_STAGE ? "See the Ending →" : "Continue Journey →"));
+    tx(EL.resReplayBtn, (r.arena || r.rush || r.horde) ? "Try Again" : "Replay Stage");
   }
   function resultsNext() {
     if (!S.results) return;
-    if (S.results.arena || S.results.rush) { S.rush = false; openMap(); return; }
+    if (S.results.arena || S.results.rush || S.results.horde) { S.rush = false; S.horde = false; openMap(); return; }
     if (S.stageIdx === LAST_STAGE) { openCutscene("ending", function () { showVictory(); }); return; }
     var rescued = S.results.rescued;
     if (rescued) {
@@ -1227,7 +1234,7 @@
       setBanner("KNOCKED DOWN!", P.k.name + " is down — " + mate.k.name + ", stand close to revive!", "red", 2.1);
       return;
     }
-    if (BOT && allyOn && !P.allyReviveUsed && !S.arena && !S.rush && P === ACT1) {
+    if (BOT && allyOn && !P.allyReviveUsed && !S.arena && !S.rush && !S.horde && P === ACT1) {
       P.allyReviveUsed = true; P.dead = true; P.reviveT = 0; P.reviveNeedAlly = false; S.reviveT = 2.4; S.reviveNeedAlly = true;
       setBanner("KNOCKED DOWN!", BOT.k.name + " is running to help!", "red", 1.9);
       return;
@@ -1271,6 +1278,7 @@
     if (S.screen !== "playing") return;
     if (S.arena) { arenaEnd(); return; }
     if (S.rush) { rushEnd(); return; }
+    if (S.horde) { hordeEnd(); return; }
     S.slowmo = 1; S.slowmoT = 0; S.deadT = 0; clearInput();
     profile.currentStage = Math.min(S.stageIdx, profile.unlockedStage || 0); saveProfile();
     tx(EL.overSub, STAGES[S.stageIdx].zoneNames[S.zone] + " got the better of " + (P ? P.k.name : "your knight") + ". The campfire is still warm — retry when ready.");
@@ -1283,7 +1291,7 @@
     profile = loadProfile() || profile;
     if (!profile.heroes[KNIGHTS[profile.knight].id]) profile.knight = unlockedKnightList()[0] || 0;
     resetStageArrays(); clearInput(); BOT = null;
-    S.arena = false; S.rush = true; S.rushIdx = 0; S.rushDefeated = 0; S.rushXp = 0; S.stageIdx = 0; S.zone = 0; S.zonePhase = "fighting"; S.arenaWave = 0;
+    S.arena = false; S.rush = true; S.horde = false; S.rushIdx = 0; S.rushDefeated = 0; S.rushXp = 0; S.stageIdx = 0; S.zone = 0; S.zonePhase = "fighting"; S.arenaWave = 0;
     S.stageTime = 0; S.camX = 0; S.camTX = 0; S.runGold = 0; S.score = 0; S.combo = 0; S.comboT = 0; S.maxCombo = 0; S.kos = 0; S.hits = 0; S.dealt = 0;
     S.shake = 0; S.hitStop = 0; S.slowmo = 1; S.slowmoT = 0; S.finishT = 0; S.deadT = 0; S.reviveT = 0; S.ult = null; S.stageCleared = false;
     S.goT = 0; S.bannerT = 0; S.flashA = 0; S.results = null; S.intro = 0; S.introOut = 0; S.bossCardT = 0; S.bossCardOut = 0; S.bossCardSeen = true; S.comboRankIdx = 0; S.paused = false; S.stageLevelUps = 0;
@@ -1348,7 +1356,7 @@
     if (cleared) { var bonus = Math.round(300 * diff.gold); profile.gold += bonus; S.runGold += bonus; }
     var unlocked = checkUnlocks(); saveProfile();
     S.results = { arena: false, rush: true, stage: { name: RUSH.name }, wave: S.rushDefeated || 0, time: S.stageTime, kos: S.kos, combo: S.maxCombo, gold: S.runGold, score: S.score, rank: cleared ? "S" : "★", xp: S.rushXp || 0, levelUps: S.stageLevelUps || 0,
-      points: 0, unlocked: unlocked.map(function (k) { return k.name; }), quip: cleared ? "All twelve champions toppled in one breath! The bards will need a bigger lute." : (S.rushDefeated || 0) + " of " + RUSH.order.length + " champions beaten. Best rush: " + profile.rushBest + ".", rescued: null };
+      points: 0, unlocked: unlocked.map(function (k) { return k.name; }), quip: cleared ? "All sixteen champions toppled in one breath! The bards will need a bigger lute." : (S.rushDefeated || 0) + " of " + RUSH.order.length + " champions beaten. Best rush: " + profile.rushBest + ".", rescued: null };
     fillResults(S.results); showScreen("results"); if (A) { A.sfx("fanfare"); A.setMusic("map"); A.resumeMusic(); }
   }
 
@@ -1358,7 +1366,7 @@
     profile = loadProfile() || profile;
     if (!profile.heroes[KNIGHTS[profile.knight].id]) profile.knight = unlockedKnightList()[0] || 0;
     resetStageArrays(); clearInput(); BOT = null;
-    S.arena = true; S.rush = false; S.arenaWave = 0; S.arenaXp = 0; S.stageIdx = 0; S.zone = 0; S.zonePhase = "fighting";
+    S.arena = true; S.rush = false; S.horde = false; S.arenaWave = 0; S.arenaXp = 0; S.stageIdx = 0; S.zone = 0; S.zonePhase = "fighting";
     S.stageTime = 0; S.camX = 0; S.camTX = 0; S.runGold = 0; S.score = 0; S.combo = 0; S.comboT = 0; S.maxCombo = 0; S.kos = 0; S.hits = 0; S.dealt = 0;
     S.shake = 0; S.hitStop = 0; S.slowmo = 1; S.slowmoT = 0; S.finishT = 0; S.deadT = 0; S.reviveT = 0; S.ult = null; S.stageCleared = false;
     S.goT = 0; S.bannerT = 0; S.flashA = 0; S.results = null; S.intro = 0; S.introOut = 0; S.bossCardT = 0; S.bossCardOut = 0; S.bossCardSeen = true; S.comboRankIdx = 0; S.paused = false;
@@ -1394,6 +1402,7 @@
       }
       setBanner("WAVE " + wave, "Foes: " + count, "gold", 1.5); if (A) A.sfx("stage");
     }
+    for (var wa = 0; wa < 2; wa++) { var wact = wa === 0 ? ACT1 : ACT2; if (wact && wact.state === "victory") { wact.state = "idle"; wact.stateT = 0; } }
     var gained = checkUnlocks();
     if (gained.length) { saveProfile(); setBanner("KNIGHT UNLOCKED!", gained[0].name + " joins the roster!", "gold", 2.8); if (A) A.sfx("fanfare"); }
   }
@@ -1429,6 +1438,87 @@
     var wave = S.arenaWave, quip = wave >= 15 ? "The arena crowd roars your name!" : wave >= 10 ? "A grand showing. The crowd wants more!" : wave >= 5 ? "A brave run through the trials." : "The arena is tough. Shop, level up and try again.";
     S.results = { arena: true, stage: { name: ARENA.name }, wave: wave, time: S.stageTime, kos: S.kos, combo: S.maxCombo, gold: S.runGold, score: S.score, rank: "★", xp: S.arenaXp || 0, levelUps: S.stageLevelUps || 0,
       points: 0, unlocked: unlocked.map(function (k) { return k.name; }), quip: quip + " Best wave: " + profile.arenaBest + ".", rescued: null };
+    fillResults(S.results); showScreen("results"); if (A) { A.sfx("fanfare"); A.setMusic("map"); A.resumeMusic(); }
+  }
+
+  /* ------------------------------------------------------------ endless horde */
+  function startHorde() {
+    profile = loadProfile() || profile;
+    if (!profile.heroes[KNIGHTS[profile.knight].id]) profile.knight = unlockedKnightList()[0] || 0;
+    resetStageArrays(); clearInput(); BOT = null;
+    S.horde = true; S.arena = false; S.rush = false; S.hordeWave = 0; S.hordeXp = 0; S.stageIdx = 0; S.zone = 0; S.zonePhase = "fighting";
+    S.stageTime = 0; S.camX = 0; S.camTX = 0; S.runGold = 0; S.score = 0; S.combo = 0; S.comboT = 0; S.maxCombo = 0; S.kos = 0; S.hits = 0; S.dealt = 0;
+    S.shake = 0; S.hitStop = 0; S.slowmo = 1; S.slowmoT = 0; S.finishT = 0; S.deadT = 0; S.reviveT = 0; S.ult = null; S.stageCleared = false;
+    S.goT = 0; S.bannerT = 0; S.flashA = 0; S.results = null; S.intro = 0; S.introOut = 0; S.bossCardT = 0; S.bossCardOut = 0; S.bossCardSeen = true; S.comboRankIdx = 0; S.paused = false;
+    S.stageLevelUps = 0;
+    document.body.classList.remove("intro"); toggle(EL.bossBar, false); toggle(EL.goPrompt, false); hideBanner();
+    if (EL.intro) { EL.intro.classList.remove("show", "out"); EL.intro.classList.add("hidden"); }
+    if (EL.bossCard) { EL.bossCard.classList.remove("show", "out"); EL.bossCard.classList.add("hidden"); }
+    P2 = null; ACT2 = null; makePlayer(); P.x = 230; P.y = 560; makePlayer2(); if (P2) { P2.x = 165; P2.y = 612; } makeBot();
+    showScreen("playing"); resize();
+    if (EL.hintBar) EL.hintBar.classList.remove("fade");
+    try { Art.drawKnightPortrait(EL.hudEmblem, knightArt(profile.knight), 0.2); } catch (e) {}
+    tx(EL.hudKnightName, P.k.name); tx(EL.stageName, HORDE.name);
+    if (A) { A.init(); A.resume(); A.setMusic(HORDE.music); A.resumeMusic(); A.sfx("intro"); }
+    setBanner(HORDE.name, "Endless waves · best wave " + (profile.hordeBest || 0), "gold", 2.0);
+    S.zonePhase = "cleared"; S.goT = 0.7;
+    updateHud(true);
+  }
+  function startHordeWave() {
+    S.hordeWave++; if (S.hordeWave > 1) S.score += 140 * S.hordeWave;
+    profile.hordeBest = Math.max(profile.hordeBest || 0, S.hordeWave);
+    var wave = S.hordeWave, pools = HORDE.pools, pool = pools[Math.min(pools.length - 1, Math.floor((wave - 1) / 3))];
+    var count = Math.min(9, (HORDE.startFoes || 3) + Math.floor(wave / 2) + (wave >= 6 ? 1 : 0));
+    if (wave % HORDE.miniBossWave === 0) {
+      var kinds = HORDE.miniBosses, mk = kinds[(Math.floor(wave / HORDE.miniBossWave) - 1) % kinds.length];
+      spawnHordeBoss(mk, wave);
+      setBanner("HORDE WAVE " + wave, "Champion: " + mk.toUpperCase(), "boss", 1.9); if (A) A.sfx("bossRoar");
+    } else {
+      var elite = wave >= (HORDE.eliteWave || 4), hpk = 1 + (wave - 1) * 0.14 + (elite ? 0.18 : 0);
+      for (var i = 0; i < count; i++) {
+        var type = pool[(i + wave) % pool.length];
+        var x = 760 + ((i * 137 + wave * 71) % 420), y = GROUND_TOP + 38 + ((i * 67 + wave * 43) % 170);
+        var e = spawnEnemy(type, x, y, i % 2 === 0);
+        e.hp = Math.round(e.hp * hpk); e.maxHp = e.hp; e.xpVal = Math.round(e.xpVal * (1 + wave * 0.07)); e.elite = elite;
+        if (elite) e.scale = e.scale * 1.06;
+      }
+      setBanner(elite ? "HORDE WAVE " + wave + " · ELITE" : "HORDE WAVE " + wave, "Foes: " + count + (elite ? " · they hit harder and move faster" : ""), "gold", 1.5); if (A) A.sfx("stage");
+    }
+    for (var wa = 0; wa < 2; wa++) { var wact = wa === 0 ? ACT1 : ACT2; if (wact && wact.state === "victory") { wact.state = "idle"; wact.stateT = 0; } }
+    var gained = checkUnlocks();
+    if (gained.length) { saveProfile(); setBanner("KNIGHT UNLOCKED!", gained[0].name + " joins the roster!", "gold", 2.8); if (A) A.sfx("fanfare"); }
+  }
+  function spawnHordeBoss(kind, wave) {
+    var spec = rushSpec(kind), hpScale = 0.66 + wave * 0.05, hp = Math.round(spec.hp * hpScale);
+    boss = { type: "boss", isBoss: true, bossKind: spec.kind, name: spec.name, title: spec.title, x: 900, y: 560, z: 0, vz: 0, vx: 0, facing: -1, state: "idle", stateT: 0, actKind: "", actDur: 0.8, phase: 1,
+      hp: hp, maxHp: hp, hitFlash: 0, seed: 4.3, scale: spec.scale * 0.9, dead: false, deadT: 0, cd: 1.4, cycle: 0, hitDone: false, lockX: 0, lockY: 560, chargeDir: -1, teleT: 0, skipTurn: false,
+      acts: spec.acts || null, phases: spec.phases || 2, spec: spec, adds: spec.adds || ["grunt"], banter: "", horde: true, slowT: 0, burnT: 0, poisonT: 0, stunT: 0, burnTick: 0, poisonTick: 0, xpVal: 64 + wave * 8 };
+    tx(EL.bossTitle, spec.title); tx(EL.bossName, spec.name); wid(EL.bossFill, 100); toggle(EL.bossBar, true);
+    burst(boss.x, boss.y, 30, "#ffcf7a", 14, "dust", 1.2); ring(boss.x, boss.y - 2, "#ff8a5c", 130);
+  }
+  function hordeWaveClear() {
+    S.zonePhase = "cleared"; S.goT = 1.5;
+    var diff = DIFFICULTY[profile.insane ? "insane" : "normal"], wave = S.hordeWave;
+    var gold = Math.round((HORDE.goldPerWave + wave * 2) * diff.gold * ((P && P.goldMult) || 1));
+    S.runGold += gold; S.score += 220 + wave * 45;
+    S.hordeXp = Math.round((HORDE.xpPerWave + wave * 5) * diff.xp);
+    gainXP(S.hordeXp, false);
+    var hlist = [ACT1, ACT2];
+    for (var h = 0; h < hlist.length; h++) { var ha = hlist[h]; if (ha && !ha.dead) ha.hp = Math.min(ha.maxHp, ha.hp + Math.round(ha.maxHp * 0.10)); }
+    popup(P.x, P.y - 150, "HORDE WAVE " + wave + " CLEAR!", "#ffe08a", 26); ring(P.x, P.y - 2, "#ffe08a", 100);
+    saveProfile();
+  }
+  function hordeEnd() {
+    if (!S.horde) return;
+    S.horde = false; S.zonePhase = "cleared"; S.finishT = 0; S.deadT = 0; S.slowmo = 1; S.slowmoT = 0; S.reviveT = 0; S.ult = null; clearInput();
+    toggle(EL.goPrompt, false); toggle(EL.bossBar, false); hazards.length = 0; projectiles.length = 0; boss = null; enemies.length = 0;
+    profile.gold = (profile.gold || 0) + S.runGold;
+    profile.hordeBest = Math.max(profile.hordeBest || 0, S.hordeWave);
+    profile.bestScore = Math.max(profile.bestScore || 0, S.score);
+    var unlocked = checkUnlocks(); saveProfile();
+    var wave = S.hordeWave, quip = wave >= 16 ? "The horde will sing of you for a hundred winters!" : wave >= 10 ? "The horde broke on your blades like waves on a cliff!" : wave >= 5 ? "A mighty stand. The horde keeps coming!" : "The horde is merciless. Level up and try again.";
+    S.results = { arena: false, rush: false, horde: true, stage: { name: HORDE.name }, wave: wave, time: S.stageTime, kos: S.kos, combo: S.maxCombo, gold: S.runGold, score: S.score, rank: "★", xp: S.hordeXp || 0, levelUps: S.stageLevelUps || 0,
+      points: 0, unlocked: unlocked.map(function (k) { return k.name; }), quip: quip + " Best horde: wave " + profile.hordeBest + ".", rescued: null };
     fillResults(S.results); showScreen("results"); if (A) { A.sfx("fanfare"); A.setMusic("map"); A.resumeMusic(); }
   }
 
@@ -1548,7 +1638,7 @@
     popup(b.x, b.y - 176, "CROWN SHATTERED!", "#ffe08a", 34);
     for (var i = 0; i < 4; i++) { burst(b.x + rnd(-40, 40), b.y - 60, 60, i % 2 ? "#ffe08a" : "#ff8a6a", 14, "star", 1.5); ring(b.x, b.y - 2, i % 2 ? "#ffe08a" : "#ff8a6a", 120 + i * 30); }
     shake(0.9); S.hitStop = Math.max(S.hitStop, 0.12); S.slowmo = 0.32; S.slowmoT = 1.05;
-    if (S.arena) { S.finishT = 0; S.zonePhase = "cleared"; S.goT = 1.1; } else { S.finishT = 1.25; S.zonePhase = "cleared"; }
+    if (S.arena || S.horde) { S.finishT = 0; S.zonePhase = "cleared"; S.goT = 1.1; } else { S.finishT = 1.25; S.zonePhase = "cleared"; }
     S.bannerT = 0; hideBanner();
     if (P && !P.dead) { P.state = "victory"; P.stateT = 0; P.vx = 0; P.facing = sign(b.x - P.x) || P.facing; }
     for (var dr = 0; dr < 2; dr++) spawnPickup("potion", b.x + rnd(-44, 44), b.y + rnd(-12, 12));
@@ -1946,7 +2036,7 @@
     if (P.chainT > 0 && P.state !== "attack") { P.chainT -= dt; if (P.chainT <= 0) P.nextStep = 0; }
     if (P.dead) { if (P.z > 0) { P.z += P.vz * dt; P.vz -= 1500 * dt; if (P.z < 0) { P.z = 0; P.vz = 0; } } return; }
     var zs = S.zone * ZONE_W, left = zs + 36, right = zs + ZONE_W - 36;
-    if ((S.zonePhase === "cleared" || S.finishT > 0) && S.zone < 3 && !S.arena && !S.rush) right = zs + ZONE_W + 40;
+    if ((S.zonePhase === "cleared" || S.finishT > 0) && S.zone < 3 && !S.arena && !S.rush && !S.horde) right = zs + ZONE_W + 40;
     if (P.state === "attack") updateAttack(dt);
     else if (P.state === "magic") updateMagic(dt);
     else if (P.state === "block") {
@@ -1980,7 +2070,7 @@
     P.x = clamp(P.x, left, right); P.y = clamp(P.y, GROUND_TOP + 18, GROUND_BOT - 4);
     if (P.isP2) { P.x = clamp(P.x, Math.max(left, S.camX + 26), Math.min(right, S.camX + VW - 26)); }
     if (P.z > 0 && (P.state === "hurt" || P.state === "attack" || P.state === "dodge" || P.state === "magic")) { P.z += P.vz * dt; P.vz -= 1500 * dt; if (P.z <= 0) { P.z = 0; P.vz = 0; } }
-    if ((S.zonePhase === "cleared") && S.zone < 3 && !S.arena && !S.rush && P.x > zs + ZONE_W - 20 && P.state !== "attack" && P.state !== "magic" && P.state !== "hurt" && P.state !== "dodge") advanceZone();
+    if ((S.zonePhase === "cleared") && S.zone < 3 && !S.arena && !S.rush && !S.horde && P.x > zs + ZONE_W - 20 && P.state !== "attack" && P.state !== "magic" && P.state !== "hurt" && P.state !== "dodge") advanceZone();
   }
   /* ------------------------------------------------------------ enemy AI */
   function aliveAdds() { var n = 0; for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) n++; return n; }
@@ -2026,6 +2116,7 @@
         var pr = { x: e.x + e.facing * 26, y: e.y, z: 44, vx: Math.cos(ang) * (shot === "dark" ? 330 : 270), vy: Math.sin(ang) * 190, radius: 11, dmg: def.dmg, owner: "enemy", life: 3.8 };
         if (shot === "fire") { pr.type = "fire"; pr.radius = 13; }
         else if (shot === "dark") { pr.type = "orb"; pr.color = "rgba(255,120,170,.92)"; pr.radius = 13; pr.homing = 0.55; }
+        else if (shot === "ice") { pr.type = "orb"; pr.color = "rgba(150,230,255,.95)"; pr.radius = 12; pr.kb = 0; }
         else { pr.type = "orb"; pr.color = "rgba(170,130,255,.9)"; }
         projectiles.push(pr);
       }
@@ -2564,11 +2655,14 @@
     if (S.arena) {
       if (S.zonePhase === "fighting" && !S.stageCleared && aliveAdds() === 0 && !(boss && !boss.dead)) arenaWaveClear();
       else if (S.zonePhase === "cleared") { S.goT -= dt; if (S.goT <= 0 && !(boss && !boss.dead)) { if (boss) { boss = null; toggle(EL.bossBar, false); } S.zonePhase = "fighting"; startArenaWave(); } }
+    } else if (S.horde) {
+      if (S.zonePhase === "fighting" && !S.stageCleared && aliveAdds() === 0 && !(boss && !boss.dead)) hordeWaveClear();
+      else if (S.zonePhase === "cleared") { S.goT -= dt; if (S.goT <= 0 && !(boss && !boss.dead)) { if (boss) { boss = null; toggle(EL.bossBar, false); } S.zonePhase = "fighting"; startHordeWave(); } }
     } else if (!S.rush && S.zone < 3 && S.zonePhase === "fighting" && !S.stageCleared && aliveAdds() === 0 && (!boss || boss.dead)) zoneCleared();
     var zs = S.zone * ZONE_W, maxCam = Math.max(zs, zs + ZONE_W - VW), tcam;
     if (P && !P.dead) {
       tcam = clamp(P.x - VW * 0.5 + P.facing * Math.min(70, VW * 0.07), zs, maxCam);
-      if (!S.arena && !S.rush && S.zonePhase === "cleared" && S.zone < 3) tcam = clamp(P.x - VW * 0.5, zs, Math.max(zs, zs + ZONE_W - VW + 60));
+      if (!S.arena && !S.rush && !S.horde && S.zonePhase === "cleared" && S.zone < 3) tcam = clamp(P.x - VW * 0.5, zs, Math.max(zs, zs + ZONE_W - VW + 60));
     } else tcam = S.camX;
     S.camX = lerp(S.camX, tcam, 1 - Math.exp(-6 * dt));
     if (P) P.y = clamp(P.y, GROUND_TOP + 18, GROUND_BOT - 4);
@@ -2593,7 +2687,7 @@
     var showCombo = S.combo >= 2; if (EL.comboWrap) { if (EL.comboWrap.classList.contains("on") !== showCombo) EL.comboWrap.classList.toggle("on", showCombo); }
     tx(EL.comboNum, String(S.combo)); wid(EL.comboFill, clamp(S.comboT / 2.4 * 100, 0, 100));
     var st = STAGES[S.stageIdx];
-    tx(EL.stageName, S.rush ? RUSH.name : S.arena ? ARENA.name : st.name);
+    tx(EL.stageName, S.rush ? RUSH.name : S.arena ? ARENA.name : S.horde ? HORDE.name : st.name);
     var deadBoss = boss && boss.dead;
     if (S.rush) {
       var rbossOn = boss && !boss.dead;
@@ -2605,6 +2699,11 @@
       tx(EL.objectiveText, S.zonePhase === "cleared" ? "Wave clear! Next wave coming…" : "Wave " + S.arenaWave + " · " + (aliveAdds() + (boss && !boss.dead ? 1 : 0)) + " foes left");
       var apk = "arena:" + S.arenaWave + ":" + S.zonePhase;
       if (ui.pipKey !== apk && EL.zonePips) { ui.pipKey = apk; var aph = ""; var aw = (S.arenaWave % 4 || 4) - (S.zonePhase === "fighting" ? 1 : 0); for (var ai = 0; ai < 4; ai++) aph += '<i class="' + (ai < aw ? "done" : ai === aw ? "now" : "") + '"></i>'; EL.zonePips.innerHTML = aph; }
+    } else if (S.horde) {
+      if (EL.zonePips) EL.zonePips.classList.remove("long");
+      tx(EL.objectiveText, S.zonePhase === "cleared" ? "Wave clear! Next wave coming…" : (boss && !boss.dead ? "Champion: " + boss.name : "Horde wave " + S.hordeWave + " · " + aliveAdds() + " foes left"));
+      var hpk = "horde:" + S.hordeWave + ":" + S.zonePhase;
+      if (ui.pipKey !== hpk && EL.zonePips) { ui.pipKey = hpk; var hph = ""; var hw = (S.hordeWave % 4 || 4) - (S.zonePhase === "fighting" ? 1 : 0); for (var hi = 0; hi < 4; hi++) hph += '<i class="' + (hi < hw ? "done" : hi === hw ? "now" : "") + '"></i>'; EL.zonePips.innerHTML = hph; }
     } else {
       if (EL.zonePips) EL.zonePips.classList.remove("long");
       tx(EL.objectiveText, S.zone === 3 ? (deadBoss ? "The champion is beaten" : st.goals[3]) : (S.zonePhase === "cleared" ? "Area clear — head right →" : st.goals[S.zone]));
@@ -2615,10 +2714,10 @@
         EL.zonePips.innerHTML = ph;
       }
     }
-    var bOn = !!(boss && !boss.gone && !boss.dead && !(S.arena && S.zonePhase === "cleared") && !S.rush);
+    var bOn = !!(boss && !boss.gone && !boss.dead && !(S.arena && S.zonePhase === "cleared") && !(S.horde && S.zonePhase === "cleared") && !S.rush);
     if (EL.bossBar && EL.bossBar.classList.contains("hidden") === bOn) EL.bossBar.classList.toggle("hidden", !bOn);
     if (bOn) wid(EL.bossFill, clamp(boss.hp / boss.maxHp * 100, 0, 100));
-    var goOn = !S.arena && !S.rush && S.zonePhase === "cleared" && S.zone < 3 && !S.stageCleared && S.screen === "playing";
+    var goOn = !S.arena && !S.rush && !S.horde && S.zonePhase === "cleared" && S.zone < 3 && !S.stageCleared && S.screen === "playing";
     if (EL.goPrompt && EL.goPrompt.classList.contains("hidden") === goOn) EL.goPrompt.classList.toggle("hidden", !goOn);
   }
   function render() {
@@ -2626,7 +2725,7 @@
     var titleLike = S.screen === "title" || S.screen === "select" || S.screen === "map" || (S.screen === "how" && S.howReturn !== "pause") || (S.screen === "pause" && !P);
     if (titleLike || !P) { Art.drawTitleScene(ctx, VW, S.time, KNIGHT_ART); return; }
     var st = STAGES[S.stageIdx], cam = S.camX, shx = 0, shy = 0;
-    var theme = S.arena ? ARENA.theme : (st.theme != null ? st.theme : 0);
+    var theme = S.arena ? ARENA.theme : S.horde ? HORDE.theme : (st.theme != null ? st.theme : 0);
     if (S.shake > 0.01 && profile.options.shake !== false) { shx = (Math.random() - 0.5) * S.shake * 18; shy = (Math.random() - 0.5) * S.shake * 9; }
     var zoom = 1;
     if (S.intro > 0) { var zu = clamp(S.intro / S.introDur, 0, 1); zoom = 1 + 0.14 * (1 - zu) * (1 - zu); }
@@ -2656,8 +2755,8 @@
         Art.drawShadow(ctx, o.x, o.y - 2, (o.isBoss ? 58 : 30) * sc * sh, (o.isBoss ? 15 : 9) * sc * sh, 0.32);
         var drawE = o;
         if (!o.isBoss && o.state === "windup") {
-          if (o.type === "archer" || o.type === "crossbow") drawE = { x: o.x, y: o.y, z: o.z, facing: o.facing, state: "aim", stateT: o.stateT, type: o.type, hitFlash: o.hitFlash, seed: o.seed, scale: o.scale };
-          else if (o.type === "hexer" || o.type === "mage" || o.type === "cultist") drawE = { x: o.x, y: o.y, z: o.z, facing: o.facing, state: "cast", stateT: o.stateT, type: o.type, hitFlash: o.hitFlash, seed: o.seed, scale: o.scale };
+          if (o.type === "archer" || o.type === "crossbow" || o.type === "clockwork") drawE = { x: o.x, y: o.y, z: o.z, facing: o.facing, state: "aim", stateT: o.stateT, type: o.type, hitFlash: o.hitFlash, seed: o.seed, scale: o.scale };
+          else if (o.type === "hexer" || o.type === "mage" || o.type === "cultist" || o.type === "shardling") drawE = { x: o.x, y: o.y, z: o.z, facing: o.facing, state: "cast", stateT: o.stateT, type: o.type, hitFlash: o.hitFlash, seed: o.seed, scale: o.scale };
         }
         if (o.dead) { ctx.save(); ctx.globalAlpha = clamp(o.deadT / 0.6, 0, 1); Art.drawEnemy(ctx, drawE, S.time); ctx.restore(); }
         else Art.drawEnemy(ctx, drawE, S.time);
@@ -2713,7 +2812,7 @@
       if (S.slowmoT > 0) { S.slowmoT -= real; if (S.slowmoT <= 0) S.slowmo = 1; }
       tickRevives(real);
       if (S.finishT > 0) { S.finishT -= real; if (S.finishT <= 0) { S.finishT = 0; S.slowmo = 1; stageClear(); } }
-      if (S.deadT > 0) { S.deadT -= real; if (S.deadT <= 0) { S.deadT = 0; S.slowmo = 1; if (S.arena) arenaEnd(); else showGameOver(); } }
+      if (S.deadT > 0) { S.deadT -= real; if (S.deadT <= 0) { S.deadT = 0; S.slowmo = 1; if (S.arena) arenaEnd(); else if (S.horde) hordeEnd(); else showGameOver(); } }
     }
     if (S.screen === "cutscene" && S.cut && EL.cutCanvas) {
       var sl = S.cut.slides[S.cut.index];
@@ -2837,6 +2936,7 @@
     if (EL.p2Toggle) EL.p2Toggle.addEventListener("click", function () { initAudio(); p2Cycle(true); if (A) A.sfx("click"); });
     if (EL.p2MapBtn) EL.p2MapBtn.addEventListener("click", function () { initAudio(); p2Cycle(false); if (A) A.sfx("click"); });
     if (EL.rushBtn) EL.rushBtn.addEventListener("click", function () { initAudio(); if (A) A.sfx("confirm"); profile = loadProfile() || profile; if (!profile.heroes[KNIGHTS[profile.knight].id]) profile = defaultProfile(); saveProfile(); startRush(); lastT = performance.now(); });
+    if (EL.hordeBtn) EL.hordeBtn.addEventListener("click", function () { initAudio(); if (A) A.sfx("confirm"); profile = loadProfile() || profile; if (!profile.heroes[KNIGHTS[profile.knight].id]) profile = defaultProfile(); saveProfile(); startHorde(); lastT = performance.now(); });
     if (allyBtn) allyBtn.addEventListener("click", function () { initAudio(); setAlly(!allyOn); if (A) A.sfx("click"); });
     window.addEventListener("keydown", onKeyDown); window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", clearInput);
@@ -2867,6 +2967,7 @@
       if (t.getAttribute("data-shop") != null) { S.shopTab = "weapons"; openShop("map"); return; }
       if (t.getAttribute("data-arena") != null) { if (A) A.sfx("confirm"); startArena(); lastT = performance.now(); return; }
       if (t.getAttribute("data-rush") != null) { if (A) A.sfx("confirm"); startRush(); lastT = performance.now(); return; }
+      if (t.getAttribute("data-horde") != null) { if (A) A.sfx("confirm"); startHorde(); lastT = performance.now(); return; }
       selectMapStage(parseInt(t.getAttribute("data-stage"), 10) || 0);
     });
     if (EL.upgradeList) EL.upgradeList.addEventListener("click", function (e) {
@@ -2908,7 +3009,7 @@
     if (EL.restartBtn) EL.restartBtn.addEventListener("click", function () { if (A) A.sfx("click"); restartStage(); });
     if (EL.quitBtn) EL.quitBtn.addEventListener("click", function () { if (A) A.sfx("click"); quitToTitle(); });
     if (EL.resNextBtn) EL.resNextBtn.addEventListener("click", function () { if (A) A.sfx("confirm"); resultsNext(); });
-    if (EL.resReplayBtn) EL.resReplayBtn.addEventListener("click", function () { if (A) A.sfx("click"); if (S.results && S.results.arena) { startArena(); lastT = performance.now(); } else if (S.results && S.results.rush) { startRush(); lastT = performance.now(); } else restartStage(); });
+    if (EL.resReplayBtn) EL.resReplayBtn.addEventListener("click", function () { if (A) A.sfx("click"); if (S.results && S.results.arena) { startArena(); lastT = performance.now(); } else if (S.results && S.results.rush) { startRush(); lastT = performance.now(); } else if (S.results && S.results.horde) { startHorde(); lastT = performance.now(); } else restartStage(); });
     if (EL.resLevelBtn) EL.resLevelBtn.addEventListener("click", function () { initAudio(); openHero("results"); });
     if (EL.retryBtn) EL.retryBtn.addEventListener("click", function () { if (A) A.sfx("click"); restartStage(); });
     if (EL.goQuitBtn) EL.goQuitBtn.addEventListener("click", function () { if (A) A.sfx("click"); quitToTitle(); });
@@ -2939,13 +3040,13 @@
           player: P ? { x: P.x, y: P.y, z: P.z, hp: P.hp, maxHp: P.maxHp, mana: P.mana, maxMana: P.maxMana, state: P.state, facing: P.facing, dead: P.dead, level: P.level, xp: P.xp, xpNeed: P.xpNeed, points: P.points, dmg: P.dmg, speed: P.speed, crit: P.crit, blockPct: P.blockPct, wtype: P.wtype, shieldId: P.shieldId, petId: P.petId, magicKind: P.magicKind, revives: P.revives, allyReviveUsed: P.allyReviveUsed } : null,
           allyOn: allyOn, ally: BOT ? { x: BOT.x, y: BOT.y, state: BOT.state, knight: BOT.id, facing: BOT.facing, combo: BOT.combo } : null,
           intro: S.intro > 0, introOut: S.introOut > 0, bossCard: S.bossCardT > 0, comboRank: S.comboRankIdx, arena: S.arena, arenaWave: S.arenaWave, reviveT: S.reviveT, reviveNeedAlly: S.reviveNeedAlly, ult: S.ult ? S.ult.t : null,
-          rush: !!S.rush, rushIdx: S.rushIdx || 0, rushDefeated: S.rushDefeated || 0, rushBest: profile.rushBest || 0, coop: !!(profile.p2 && profile.p2.on), p2Knight: profile.p2 ? profile.p2.knight : 1, spellblade: P ? (P.spellbladeKind || "") : "",
+          rush: !!S.rush, rushIdx: S.rushIdx || 0, rushDefeated: S.rushDefeated || 0, rushBest: profile.rushBest || 0, horde: !!S.horde, hordeWave: S.hordeWave || 0, hordeBest: profile.hordeBest || 0, coop: !!(profile.p2 && profile.p2.on), p2Knight: profile.p2 ? profile.p2.knight : 1, spellblade: P ? (P.spellbladeKind || "") : "",
           p2: P2 ? { x: P2.x, y: P2.y, z: P2.z, hp: P2.hp, maxHp: P2.maxHp, mana: P2.mana, state: P2.state, facing: P2.facing, dead: P2.dead, knight: P2.id, reviveT: P2.reviveT, reviveNeedAlly: P2.reviveNeedAlly, invuln: P2.invuln, dmg: P2.dmg } : null, p2HudVisible: !!(EL.hudP2 && !EL.hudP2.classList.contains("hidden")),
           camX: S.camX, unlocked: profile.unlockedStage, cleared: profile.cleared.slice(), princesses: profile.princesses.slice(), completed: !!profile.completed, insane: !!profile.insane,
           upgrades: { damage: profile.upgrades.damage, vitality: profile.upgrades.vitality, focus: profile.upgrades.focus, fortune: profile.upgrades.fortune },
           heroes: JSON.parse(JSON.stringify(profile.heroes)), ownedWeapons: profile.ownedWeapons.slice(), ownedShields: profile.ownedShields.slice(), ownedPets: profile.ownedPets.slice(), inventory: { feather: profile.inventory.feather || 0 },
           heroLevel: h ? h.lvl : null, arenaBest: profile.arenaBest || 0, unlocks: Object.keys(profile.heroes),
-          results: S.results ? { arena: !!S.results.arena, rush: !!S.results.rush, rank: S.results.rank, time: S.results.time, kos: S.results.kos, combo: S.results.combo, gold: S.results.gold, score: S.results.score, xp: S.results.xp, wave: S.results.wave || 0, unlocked: S.results.unlocked || [], rescued: S.results.rescued ? S.results.rescued.id : null, levelUps: S.results.levelUps || 0 } : null };
+          results: S.results ? { arena: !!S.results.arena, rush: !!S.results.rush, horde: !!S.results.horde, rank: S.results.rank, time: S.results.time, kos: S.results.kos, combo: S.results.combo, gold: S.results.gold, score: S.results.score, xp: S.results.xp, wave: S.results.wave || 0, unlocked: S.results.unlocked || [], rescued: S.results.rescued ? S.results.rescued.id : null, levelUps: S.results.levelUps || 0 } : null };
       },
       startAdventure: function (knightIdx) { initAudio(); profile = defaultProfile(); S.selKnight = clamp(parseInt(knightIdx, 10) || 0, 0, KNIGHTS.length - 1); S.selectKeep = false; confirmKnight(); return S.screen; },
       startCutscene: function (kind, openSelectAfter) { openCutscene(kind || "intro", function () { if (openSelectAfter !== false) openSelect(true); }); return S.screen; },
@@ -2958,6 +3059,8 @@
       skipIntro: function () { if (S.intro > 0) { skipIntro(); return true; } if (S.bossCardT > 0) { endBossCard(); return true; } return false; },
       startArena: function () { startArena(); lastT = performance.now(); return S.screen; },
       endArena: function () { if (S.arena) { arenaEnd(); return S.screen; } return false; },
+      startHorde: function () { startHorde(); lastT = performance.now(); return S.screen; },
+      endHorde: function () { if (S.horde) { hordeEnd(); return S.screen; } return false; },
       jumpToZone: function (z) {
         if (S.screen !== "playing") return false;
         enemies.length = 0; props.length = 0; pickups.length = 0; projectiles.length = 0; hazards.length = 0; particles.length = 0; popups.length = 0; slashes.length = 0; boss = null;
