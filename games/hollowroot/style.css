@@ -170,6 +170,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:21px;padding:0 
 .titleBtns .btn.primary{padding:11px 22px}
 .btnIc{font-size:12px;opacity:.8}
 .bestLine{margin:14px 0 0;font-size:11.5px;color:#b9cbb7;line-height:1.45}
+.titleNews{margin:10px 0 0;font-size:11px;font-weight:700;letter-spacing:.5px;color:#ffe27a;text-shadow:0 1px 6px rgba(0,0,0,.6)}
 .titleFoot{margin:8px 0 0;font-size:10.5px;color:#849b86;line-height:1.45}
 .titleMute{position:fixed;top:14px;right:15px;pointer-events:auto;z-index:2}
 .titleHint{position:fixed;right:18px;bottom:14px;font-size:10.5px;color:rgba(231,241,226,.72);letter-spacing:.4px;text-shadow:0 1px 3px #000;pointer-events:none}

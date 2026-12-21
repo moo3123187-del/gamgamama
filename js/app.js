@@ -4,6 +4,7 @@
 (function () {
   "use strict";
 
+  var BUILD = "20261221b";              /* bump on each games update so iframes and thumbnails skip old caches */
   var CHUNK = 12;                       /* cards added per batch */
   var FILL_GAP = 60;                    /* ms between background batches */
   var fillTimer = null;
@@ -79,7 +80,7 @@
       ' aria-label="Play ' + esc(g.title) + '. ' + esc(g.controls) + '"' +
       ' title="' + esc(g.title) + ' — controls: ' + esc(g.controls) + '">' +
       '<div class="thumb" style="background:linear-gradient(140deg,' + esc(g.tint) + ')">' +
-        '<img class="shot" src="thumbs/' + esc(g.slug) + '.jpg" alt="" width="440" height="275" loading="lazy" decoding="async"' +
+        '<img class="shot" src="thumbs/' + esc(g.slug) + '.jpg?v=' + BUILD + '" alt="" width="440" height="275" loading="lazy" decoding="async"' +
           ' onerror="this.remove()">' +
         '<span aria-hidden="true">' + esc(g.icon) + '</span>' +
         '<span class="play">▶ PLAY</span>' +
@@ -249,10 +250,10 @@
     if (!g) return;
     if (current) stopFrame();
     current = g;
-    frame.src = "games/" + g.slug + "/index.html";
+    frame.src = "games/" + g.slug + "/index.html?v=" + BUILD;
     playerTitle.textContent = g.title + "  ·  " + g.controls;
     if (playerFps) { playerFps.textContent = ""; playerFps.className = "player-fps"; }
-    document.getElementById("openTab").href = "games/" + g.slug + "/index.html";
+    document.getElementById("openTab").href = "games/" + g.slug + "/index.html?v=" + BUILD;
     player.className = "player" + (boostOn ? " perf" : "");
     if (boostBtn) boostBtn.setAttribute("aria-pressed", String(boostOn));
     lowStreak = 0;
@@ -386,7 +387,7 @@
   if (muteBtn) muteBtn.addEventListener("click", function () { setMute(!muted, true); });
   frame.addEventListener("load", frameReady);
   document.getElementById("reloadBtn").addEventListener("click", function () {
-    if (current) frame.src = "games/" + current.slug + "/index.html?r=" + new Date().getTime();
+    if (current) frame.src = "games/" + current.slug + "/index.html?r=" + new Date().getTime() + "&v=" + BUILD;
   });
   document.getElementById("fsBtn").addEventListener("click", toggleFullscreen);
 
