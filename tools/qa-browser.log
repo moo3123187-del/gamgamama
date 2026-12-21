@@ -14,26 +14,38 @@ PASS adult search shows the blocked page
 PASS adult address shows the blocked page
 PASS the browser never puts web sites in a frame
 PASS Home shows the about:blank start page
-PASS search returns results inside the hub — 10 results · Search results · DuckDuckGo · adult results are hidden
+PASS typing google.com shows the hub search page — {"form":true,"status":"google.com runs as the hub search · start page","val":"about:blank"}
+PASS an adult google.com search is blocked
+PASS typing youtube.com shows the hub search page — {"form":true,"status":"youtube.com runs as the hub search · start page"}
+PASS search returns results inside the hub — 16 results · Search results · DuckDuckGo + Wikipedia · adult results are hidden
 PASS no adult result is shown
-PASS every result has a title and a https link — International Space Station - NASA | International Space Station - Wikipedia | Space station - Wikipedia | Spot The Station - NASA
-PASS results include snippets — 10 snippets
-PASS first result opens in the hub reader — International Space Station - NASA · 15547 chars
+PASS every result has a title and a https link — International Space Station - NASA | International Space Station - Wikipedia | Spot The Station - NASA | Space station - Wikipedia
+PASS results include snippets — 16 snippets
+PASS search merges Wikipedia results with DuckDuckGo
+PASS first result opens in the hub reader — International Space Station - NASA · 15539 chars
 PASS address bar and status show the reader page — Reader view · www.nasa.gov · adult sites are blocked
 PASS reader page keeps clickable links — 308 links, 79 images
 PASS in-page link opens inside the hub reader — News & Events → NASA News
 PASS Back returns to the previous page
+PASS a google.com/search address shows hub results — 17 results · Results for “rocket engine”
+PASS google.com/search shows no Chrome blocked message
+PASS a bing.com/search address shows hub results
+PASS YouTube search opens hub results with YouTube videos — 12 results, 1 from YouTube
+PASS a YouTube search result opens the embedded video player — https://www.youtube-nocookie.com/embed/tj4knR4r1UU?rel=0
+PASS Back from the video returns to the YouTube results with no frame left
 PASS typing a domain opens it in the reader — example.com → Example Domain
 PASS address bar normalises the domain to https — https://example.com/
 PASS Open ↗ points at the current page for a new tab — https://example.com/
 PASS the article has its own Open in new tab link — https://example.com/
 PASS no frame and no Chrome blocked page
-PASS Wikipedia (a frame-blocked site) opens in the reader — 74349 chars · 29 images
+PASS a YouTube video link opens the embedded player — https://www.youtube-nocookie.com/embed/tj4knR4r1UU?rel=0
+PASS the YouTube page loads the real player (not a Chrome blocked page) and offers Open on YouTube — https://www.youtube.com/watch?v=tj4knR4r1UU
+PASS Wikipedia (a frame-blocked site) opens in the reader — 74773 chars · 29 images
 PASS Wikipedia shows no Chrome blocked message
-PASS BBC News opens in the reader — BBC News - Breaking news, video and the latest top stories f · 9888 chars
+PASS BBC News opens in the reader — BBC News - Breaking news, video and the latest top stories f · 8228 chars
 PASS BBC News shows no Chrome blocked message
-PASS Back returns to the previous page — {"type":"page","url":"https://en.wikipedia.org/wiki/Rocket","query":""}
-PASS reddit.com gives a page or a friendly note — Page did not open · ⚠️Page did not openThis site refused the reader (bot check or sign-in 
+PASS Back returns to the previous page — {"type":"page","url":"https://en.wikipedia.org/wiki/Rocket","query":"","video":""}
+PASS reddit.com gives a page or a friendly note — Open www.reddit.com in a new tab · ⚠️Open www.reddit.com in a new tabwww.reddit.com needs scripts or a si
 PASS reddit.com shows no Chrome blocked message
 PASS the friendly note offers Open in a new tab
 PASS a missing site shows Try again and Open in a new tab — Try again | Open in a new tab ↗ | Start page
@@ -60,11 +72,11 @@ PASS desktop run had no page errors
 == phone 390x844 ==
 PASS phone: footer dot opens the browser
 PASS phone: start page has no horizontal overflow — {"barH":92,"sw":390,"iw":390,"quick":12,"btnW":108}
-PASS phone: search returns results — 10 results
+PASS phone: search returns results — 16 results
 PASS phone: results fit the screen width — 390 vs 390
 PASS phone: result opens in the reader — International Space Station - NASA
 PASS phone: article fits the screen width — 390 vs 390
 PASS phone: Close button closes the browser
 PASS phone run had no page errors
 
-===== 66 passed, 0 failed =====
+===== 78 passed, 0 failed =====

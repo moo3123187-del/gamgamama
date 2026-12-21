@@ -93,15 +93,31 @@ game player bar. It has its own address bar, Back and Forward buttons and a star
 (`js/browser.js`, styles at the end of `css/style.css`).
 
 - **Search**: type words in the address bar or on the start page. The hub fetches DuckDuckGo
-  Lite results through the free r.jina.ai reader and draws them inside the overlay. If that
-  fails, it falls back to the Wikipedia search API and the DuckDuckGo Instant Answer API.
+  Lite results through the free r.jina.ai reader, Wikipedia search results and the
+  DuckDuckGo Instant Answer API at the same time, merges them (DuckDuckGo, Wikipedia and
+  answers) and hides duplicates. Recent searches and pages are cached in localStorage for
+  15–30 minutes, so Back and repeated searches answer at once.
+- **Search engines run inside the hub**: type `google.com`, `bing.com`, `duckduckgo.com`,
+  `yahoo.com`, `brave.com`, `ecosia.org`, `startpage.com` and other search-engine addresses.
+  A home page opens the hub start page; a results address such as
+  `google.com/search?q=rockets` or `bing.com/search?q=rockets` shows the hub results for
+  that query. Adult searches through these addresses are blocked too.
+- **YouTube**: `youtube.com/results?search_query=…` shows hub results from YouTube,
+  `youtube.com` and `youtu.be` video links open a YouTube embed player inside the hub, and
+  every player has an Open on YouTube link. Some videos turn embedding off or are
+  region-locked; YouTube then shows its own short note in the player.
 - **Reader view**: every page opens as a clean article inside the hub (title, headings,
   links, lists, tables, images). Links open in the reader, and Back returns to the last page.
-  The browser never puts a web site in a frame, so Chrome never shows its "blocked" page.
+  If r.jina.ai refuses a page, the hub tries two more public readers (allorigins and
+  Microlink) and turns the returned HTML into clean text with its own small readability
+  step. Web sites are never loaded in a frame (only the YouTube embed player is a frame), so
+  Chrome never shows its "blocked" page.
 - **Open in new tab**: the Open ↗ button (and the link on each article) opens the current
   page in a normal new tab for sites that need scripts or a login.
 - **Blocked sites**: when a site refuses the reader (bot check, sign-in wall, no text), the
   browser shows a short note with Try again, Open in a new tab and Start page buttons.
+  Sign-in sites such as Google apps, Discord, Instagram, TikTok, Netflix or Roblox get a
+  note that says the site needs a full browser tab, with a direct Open in a new tab button.
 - **Adult filter**: a built-in block list refuses adult domains (for example pornhub.com,
   xvideos.com, onlyfans.com, nhentai.net), adult address tokens and adult searches. Search
   results from adult domains are removed.
@@ -111,8 +127,8 @@ game player bar. It has its own address bar, Back and Forward buttons and a star
   game. The address bar stays `about:blank` while a game runs in the tab. If the browser
   blocks the new tab, a visible note asks you to allow pop-ups for this site.
 - The browser has no server of its own. Search and page reading call the public r.jina.ai
-  reader, DuckDuckGo and Wikipedia directly from your browser. Sites that need scripts or a
-  login show a short note instead; open those in a new tab.
+  reader, DuckDuckGo, Wikipedia, allorigins and Microlink directly from your browser. Sites
+  that need scripts or a login show a short note instead; open those in a new tab.
 
 QA: `node tools/qa-browser.mjs` (log in `tools/qa-browser.log`).
 

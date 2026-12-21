@@ -333,3 +333,8 @@ a.btn{text-decoration:none}
 .web-notice{max-width:840px; margin:0 auto 16px; background:#1a2740; border:1px solid #35507d; color:#d6e4ff; border-radius:10px; padding:10px 14px; font-size:13px; line-height:1.5}
 .web-article-actions a.btn{color:var(--fg)}
 .web-article-actions a.btn:hover{text-decoration:none}
+
+/* YouTube embed player (the only frame in the hidden browser). */
+.web-embedwrap{max-width:840px; margin:0 auto 10px; aspect-ratio:16/9; background:#000; border:1px solid #2b3d5c; border-radius:12px; overflow:hidden}
+.web-embed{width:100%; height:100%; border:0; display:block}
+.web-embednote{max-width:840px; margin:0 auto 18px; font-size:13px; text-align:center}

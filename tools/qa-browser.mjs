@@ -98,6 +98,20 @@ check(await page.evaluate(() => document.querySelectorAll('#web iframe, #webFram
 await page.click('#webHome'); await sleep(300);
 check(await page.evaluate(() => !!document.getElementById('webStartForm') && document.getElementById('webUrl').value === 'about:blank'), 'Home shows the about:blank start page');
 
+/* search engines run as the hub search */
+await typeIn(page, '#webUrl', 'google.com');
+await sleep(500);
+const gHome = await page.evaluate(() => ({ form: !!document.getElementById('webStartForm'), status: document.getElementById('webStatus').textContent, val: document.getElementById('webUrl').value }));
+check(gHome.form && /google\.com/.test(gHome.status), 'typing google.com shows the hub search page', JSON.stringify(gHome));
+await typeIn(page, '#webUrl', 'https://www.google.com/search?q=porn');
+await sleep(500);
+check(await page.evaluate(() => /Blocked/.test(document.getElementById('webDoc').textContent)), 'an adult google.com search is blocked');
+await typeIn(page, '#webUrl', 'youtube.com');
+await sleep(500);
+const yHome = await page.evaluate(() => ({ form: !!document.getElementById('webStartForm'), status: document.getElementById('webStatus').textContent }));
+check(yHome.form && /youtube\.com/.test(yHome.status), 'typing youtube.com shows the hub search page', JSON.stringify(yHome));
+await page.click('#webHome'); await sleep(300);
+
 await typeIn(page, '#webStartInput', 'space station');
 const gotResults = await waitFor(() => page.evaluate(() => document.querySelectorAll('.web-result').length > 0 || /No results found/.test(document.getElementById('webDoc').textContent)), 70000);
 await sleep(400);
@@ -115,6 +129,7 @@ check(gotResults && res.n >= 3, 'search returns results inside the hub', res.n +
 check(res.blocked === 0, 'no adult result is shown');
 check(res.titles.every(t => t && t.length > 2) && res.urls.every(u => /^https:\/\//.test(u)), 'every result has a title and a https link', res.titles.join(' | '));
 check(res.snippets >= 2, 'results include snippets', res.snippets + ' snippets');
+check(res.urls.some(u => /wikipedia\.org/.test(u)), 'search merges Wikipedia results with DuckDuckGo');
 await shot(page, 'results');
 
 /* open the first result in Reader view */
@@ -171,6 +186,31 @@ if (linkInfo) {
       check(false, 'in-page link opens inside the hub reader', 'no safe link found in the article');
 }
 
+/* search-engine result URLs and YouTube search run inside the hub */
+await typeIn(page, '#webUrl', 'https://www.google.com/search?q=rocket+engine');
+const gRes = await waitFor(() => page.evaluate(() => { const h = document.querySelector('.web-reshead h1'); return !!h && /rocket engine/i.test(h.textContent) && (document.querySelectorAll('.web-result').length > 0 || /No results found/.test(document.getElementById('webDoc').textContent)); }), 70000);
+const gResInfo = await page.evaluate(() => ({ n: document.querySelectorAll('.web-result').length, h: (document.querySelector('.web-reshead h1') || {}).textContent || '', status: document.getElementById('webStatus').textContent, chromeBlock: /blocked by chrome|refused to connect/i.test(document.getElementById('web').textContent) }));
+check(gRes && gResInfo.n >= 3, 'a google.com/search address shows hub results', gResInfo.n + ' results · ' + gResInfo.h);
+check(!gResInfo.chromeBlock, 'google.com/search shows no Chrome blocked message');
+await shot(page, 'google-results');
+await typeIn(page, '#webUrl', 'bing.com/search?q=space+station');
+const bRes = await waitFor(() => page.evaluate(() => { const h = document.querySelector('.web-reshead h1'); return !!h && /space station/i.test(h.textContent) && document.querySelectorAll('.web-result').length > 0; }), 70000);
+check(bRes, 'a bing.com/search address shows hub results');
+await typeIn(page, '#webUrl', 'youtube.com/results?search_query=space+station');
+const yRes = await waitFor(() => page.evaluate(() => { const h = document.querySelector('.web-reshead h1'); return !!h && /site:youtube\.com space station/i.test(h.textContent) && (document.querySelectorAll('.web-result').length > 0 || /No results found/.test(document.getElementById('webDoc').textContent)); }), 70000);
+const yResInfo = await page.evaluate(() => { const a = [...document.querySelectorAll('.web-rtitle')].map(x => x.getAttribute('href')); return { n: a.length, yt: a.filter(u => /youtube\.com\/watch|youtu\.be\//.test(u)).length }; });
+check(yRes && yResInfo.n >= 2 && yResInfo.yt >= 1, 'YouTube search opens hub results with YouTube videos', yResInfo.n + ' results, ' + yResInfo.yt + ' from YouTube');
+if (yRes && yResInfo.yt >= 1) {
+  const ytHref = await page.evaluate(() => { const a = [...document.querySelectorAll('.web-rtitle')].find(x => /youtube\.com\/watch|youtu\.be\//.test(x.getAttribute('href') || '')); if (!a) return ''; a.setAttribute('data-qa-yt', '1'); return a.getAttribute('href'); });
+  if (ytHref) {
+    await page.click('.web-rtitle[data-qa-yt="1"]'); await sleep(700);
+    const emb = await page.evaluate(() => { const f = document.querySelector('#web iframe.web-embed'); return { has: !!f, src: f ? f.getAttribute('src') : '', n: document.querySelectorAll('#web iframe').length, type: window.__hiddenBrowser.getState().entry.type }; });
+    check(emb.has && /youtube-nocookie\.com\/embed\//.test(emb.src) && emb.n === 1 && emb.type === 'video', 'a YouTube search result opens the embedded video player', emb.src);
+    await page.click('#webBack'); await sleep(600);
+    check(await page.evaluate(() => document.querySelectorAll('#web iframe').length === 0 && !!document.querySelector('.web-reshead h1')), 'Back from the video returns to the YouTube results with no frame left');
+  } else check(false, 'a YouTube search result opens the embedded video player', 'no YouTube result link found');
+} else check(false, 'a YouTube search result opens the embedded video player', 'YouTube search gave no YouTube links');
+
 /* type a plain address: example.com */
 await typeIn(page, '#webUrl', 'example.com');
 const exOk = await waitFor(() => page.evaluate(() => { const h = document.querySelector('.web-article h1'); return !!h && /Example Domain/i.test(h.textContent); }), 70000);
@@ -181,6 +221,14 @@ check(exInfo.open === 'https://example.com/' && exInfo.target === '_blank' && !e
 check(exInfo.newTab === 'https://example.com/', 'the article has its own Open in new tab link', exInfo.newTab);
 check(exInfo.iframes === 0 && !exInfo.chromeBlock, 'no frame and no Chrome blocked page');
 await shot(page, 'example');
+
+/* a direct YouTube video link opens the real YouTube embed player */
+await typeIn(page, '#webUrl', 'https://www.youtube.com/watch?v=tj4knR4r1UU');
+await sleep(800);
+const ytInfo = await page.evaluate(() => { const f = document.querySelector('#web iframe.web-embed'); const a = document.querySelector('.web-article-actions a[target="_blank"]'); return { has: !!f, src: f ? f.getAttribute('src') : '', n: document.querySelectorAll('#web iframe').length, title: (document.querySelector('.web-article h1') || {}).textContent || '', open: a ? a.getAttribute('href') : '', chromeBlock: /blocked by chrome|refused to connect/i.test(document.getElementById('web').textContent) }; });
+check(ytInfo.has && /youtube-nocookie\.com\/embed\/tj4knR4r1UU/.test(ytInfo.src) && ytInfo.n === 1, 'a YouTube video link opens the embedded player', ytInfo.src);
+check(!ytInfo.chromeBlock && ytInfo.open === 'https://www.youtube.com/watch?v=tj4knR4r1UU', 'the YouTube page loads the real player (not a Chrome blocked page) and offers Open on YouTube', ytInfo.open);
+await shot(page, 'youtube');
 
 /* frame-blocked sites (they send X-Frame-Options) now read inside the hub */
 await typeIn(page, '#webUrl', 'https://en.wikipedia.org/wiki/Rocket');
@@ -204,7 +252,7 @@ check(backAfterBbc && backState.entry && backState.entry.type === 'page', 'Back 
 
 /* a site that puts up a bot wall shows a friendly note, never a Chrome error */
 await typeIn(page, '#webUrl', 'https://www.reddit.com/');
-const wallOk = await waitFor(() => page.evaluate(() => { const d = document.getElementById('webDoc'); return (!!d.querySelector('.web-block') && /did not open/i.test(d.textContent)) || (!!d.querySelector('.web-article h1') && !document.querySelector('.web-loading')); }), 70000);
+const wallOk = await waitFor(() => page.evaluate(() => { const d = document.getElementById('webDoc'); return (!!d.querySelector('.web-block') && /new tab|did not open/i.test(d.textContent)) || (!!d.querySelector('.web-article h1') && !document.querySelector('.web-loading')); }), 100000);
 const wallInfo = await page.evaluate(() => ({ block: !!document.querySelector('.web-block'), title: (document.querySelector('.web-block h1') || document.querySelector('.web-article h1') || {}).textContent || '', msg: document.getElementById('webDoc').textContent.slice(0, 160), newTab: !!document.querySelector('.web-errbtns a[target="_blank"]'), chromeBlock: /blocked by chrome|refused to connect/i.test(document.getElementById('web').textContent), iframes: document.querySelectorAll('#web iframe').length }));
 check(wallOk, 'reddit.com gives a page or a friendly note', wallInfo.title + ' · ' + wallInfo.msg.slice(0, 70));
 check(!wallInfo.chromeBlock && wallInfo.iframes === 0, 'reddit.com shows no Chrome blocked message');

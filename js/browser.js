@@ -1,7 +1,9 @@
 /* Unblocked Arcade — hidden browser.
    A small web browser that lives inside the hub. The site itself fetches the
    search results and the readable page text, then draws them in this overlay.
-   Pages are never loaded in a frame, so Chrome never shows its "blocked" page.
+   Web sites are never loaded in a frame, so Chrome never shows its "blocked" page.
+   Search-engine addresses (google.com, bing.com, duckduckgo.com, …) run as the
+   hub's own search. YouTube video links play in a YouTube embed player.
    Adult sites and adult searches are blocked.
 
    Open it with Ctrl+Shift+B (or Cmd+Shift+B), or with the small dot in the footer.
@@ -27,7 +29,7 @@
 
   var READER = "https://r.jina.ai/";
   var opened = false;
-  var stack = [];          /* history entries: start | search | page | blocked */
+  var stack = [];          /* history entries: start | search | page | video | blocked */
   var at = -1;
   var seq = 0;             /* cancels stale async answers */
   var currentUrl = "";
@@ -35,7 +37,6 @@
   var openUrl = "";        /* address for the Open ↗ button */
 
   /* ------------------------------------------------------------ adult filter */
-  /* Well-known adult domains. Sub-domains are covered by suffix match. */
   var BLOCK_DOMAINS = [
     "pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com", "youporn.com",
     "youjizz.com", "spankbang.com", "eporner.com", "txxx.com", "hqporner.com", "beeg.com",
@@ -99,7 +100,7 @@
     return false;
   }
 
-  /* ------------------------------------------------------------ text helpers */
+  /* ------------------------------------------------------------ small helpers */
   function esc(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -156,9 +157,27 @@
     if (/^https?:\/\//i.test(u)) {
       try { return new URL(u).href; } catch (e) { return ""; }
     }
-    if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return "";  /* javascript:, data:, mailto: … */
+    if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return "";
     if (base) { try { var r = new URL(u, base).href; return /^https?:/i.test(r) ? r : ""; } catch (e) {} }
     return "";
+  }
+
+  /* ------------------------------------------------------------ local cache */
+  function cacheGet(key, maxAge) {
+    try {
+      var raw = localStorage.getItem("ug.web." + key);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !o.t || Date.now() - o.t > maxAge) return null;
+      return o.v;
+    } catch (e) { return null; }
+  }
+  function cachePut(key, val) {
+    try {
+      var raw = JSON.stringify({ t: Date.now(), v: val });
+      if (raw.length > 200000) return;
+      localStorage.setItem("ug.web." + key, raw);
+    } catch (e) {}
   }
 
   /* ------------------------------------------------------------ markdown → html */
@@ -323,6 +342,149 @@
     return html;
   }
 
+  /* ------------------------------------------------------------ html → clean article (fallback readers) */
+  var WALL_RE = /(just a moment\.\.\.|checking your browser|enable javascript and cookies to continue|you've been blocked by network security|attention required! \| cloudflare|access denied|unusual traffic|google\.com\/sorry|are you a robot|verify you are human|complete the following challenge|bots use duckduckgo|robot check|ddos-guard|please enable cookies|before you continue to google)/i;
+  var BLOCK_TAGS = { P: 1, DIV: 1, SECTION: 1, ARTICLE: 1, MAIN: 1, HEADER: 1, FOOTER: 1, ASIDE: 1, UL: 1, OL: 1, LI: 1, TABLE: 1, TR: 1, TD: 1, TH: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, BLOCKQUOTE: 1, PRE: 1, FIGURE: 1, FIGCAPTION: 1, DL: 1, DT: 1, DD: 1, HR: 1, NAV: 1, FORM: 1 };
+  function absAttr(el, name, base) {
+    var v = el.getAttribute(name);
+    if (!v) return "";
+    return safeUrl(v, base);
+  }
+  function imgSrc(el, base) {
+    var v = el.getAttribute("data-src") || el.getAttribute("data-original") || el.getAttribute("data-lazy-src") || el.getAttribute("src") || "";
+    if (!v) {
+      var ss = el.getAttribute("srcset") || el.getAttribute("data-srcset") || "";
+      if (ss) v = ss.split(",")[0].trim().split(/\s+/)[0] || "";
+    }
+    if (!v || /^data:/i.test(v)) return "";
+    return safeUrl(v, base);
+  }
+  function htmlArticle(html, baseUrl) {
+    var doc;
+    try { doc = new DOMParser().parseFromString(String(html || ""), "text/html"); } catch (e) { return { error: "bad html" }; }
+    if (!doc || !doc.body) return { error: "This site did not send a readable page." };
+    var title = cleanMd(doc.title || "");
+    var rawText = (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+    if (WALL_RE.test(title) || WALL_RE.test(rawText.slice(0, 600))) return { error: "This site refused the reader (bot check or sign-in wall). Try again in a moment, or open it in a new tab." };
+    var junk = doc.querySelectorAll("script,style,noscript,template,svg,canvas,iframe,object,embed,form,input,select,textarea,button,nav,header,footer,aside,[role=navigation],[role=banner],[role=contentinfo],[aria-hidden=true]");
+    for (var i = junk.length - 1; i >= 0; i--) if (junk[i].parentNode) junk[i].parentNode.removeChild(junk[i]);
+    /* pick the best content container: most paragraph text wins */
+    var best = null, bestScore = 0;
+    var cands = doc.body.querySelectorAll("article, main, [role=main], div, section");
+    for (i = 0; i < cands.length && i < 1500; i++) {
+      var el = cands[i], ps = el.querySelectorAll("p"), sc = 0;
+      for (var k = 0; k < ps.length; k++) { var tl = (ps[k].textContent || "").trim().length; if (tl > 25) sc += tl; }
+      if (el.tagName === "ARTICLE" || el.tagName === "MAIN") sc *= 1.25;
+      if (sc > bestScore) { bestScore = sc; best = el; }
+    }
+    var root = bestScore >= 120 ? best : doc.body;
+    var out = [], outLen = 0, LIMIT = 120000;
+    function push(s) { if (outLen < LIMIT) { out.push(s); outLen += s.length; } }
+    function inlineKids(node, depth) {
+      var s = "", ch = node.childNodes;
+      for (var j = 0; j < ch.length; j++) {
+        var c = ch[j];
+        if (c.nodeType === 3) { s += esc(c.nodeValue || ""); continue; }
+        if (c.nodeType !== 1) continue;
+        var tag = c.tagName;
+        if (tag === "BR") { s += "<br>"; continue; }
+        if (tag === "IMG") {
+          var src = imgSrc(c, baseUrl);
+          if (src) s += '<img class="web-img" src="' + esc(src) + '" alt="' + esc(c.getAttribute("alt") || "") + '" loading="lazy" referrerpolicy="no-referrer">';
+          continue;
+        }
+        if (tag === "A") {
+          var href = absAttr(c, "href", baseUrl), inner = inlineKids(c, depth + 1);
+          if (!inner.trim()) continue;
+          if (href && !/^#/.test(href)) s += '<a href="' + esc(href) + '" data-web-link="1" rel="noopener noreferrer">' + inner + "</a>";
+          else s += inner;
+          continue;
+        }
+        if (tag === "STRONG" || tag === "B") { s += "<strong>" + inlineKids(c, depth + 1) + "</strong>"; continue; }
+        if (tag === "EM" || tag === "I" || tag === "CITE") { s += "<em>" + inlineKids(c, depth + 1) + "</em>"; continue; }
+        if (tag === "CODE" || tag === "KBD" || tag === "SAMP") { s += "<code>" + esc(c.textContent || "") + "</code>"; continue; }
+        if (tag === "DEL" || tag === "S") { s += "<del>" + inlineKids(c, depth + 1) + "</del>"; continue; }
+        if (BLOCK_TAGS[tag] || tag === "SCRIPT" || tag === "STYLE") {
+          if (depth < 40) s += blockEl(c, depth + 1);
+          continue;
+        }
+        s += inlineKids(c, depth + 1);
+      }
+      return s;
+    }
+    function tableHtml(tb, depth) {
+      var h = '<div class="web-table"><table>';
+      var rows = tb.querySelectorAll("tr");
+      for (var r = 0; r < rows.length && r < 200; r++) {
+        h += "<tr>";
+        var cells = rows[r].children;
+        for (var c = 0; c < cells.length && c < 30; c++) {
+          var ct = cells[c], tg = ct.tagName === "TH" ? "th" : "td";
+          var txt = inlineKids(ct, depth + 1).replace(/<\/?(?:p|div|figure)>/g, "").trim();
+          h += "<" + tg + ">" + txt + "</" + tg + ">";
+        }
+        h += "</tr>";
+      }
+      return h + "</table></div>";
+    }
+    function blockEl(el, depth) {
+      if (outLen >= LIMIT || depth > 40) return "";
+      var tag = el.tagName;
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEMPLATE" || tag === "SVG") return "";
+      if (tag === "H1" || tag === "H2") return "<h2>" + inlineKids(el, depth + 1).trim() + "</h2>";
+      if (tag === "H3") return "<h3>" + inlineKids(el, depth + 1).trim() + "</h3>";
+      if (tag === "H4" || tag === "H5" || tag === "H6") return "<h4>" + inlineKids(el, depth + 1).trim() + "</h4>";
+      if (tag === "P") { var p = inlineKids(el, depth + 1).trim(); return p && plainLen(p) > 0 ? "<p>" + p + "</p>" : ""; }
+      if (tag === "HR") return "<hr>";
+      if (tag === "PRE") return "<pre><code>" + esc((el.textContent || "").slice(0, 20000)) + "</code></pre>";
+      if (tag === "BLOCKQUOTE") { var bq = childrenBlocks(el, depth + 1); return bq ? "<blockquote>" + bq + "</blockquote>" : ""; }
+      if (tag === "UL" || tag === "OL") {
+        var h = "<" + tag.toLowerCase() + ">", lis = el.children;
+        for (var i = 0; i < lis.length && i < 200; i++) {
+          if (lis[i].tagName !== "LI") continue;
+          var li = inlineKids(lis[i], depth + 1).trim();
+          if (li) h += "<li>" + li + "</li>";
+        }
+        return h + "</" + tag.toLowerCase() + ">";
+      }
+      if (tag === "TABLE") return tableHtml(el, depth);
+      if (tag === "IMG") { var src = imgSrc(el, baseUrl); return src ? '<img class="web-img" src="' + esc(src) + '" alt="' + esc(el.getAttribute("alt") || "") + '" loading="lazy" referrerpolicy="no-referrer">' : ""; }
+      if (tag === "FIGURE") return childrenBlocks(el, depth + 1);
+      return childrenBlocks(el, depth + 1);
+    }
+    function childrenBlocks(el, depth) {
+      var html = "", run = "";
+      var ch = el.childNodes;
+      function flushRun() {
+        var t = run.replace(/<br>\s*$/g, "").trim();
+        if (t && plainLen(t) > 0) html += "<p>" + t + "</p>";
+        run = "";
+      }
+      for (var j = 0; j < ch.length; j++) {
+        var c = ch[j];
+        if (c.nodeType === 3) { run += esc(c.nodeValue || ""); continue; }
+        if (c.nodeType !== 1) continue;
+        var tg = c.tagName;
+        if (tg === "BR") { run += "<br>"; continue; }
+        if (tg === "IMG" || tg === "A" || tg === "STRONG" || tg === "B" || tg === "EM" || tg === "I" || tg === "CODE" || tg === "SPAN" || tg === "SMALL" || tg === "SUP" || tg === "SUB" || tg === "MARK" || tg === "DEL" || tg === "TIME" || tg === "ABBR" || tg === "U" || tg === "FONT") {
+          run += inlineKids({ childNodes: [c] }, depth + 1);
+          continue;
+        }
+        flushRun();
+        var piece = blockEl(c, depth + 1);
+        if (piece) html += piece;
+        if (outLen >= LIMIT) break;
+      }
+      flushRun();
+      return html;
+    }
+    var artHtml = blockEl(root, 0);
+    var plain = plainLen(artHtml);
+    if (plain < 40) return { error: "This site did not send a readable page. It may need scripts or a login. Open it in a new tab if you need the full site." };
+    if (plain > LIMIT) artHtml = artHtml.slice(0, LIMIT) + "…";
+    return { title: title || hostOf(baseUrl), url: baseUrl, published: "", note: plain < 700 ? "Only a little text could be read from this site. It may need scripts or a login; open it in a new tab for the full site." : "", html: artHtml };
+  }
+
   /* ------------------------------------------------------------ network */
   function request(url, ms, cb) {
     var done = false, xhr;
@@ -339,8 +501,8 @@
       xhr.send();
     } catch (e) { if (!done) { done = true; cb("network", ""); } }
   }
-  function readerRequest(target, cb) {
-    request(READER + String(target).replace(/#.*$/, ""), 45000, cb);
+  function readerRequest(target, ms, cb) {
+    request(READER + String(target).replace(/#.*$/, ""), ms || 45000, cb);
   }
 
   /* ------------------------------------------------------------ search */
@@ -384,35 +546,27 @@
       if (!x.site) x.site = hostOf(x.url);
       x.title = x.title || hostOf(x.url);
       safe.push(x);
-      if (safe.length >= 20) break;
+      if (safe.length >= 24) break;
     }
     return safe;
   }
   function searchDDG(q, cb) {
     var target = "https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(q) + "&kl=us-en&kp=1";
-    readerRequest(target, function (err, text) {
+    readerRequest(target, 16000, function (err, text) {
       if (err) { cb(err, []); return; }
       var list = parseDDG(text);
       cb(list.length ? null : "empty", list);
     });
   }
-  function searchFallback(q, cb) {
-    var got = [], pending = 2, doneFlag = false;
-    function oneDone() {
-      if (doneFlag) return;
-      pending--;
-      if (pending > 0) return;
-      doneFlag = true;
-      cb(null, filterResults(got));
-    }
-    request("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(q) + "&format=json&origin=*&srlimit=10", 15000, function (err, text) {
+  function searchWiki(q, cb) {
+    request("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(q) + "&format=json&origin=*&srlimit=8", 9000, function (err, text) {
+      var out = [];
       if (!err) {
         try {
-          var j = JSON.parse(text);
-          var list = (j.query && j.query.search) || [];
+          var j = JSON.parse(text), list = (j.query && j.query.search) || [];
           for (var i = 0; i < list.length; i++) {
             var sn = decodeEntities(String(list[i].snippet || "").replace(/<[^>]+>/g, ""));
-            got.push({
+            out.push({
               title: decodeEntities(String(list[i].title || "")),
               url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(String(list[i].title || "").replace(/ /g, "_")),
               snippet: sn, site: "en.wikipedia.org"
@@ -420,40 +574,113 @@
           }
         } catch (e) {}
       }
-      oneDone();
+      cb(err, out);
     });
-    request("https://api.duckduckgo.com/?q=" + encodeURIComponent(q) + "&format=json&no_html=1&skip_disambig=1", 15000, function (err, text) {
+  }
+  function searchIA(q, cb) {
+    request("https://api.duckduckgo.com/?q=" + encodeURIComponent(q) + "&format=json&no_html=1&skip_disambig=1", 9000, function (err, text) {
+      var out = [];
       if (!err) {
         try {
           var d = JSON.parse(text);
-          if (d.AbstractURL && d.AbstractText) {
-            got.unshift({ title: d.Heading || "Instant answer", url: d.AbstractURL, snippet: decodeEntities(d.AbstractText), site: hostOf(d.AbstractURL) });
-          }
+          if (d.AbstractURL && d.AbstractText) out.push({ title: d.Heading || "Instant answer", url: d.AbstractURL, snippet: decodeEntities(d.AbstractText), site: hostOf(d.AbstractURL) });
           var rel = d.RelatedTopics || [];
-          function addT(t) {
-            if (!t || !t.FirstURL || !t.Text) return;
-            got.push({ title: cleanMd(String(t.Text).split(" - ")[0]).slice(0, 90), url: t.FirstURL, snippet: decodeEntities(String(t.Text)), site: hostOf(t.FirstURL) });
-          }
-          for (var i = 0; i < rel.length && got.length < 24; i++) {
-            if (rel[i] && rel[i].Topics) { for (var k = 0; k < rel[i].Topics.length && got.length < 24; k++) addT(rel[i].Topics[k]); }
+          function addT(t) { if (t && t.FirstURL && t.Text) out.push({ title: cleanMd(String(t.Text).split(" - ")[0]).slice(0, 90), url: t.FirstURL, snippet: decodeEntities(String(t.Text)), site: hostOf(t.FirstURL) }); }
+          for (var i = 0; i < rel.length && out.length < 16; i++) {
+            if (rel[i] && rel[i].Topics) { for (var k = 0; k < rel[i].Topics.length && out.length < 16; k++) addT(rel[i].Topics[k]); }
             else addT(rel[i]);
           }
         } catch (e) {}
       }
-      oneDone();
+      cb(err, out);
     });
   }
   function doSearch(q, cb) {
-    searchDDG(q, function (err, list) {
-      if (!err && list.length) { cb(null, list, "DuckDuckGo"); return; }
-      searchFallback(q, function (err2, list2) {
-        cb(null, list2 || [], "Wikipedia + DuckDuckGo answers");
+    var ck = "s:" + String(q).toLowerCase().replace(/\s+/g, " ");
+    var hit = cacheGet(ck, 15 * 60 * 1000);
+    if (hit && hit.list && hit.list.length) { cb(null, hit.list, hit.source); return; }
+    var got = { ddg: [], wiki: [], ia: [] }, left = 3, finished = false, timer = null;
+    function finish() {
+      if (finished) return;
+      finished = true; if (timer) clearTimeout(timer);
+      var merged = [], seen = {}, seenT = {};
+      function add(list, n) {
+        for (var i = 0; i < list.length && (!n || i < n); i++) {
+          var x = list[i]; if (!x || !x.url) continue;
+          var key = String(x.url).replace(/[#?].*$/, "").replace(/\/$/, "").toLowerCase();
+          var tk = String(x.title || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40);
+          if (seen[key] || (tk && seenT[tk])) continue;
+          seen[key] = 1; if (tk) seenT[tk] = 1;
+          merged.push(x);
+        }
+      }
+      add(got.ia, 3);
+      add(got.ddg);
+      add(got.wiki);
+      add(got.ia.slice(3));
+      merged = filterResults(merged).slice(0, 22);
+      var source = got.ddg.length ? ("DuckDuckGo" + (got.wiki.length ? " + Wikipedia" : "")) : (got.wiki.length ? ("Wikipedia" + (got.ia.length ? " + DuckDuckGo answers" : "")) : "DuckDuckGo answers");
+      if (!got.ddg.length && !got.wiki.length && !got.ia.length) source = "Search";
+      if (merged.length) cachePut(ck, { list: merged, source: source });
+      cb(null, merged, source);
+    }
+    function one() { left--; if (left <= 0) finish(); }
+    searchDDG(q, function (err, list) { got.ddg = !err && list ? list : []; one(); });
+    searchWiki(q, function (err, list) { got.wiki = list || []; one(); });
+    searchIA(q, function (err, list) { got.ia = list || []; one(); });
+    timer = setTimeout(finish, 15000);
+  }
+
+  /* ------------------------------------------------------------ page fetching */
+  function finishPage(url, page, cb) {
+    cachePut("p:" + url, page);
+    cb(null, page);
+  }
+  function fetchPage(url, onStatus, cb) {
+    var hit = cacheGet("p:" + url, 30 * 60 * 1000);
+    if (hit && hit.html) { cb(null, hit); return; }
+    readerRequest(url, 25000, function (err, text) {
+      var firstErr = "", page = null;
+      if (!err) {
+        page = parseReader(text, url);
+        if (page && !page.error) { finishPage(url, page, cb); return; }
+        firstErr = page && page.error ? page.error : "";
+      } else {
+        firstErr = err === 429 ? "The reader is busy (rate limit). Wait a minute, then try again." :
+          err === "timeout" ? "The page took too long to answer. Try again." : "";
+      }
+      if (onStatus) onStatus("Trying another reader for " + hostOf(url) + "…");
+      /* fallback 1: allorigins raw HTML → hub readability */
+      request("https://api.allorigins.win/get?url=" + encodeURIComponent(url), 14000, function (err2, body2) {
+        if (!err2) {
+          try {
+            var j = JSON.parse(body2), html = j && j.contents;
+            if (html && typeof html === "string" && html.length > 200) {
+              var p2 = htmlArticle(html, url);
+              if (p2 && !p2.error) { finishPage(url, p2, cb); return; }
+              if (p2 && p2.error && !firstErr) firstErr = p2.error;
+            }
+          } catch (e) {}
+        }
+        if (onStatus) onStatus("Trying a third reader for " + hostOf(url) + "…");
+        /* fallback 2: microlink body HTML → hub readability */
+        request("https://api.microlink.io/?url=" + encodeURIComponent(url) + "&meta=false&data.text.selector=body", 14000, function (err3, body3) {
+          if (!err3) {
+            try {
+              var m = JSON.parse(body3);
+              if (m && m.status === "success" && m.data && typeof m.data.text === "string" && m.data.text.length > 120) {
+                var p3 = htmlArticle(m.data.text, url);
+                if (p3 && !p3.error) { finishPage(url, p3, cb); return; }
+              }
+            } catch (e) {}
+          }
+          cb(firstErr || "This site did not send a readable page. It may need scripts or a login.", null);
+        });
       });
     });
   }
 
-  /* ------------------------------------------------------------ page reader */
-  var WALL_RE = /(just a moment\.\.\.|checking your browser|enable javascript and cookies to continue|you've been blocked by network security|attention required! \| cloudflare|access denied|target url returned error 40[13]|unusual traffic|google\.com\/sorry|are you a robot|verify you are human|complete the following challenge|bots use duckduckgo|robot check|ddos-guard|please enable cookies|before you continue to google)/i;
+  /* ------------------------------------------------------------ page reader (markdown) */
   function parseReader(text, reqUrl) {
     var body = String(text || ""), title = "", src = reqUrl, published = "", warnings = "";
     var cut = body.indexOf("Markdown Content:");
@@ -495,10 +722,75 @@
     body = lines.join("\n");
     var len = plainLen(body);
     var note = "";
-    if (len < 40) return { error: (warnings ? "This site did not send a readable page. " : "This site did not send a readable page. ") + "It may need scripts or a login. Open it in a new tab if you need the full site." };
+    if (len < 40) return { error: "This site did not send a readable page. It may need scripts or a login. Open it in a new tab if you need the full site." };
     if (len < 700) note = "Only a little text could be read from this site. It may need scripts or a login; open it in a new tab for the full site.";
     else if (/maybe not yet fully loaded|cached snapshot/i.test(warnings)) note = "The reader used a cached copy of this page. Reload in a moment for the newest text.";
     return { title: title, url: src, published: published, note: note, html: mdToHtml(body, src) };
+  }
+
+  /* ------------------------------------------------------------ address parsing */
+  function urlFromInput(s) {
+    if (/^https?:\/\//i.test(s)) { try { return new URL(s).href; } catch (e) { return ""; } }
+    if (/^localhost(:\d+)?([\/?#].*)?$/i.test(s)) return "http://" + s;
+    if (/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d+)?([\/?#]\S*)?$/i.test(s) && !/\s/.test(s)) {
+      try { return new URL("https://" + s).href; } catch (e) { return ""; }
+    }
+    return "";
+  }
+  var ABOUT_RE = /^about[:.](\/{0,2})?(blank|home|newtab|start)\/?$/i;
+  /* Search engines: their home pages and result pages run as the hub search. */
+  var SE_HOSTS = /^(?:www\.|m\.|search\.|news\.)?(?:google\.[a-z.]+|bing\.com|duckduckgo\.com|yahoo\.com|search\.yahoo\.com|search\.brave\.com|yandex\.[a-z]+|startpage\.com|ecosia\.org|search\.marginalia\.nu|marginalia-search\.com|qwant\.com|mojeek\.com|baidu\.com|ya\.ru|ask\.com|aol\.com|searx\.be)$/i;
+  function searchEngineInfo(u) {
+    try {
+      var o = new URL(u), host = o.hostname.toLowerCase();
+      if (!SE_HOSTS.test(host)) return null;
+      var q = o.searchParams.get("q") || o.searchParams.get("query") || o.searchParams.get("p") || o.searchParams.get("text") || o.searchParams.get("wd") || o.searchParams.get("search_query") || "";
+      if (q) return { type: "search", query: q, engine: host };
+      var path = (o.pathname || "/").toLowerCase();
+      if (/^\/(webhp|search|index\.html|home|newtab|images|news|videos)?$/i.test(path) || /^\/search\//.test(path)) return { type: "start", engine: host };
+    } catch (e) {}
+    return null;
+  }
+  function youtubeInfo(u) {
+    try {
+      var o = new URL(u), host = o.hostname.toLowerCase();
+      if (!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(host)) return null;
+      var v = o.searchParams.get("v") || "";
+      var m = o.pathname.match(/^\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/);
+      if (!v && m) v = m[1];
+      if (host === "youtu.be") { var p = o.pathname.replace(/^\//, "").split("/")[0]; if (/^[A-Za-z0-9_-]{11}$/.test(p)) v = p; }
+      if (v && /^[A-Za-z0-9_-]{11}$/.test(v)) return { video: v, url: "https://www.youtube.com/watch?v=" + v };
+      var q = o.searchParams.get("search_query") || o.searchParams.get("q") || "";
+      if (q) return { search: q };
+      if (o.pathname === "/" || o.pathname === "") return { home: true };
+    } catch (e) {}
+    return null;
+  }
+  var APP_HOSTS = /(^|\.)(accounts\.google\.com|mail\.google\.com|drive\.google\.com|docs\.google\.com|calendar\.google\.com|photos\.google\.com|classroom\.google\.com|meet\.google\.com|discord\.com|discord\.gg|instagram\.com|facebook\.com|messenger\.com|tiktok\.com|snapchat\.com|netflix\.com|spotify\.com|twitch\.tv|x\.com|twitter\.com|reddit\.com|roblox\.com|whatsapp\.com|telegram\.org|paypal\.com|ebay\.com|amazon\.[a-z.]+|outlook\.live\.com|outlook\.office\.com|office\.com|microsoft\.com|apple\.com|icloud\.com|canva\.com|notion\.so|chatgpt\.com|openai\.com|gemini\.google\.com)$/i;
+  function entryFor(input) {
+    var s = String(input == null ? "" : input).replace(/^\s+|\s+$/g, "");
+    if (!s || ABOUT_RE.test(s)) return { type: "start" };
+    var u = urlFromInput(s);
+    if (u) {
+      if (isBlockedUrl(u)) return { type: "blocked", input: u, url: u };
+      var yt = youtubeInfo(u);
+      if (yt) {
+        if (yt.video) return { type: "video", url: yt.url, video: yt.video, input: u };
+        if (yt.search) return { type: "search", query: "site:youtube.com " + yt.search, engine: "youtube.com" };
+        return { type: "start", engine: "youtube.com" };
+      }
+      var se = searchEngineInfo(u);
+      if (se) {
+        if (se.type === "search") {
+          var qu = urlFromInput(se.query);
+          if (isAdultText(se.query) || (qu && isBlockedUrl(qu))) return { type: "blocked", input: se.query };
+        }
+        return se;
+      }
+      return { type: "page", url: u };
+    }
+    if (isAdultText(s)) return { type: "blocked", input: s };
+    return { type: "search", query: s };
   }
 
   /* ------------------------------------------------------------ history */
@@ -518,23 +810,6 @@
     at = stack.length - 1;
     updateNav();
   }
-  function urlFromInput(s) {
-    if (/^https?:\/\//i.test(s)) { try { return new URL(s).href; } catch (e) { return ""; } }
-    if (/^localhost(:\d+)?([\/?#].*)?$/i.test(s)) return "http://" + s;
-    if (/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d+)?([\/?#]\S*)?$/i.test(s) && !/\s/.test(s)) {
-      try { return new URL("https://" + s).href; } catch (e) { return ""; }
-    }
-    return "";
-  }
-  var ABOUT_RE = /^about[:.](\/{0,2})?(blank|home|newtab|start)\/?$/i;
-  function entryFor(input) {
-    var s = String(input == null ? "" : input).replace(/^\s+|\s+$/g, "");
-    if (!s || ABOUT_RE.test(s)) return { type: "start" };
-    var u = urlFromInput(s);
-    if (u) return isBlockedUrl(u) ? { type: "blocked", input: u, url: u } : { type: "page", url: u };
-    if (isAdultText(s)) return { type: "blocked", input: s };
-    return { type: "search", query: s };
-  }
 
   /* ------------------------------------------------------------ rendering */
   function setStatus(t) { if (statusEl) statusEl.textContent = t || ""; }
@@ -553,7 +828,7 @@
   function renderStart() {
     var h = '<div class="web-start">' +
       '<div class="web-logo"><span aria-hidden="true">🧭</span> <b>Browse</b></div>' +
-      '<p class="web-tag">Search and read the web inside the hub. Pages open as clean text. Adult sites and adult searches are blocked.</p>' +
+      '<p class="web-tag">Search and read the web inside the hub. Pages open as clean text. Google, Bing and YouTube addresses run inside the hub too. Adult sites are blocked.</p>' +
       '<form id="webStartForm" class="web-startform" autocomplete="off">' +
         '<input id="webStartInput" type="text" inputmode="search" enterkeyhint="search" placeholder="Search the web" aria-label="Search the web" autocomplete="off" spellcheck="false">' +
         '<button class="btn" type="submit">Search</button>' +
@@ -573,13 +848,11 @@
         '<button type="button" data-url="https://www.openstreetmap.org/">OpenStreetMap</button>' +
       "</div>" +
       '<div class="web-startrow"><button type="button" class="btn ghost small" data-web-action="cloak">Open the hub in an about:blank tab</button></div>' +
-      '<p class="web-tip">Type <code>about:blank</code> to return to this page. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> opens or closes the browser. <kbd>Esc</kbd> closes it.</p>' +
+      '<p class="web-tip">Type <code>about:blank</code> to return to this page. Try <code>google.com</code> or <code>youtube.com</code>. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> opens or closes the browser. <kbd>Esc</kbd> closes it.</p>' +
       "</div>";
     docEl.innerHTML = h;
     var si = document.getElementById("webStartInput");
-    if (si) {
-      si.addEventListener("keydown", function (e) { if (e.key === "Escape") e.stopPropagation(); });
-    }
+    if (si) si.addEventListener("keydown", function (e) { if (e.key === "Escape") e.stopPropagation(); });
     var sf = document.getElementById("webStartForm");
     if (sf) sf.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -618,6 +891,16 @@
     docEl.innerHTML = h;
     docEl.scrollTop = 0;
   }
+  function renderVideo(entry) {
+    var h = '<article class="web-article"><div class="web-article-head">' +
+      '<div class="web-crumb">youtube.com · video</div><h1>YouTube video</h1>' +
+      '<div class="web-article-actions"><a class="btn ghost small" href="' + esc(entry.url) + '" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>' +
+      '<button type="button" class="btn ghost small" data-web-action="copyurl">Copy address</button></div></div>' +
+      '<div class="web-embedwrap"><iframe class="web-embed" src="https://www.youtube-nocookie.com/embed/' + esc(entry.video) + '?rel=0" title="YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>' +
+      '<p class="muted web-embednote">If the player stays blank, open the video on YouTube.</p></article>';
+    docEl.innerHTML = h;
+    docEl.scrollTop = 0;
+  }
   function renderBlocked(what) {
     docEl.className = "web-doc";
     docEl.innerHTML = '<div class="web-block"><div class="web-blockmark" aria-hidden="true">⛔</div><h1>Blocked</h1>' +
@@ -631,15 +914,19 @@
   }
   function renderError(url, msg) {
     var safe = safeUrl(url) || "";
-    var openLink = safe ? '<a class="btn ghost small" href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a>' : "";
-    docEl.innerHTML = '<div class="web-block"><div class="web-blockmark" aria-hidden="true">⚠️</div><h1>Page did not open</h1>' +
-      "<p>" + esc(msg) + "</p><p class=\"muted\">" + esc(url) + "</p>" +
-      '<div class="web-errbtns"><button type="button" class="btn small" data-web-action="retry">Try again</button>' + openLink +
+    var host = hostOf(safe);
+    var app = host && APP_HOSTS.test(host);
+    var head = app ? "Open " + host + " in a new tab" : "Page did not open";
+    var text = app ? host + " needs scripts or a sign-in, so it cannot run inside the hub reader. You can still open it in a new tab." : msg;
+    var openLink = safe ? '<a class="btn small" href="' + esc(safe) + '" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a>' : "";
+    docEl.innerHTML = '<div class="web-block"><div class="web-blockmark" aria-hidden="true">⚠️</div><h1>' + esc(head) + "</h1>" +
+      "<p>" + esc(text) + "</p><p class=\"muted\">" + esc(url) + "</p>" +
+      '<div class="web-errbtns"><button type="button" class="btn ghost small" data-web-action="retry">Try again</button>' + openLink +
       '<button type="button" class="btn ghost small" data-web-action="home">Start page</button></div>' +
-      '<p class="web-tip">This browser reads text inside the hub, so it never shows a browser error page. Sites that need a login or scripts can still be opened in a new tab.</p></div>';
+      '<p class="web-tip">The hub browser reads pages as text and never shows a Chrome error page. Use <b>Open ↗</b> for sites that need a full browser tab.</p></div>';
     docEl.scrollTop = 0;
-    setStatus("Page did not open · " + hostOf(url));
-    currentUrl = ""; currentTitle = "Page did not open"; openUrl = safe;
+    setStatus((app ? "Needs a full tab · " : "Page did not open · ") + host);
+    currentUrl = ""; currentTitle = head; openUrl = safe;
     updateNav();
   }
 
@@ -651,17 +938,12 @@
     setStatus("Loading " + hostOf(entry.url) + "…");
     urlEl.value = entry.url;
     updateNav();
-    readerRequest(entry.url, function (err, text) {
+    fetchPage(entry.url, function (st) { if (my === seq) setStatus(st); }, function (err, page) {
       if (my !== seq) return;
-      if (err) {
-        var msg = err === 429 ? "The reader is busy (rate limit). Wait a minute, then try again." :
-          err === "timeout" ? "The page took too long to answer. Try again." :
-          "This site could not be reached by the reader. It may be offline or block robots. Try again in a moment, or open it in a new tab.";
-        renderError(entry.url, msg);
+      if (err || !page) {
+        renderError(entry.url, err || "This site could not be reached. Try again in a moment, or open it in a new tab.");
         return;
       }
-      var page = parseReader(text, entry.url);
-      if (page.error) { renderError(entry.url, page.error); return; }
       currentUrl = page.url || entry.url;
       currentTitle = page.title || hostOf(currentUrl);
       entry.title = currentTitle;
@@ -679,7 +961,8 @@
       renderStart();
       urlEl.value = "about:blank";
       currentUrl = ""; currentTitle = "Start"; openUrl = "";
-      setStatus("about:blank · start page");
+      setStatus(entry.engine ? entry.engine + " runs as the hub search · start page" : "about:blank · start page");
+      if (entry.engine) showToast(entry.engine + " search runs inside the hub.", 2800);
       updateNav();
       return;
     }
@@ -689,13 +972,22 @@
       renderBlocked(entry.input || "");
       return;
     }
+    if (entry.type === "video") {
+      seq++;
+      currentUrl = entry.url; currentTitle = "YouTube video"; openUrl = entry.url;
+      urlEl.value = entry.url;
+      renderVideo(entry);
+      setStatus("Video · youtube.com · adult sites are blocked");
+      updateNav();
+      return;
+    }
     if (entry.type === "search") {
       var my = ++seq;
       currentUrl = ""; currentTitle = "Search: " + entry.query;
       openUrl = "https://duckduckgo.com/?q=" + encodeURIComponent(entry.query);
       urlEl.value = entry.query;
       renderLoading("Searching for “" + clip(entry.query, 80) + "”…");
-      setStatus("Searching…");
+      setStatus(entry.engine ? "Searching with the hub search (" + entry.engine + ")…" : "Searching…");
       updateNav();
       doSearch(entry.query, function (err, list, source) {
         if (my !== seq) return;
@@ -831,7 +1123,7 @@
         url: currentUrl, title: currentTitle, input: urlEl ? urlEl.value : "",
         openUrl: openUrl,
         status: statusEl ? statusEl.textContent : "",
-        entry: stack[at] ? { type: stack[at].type, url: stack[at].url || "", query: stack[at].query || "" } : null
+        entry: stack[at] ? { type: stack[at].type, url: stack[at].url || "", query: stack[at].query || "", video: stack[at].video || "" } : null
       };
     }
   };
