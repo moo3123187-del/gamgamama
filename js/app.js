@@ -266,11 +266,9 @@
     }
     writeJSON("ug.recent", next);
 
-    window.__hubGame = g.slug;
     if (push !== false) {
       try {
-        /* An about:blank tab keeps its clean address bar. */
-        if (location.protocol !== "about:" && location.hash !== "#" + g.slug) history.pushState({ slug: g.slug }, "", "#" + g.slug);
+        if (location.hash !== "#" + g.slug) history.pushState({ slug: g.slug }, "", "#" + g.slug);
       } catch (e) {}
     }
   }
@@ -282,10 +280,9 @@
     if (playerFps) { playerFps.textContent = ""; playerFps.className = "player-fps"; }
     document.body.style.overflow = "";
     current = null;
-    window.__hubGame = null;
     if (push !== false) {
       try {
-        if (location.protocol !== "about:" && location.hash) history.pushState({}, "", location.pathname + location.search);
+        if (location.hash) history.pushState({}, "", location.pathname + location.search);
       } catch (e) {}
     }
     renderRecent();
@@ -450,6 +447,5 @@
   renderRecent();
 
   var start = findGame(location.hash.replace("#", ""));
-  if (!start && window.__cloakStart && window.__cloakStart.slug) start = findGame(window.__cloakStart.slug);
   if (start) openGame(start, false);
 })();
