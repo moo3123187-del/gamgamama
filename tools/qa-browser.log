@@ -1,0 +1,59 @@
+== desktop 1180x760 ==
+PASS hidden browser script is loaded
+PASS browser is hidden on load
+PASS footer dot trigger is small and present
+PASS top bar and hero do not advertise the browser
+PASS Ctrl+Shift+B opens the browser
+PASS start page lists quick sites and a search box
+PASS address bar takes focus when the browser opens
+PASS start page shows about:blank in the address bar
+PASS adult domains are blocked (pornhub, xvideos, onlyfans, nhentai, sub-domains)
+PASS safe sites are not blocked (essex, sussex, wikipedia, nasa)
+PASS adult searches are blocked and normal searches pass
+PASS adult search shows the blocked page
+PASS adult address shows the blocked page
+PASS blocked addresses never reach the frame
+PASS Home shows the about:blank start page
+PASS search returns results inside the hub — 10 results · Search results · DuckDuckGo · adult results are hidden
+PASS no adult result is shown
+PASS every result has a title and a https link — International Space Station - NASA | International Space Station - Wikipedia | Space station - Wikipedia | Spot The Station - NASA
+PASS results include snippets — 10 snippets
+PASS first result opens in the hub reader — International Space Station - NASA · 15533 chars
+PASS address bar and status show the reader page — Reader view · www.nasa.gov · adult sites are blocked
+PASS reader page keeps clickable links — 308 links, 79 images
+PASS in-page link opens inside the hub reader — News & Events → NASA News
+PASS Back returns to the previous page
+PASS typing a domain opens it in the reader — example.com → Example Domain
+PASS address bar normalises the domain to https — https://example.com/
+PASS Site view opens the real page in a frame — https://example.com/
+PASS the Site view frame requested the real site — http://127.0.0.1:3005/ | about:blank | https://example.com/
+PASS Site view toggles back to Reader view
+PASS Back button keeps working after Site view — {"type":"page","url":"https://www.nasa.gov/international-space-station/","query":""}
+PASS typing about:blank shows the start page — {"form":true,"val":"about:blank","status":"about:blank · start page","doc":"🧭 BrowseSearch and read the web inside the hub. A"}
+PASS the about:blank button opens a new tab
+PASS the new tab address bar is exactly about:blank — about:blank
+PASS the full hub runs in the about:blank tab — 144 cards loaded
+PASS hub CSS and scripts load in the about:blank tab — topbar=sticky, scripts=3
+PASS a game opens inside the about:blank tab — games/starlift/index.html
+PASS the address bar stays about:blank while playing — about:blank
+PASS the game page loads in the cloaked frame — Starlift Program
+PASS the player-bar dot opens the browser while a game runs
+PASS a second about:blank tab reopens with the current game — {"href":"about:blank","playerOpen":true,"src":"games/starlift/index.html","title":"Unblocked Arcade — 851 free browser games"}
+PASS Escape closes the browser
+PASS a hub game opens before the Escape test
+PASS the player-bar dot opens the browser over a game
+PASS Escape closes the browser but keeps the game open — {"webHidden":true,"opened":false,"playerOpen":true}
+PASS the player-bar dot opens the browser from inside a game
+PASS Escape closes the browser and leaves the game running
+PASS desktop run had no page errors
+== phone 390x844 ==
+PASS phone: footer dot opens the browser
+PASS phone: start page has no horizontal overflow — {"barH":129,"sw":390,"iw":390,"quick":12,"btnW":108}
+PASS phone: search returns results — 10 results
+PASS phone: results fit the screen width — 390 vs 390
+PASS phone: result opens in the reader — International Space Station - NASA
+PASS phone: article fits the screen width — 390 vs 390
+PASS phone: Close button closes the browser
+PASS phone run had no page errors
+
+===== 55 passed, 0 failed =====

@@ -1,0 +1,915 @@
+/* Unblocked Arcade — hidden browser.
+   A small web browser that lives inside the hub. The site itself fetches the
+   search results and the readable page text, then draws them in this overlay.
+   Adult sites and adult searches are blocked.
+
+   Open it with Ctrl+Shift+B (or Cmd+Shift+B), or with the small dot in the footer.
+   Type "about:blank" in the address bar to show the start page.
+   The "about:blank" button opens the whole hub in a new about:blank tab. */
+(function () {
+  "use strict";
+
+  var web = document.getElementById("web");
+  if (!web) return;
+  var docEl = document.getElementById("webDoc");
+  var frameEl = document.getElementById("webFrame");
+  var urlEl = document.getElementById("webUrl");
+  var formEl = document.getElementById("webForm");
+  var statusEl = document.getElementById("webStatus");
+  var lockEl = document.getElementById("webLock");
+  var directBtn = document.getElementById("webDirect");
+  var backBtn = document.getElementById("webBack");
+  var fwdBtn = document.getElementById("webFwd");
+  var dotBtn = document.getElementById("browserDot");
+  var dotBtn2 = document.getElementById("browserDot2");
+
+  var READER = "https://r.jina.ai/";
+  var opened = false;
+  var direct = false;
+  var stack = [];          /* history entries: start | search | page | blocked */
+  var at = -1;
+  var seq = 0;             /* cancels stale async answers */
+  var currentUrl = "";
+  var currentTitle = "";
+
+  /* ------------------------------------------------------------ adult filter */
+  /* Well-known adult domains. Sub-domains are covered by suffix match. */
+  var BLOCK_DOMAINS = [
+    "pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "redtube.com", "youporn.com",
+    "youjizz.com", "spankbang.com", "eporner.com", "txxx.com", "hqporner.com", "beeg.com",
+    "tnaflix.com", "drtuber.com", "motherless.com", "brazzers.com", "bangbros.com",
+    "naughtyamerica.com", "realitykings.com", "onlyfans.com", "fansly.com", "chaturbate.com",
+    "stripchat.com", "livejasmin.com", "bongacams.com", "cam4.com", "camsoda.com",
+    "myfreecams.com", "adultfriendfinder.com", "ashleymadison.com", "hentaihaven.xxx",
+    "nhentai.net", "hanime.tv", "rule34.xxx", "rule34.paheal.net", "gelbooru.com", "e621.net",
+    "sankakucomplex.com", "danbooru.donmai.us", "yande.re", "fakku.net", "javhd.com",
+    "javbus.com", "javmost.com", "literotica.com", "xhamster.desi", "xvideos.es", "porn.com",
+    "pornhd.com", "youporn.com", "xnxx.tv", "redtube.net", "spankbang.org", "hqporner.to",
+    "thumbzilla.com", "xtube.com", "tube8.com", "porntrex.com", "pornone.com", "sex.com",
+    "pornpics.com", "sexvid.xxx", "ixxx.com", "nuvid.com", "iceporn.com", "hellporno.com",
+    "empflix.com", "pornhublive.com", "camster.com", "sexcams.com", "livecamrips.com"
+  ];
+
+  /* Tokens that never belong in a site name or address. Short tokens use exact
+     label boundaries so "essex.com" and "sussex.ac.uk" still work. */
+  var HOST_TOKENS = [
+    "sex", "sexy", "porn", "porno", "pornhub", "xvideos", "xnxx", "xhamster", "redtube", "youporn",
+    "youjizz", "spankbang", "eporner", "txxx", "hqporner", "beeg", "tnaflix", "drtuber", "brazzers",
+    "onlyfans", "fansly", "chaturbate", "stripchat", "jasmin", "bongacams", "cam4", "camsoda",
+    "myfreecams", "camgirl", "camsex", "sexcam", "hentai", "nhentai", "hanime", "rule34",
+    "gelbooru", "e621", "sankaku", "danbooru", "yande", "fakku", "javhd", "javbus", "xxx", "nsfw",
+    "nude", "nudes", "erotic", "erotica", "milf", "ahegao", "fetish", "bdsm", "pornstar",
+    "threesome", "blowjob", "handjob", "cumshot", "orgy", "deepthroat", "upskirt", "xrated",
+    "escort", "escorts", "nudist", "boobs", "titties", "pussy", "horny", "sextape", "sexvideo"
+  ];
+
+  /* Searches with these words or phrases are refused. */
+  var QUERY_RES = [
+    /(^|[^a-z])(porn|porno|xxx|hentai|nhentai|nsfw|nude|nudes|onlyfans|fansly|escort|escorts|erotic|erotica|milf|rule34|ahegao|brazzers|xvideos|xnxx|xhamster|redtube|youporn|spankbang|jav|javhd|bdsm|fetish|orgasm|masturbat\w*|blowjob|handjob|cumshot|threesome|deepthroat|upskirt|creampie|sextape|sexcam|camgirl|camsex)([^a-z]|$)/,
+    /(^|[^a-z])sex\s+(video|videos|cam|cams|chat|toy|toys|story|stories|pics|photos|gif|gifs|tube|clip|clips|game|games|doll|dolls|tape|tapes|scandal)([^a-z]|$)/,
+    /(^|[^a-z0-9])(18\+|r18|r-18|rule\s*34)([^a-z0-9]|$)/,
+    /(^|[^a-z])(loli|shota|incest|bestiality|rape)\b/
+  ];
+
+  function hostOf(url) {
+    var m = String(url || "").match(/^[a-z][a-z0-9+.-]*:\/\/([^\/:?#]+)/i);
+    return m ? m[1].toLowerCase() : "";
+  }
+  function isBlockedUrl(url) {
+    var host = hostOf(url);
+    if (!host) return false;
+    var i;
+    for (i = 0; i < BLOCK_DOMAINS.length; i++) {
+      if (host === BLOCK_DOMAINS[i] || host.slice(-BLOCK_DOMAINS[i].length - 1) === "." + BLOCK_DOMAINS[i]) return true;
+    }
+    var path = "";
+    try { var u = new URL(url); path = (u.pathname || "") + (u.search || ""); } catch (e) {}
+    var hay = (host + path).toLowerCase();
+    for (i = 0; i < HOST_TOKENS.length; i++) {
+      var re = new RegExp("(^|[^a-z0-9])" + HOST_TOKENS[i] + "([^a-z0-9]|$)");
+      if (re.test(hay)) return true;
+      var re2 = new RegExp("(^|[^a-z0-9])" + HOST_TOKENS[i] + "[0-9]*([^a-z0-9]|$)");
+      if (re2.test(hay)) return true;
+    }
+    return false;
+  }
+  function isAdultText(text) {
+    var s = " " + String(text || "").toLowerCase() + " ";
+    for (var i = 0; i < QUERY_RES.length; i++) if (QUERY_RES[i].test(s)) return true;
+    return false;
+  }
+
+  /* ------------------------------------------------------------ text helpers */
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function decodeEntities(s) {
+    return String(s || "").replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, function (m, e) {
+      var k = e.toLowerCase();
+      if (k === "amp") return "&";
+      if (k === "lt") return "<";
+      if (k === "gt") return ">";
+      if (k === "quot") return '"';
+      if (k === "apos" || k === "#39") return "'";
+      if (k === "nbsp") return " ";
+      if (k.charAt(0) === "#") {
+        var n = k.charAt(1) === "x" ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
+        if (n >= 32 && n < 1114112) { try { return String.fromCharCode(n); } catch (err) {} }
+      }
+      return m;
+    });
+  }
+  function cleanMd(s) {
+    return decodeEntities(String(s || "").replace(/\*\*\s*\*\*/g, " ").replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim());
+  }
+  function clip(s, n) {
+    s = String(s || "");
+    return s.length > n ? s.slice(0, n - 1) + "…" : s;
+  }
+  function b64urlDecode(v) {
+    try {
+      var b = decodeURIComponent(v).replace(/-/g, "+").replace(/_/g, "/");
+      while (b.length % 4) b += "=";
+      return decodeURIComponent(escape(atob(b)));
+    } catch (e) { return ""; }
+  }
+  function unwrapRedirect(u) {
+    try {
+      var m = u.match(/^https?:\/\/(?:www\.|html\.|lite\.)?duckduckgo\.com\/l\/\?(?:[^#]*&)?uddg=([^&#]+)/i);
+      if (m) return decodeURIComponent(m[1]);
+      m = u.match(/^https?:\/\/(?:www\.)?bing\.com\/ck\/a\?[^#]*[?&]u=a1([A-Za-z0-9_\-%=]+)/i);
+      if (m) { var d = b64urlDecode(m[1]); if (d) return d; }
+      m = u.match(/^https?:\/\/(?:www\.)?google\.[a-z.]+\/url\?(?:[^#]*&)?q=([^&#]+)/i);
+      if (m) return decodeURIComponent(m[1]);
+    } catch (e) {}
+    return u;
+  }
+  function safeUrl(raw, base) {
+    var u = decodeEntities(String(raw == null ? "" : raw).trim());
+    if (!u) return "";
+    u = unwrapRedirect(u);
+    if (/^\/\//.test(u)) u = "https:" + u;
+    if (/^https?:\/\//i.test(u)) {
+      try { return new URL(u).href; } catch (e) { return ""; }
+    }
+    if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return "";  /* javascript:, data:, mailto: … */
+    if (base) { try { var r = new URL(u, base).href; return /^https?:/i.test(r) ? r : ""; } catch (e) {} }
+    return "";
+  }
+
+  /* ------------------------------------------------------------ markdown → html */
+  function emph(t) {
+    t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    t = t.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+    t = t.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+    t = t.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\*)/g, "$1<em>$2</em>");
+    return t;
+  }
+  function inlineMd(src, baseUrl, depth) {
+    depth = depth || 0;
+    if (depth > 8) return esc(src);
+    var s = String(src == null ? "" : src);
+    var out = "", plain = "", i = 0;
+    function flush() { if (plain) { out += emph(esc(plain)); plain = ""; } }
+    while (i < s.length) {
+      var c = s.charAt(i);
+      if (c === "\\" && i + 1 < s.length && /[\\`*_{}\[\]()#+\-.!>]/.test(s.charAt(i + 1))) {
+        plain += s.charAt(i + 1); i += 2; continue;
+      }
+      if (c === "`") {
+        var jc = s.indexOf("`", i + 1);
+        if (jc > i) { flush(); out += "<code>" + esc(s.slice(i + 1, jc)) + "</code>"; i = jc + 1; continue; }
+      }
+      var isImg = c === "!" && s.charAt(i + 1) === "[";
+      if (c === "[" || isImg) {
+        var start = isImg ? i + 2 : i + 1;
+        var d = 0, j = start;
+        for (; j < s.length; j++) {
+          var cj = s.charAt(j);
+          if (cj === "\\" && j + 1 < s.length) { j++; continue; }
+          if (cj === "[") d++;
+          else if (cj === "]") { if (d === 0) break; d--; }
+        }
+        if (j < s.length && s.charAt(j + 1) === "(") {
+          var k = j + 2, pd = 0;
+          for (; k < s.length; k++) {
+            var ck = s.charAt(k);
+            if (ck === "(") pd++;
+            else if (ck === ")") { if (pd === 0) break; pd--; }
+            else if (ck === "\n") break;
+          }
+          if (k < s.length && s.charAt(k) === ")") {
+            var label = s.slice(start, j), inside = s.slice(j + 2, k).trim();
+            var url = safeUrl(inside.replace(/\s+(?:"[^"]*"|'[^']*')\s*$/, "").trim(), baseUrl);
+            flush();
+            if (isImg) {
+              if (url) out += '<img class="web-img" src="' + esc(url) + '" alt="' + esc(label) + '" loading="lazy" referrerpolicy="no-referrer">';
+              else out += esc(label);
+            } else {
+              var inner = inlineMd(label, baseUrl, depth + 1);
+              out += url ? '<a href="' + esc(url) + '" data-web-link="1" rel="noopener noreferrer">' + inner + "</a>" : inner;
+            }
+            i = k + 1; continue;
+          }
+        }
+      }
+      plain += c; i++;
+    }
+    flush();
+    return out;
+  }
+  function splitRow(line) {
+    var t = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+    var cells = [], cur = "", esc2 = false;
+    for (var i = 0; i < t.length; i++) {
+      var c = t.charAt(i);
+      if (c === "\\" && i + 1 < t.length) { cur += t.charAt(++i); continue; }
+      if (c === "|") { cells.push(cur.trim()); cur = ""; continue; }
+      cur += c;
+    }
+    cells.push(cur.trim());
+    return cells;
+  }
+  function mdToHtml(md, baseUrl) {
+    var lines = String(md || "").replace(/\r\n?/g, "\n").split("\n");
+    var html = "", para = [], list = null, quote = [], table = null, code = null;
+    function il(t) { return inlineMd(t, baseUrl, 0); }
+    function flushPara() {
+      if (!para.length) return;
+      var parts = [];
+      for (var i = 0; i < para.length; i++) {
+        var hard = /  $/.test(para[i]);
+        parts.push(il(para[i].trim()));
+        if (hard && i < para.length - 1) parts.push("<br>");
+      }
+      html += "<p>" + parts.join("") + "</p>";
+      para = [];
+    }
+    function flushList() {
+      if (!list) return;
+      html += "<" + list.tag + ">" + list.items.map(function (it) { return "<li>" + il(it) + "</li>"; }).join("") + "</" + list.tag + ">";
+      list = null;
+    }
+    function flushQuote() {
+      if (!quote.length) return;
+      html += "<blockquote><p>" + quote.map(il).join("<br>") + "</p></blockquote>";
+      quote = [];
+    }
+    function flushTable() {
+      if (!table) return;
+      var t = table; table = null;
+      var h = '<div class="web-table"><table><thead><tr>';
+      for (var i = 0; i < t.head.length; i++) h += "<th>" + il(t.head[i]) + "</th>";
+      h += "</tr></thead><tbody>";
+      for (var r = 0; r < t.rows.length; r++) {
+        h += "<tr>";
+        for (var c = 0; c < t.head.length; c++) h += "<td>" + il(t.rows[r][c] || "") + "</td>";
+        h += "</tr>";
+      }
+      html += h + "</tbody></table></div>";
+    }
+    function flushAll() { flushPara(); flushList(); flushQuote(); flushTable(); }
+    for (var n = 0; n < lines.length; n++) {
+      var raw = lines[n];
+      var line = raw.replace(/\s+$/, "");
+      if (code) {
+        if (/^\s*```/.test(line)) { html += "<pre><code>" + esc(code.join("\n")) + "</code></pre>"; code = null; }
+        else code.push(raw);
+        continue;
+      }
+      if (/^\s*```/.test(line)) { flushAll(); code = []; continue; }
+      if (!line.trim()) { flushAll(); continue; }
+      var h = line.match(/^(#{1,6})\s+(.*?)\s*#*$/);
+      if (h) {
+        flushAll();
+        var lv = h[1].length;
+        var tag = lv <= 1 ? "h2" : lv === 2 ? "h3" : "h4";
+        html += "<" + tag + ">" + il(h[2]) + "</" + tag + ">";
+        continue;
+      }
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flushAll(); html += "<hr>"; continue; }
+      var q = line.match(/^\s*>\s?(.*)$/);
+      if (q) { flushPara(); flushList(); flushTable(); quote.push(q[1]); continue; }
+      if (/^\s*\|.*\|\s*$/.test(line) && n + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[n + 1]) && /-/.test(lines[n + 1])) {
+        flushAll();
+        table = { head: splitRow(line), rows: [] };
+        n++;
+        continue;
+      }
+      if (table) {
+        if (/^\s*\|.*\|\s*$/.test(line)) { table.rows.push(splitRow(line)); continue; }
+        flushTable();
+      }
+      var li = line.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+      if (li) {
+        flushPara(); flushQuote(); flushTable();
+        var tag2 = /\d/.test(li[1].charAt(0)) ? "ol" : "ul";
+        if (list && list.tag !== tag2) flushList();
+        if (!list) list = { tag: tag2, items: [] };
+        list.items.push(li[2].trim());
+        continue;
+      }
+      if (list && /^\s{2,}\S/.test(raw)) { list.items[list.items.length - 1] += " " + line.trim(); continue; }
+      if (list) flushList();
+      if (quote.length) flushQuote();
+      para.push(raw.replace(/^\s+/, ""));
+    }
+    if (code) html += "<pre><code>" + esc(code.join("\n")) + "</code></pre>";
+    flushAll();
+    return html;
+  }
+
+  /* ------------------------------------------------------------ network */
+  function request(url, ms, cb) {
+    var done = false, xhr;
+    try { xhr = new XMLHttpRequest(); } catch (e) { cb("network", ""); return; }
+    try {
+      xhr.open("GET", url, true);
+      xhr.timeout = ms || 30000;
+      xhr.onload = function () {
+        if (done) return; done = true;
+        cb(xhr.status >= 200 && xhr.status < 300 ? null : xhr.status, xhr.responseText || "");
+      };
+      xhr.onerror = function () { if (done) return; done = true; cb("network", ""); };
+      xhr.ontimeout = function () { if (done) return; done = true; cb("timeout", ""); };
+      xhr.send();
+    } catch (e) { if (!done) { done = true; cb("network", ""); } }
+  }
+  function readerRequest(target, cb) {
+    request(READER + String(target).replace(/#.*$/, ""), 45000, cb);
+  }
+
+  /* ------------------------------------------------------------ search */
+  function parseDDG(text) {
+    var m = String(text || "").match(/Markdown Content:\s*\n([\s\S]*)$/);
+    if (!m) return [];
+    if (/complete the following challenge|bots use DuckDuckGo/i.test(text)) return [];
+    var lines = m[1].split(/\r?\n/), out = [], cur = null;
+    function push() {
+      if (!cur) return;
+      if (cur.url) out.push(cur);
+      cur = null;
+    }
+    for (var i = 0; i < lines.length; i++) {
+      var ln = lines[i].trim();
+      var r = ln.match(/^(\d+)\.\s*\[(.+?)\]\((.+?)\)\s*$/);
+      if (r) {
+        push();
+        cur = { title: cleanMd(r[2]), url: safeUrl(r[3], "https://duckduckgo.com/"), snippet: "", site: "" };
+        continue;
+      }
+      if (!cur) continue;
+      if (!ln) continue;
+      if (/^(Feedback|Settings|Next Page|Previous|Safe search|Region)/i.test(ln) && cur.snippet) { push(); continue; }
+      ln = cleanMd(ln);
+      if (/^[a-z0-9.-]+\.[a-z]{2,}(:\d+)?(\/\S*)?$/i.test(ln) && cur.snippet && !cur.site) { cur.site = ln; continue; }
+      if (!cur.snippet) cur.snippet = ln;
+      else if (cur.snippet.length < 320) cur.snippet += (cur.snippet ? " " : "") + ln;
+    }
+    push();
+    return filterResults(out);
+  }
+  function filterResults(list) {
+    var safe = [], seen = {};
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i];
+      if (!x || !x.url || !/^https?:\/\//i.test(x.url)) continue;
+      if (seen[x.url]) continue;
+      if (isBlockedUrl(x.url) || isAdultText(x.title) || isAdultText(x.snippet)) continue;
+      seen[x.url] = 1;
+      if (!x.site) x.site = hostOf(x.url);
+      x.title = x.title || hostOf(x.url);
+      safe.push(x);
+      if (safe.length >= 20) break;
+    }
+    return safe;
+  }
+  function searchDDG(q, cb) {
+    var target = "https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(q) + "&kl=us-en&kp=1";
+    readerRequest(target, function (err, text) {
+      if (err) { cb(err, []); return; }
+      var list = parseDDG(text);
+      cb(list.length ? null : "empty", list);
+    });
+  }
+  function searchFallback(q, cb) {
+    var got = [], pending = 2, doneFlag = false;
+    function oneDone() {
+      if (doneFlag) return;
+      pending--;
+      if (pending > 0) return;
+      doneFlag = true;
+      cb(null, filterResults(got));
+    }
+    request("https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(q) + "&format=json&origin=*&srlimit=10", 15000, function (err, text) {
+      if (!err) {
+        try {
+          var j = JSON.parse(text);
+          var list = (j.query && j.query.search) || [];
+          for (var i = 0; i < list.length; i++) {
+            var sn = decodeEntities(String(list[i].snippet || "").replace(/<[^>]+>/g, ""));
+            got.push({
+              title: decodeEntities(String(list[i].title || "")),
+              url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(String(list[i].title || "").replace(/ /g, "_")),
+              snippet: sn, site: "en.wikipedia.org"
+            });
+          }
+        } catch (e) {}
+      }
+      oneDone();
+    });
+    request("https://api.duckduckgo.com/?q=" + encodeURIComponent(q) + "&format=json&no_html=1&skip_disambig=1", 15000, function (err, text) {
+      if (!err) {
+        try {
+          var d = JSON.parse(text);
+          if (d.AbstractURL && d.AbstractText) {
+            got.unshift({ title: d.Heading || "Instant answer", url: d.AbstractURL, snippet: decodeEntities(d.AbstractText), site: hostOf(d.AbstractURL) });
+          }
+          var rel = d.RelatedTopics || [];
+          function addT(t) {
+            if (!t || !t.FirstURL || !t.Text) return;
+            got.push({ title: cleanMd(String(t.Text).split(" - ")[0]).slice(0, 90), url: t.FirstURL, snippet: decodeEntities(String(t.Text)), site: hostOf(t.FirstURL) });
+          }
+          for (var i = 0; i < rel.length && got.length < 24; i++) {
+            if (rel[i] && rel[i].Topics) { for (var k = 0; k < rel[i].Topics.length && got.length < 24; k++) addT(rel[i].Topics[k]); }
+            else addT(rel[i]);
+          }
+        } catch (e) {}
+      }
+      oneDone();
+    });
+  }
+  function doSearch(q, cb) {
+    searchDDG(q, function (err, list) {
+      if (!err && list.length) { cb(null, list, "DuckDuckGo"); return; }
+      searchFallback(q, function (err2, list2) {
+        cb(null, list2 || [], "Wikipedia + DuckDuckGo answers");
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------ page reader */
+  function parseReader(text, reqUrl) {
+    var body = String(text || ""), title = "", src = reqUrl, published = "", error = "";
+    var cut = body.indexOf("Markdown Content:");
+    if (cut >= 0) {
+      var head = body.slice(0, cut);
+      body = body.slice(cut + "Markdown Content:".length).replace(/^\s*\n/, "");
+      title = ((head.match(/^Title:\s*(.*)$/m) || [])[1] || "").trim();
+      var s = (head.match(/^URL Source:\s*(\S+)/m) || [])[1];
+      if (s) src = safeUrl(s, reqUrl) || reqUrl;
+      published = ((head.match(/^Published Time:\s*(.*)$/m) || [])[1] || "").trim();
+    } else {
+      var t = body.trim();
+      if (t.charAt(0) === "{") {
+        try {
+          var j = JSON.parse(t);
+          error = j.readableMessage || j.message || "";
+          if (j.code === 429) error = "The reader is busy (rate limit). Wait a minute and try again.";
+          else if (!error) error = "The reader could not open this page.";
+          return { error: error };
+        } catch (e) {}
+      }
+      if (!t) return { error: "The page returned no text." };
+      body = t;
+    }
+    if (/complete the following challenge|bots use DuckDuckGo/i.test(body)) return { error: "The page asked for a bot check. Try Site view, or open a different site." };
+    title = cleanMd(title);
+    var lines = body.split(/\r?\n/), first = -1;
+    for (var i = 0; i < lines.length; i++) { if (lines[i].trim()) { first = i; break; } }
+    if (first >= 0) {
+      var hm = lines[first].match(/^#\s+(.*)$/);
+      if (hm && cleanMd(hm[1]).toLowerCase() === title.toLowerCase()) lines.splice(first, 1);
+    }
+    return { title: title, url: src, published: published, html: mdToHtml(lines.join("\n"), src) };
+  }
+
+  /* ------------------------------------------------------------ history */
+  function updateNav() {
+    if (backBtn) { backBtn.disabled = at <= 0; backBtn.className = "btn ghost small" + (at <= 0 ? " off" : ""); }
+    if (fwdBtn) { fwdBtn.disabled = at >= stack.length - 1; fwdBtn.className = "btn ghost small" + (at >= stack.length - 1 ? " off" : ""); }
+    if (lockEl) lockEl.textContent = direct ? "🌐" : (currentUrl ? "🔒" : "🔎");
+  }
+  function pushEntry(e) {
+    stack = stack.slice(0, at + 1);
+    stack.push(e);
+    if (stack.length > 80) stack.shift();
+    at = stack.length - 1;
+    updateNav();
+  }
+  function urlFromInput(s) {
+    if (/^https?:\/\//i.test(s)) { try { return new URL(s).href; } catch (e) { return ""; } }
+    if (/^localhost(:\d+)?([\/?#].*)?$/i.test(s)) return "http://" + s;
+    if (/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:\d+)?([\/?#]\S*)?$/i.test(s) && !/\s/.test(s)) {
+      try { return new URL("https://" + s).href; } catch (e) { return ""; }
+    }
+    return "";
+  }
+  function entryFor(input) {
+    var s = String(input == null ? "" : input).replace(/^\s+|\s+$/g, "");
+    if (!s || /^about:blank\/?$/i.test(s)) return { type: "start" };
+    var u = urlFromInput(s);
+    if (u) return isBlockedUrl(u) ? { type: "blocked", input: u, url: u } : { type: "page", url: u };
+    if (isAdultText(s)) return { type: "blocked", input: s };
+    return { type: "search", query: s };
+  }
+
+  /* ------------------------------------------------------------ rendering */
+  function setStatus(t) { if (statusEl) statusEl.textContent = t || ""; }
+  function showDoc() { docEl.className = "web-doc"; if (frameEl) { frameEl.className = "web-frame hidden"; frameEl.removeAttribute("src"); } }
+  function hideDoc() { docEl.className = "web-doc hidden"; if (frameEl) frameEl.className = "web-frame"; }
+  function updateDirectBtn() {
+    if (!directBtn) return;
+    directBtn.setAttribute("aria-pressed", direct ? "true" : "false");
+    directBtn.textContent = direct ? "Reader view" : "Site view";
+    directBtn.title = direct ? "Back to the clean reader view" : "Show the real site in a frame. Many sites block this; Reader view always works.";
+  }
+  function renderLoading(msg) {
+    currentTitle = msg;
+    docEl.innerHTML = '<div class="web-loading"><div class="web-spinner" aria-hidden="true"></div><p>' + esc(msg) + "</p></div>";
+  }
+  function renderStart() {
+    var h = '<div class="web-start">' +
+      '<div class="web-logo"><span aria-hidden="true">🧭</span> <b>Browse</b></div>' +
+      '<p class="web-tag">Search and read the web inside the hub. Adult sites and adult searches are blocked.</p>' +
+      '<form id="webStartForm" class="web-startform" autocomplete="off">' +
+        '<input id="webStartInput" type="text" inputmode="search" enterkeyhint="search" placeholder="Search the web" aria-label="Search the web" autocomplete="off" spellcheck="false">' +
+        '<button class="btn" type="submit">Search</button>' +
+      "</form>" +
+      '<div class="web-quick">' +
+        '<button type="button" data-url="https://en.wikipedia.org/wiki/Main_Page">Wikipedia</button>' +
+        '<button type="button" data-url="https://simple.wikipedia.org/wiki/Main_Page">Simple Wikipedia</button>' +
+        '<button type="button" data-url="https://www.nasa.gov/">NASA</button>' +
+        '<button type="button" data-url="https://www.bbc.com/news">BBC News</button>' +
+        '<button type="button" data-url="https://www.khanacademy.org/">Khan Academy</button>' +
+        '<button type="button" data-url="https://www.nationalgeographic.com/">National Geographic</button>' +
+        '<button type="button" data-url="https://developer.mozilla.org/">MDN Web Docs</button>' +
+        '<button type="button" data-url="https://www.britannica.com/">Britannica</button>' +
+        '<button type="button" data-url="https://www.gutenberg.org/">Project Gutenberg</button>' +
+        '<button type="button" data-url="https://www.espn.com/">ESPN</button>' +
+        '<button type="button" data-url="https://github.com/">GitHub</button>' +
+        '<button type="button" data-url="https://www.openstreetmap.org/">OpenStreetMap</button>' +
+      "</div>" +
+      '<div class="web-startrow"><button type="button" class="btn ghost small" data-web-action="cloak">Open the hub in an about:blank tab</button></div>' +
+      '<p class="web-tip">Type <code>about:blank</code> to return to this page. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd> opens or closes the browser. <kbd>Esc</kbd> closes it.</p>' +
+      "</div>";
+    docEl.innerHTML = h;
+    var si = document.getElementById("webStartInput");
+    if (si) {
+      si.addEventListener("keydown", function (e) { if (e.key === "Escape") e.stopPropagation(); });
+    }
+    var sf = document.getElementById("webStartForm");
+    if (sf) sf.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = si ? si.value : "";
+      navigate(v);
+    });
+  }
+  function renderResults(q, list, source) {
+    var h = '<div class="web-results"><div class="web-reshead"><h1>Results for “' + esc(q) + '”</h1>' +
+      '<p class="muted">' + esc(source || "") + " · adult results are hidden</p></div>";
+    if (!list.length) {
+      h += '<div class="web-empty"><p>No results found. Check the spelling or try fewer words.</p>' +
+        '<button type="button" class="btn ghost small" data-url="https://en.wikipedia.org/w/index.php?search=' + esc(encodeURIComponent(q)) + '">Search Wikipedia for “' + esc(q) + '”</button></div>';
+    }
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i];
+      h += '<div class="web-result"><a class="web-rtitle" href="' + esc(x.url) + '" data-web-link="1" rel="noopener noreferrer">' + esc(x.title) + "</a>" +
+        '<div class="web-rsite">' + esc(x.site || hostOf(x.url)) + "</div>" +
+        (x.snippet ? '<p class="web-rsnip">' + esc(x.snippet) + "</p>" : "") + "</div>";
+    }
+    h += "</div>";
+    docEl.innerHTML = h;
+    docEl.scrollTop = 0;
+  }
+  function renderPage(page, url) {
+    var host = hostOf(url);
+    var h = '<article class="web-article"><div class="web-article-head">' +
+      '<div class="web-crumb">' + esc(host) + (page.published ? " · " + esc(page.published.replace(/T.*$/, "")) : "") + "</div>" +
+      "<h1>" + esc(page.title || host) + "</h1>" +
+      '<div class="web-article-actions"><button type="button" class="btn ghost small" data-web-action="direct">Site view</button>' +
+      '<button type="button" class="btn ghost small" data-web-action="copyurl">Copy address</button></div>' +
+      "</div>" + (page.html || '<p class="muted">This page has no readable text.</p>') + "</article>";
+    docEl.innerHTML = h;
+    docEl.scrollTop = 0;
+  }
+  function renderBlocked(what) {
+    docEl.className = "web-doc";
+    if (frameEl) { frameEl.className = "web-frame hidden"; frameEl.removeAttribute("src"); }
+    docEl.innerHTML = '<div class="web-block"><div class="web-blockmark" aria-hidden="true">⛔</div><h1>Blocked</h1>' +
+      "<p>Adult content is not allowed in this browser. Search for something else or open another site.</p>" +
+      '<p class="muted">' + esc(clip(what, 140)) + "</p>" +
+      '<button type="button" class="btn small" data-web-action="home">Back to the start page</button></div>';
+    docEl.scrollTop = 0;
+    setStatus("Blocked · adult content filter");
+    currentUrl = ""; currentTitle = "Blocked";
+    updateNav();
+  }
+  function renderError(url, msg) {
+    docEl.innerHTML = '<div class="web-block"><div class="web-blockmark" aria-hidden="true">⚠️</div><h1>Page did not load</h1>' +
+      "<p>" + esc(msg) + "</p><p class=\"muted\">" + esc(url) + "</p>" +
+      '<div class="web-errbtns"><button type="button" class="btn small" data-web-action="retry">Try again</button>' +
+      '<button type="button" class="btn ghost small" data-web-action="direct">Open with Site view</button></div></div>';
+    docEl.scrollTop = 0;
+    setStatus("Page did not load");
+  }
+  function renderDirectNote() {
+    docEl.innerHTML = '<div class="web-loading"><div class="web-spinner" aria-hidden="true"></div><p>Loading the real site in a frame…</p></div>';
+  }
+
+  /* ------------------------------------------------------------ actions */
+  function loadReader(entry) {
+    var my = ++seq;
+    direct = false; updateDirectBtn();
+    showDoc();
+    currentUrl = ""; currentTitle = "";
+    renderLoading("Reading " + hostOf(entry.url) + "…");
+    setStatus("Loading " + hostOf(entry.url) + "…");
+    urlEl.value = entry.url;
+    updateNav();
+    readerRequest(entry.url, function (err, text) {
+      if (my !== seq) return;
+      if (err) {
+        var msg = err === 429 ? "The reader is busy (rate limit). Wait a minute, then try again." :
+          err === "timeout" ? "The page took too long to answer. Try again." :
+          "The page could not be loaded. Check the address, or try Site view.";
+        setStatus("Page did not load");
+        renderError(entry.url, msg);
+        return;
+      }
+      var page = parseReader(text, entry.url);
+      if (page.error) { setStatus("Page did not load"); renderError(entry.url, page.error); return; }
+      currentUrl = page.url || entry.url;
+      currentTitle = page.title || hostOf(currentUrl);
+      entry.title = currentTitle;
+      urlEl.value = currentUrl;
+      renderPage(page, currentUrl);
+      setStatus("Reader view · " + hostOf(currentUrl) + " · adult sites are blocked");
+      updateNav();
+    });
+  }
+  function loadDirect(entry) {
+    var my = ++seq;
+    direct = true; updateDirectBtn();
+    urlEl.value = entry.url;
+    hideDoc();
+    renderDirectNote();
+    setStatus("Site view · " + hostOf(entry.url) + " · if the frame stays blank, the site refuses frames: switch back to Reader view");
+    try { frameEl.src = entry.url; } catch (e) { renderError(entry.url, "The frame could not open this address."); }
+    updateNav();
+    try { frameEl.focus(); } catch (e) {}
+    return my;
+  }
+  function run(entry) {
+    if (!entry) return;
+    if (entry.type === "start") {
+      seq++; direct = false; updateDirectBtn(); showDoc();
+      renderStart();
+      urlEl.value = "about:blank";
+      currentUrl = ""; currentTitle = "Start";
+      setStatus("about:blank · start page");
+      updateNav();
+      return;
+    }
+    if (entry.type === "blocked") {
+      seq++; direct = false; updateDirectBtn(); showDoc();
+      urlEl.value = entry.input || "";
+      renderBlocked(entry.input || "");
+      return;
+    }
+    if (entry.type === "search") {
+      var my = ++seq;
+      direct = false; updateDirectBtn(); showDoc();
+      currentUrl = ""; currentTitle = "Search: " + entry.query;
+      urlEl.value = entry.query;
+      renderLoading("Searching for “" + clip(entry.query, 80) + "”…");
+      setStatus("Searching…");
+      updateNav();
+      doSearch(entry.query, function (err, list, source) {
+        if (my !== seq) return;
+        renderResults(entry.query, list, source);
+        setStatus(list.length ? "Search results · " + source + " · adult results are hidden" : "No results");
+        updateNav();
+      });
+      return;
+    }
+    if (entry.type === "page") {
+      if (direct) loadDirect(entry); else loadReader(entry);
+      return;
+    }
+  }
+  function navigate(input, opts) {
+    opts = opts || {};
+    var e = entryFor(input);
+    if (e.type === "page" && opts.fromLink) {
+      /* links inside a page: drop the #fragment for the fetch, keep it on the address */
+      e.url = e.url.replace(/#.*$/, "");
+    }
+    if (e.type === "blocked") {
+      if (opts.push !== false) pushEntry(e);
+      run(e);
+      return;
+    }
+    if (opts.push !== false) pushEntry(e);
+    run(e);
+  }
+  function back() { if (at > 0) { at--; updateNav(); run(stack[at]); } }
+  function fwd() { if (at < stack.length - 1) { at++; updateNav(); run(stack[at]); } }
+  function reload() { if (stack[at]) run(stack[at]); }
+  function setDirect(on) {
+    on = !!on;
+    var e = stack[at];
+    if (on) {
+      if (!e || e.type !== "page" || !e.url) { setStatus("Site view works on a web page. Open a result or type an address first."); return; }
+      loadDirect(e);
+    } else {
+      direct = false; updateDirectBtn();
+      if (e && e.type === "page") { seq++; run(e); }
+      else { showDoc(); updateNav(); }
+    }
+  }
+
+  /* ------------------------------------------------------------ about:blank tab */
+  function hubBase() {
+    if (window.__hubBase) return window.__hubBase;
+    var u = location.href.split("#")[0].split("?")[0];
+    if (!/index\.html?$/i.test(u)) u = u.replace(/\/?$/, "/") + "index.html";
+    return u;
+  }
+  /* Write the hub into the about:blank tab. document.write() would replace the
+     tab address with the hub address, so the parsed nodes are copied in and the
+     scripts are added again as live script elements. The address stays about:blank. */
+  function writeCloaked(win, html, base) {
+    var slug = window.__hubGame || "";
+    var dir = base.replace(/index\.html?$/i, "");
+    html = html.replace(/<base\b[^>]*>/gi, "");
+    html = html.replace(/<head([^>]*)>/i, "<head$1><base href=\"" + esc(dir) + "\">");
+    var parsed = null;
+    try { parsed = new DOMParser().parseFromString(html, "text/html"); } catch (e) {}
+    if (!parsed) { try { win.location.href = base; } catch (e2) {} return; }
+    var doc = win.document;
+    try { win.__hubBase = base; win.__cloakStart = slug ? { slug: slug } : null; } catch (e) {}
+    var scripts = [], live = parsed.querySelectorAll("script"), i;
+    for (i = 0; i < live.length; i++) scripts.push({ src: live[i].getAttribute("src"), text: live[i].textContent });
+    for (i = live.length - 1; i >= 0; i--) { if (live[i].parentNode) live[i].parentNode.removeChild(live[i]); }
+    doc.documentElement.innerHTML = parsed.documentElement.innerHTML;
+    for (i = 0; i < scripts.length; i++) {
+      var el = doc.createElement("script");
+      if (scripts[i].src) { el.src = scripts[i].src; el.async = false; }
+      else el.textContent = scripts[i].text;
+      (doc.head || doc.documentElement).appendChild(el);
+    }
+    try { doc.title = parsed.title || doc.title || "Unblocked Arcade"; } catch (e) {}
+  }
+  function openCloaked() {
+    var win = null;
+    try { win = window.open("about:blank", "_blank"); } catch (e) {}
+    if (!win) { setStatus("The browser blocked the new tab. Allow pop-ups for this site, then try again."); return false; }
+    try {
+      win.document.title = "about:blank";
+      win.document.body.style.cssText = "background:#080b13;color:#e9eefb;font:16px system-ui;padding:24px";
+      win.document.body.textContent = "Opening…";
+    } catch (e) {}
+    var base = hubBase();
+    request(base, 15000, function (err, html) {
+      if (err || !html) {
+        try { win.document.body.textContent = "The hub could not be loaded. Check the connection and try again."; } catch (e) {}
+        return;
+      }
+      writeCloaked(win, html, base);
+    });
+    setStatus("Opening the hub in an about:blank tab…");
+    return true;
+  }
+
+  /* ------------------------------------------------------------ open / close */
+  function gameMutePref() {
+    try { return JSON.parse(localStorage.getItem("ug.mute") || "false") === true; } catch (e) { return false; }
+  }
+  function setGameMuted(hide) {
+    try {
+      var fr = document.getElementById("frame");
+      var w = fr && fr.contentWindow;
+      if (!w) return;
+      var want = hide ? true : gameMutePref();
+      if (w.__arcadeAudio && typeof w.__arcadeAudio.setMuted === "function") w.__arcadeAudio.setMuted(want);
+      else w.postMessage({ arcadeMute: want }, "*");
+    } catch (e) {}
+  }
+  function openBrowser(focus) {
+    if (opened) { if (focus !== false) { try { urlEl.focus(); urlEl.select(); } catch (e) {} } return; }
+    opened = true;
+    web.className = "web";
+    web.setAttribute("aria-hidden", "false");
+    document.body.classList.add("web-open");
+    document.body.style.overflow = "hidden";
+    setGameMuted(true);
+    if (at < 0) { stack = [{ type: "start" }]; at = 0; }
+    run(stack[at]);
+    if (focus !== false) setTimeout(function () { try { urlEl.focus(); urlEl.select(); } catch (e) {} }, 40);
+  }
+  function closeBrowser() {
+    if (!opened) return;
+    opened = false;
+    web.className = "web hidden";
+    web.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("web-open");
+    document.body.style.overflow = "";
+    setGameMuted(false);
+  }
+  window.__hiddenBrowser = {
+    open: openBrowser,
+    close: closeBrowser,
+    navigate: navigate,
+    back: back,
+    forward: fwd,
+    reload: reload,
+    search: function (q) { navigate(q); },
+    setDirect: setDirect,
+    openCloaked: openCloaked,
+    isBlockedUrl: isBlockedUrl,
+    isBlockedQuery: isAdultText,
+    getState: function () {
+      return {
+        opened: opened, direct: direct, at: at, depth: stack.length,
+        url: currentUrl, title: currentTitle, input: urlEl ? urlEl.value : "",
+        status: statusEl ? statusEl.textContent : "",
+        entry: stack[at] ? { type: stack[at].type, url: stack[at].url || "", query: stack[at].query || "" } : null
+      };
+    }
+  };
+
+  /* ------------------------------------------------------------ events */
+  if (formEl) formEl.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = urlEl.value;
+    if (!v.trim()) { navigate(""); return; }
+    navigate(v);
+    urlEl.blur();
+  });
+  if (urlEl) urlEl.addEventListener("focus", function () { try { urlEl.select(); } catch (e) {} });
+  document.getElementById("webClose").addEventListener("click", closeBrowser);
+  document.getElementById("webReload").addEventListener("click", reload);
+  document.getElementById("webHome").addEventListener("click", function () { navigate("", { push: false }); });
+  backBtn.addEventListener("click", back);
+  fwdBtn.addEventListener("click", fwd);
+  if (directBtn) directBtn.addEventListener("click", function () { setDirect(!direct); });
+  document.getElementById("webBlank").addEventListener("click", function () { openCloaked(); });
+  if (dotBtn) dotBtn.addEventListener("click", function (e) { e.preventDefault(); openBrowser(true); });
+  if (dotBtn2) dotBtn2.addEventListener("click", function (e) { e.preventDefault(); openBrowser(true); });
+
+  docEl.addEventListener("click", function (e) {
+    var t = e.target;
+    while (t && t !== docEl) {
+      if (t.getAttribute) {
+        var act = t.getAttribute("data-web-action");
+        if (act) {
+          e.preventDefault();
+          if (act === "cloak") openCloaked();
+          else if (act === "direct") setDirect(true);
+          else if (act === "retry") reload();
+          else if (act === "home") navigate("", { push: true });
+          else if (act === "copyurl") {
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(currentUrl);
+              setStatus("Address copied · " + clip(currentUrl, 90));
+            } catch (err) { setStatus(currentUrl); }
+          }
+          return;
+        }
+        var link = t.getAttribute("data-web-link") ? t : (t.getAttribute("data-url") ? t : null);
+        if (link) {
+          e.preventDefault();
+          var u = link.getAttribute("data-url") || link.getAttribute("href") || "";
+          if (/^https?:/i.test(u)) navigate(u, { fromLink: true });
+          return;
+        }
+      }
+      t = t.parentNode;
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    var key = e.key || "";
+    var keyCode = e.keyCode || 0;
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === "B" || key === "b" || keyCode === 66)) {
+      e.preventDefault();
+      if (opened) closeBrowser(); else openBrowser(true);
+      return;
+    }
+    if (!opened) return;
+    if (key === "Escape" || keyCode === 27) {
+      e.preventDefault(); e.stopPropagation();
+      closeBrowser();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && (key === "L" || key === "l" || keyCode === 76)) {
+      e.preventDefault();
+      try { urlEl.focus(); urlEl.select(); } catch (err) {}
+      return;
+    }
+    if (e.altKey && (key === "ArrowLeft" || keyCode === 37)) { e.preventDefault(); back(); return; }
+    if (e.altKey && (key === "ArrowRight" || keyCode === 39)) { e.preventDefault(); fwd(); return; }
+  }, true);
+})();

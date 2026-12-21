@@ -85,6 +85,34 @@ never change gameplay. The pause menu has an optional FPS and tier readout. Add
 `?quality=high`, `medium`, `low` or `min` to start at a chosen tier (the guard only steps down
 from it), or `?adaptive=0` to turn the guard off.
 
+## Hidden browser
+
+The hub has a small web browser that stays out of the way. Open it with Ctrl+Shift+B
+(Cmd+Shift+B on a Mac), with the small dot at the end of the footer, or with the dot in the
+game player bar. It has its own address bar, Back and Forward buttons and a start page
+(`js/browser.js`, styles at the end of `css/style.css`).
+
+- **Search**: type words in the address bar or on the start page. The hub fetches DuckDuckGo
+  Lite results through the free r.jina.ai reader and draws them inside the overlay. If that
+  fails, it falls back to the Wikipedia search API and the DuckDuckGo Instant Answer API.
+- **Reader view**: a result or a typed address opens as a clean article inside the hub
+  (title, headings, links, lists, tables, images). Links open in the reader, and Back returns
+  to the last page.
+- **Site view**: the Site view button loads the real site in a frame. Many big sites refuse
+  to be framed (X-Frame-Options or CSP); Reader view always works.
+- **Adult filter**: a built-in block list refuses adult domains (for example pornhub.com,
+  xvideos.com, onlyfans.com, nhentai.net), adult address tokens and adult searches. Search
+  results from adult domains are removed. Blocked pages never reach the frame.
+- **about:blank**: type `about:blank` to show the start page. The `about:blank` button opens
+  the whole hub in a new tab whose address bar stays `about:blank` (the tab title is the
+  normal hub title). If a game is open, the new tab opens with that game. The address bar
+  stays `about:blank` while a game runs in the tab.
+- The browser has no server of its own. Search and page reading call the public r.jina.ai
+  reader, DuckDuckGo and Wikipedia directly from your browser. Heavy or scripted sites do not
+  render like they do in a full browser; use Site view for sites that allow frames.
+
+QA: `node tools/qa-browser.mjs` (log in `tools/qa-browser.log`).
+
 ## Layout
 
 ```
@@ -92,6 +120,7 @@ index.html              hub: search, categories, favourites, recently played, pl
 css/style.css           hub styling
 js/games-data.js        the game list (slug, title, category, icon, colour, one-line description)
 js/app.js               hub logic (search, filter, favourites, recents, player)
+js/browser.js           hidden browser (search, reader view, adult filter, about:blank tab)
 games/<slug>/           one game per folder, each with its own index.html
 games/lib/              shared helpers + fonts used by the triptych games
 games/i18n.js           shared language file used by the mashukui games

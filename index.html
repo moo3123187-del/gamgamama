@@ -8,10 +8,11 @@
 <title>Unblocked Arcade — 851 free browser games</title>
 <meta name="description" content="851 browser games in one place. No install, no login, no ads. Arcade, puzzle, cooking, strategy, sports, cards and more.">
 <link rel="preload" href="js/games-data.js?v=2f118d74" as="script">
-<link rel="stylesheet" href="css/style.css?v=841">
+<link rel="stylesheet" href="css/style.css?v=843-web">
 <style>html{background:#080b13}</style>
 <script src="js/games-data.js?v=2f118d74" defer></script>
-<script src="js/app.js?v=842-guard" defer></script>
+<script src="js/app.js?v=843-guard" defer></script>
+<script src="js/browser.js?v=2" defer></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🕹️</text></svg>">
 </head>
 <body>
@@ -78,7 +79,7 @@
 
 <footer class="foot">
   <p>All games are free to play. 822 are open source, made by other developers. 29 games are made here. <a href="CREDITS.md">Credits and licences</a>.</p>
-  <p class="muted">No trackers, no accounts, no ads. Deploy: push this folder to a GitHub repo, then turn on Pages in Settings → Pages.</p>
+  <p class="muted">No trackers, no accounts, no ads. Deploy: push this folder to a GitHub repo, then turn on Pages in Settings → Pages.<button id="browserDot" class="browser-dot" type="button" title="Browser (Ctrl+Shift+B)" aria-label="Open hidden browser"></button></p>
 </footer>
 
 <!-- Player -->
@@ -90,6 +91,7 @@
     <div class="player-actions">
       <button id="muteBtn" class="btn ghost small" type="button" title="Mute sound" aria-pressed="false" aria-label="Mute sound">🔊</button>
       <button id="boostBtn" class="btn ghost small" type="button" title="Boost speed: draw the game at lower resolution" aria-pressed="false">⚡</button>
+      <button id="browserDot2" class="browser-dot player-dot" type="button" title="Browser (Ctrl+Shift+B)" aria-label="Open hidden browser"></button>
       <button id="reloadBtn" class="btn ghost small" type="button" title="Restart">↻</button>
       <button id="fsBtn" class="btn ghost small" type="button" title="Fullscreen">⛶</button>
       <a id="openTab" class="btn ghost small" href="#" target="_blank" rel="noopener" title="Open in new tab">↗</a>
@@ -100,6 +102,32 @@
   </div>
 </div>
 
+<!-- Hidden browser: open with Ctrl+Shift+B or the small dot in the footer. -->
+<div id="web" class="web hidden" aria-hidden="true">
+  <div class="web-bar">
+    <div class="web-nav">
+      <button id="webBack" class="btn ghost small" type="button" title="Back (Alt+Left)" aria-label="Back">←</button>
+      <button id="webFwd" class="btn ghost small" type="button" title="Forward (Alt+Right)" aria-label="Forward">→</button>
+      <button id="webReload" class="btn ghost small" type="button" title="Reload" aria-label="Reload">↻</button>
+      <button id="webHome" class="btn ghost small" type="button" title="Start page" aria-label="Start page">⌂</button>
+    </div>
+    <form id="webForm" class="web-address" autocomplete="off">
+      <span class="web-lock" aria-hidden="true">🔒</span>
+      <input id="webUrl" type="text" inputmode="url" enterkeyhint="go" placeholder="Search the web or type an address" aria-label="Search the web or type an address" spellcheck="false" autocomplete="off" autocapitalize="off">
+      <button id="webGo" class="btn small" type="submit">Go</button>
+    </form>
+    <div class="web-actions">
+      <button id="webDirect" class="btn ghost small" type="button" title="Show the real site in a frame. Many sites block this; Reader view always works." aria-pressed="false">Site view</button>
+      <button id="webBlank" class="btn ghost small" type="button" title="Open the game hub in a new about:blank tab">about:blank</button>
+      <button id="webClose" class="btn ghost small" type="button" title="Close (Esc)" aria-label="Close browser">✕</button>
+    </div>
+  </div>
+  <div class="web-status" id="webStatus" aria-live="polite"></div>
+  <div class="web-body">
+    <iframe id="webFrame" class="web-frame hidden" title="Web page" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
+    <div id="webDoc" class="web-doc" tabindex="0"></div>
+  </div>
+</div>
 
 </body>
 </html>
