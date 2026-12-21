@@ -4,7 +4,7 @@
 (function () {
   "use strict";
 
-  var BUILD = "20261221b";              /* bump on each games update so iframes and thumbnails skip old caches */
+  var BUILD = "20261221c";              /* bump on each games update so iframes and thumbnails skip old caches */
   var CHUNK = 12;                       /* cards added per batch */
   var FILL_GAP = 60;                    /* ms between background batches */
   var fillTimer = null;
