@@ -681,6 +681,8 @@ body.touch-mode .obj-foot{font-size:10.6px}
   body.touch-mode .obj-steps{gap:3px}
   body.touch-mode .obj-steps li{font-size:10px;padding:4px 5px;gap:5px}
   body.touch-mode .obj-steps li b{font-size:9.5px}
+  /* the compact phone objective card has no room for the island tip row; the compass pins, island name tags and start toast carry it there */
+  body.touch-mode .obj-steps li.isle-goal{display:none}
   body.touch-mode .step-dot{width:11px;height:11px}
   body.touch-mode .obj-foot{display:none}
   body.touch-mode .hud-tr{top:8px;right:8px;gap:5px}
@@ -940,6 +942,9 @@ body.touch-mode .use-chip span{width:11px;height:11px;font-size:7.5px}
 
 /* --- parity additions: beacons, scanner pins, stasis, locker, habitat badge, Goliath --- */
 .c-pin.beacon{background:#ffb347;box-shadow:0 0 10px rgba(255,179,71,.85);border-radius:50%}
+.c-pin.isle{background:#a6e87a;box-shadow:0 0 10px rgba(166,232,122,.85);width:6px;height:6px;margin-top:-3px}
+.wm.isle .wm-ic{background:#a6e87a;box-shadow:0 0 12px rgba(166,232,122,.85);border-radius:50%}
+.wm.isle .wm-txt b{color:#d9ffc4}
 .c-pin.scan{background:#74ffd4;box-shadow:0 0 10px rgba(116,255,212,.85)}
 .wm.beacon-signal .wm-ic{background:#ffb347;box-shadow:0 0 12px rgba(255,179,71,.85);border-radius:50%}
 .wm.scan-frag .wm-ic{background:#74ffd4;box-shadow:0 0 12px rgba(116,255,212,.85)}

@@ -82,6 +82,8 @@
   function setBodyMode(m) {
     document.body.classList.remove("mode-loading", "mode-title", "mode-vab", "mode-flight");
     document.body.classList.add("mode-" + m);
+    if (m !== "vab") document.body.classList.remove("vab-3d");
+    if (window.SLVab3D) window.SLVab3D.setActive(m === "vab");
   }
 
 
@@ -470,6 +472,16 @@
     resizeVab();
     var c = vabCtx, w = VW, h = VH;
     if (!w || !h) return;
+    var V3 = window.SLVab3D;
+    if (V3 && V3.available && V3.available()) {
+      if (!V3.canvas) V3.init($("vab3d"));
+      if (V3.render(state.design, { time: t, dt: 0.016, W: w, H: h, bump: vabBump })) {
+        document.body.classList.add("vab-3d");
+        if (vabBump > 0) vabBump = Math.max(0, vabBump - 0.022);
+        return;
+      }
+    }
+    document.body.classList.remove("vab-3d");
     if (vabBump > 0) vabBump = Math.max(0, vabBump - 0.022);
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     c.clearRect(0, 0, w, h);
@@ -951,7 +963,10 @@
     tf.classList.toggle("hidden", !(state.touchMode && state.screen === "flight"));
   }
   function toggleMap() { if (!sim || state.overlay) return; state.mapView = !state.mapView; A.sfx("beep"); refreshHUD(); }
-  function toggleSas() { if (!sim || state.overlay) return; sim.sasOn = !sim.sasOn; A.sfx("beep"); toast(sim.sasOn ? "SAS on — holding prograde." : "SAS off — manual attitude control.", ""); refreshHUD(); }
+  var SAS_MODES = ["prograde", "retrograde", "radial", "antiradial", "normal", "antinormal", "node", "stability"];
+  function sasModeLabel(m) { return ({ prograde: "PROGRADE", retrograde: "RETROGRADE", radial: "RADIAL+", antiradial: "RADIAL−", normal: "NORMAL+", antinormal: "NORMAL−", node: "NODE", stability: "STABILITY" })[m] || "PROGRADE"; }
+  function toggleSas() { if (!sim || state.overlay) return; sim.sasOn = !sim.sasOn; A.sfx("beep"); toast(sim.sasOn ? "SAS on — holding " + sasModeLabel(sim.sasMode).toLowerCase() + "." : "SAS off — manual attitude control.", ""); refreshHUD(); }
+  function cycleSasMode() { if (!sim || state.overlay) return; var i = SAS_MODES.indexOf(sim.sasMode || "prograde"); sim.sasMode = SAS_MODES[(i + 1) % SAS_MODES.length]; sim.sasOn = true; A.sfx("beep"); toast("SAS · " + sasModeLabel(sim.sasMode), ""); refreshHUD(); }
   function stageNow() { if (!sim || state.overlay || !sim.active) return; var ok = sim.nextStage(); if (!ok) toast("No more stages to fire.", "warn"); refreshHUD(); }
   function chuteNow() {
     if (!sim || state.overlay || !sim.active) return;
@@ -1394,7 +1409,14 @@
   }
   function drawFlight() {
     if (!sim) return;
-    if (state.mapView) { if (window.SL3D) window.SL3D.setActive(false); drawMap(); return; }
+    if (state.mapView) {
+      var S3m = window.SL3D, sm = sim.summary();
+      if (S3m && S3m.available && S3m.available() && S3m.renderMap && S3m.renderMap(sim, sm, { time: time, sys: state.mapZoom === 1, W: W, H: H, span: mapSpan() })) {
+        S3m.setActive(true); use3D = true; drawMapInfo(sim, sm); return;
+      }
+      if (S3m) S3m.setActive(false);
+      drawMap(); return;
+    }
     var s = sim.summary();
     var S3 = window.SL3D;
     if (S3 && S3.available && S3.available()) {
@@ -1761,7 +1783,7 @@
     state.symmetry = s.symmetry || 1;
     state.tutorial = s.tutorial && D.TUTORIALS.filter(function (t) { return t.id === s.tutorial.id; })[0] ? { id: s.tutorial.id } : null;
     state.victory = !!s.victory; state.victoryShown = !!s.victory; state.lastCompleted = []; state.undoStack = [];
-    state.vessels = Array.isArray(s.vessels) ? s.vessels.filter(function (v) { return v && v.id && v.design && v.state; }).map(function (v) { return { id: v.id, name: v.name || "Vessel", design: D.cloneDesign(v.design), state: v.state, status: v.status || "In flight" }; }) : [];
+    state.vessels = Array.isArray(s.vessels) ? s.vessels.filter(function (v) { return v && v.id && v.design && v.state; }).map(function (v) { return { id: v.id, name: v.name || "Vessel", design: D.cloneDesign(v.design), state: fixSim(v.state), status: v.status || "In flight" }; }) : [];
     state.vesselSeq = s.vesselSeq || (state.vessels.reduce(function (a, v) { return Math.max(a, v.id); }, 0) + 1);
     state.currentVessel = 0; state.iva = false;
     state.sandbox = state.mode === "sandbox";
@@ -2353,10 +2375,37 @@
     state.vessels = state.vessels.filter(function (v) { return v.id !== state.currentVessel; });
     state.currentVessel = 0;
   }
+  /* Old saves store the flat 2D flight model. Fill in the 3D fields so they load in the 3D model. */
+  function fixSim(s) {
+    if (!s) return s;
+    if (typeof s.z !== "number" || !isFinite(s.z)) s.z = 0;
+    if (typeof s.vz !== "number" || !isFinite(s.vz)) s.vz = 0;
+    if (!s.q || s.q.length !== 4) {
+      var ang = (typeof s.angle === "number" ? s.angle : 0);
+      s.q = [0, 0, -Math.sin(ang / 2), Math.cos(ang / 2)];
+      s.wx = 0; s.wy = 0; s.wz = 0;
+    }
+    if (typeof s.wx !== "number") s.wx = 0; if (typeof s.wy !== "number") s.wy = 0; if (typeof s.wz !== "number") s.wz = 0;
+    if (!s.landDir || typeof s.landDir.x !== "number") {
+      var la = typeof s.landAngle === "number" ? s.landAngle : 0;
+      s.landDir = { x: Math.sin(la), y: Math.cos(la), z: 0 };
+    }
+    if (!s.heading || typeof s.heading.x !== "number") s.heading = { x: 1, y: 0, z: 0 };
+    if (typeof s.landAngle !== "number") s.landAngle = Math.atan2(s.landDir.x, s.landDir.y);
+    if (typeof s.rotInput !== "number") s.rotInput = 0; if (typeof s.yawInput !== "number") s.yawInput = 0; if (typeof s.rollInput !== "number") s.rollInput = 0;
+    if (!s.sasMode) s.sasMode = "prograde";
+    if (s.assistDir === undefined) s.assistDir = null;
+    if (!s.orbitHoldBy) s.orbitHoldBy = {};
+    if (s.node && s.node.dvz == null) { s.node.dvz = 0; if (typeof s.node.dvNor !== "number") s.node.dvNor = 0; }
+    if (s.rov && typeof s.rov.dir === "undefined") { s.rov.dir = null; s.rov.head = null; }
+    if (Array.isArray(s.flags)) s.flags.forEach(function (f) { if (typeof f.z !== "number") { f.z = 0; f.rz = f.rz || 0; } if (!f.rz) f.rz = 0; });
+    return s;
+  }
   function applySimRecord(v) {
     state.design = D.cloneDesign(v.design); state.currentVessel = v.id;
     sim = new P.SLSim(state.design);
     Object.assign(sim, JSON.parse(JSON.stringify(v.state)));
+    fixSim(sim);
     particles = []; milestones = {}; flagT = 0; state.mapView = false; state.overlay = null; state.resultType = null; state.iva = false;
     launchCine = { t: 0, dur: 0.01, active: false, skipped: true };
     state.screen = "flight"; state.flightScene = (sim.body !== "verdant" || sim.relAltitude() > 70000) ? "space" : "flight";
@@ -2500,9 +2549,9 @@
     if (!sim) return false;
     if (!sim.node) { if (!addNodeAt()) return false; }
     if (!sim.node) return false;
-    var pro = sim.node.dvPro + (kind === "pro" ? delta : 0), rad = sim.node.dvRad + (kind === "rad" ? delta : 0);
-    pro = clamp(pro, -6000, 6000); rad = clamp(rad, -4000, 4000);
-    sim.setNode(sim.node.t, pro, rad);
+    var pro = sim.node.dvPro + (kind === "pro" ? delta : 0), rad = sim.node.dvRad + (kind === "rad" ? delta : 0), nor = (sim.node.dvNor || 0) + (kind === "nor" ? delta : 0);
+    pro = clamp(pro, -6000, 6000); rad = clamp(rad, -4000, 4000); nor = clamp(nor, -4000, 4000);
+    sim.setNode(sim.node.t, pro, rad, nor);
     A.sfx("click"); refreshHUD(); return true;
   }
   function burnNodeNow() {
@@ -2567,23 +2616,31 @@
     }
     if (state.overlay) { updateParticles(dt * 0.2); return; }
     if (sim.eva) {
-      var ev0 = sim.eva, d0 = Math.sqrt(ev0.rx * ev0.rx + ev0.ry * ev0.ry) || 1;
-      var nx0 = ev0.rx / d0, ny0 = ev0.ry / d0, tx0 = -ny0, ty0 = nx0;
+      var ev0 = sim.eva, d0 = Math.sqrt(ev0.rx * ev0.rx + ev0.ry * ev0.ry + ev0.rz * ev0.rz) || 1;
+      var ux = ev0.rx / d0, uy = ev0.ry / d0, uz = ev0.rz / d0; /* radial up on the astronaut's body */
+      var hz = Math.sqrt(ux * ux + uy * uy) || 1;
+      var ex = uy / hz, ey = -ux / hz, ez = 0; /* east = up x world Z */
+      var nx0 = ey * uz - ez * uy, ny0 = ez * ux - ex * uz, nz0 = ex * uy - ey * ux; /* north = east x up */
       var fwd = (keys.KeyW || keys.ArrowUp) ? 1 : 0, back = (keys.KeyS || keys.ArrowDown) ? 1 : 0;
       var lk = (keys.KeyA || keys.ArrowLeft) ? 1 : 0, rk = (keys.KeyD || keys.ArrowRight) ? 1 : 0;
+      var dn = (keys.KeyQ) ? 1 : 0, upj = (keys.KeyE) ? 1 : 0;
       var acc = ev0.onGround ? 8 : 3.2;
-      ev0.ax = (nx0 * (fwd - back) + tx0 * (rk - lk)) * acc;
-      ev0.ay = (ny0 * (fwd - back) + ty0 * (rk - lk)) * acc;
-      sim.rotInput = 0;
+      ev0.ax = (nx0 * (fwd - back) + ex * (rk - lk) + ux * (upj - dn)) * acc;
+      ev0.ay = (ny0 * (fwd - back) + ey * (rk - lk) + uy * (upj - dn)) * acc;
+      ev0.az = (nz0 * (fwd - back) + ez * (rk - lk) + uz * (upj - dn)) * acc;
+      sim.rotInput = 0; sim.yawInput = 0; sim.rollInput = 0;
       sim.advance(dt);
     } else {
       var up = keys.KeyW || keys.ShiftLeft || keys.ShiftRight, down = keys.KeyS || keys.ControlLeft || keys.ControlRight;
       if (up) sim.throttle = clamp(sim.throttle + 0.6 * dt, 0, 1);
       if (down) sim.throttle = clamp(sim.throttle - 0.6 * dt, 0, 1);
-      var left = keys.KeyA || keys.ArrowLeft || keys.KeyQ || touch.left;
-      var right = keys.KeyD || keys.ArrowRight || keys.KeyE || touch.right;
+      var left = keys.KeyA || keys.ArrowLeft || touch.left;
+      var right = keys.KeyD || keys.ArrowRight || touch.right;
       var dirIn = (right ? 1 : 0) - (left ? 1 : 0);
-      if (sim.rov) { sim.rov.drive = dirIn; sim.rotInput = 0; } else { sim.rotInput = dirIn; }
+      var yawIn = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+      var rollIn = (keys.KeyL ? 1 : 0) - (keys.KeyK ? 1 : 0);
+      if (sim.rov) { sim.rov.drive = dirIn; sim.rotInput = 0; sim.yawInput = 0; sim.rollInput = 0; }
+      else { sim.rotInput = dirIn; sim.yawInput = yawIn; sim.rollInput = rollIn; }
       sim.advance(dt);
     }
     if (sim && sim.heat > 0.7 && !state.heatWarned) {
@@ -2725,7 +2782,9 @@
     if (s.eva) where = "EVA · " + where;
     setText("tBody", where);
     setText("tStage", "STAGE " + (s.stageIndex + 1) + " / " + s.stageCount);
-    setText("tSas", s.eva ? "JETPACK" : (s.sasOn ? "SAS ON" : "SAS OFF"));
+    setText("tSas", s.eva ? "JETPACK" : (s.sasOn ? "SAS · " + sasModeLabel(s.sasMode) : "SAS OFF"));
+    setText("tAtt", Math.round(s.pitchDeg || 0) + "° / " + Math.round(s.yawDeg || 0) + "°");
+    setText("tInc", (s.incDeg || 0).toFixed(1) + "°");
     var coreF = s.stageFuelMax[s.stageIndex] > 0 ? s.stageFuel[s.stageIndex] / s.stageFuelMax[s.stageIndex] : 0;
     var bAlive = 0, bF = 0, bMax = 0;
     s.boosters.forEach(function (b) { if (b.alive) { bAlive++; bF += b.fuel; bMax += b.fuelMax; } });
@@ -2784,7 +2843,7 @@
     }
     var slider = $("tfThrottle"); if (slider && document.activeElement !== slider) slider.value = Math.round(s.throttle * 100);
     if (sim.node) {
-      setText("hudNode", "NODE " + fmtDist(sim.nodeDv()) + "/s · T" + (sim.node.t - sim.missionTime >= 0 ? "+" : "") + Math.round(sim.node.t - sim.missionTime) + " s · PRO " + Math.round(sim.node.dvPro) + " RAD " + Math.round(sim.node.dvRad));
+      setText("hudNode", "NODE " + fmtDist(sim.nodeDv()) + "/s · T" + (sim.node.t - sim.missionTime >= 0 ? "+" : "") + Math.round(sim.node.t - sim.missionTime) + " s · PRO " + Math.round(sim.node.dvPro) + " RAD " + Math.round(sim.node.dvRad) + " NOR " + Math.round(sim.node.dvNor || 0));
     } else setText("hudNode", "No maneuver node");
   }
   function statRow(label, value) { return "<div><span>" + esc(label) + "</span><b>" + esc(value) + "</b></div>"; }
@@ -3093,6 +3152,31 @@
     if (sim.body === "ember") return 12500000;
     return 4600000;
   }
+  /* 2D info panel drawn over the 3D orbit map. */
+  function drawMapInfo(sim, s) {
+    if (!sim) return;
+    var c = ctx, w = W, h = H, tM = sim.missionTime, sys = state.mapZoom === 1, node = sim.node;
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var el = sim.elements(sim.body), bb2 = D.BODY[sim.body] || D.BODY.verdant;
+    var panelX = 16, panelY = w < 760 ? 88 : h - 222, pw = Math.min(330, w - 32);
+    c.fillStyle = "rgba(8,14,30,.86)"; roundRect(c, panelX, panelY, pw, 132, 12); c.fill(); c.strokeStyle = "rgba(130,160,220,.25)"; c.lineWidth = 1; c.stroke();
+    c.textAlign = "left"; c.fillStyle = "#5fe3f0"; c.font = "800 10px ui-monospace,monospace"; c.fillText("ORBIT MAP 3D · Z zoom · N node · M return", panelX + 12, panelY + 17);
+    c.fillStyle = "#eaf2ff"; c.font = "700 12px ui-monospace,monospace";
+    var curB = sim.body === "verdant" ? "VERDANT" : bb2.name.toUpperCase();
+    var viewName = sys ? "SYSTEM VIEW · SOLACE" : (sim.body === "verdant" ? "MOON VIEW" : "LOCAL VIEW · " + bb2.name.toUpperCase());
+    c.fillText("BODY   " + curB + " · " + viewName, panelX + 12, panelY + 36);
+    c.fillText("ALT    " + fmtDist(s.inBodySOI ? s.relAlt : s.alt) + "   V " + fmtSpeed(s.inBodySOI ? s.relSpeed : s.speed), panelX + 12, panelY + 53);
+    c.fillText("APO    " + (el.escape ? "ESCAPE" : (el.apo > 1000 ? fmtDist(el.apo) : "—")) + "   PE " + (el.pe > 0 ? fmtDist(el.pe) : "—"), panelX + 12, panelY + 70);
+    c.fillText("PERIOD " + (isFinite(el.period) ? fmtTime(el.period).replace("T+ ", "") : "—") + "   INC " + (el.incDeg || 0).toFixed(1) + "°   WARP " + s.warp + "×", panelX + 12, panelY + 87);
+    if (sys) {
+      var ed = D.bodyPos("ember", tM), hd2 = D.bodyPos("halcyon", tM);
+      c.font = "700 11px ui-monospace,monospace"; c.fillStyle = "rgba(190,210,240,.85)";
+      c.fillText("VERDANT→EMBER " + fmtDist(Math.hypot(ed.x, ed.y, ed.z || 0)) + " · →HALCYON " + fmtDist(Math.hypot(hd2.x, hd2.y, hd2.z || 0)), panelX + 12, panelY + 104);
+    } else if (node) c.fillText("NODE   dv " + Math.round(sim.nodeDv()) + " m/s · PRO " + Math.round(node.dvPro) + " · RAD " + Math.round(node.dvRad) + " · NOR " + Math.round(node.dvNor || 0), panelX + 12, panelY + 106);
+    else { c.fillStyle = "rgba(180,200,235,.6)"; c.fillText("NODE   none · press N to add a burn", panelX + 12, panelY + 106); }
+    if (sim.rov) { c.fillStyle = "rgba(190,210,240,.85)"; c.font = "700 11px ui-monospace,monospace"; c.fillText("ROVER  " + Math.abs(sim.rov.rv).toFixed(1) + " m/s · " + Math.round(sim.rov.odo || 0) + " m on " + bodyName(sim.rov.body).toUpperCase(), panelX + 12, panelY + 122); }
+    c.textAlign = "left";
+  }
   function drawMap() {
     if (!sim) return;
     var c = ctx, w = W, h = H, s = sim.summary(), t = time, sys = state.mapZoom === 1;
@@ -3286,6 +3370,7 @@
       state.design = D.cloneDesign(data.design || data.run.design);
       sim = new P.SLSim(state.design);
       Object.assign(sim, data.sim);
+      fixSim(sim);
       state.currentVessel = data.vesselId || 0;
       if (state.currentVessel && !state.vessels.some(function (v) { return v.id === state.currentVessel; })) state.vessels.push({ id: state.currentVessel, name: (($("vabRocketName") && $("vabRocketName").textContent) || "Kestrel") + " #" + state.currentVessel, design: D.cloneDesign(state.design), state: JSON.parse(JSON.stringify(sim)), status: "In flight" });
       particles = []; milestones = {}; flagT = 0; state.mapView = false; state.overlay = null; state.resultType = null;
@@ -3321,6 +3406,7 @@
       if (code === "KeyM") { toggleMap(); return; }
       if (code === "KeyC") { openOverlay("contracts"); return; }
       if (code === "KeyT") { toggleSas(); return; }
+      if (code === "KeyY") { cycleSasMode(); return; }
       if (code === "KeyP") { chuteNow(); return; }
       if (code === "Space") { stageNow(); return; }
       if (code === "KeyZ") { setThrottle(1); return; }
@@ -3413,6 +3499,8 @@
     bindClick("mapProPlus", function () { adjustNode("pro", 25); });
     bindClick("mapRadMinus", function () { adjustNode("rad", -25); });
     bindClick("mapRadPlus", function () { adjustNode("rad", 25); });
+    bindClick("mapNorMinus", function () { adjustNode("nor", -25); });
+    bindClick("mapNorPlus", function () { adjustNode("nor", 25); });
     bindClick("mapWarpBtn", warpToNode);
     bindClick("mapBurnBtn", burnNodeNow);
     bindClick("mapCloseBtn", function () { if (state.mapView) toggleMap(); });
@@ -3487,7 +3575,8 @@
   function teleportToOrbit(alt) {
     alt = alt == null ? 120000 : Number(alt);
     var s = ensureFlightForDebug();
-    s.active = true; s.airborne = true; s.x = 0; s.y = C.R + alt; s.vx = Math.sqrt(C.MU / (C.R + alt)); s.vy = 0;
+    s.active = true; s.airborne = true; s.x = 0; s.y = C.R + alt; s.z = 0; s.vx = Math.sqrt(C.MU / (C.R + alt)); s.vy = 0; s.vz = 0;
+    s.q = [0, 0, 0, 1]; s.wx = 0; s.wy = 0; s.wz = 0; s.body = "verdant"; s.landDir = { x: 0, y: 1, z: 0 }; s.landAngle = 0;
     s.angle = 0; s.omega = 0; s.throttle = 0; s.sasOn = true; s.warp = 1; s.chuteDeployed = false; s.chuteOpen = 0;
     s.landed = false; s.crashed = false; s.result = null; s.landedOn = null; s.flagPlanted = false; s.landingAssist = false;
     s.rov = null; s.ablator = s.ablatorMax || 0;
@@ -3501,13 +3590,16 @@
   function teleportToCinder(alt) {
     alt = alt == null ? 30000 : Number(alt);
     var s = ensureFlightForDebug();
-    var mp = s.moonPosition(s.missionTime), mv = s.moonVelocity(s.missionTime);
+    var mp = D.bodyPos("cinder", s.missionTime), mv = D.bodyVel("cinder", s.missionTime);
+    var rl = Math.sqrt(mp.x * mp.x + mp.y * mp.y) || 1, rx = mp.x / rl, ry = mp.y / rl;
     s.active = true; s.airborne = true; s.landed = false; s.crashed = false; s.result = null; s.landedOn = null; s.flagPlanted = false;
-    s.chuteDeployed = false; s.chuteOpen = 0; s.throttle = 0; s.sasOn = true; s.warp = 1; s.orbitHold = 0; s.events = []; s.inCinderSOI = true;
+    s.chuteDeployed = false; s.chuteOpen = 0; s.throttle = 0; s.sasOn = true; s.warp = 1; s.orbitHold = 0; s.events = []; s.inCinderSOI = true; s.body = "cinder";
     s.rov = null; s.ablator = s.ablatorMax || 0;
-    s.maxAlt = Math.max(s.maxAlt, alt); s.x = mp.x; s.y = mp.y + C.MOON_R + alt; s.angle = 0; s.omega = 0;
-    if (alt > 5000) { s.vx = mv.x + Math.sqrt(C.MOON_MU / (C.MOON_R + alt)); s.vy = mv.y; s.landingAssist = false; }
-    else { s.vx = mv.x; s.vy = mv.y - 2; s.landingAssist = true; }
+    s.maxAlt = Math.max(s.maxAlt, alt + C.MOON_R); s.x = mp.x + rx * (C.MOON_R + alt); s.y = mp.y + ry * (C.MOON_R + alt); s.z = mp.z || 0;
+    s.angle = 0; s.omega = 0; s.q = [0, 0, 0, 1]; s.wx = 0; s.wy = 0; s.wz = 0; s.landDir = { x: rx, y: ry, z: 0 }; s.landAngle = Math.atan2(rx, ry);
+    var vc = Math.sqrt(C.MOON_MU / (C.MOON_R + alt));
+    if (alt > 5000) { s.vx = mv.x - ry * vc; s.vy = mv.y + rx * vc; s.vz = mv.z || 0; s.landingAssist = false; }
+    else { s.vx = mv.x - rx * 2; s.vy = mv.y - ry * 2; s.vz = mv.z || 0; s.landingAssist = true; }
     particles = [];
     launchCine.active = false; setCineHud(false); flagT = 0; milestones = {};
     state.mapView = false; state.overlay = null; hideOverlays(); state.flightScene = "space"; A.setScene("space"); refreshHUD();
@@ -3515,9 +3607,11 @@
   }
   function landOnCinder() {
     var s = ensureFlightForDebug();
-    var mp = s.moonPosition(s.missionTime), mv = s.moonVelocity(s.missionTime);
+    var mp = D.bodyPos("cinder", s.missionTime), mv = D.bodyVel("cinder", s.missionTime);
+    var rl = Math.sqrt(mp.x * mp.x + mp.y * mp.y) || 1, rx = mp.x / rl, ry = mp.y / rl;
     s.active = true; s.airborne = true; s.landed = false; s.crashed = false; s.result = null; s.landedOn = null; s.flagPlanted = false;
-    s.x = mp.x; s.y = mp.y + C.MOON_R + 2.5; s.vx = mv.x; s.vy = mv.y - 2; s.angle = 0; s.omega = 0;
+    s.x = mp.x + rx * (C.MOON_R + 2.5); s.y = mp.y + ry * (C.MOON_R + 2.5); s.z = mp.z || 0; s.vx = mv.x - rx * 2; s.vy = mv.y - ry * 2; s.vz = mv.z || 0;
+    s.angle = 0; s.omega = 0; s.q = [0, 0, 0, 1]; s.wx = 0; s.wy = 0; s.wz = 0; s.body = "cinder";
     s.landingAssist = true; s.throttle = 0; s.warp = 1; s.inCinderSOI = true; s.events = []; s.chuteDeployed = false; s.chuteOpen = 0; s.rov = null; s.ablator = s.ablatorMax || 0;
     particles = [];
     launchCine.active = false; setCineHud(false); flagT = 0; milestones = {};
@@ -3609,13 +3703,14 @@
     api.recover = recoverFlight;
     api.landed = function () { return !!(sim && sim.landed); };
     api.addNode = addNodeAt;
-    api.setNodeDv = function (pro, rad) {
+    api.setNodeDv = function (pro, rad, nor) {
       if (!sim) return false;
       if (!sim.node) addNodeAt(sim.missionTime + 10);
       if (!sim.node) return false;
-      sim.setNode(sim.node.t, Number(pro) || 0, Number(rad) || 0); refreshHUD(); return true;
+      sim.setNode(sim.node.t, Number(pro) || 0, Number(rad) || 0, Number(nor) || 0); refreshHUD(); return true;
     };
-    api.nodeInfo = function () { return sim && sim.node ? { t: sim.node.t, dvPro: sim.node.dvPro, dvRad: sim.node.dvRad, dv: sim.nodeDv(), in: sim.node.t - sim.missionTime } : null; };
+    api.nodeInfo = function () { return sim && sim.node ? { t: sim.node.t, dvPro: sim.node.dvPro, dvRad: sim.node.dvRad, dvNor: sim.node.dvNor || 0, dv: sim.nodeDv(), in: sim.node.t - sim.missionTime } : null; };
+    api.cycleSasMode = cycleSasMode;
     api.warpToNode = warpToNode; api.burnNode = burnNodeNow;
     api.quicksave = quicksaveNow; api.quickload = quickloadNow;
     api.tick = function (sec) {
@@ -3643,8 +3738,9 @@
       s.missionTime = Math.max(s.missionTime, 1);
       var a = D.CONST.STATION_ANGLE0 + D.CONST.STATION_OMEGA * s.missionTime, v = D.CONST.STATION_R * D.CONST.STATION_OMEGA;
       var sp = s.stationPosition(s.missionTime), off = offset == null ? 25 : offset, cl = closing == null ? 0 : closing;
-      s.x = sp.x + Math.cos(a) * off; s.y = sp.y + Math.sin(a) * off;
-      s.vx = -Math.sin(a) * v - Math.cos(a) * cl; s.vy = Math.cos(a) * v - Math.sin(a) * cl;
+      s.x = sp.x + Math.cos(a) * off; s.y = sp.y + Math.sin(a) * off; s.z = 0;
+      s.vx = -Math.sin(a) * v - Math.cos(a) * cl; s.vy = Math.cos(a) * v - Math.sin(a) * cl; s.vz = 0;
+      s.q = [0, 0, 0, 1]; s.wx = 0; s.wy = 0; s.wz = 0;
       s.body = "verdant"; s.airborne = true; s.landed = false; s.crashed = false; s.docked = false; s.active = true; s.throttle = 0; s.warp = 1; s.events = []; s.rov = null;
       particles = []; state.overlay = null; state.mapView = false; launchCine.active = false; setCineHud(false);
       refreshHUD(); return s.summary();
@@ -3654,7 +3750,8 @@
       var s = ensureFlightForDebug();
       s.teleportRelative(bodyId, 2.2, true);
       var bp = D.bodyPos(b, s.missionTime), bv = D.bodyVel(b, s.missionTime);
-      s.x = bp.x; s.y = bp.y + b.radius + 2.2; s.vx = bv.x; s.vy = bv.y - (impact == null ? 2 : Number(impact));
+      s.x = bp.x; s.y = bp.y + b.radius + 2.2; s.z = bp.z || 0; s.vx = bv.x; s.vy = bv.y - (impact == null ? 2 : Number(impact)); s.vz = bv.z || 0;
+      s.q = [0, 0, 0, 1]; s.wx = 0; s.wy = 0; s.wz = 0; s.landDir = { x: 0, y: 1, z: 0 }; s.landAngle = 0;
       s.landingAssist = false; s.airborne = true; s.landed = false; s.crashed = false; s.active = true; s.throttle = 0; s.warp = 1; s.events = []; s.rov = null; s.ablator = s.ablatorMax || 0;
       particles = []; state.overlay = null; state.mapView = false; launchCine.active = false; setCineHud(false); refreshHUD();
       return s.summary();

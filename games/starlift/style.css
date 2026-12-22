@@ -78,6 +78,9 @@ kbd{display:inline-block;padding:1px 6px;border-radius:5px;border:1px solid rgba
 .part-card.locked .part-cost{color:var(--muted)}
 .vab-stage{position:relative;min-height:0;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);background:#0b1328}
 #vabCanvas{width:100%;height:100%;display:block}
+#vab3d{position:absolute;inset:0;width:100%;height:100%;display:none;touch-action:none;cursor:grab}
+body.vab-3d #vab3d{display:block}
+body.vab-3d #vabCanvas{visibility:hidden}
 .vab-stage-top{position:absolute;top:10px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .vab-stage-top .btn{pointer-events:auto}
 .stage-title b{display:block;font-size:15px;letter-spacing:1.2px}

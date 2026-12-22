@@ -588,41 +588,56 @@
   ];
   var BODY = {};
   BODIES.forEach(function (b) { b.mu = b.star ? 0 : b.g * b.radius * b.radius; BODY[b.id] = b; });
-  var YEAR_VERDANT = 2600 * 86400; /* one Verdant year around Solace */
-  var STAR_MU = Math.pow(2 * Math.PI / YEAR_VERDANT, 2) * Math.pow(BODY.verdant.orbit, 3);
+  /* Solace's pull is scaled to the toy system: a circular lane at Verdant's distance runs at 2.6 km/s,
+     so the star bends interplanetary flights, holds real orbits and makes transfer timing matter. */
+  var STAR_V_CIRC = 2600;
+  var STAR_MU = STAR_V_CIRC * STAR_V_CIRC * BODY.verdant.orbit;
   BODY.solace.mu = STAR_MU;
+  var YEAR_VERDANT = 2 * Math.PI * Math.sqrt(Math.pow(BODY.verdant.orbit, 3) / STAR_MU);
+  /* Every lane is a real 3D orbit: a small inclination tilts it out of the ecliptic (XY) plane. */
+  var INCL = { cinder: 0.085, moss: -0.07, willow: 0.12, ember: 0.032, scoria: 0.15, halcyon: 0.022, tessaly: 0.11, aurelia: 0.09, kiln: 0.05, nemeris: 0.038, sable: 0.13, mire: 0.14 };
   BODIES.forEach(function (b) {
-    if (!b.orbit) { b.omega = 0; return; }
+    if (!b.orbit) { b.omega = 0; b.inc = 0; return; }
     var par = b.parent ? BODY[b.parent] : BODY.verdant;
     b.omega = Math.sqrt(par.mu / (b.orbit * b.orbit * b.orbit));
+    if (b.inc == null) b.inc = INCL[b.id] || 0;
   });
+  /* Verdant's own gravity well ends at its sphere of influence; outside it the star rules. */
+  BODY.verdant.soi = 11000000;
+  BODY.solace.soi = Infinity;
   function C_MU() { return BODIES[0].mu; }
   var VERDANT = BODY.verdant, CINDER = BODY.cinder;
   function bodyById(id) { return BODY[id] || null; }
-  /* Hierarchical orbits: planets circle Solace, moons circle their planet.
+  /* Hierarchical 3D orbits: planets circle Solace, moons circle their planet. A body's orbit is a
+     circle in the XY ecliptic plane tilted by b.inc (so z = 0 for a flat lane).
      systemPos / systemVel are in the star frame; bodyPos / bodyVel are relative to Verdant
-     (the flight physics frame, where Verdant sits at 0,0). */
+     (the flight physics frame, where Verdant sits at 0,0,0). */
+  var ZERO = { x: 0, y: 0, z: 0 };
   function starPosOf(b, t) {
-    if (!b.parent) return { x: 0, y: 0 };
+    if (!b.parent) return { x: 0, y: 0, z: 0 };
     var p = starPosOf(BODY[b.parent], t), a = b.angle0 + b.omega * (t || 0);
-    return { x: p.x + Math.cos(a) * b.orbit, y: p.y + Math.sin(a) * b.orbit };
+    var ci = Math.cos(b.inc || 0), si = Math.sin(b.inc || 0);
+    return { x: p.x + Math.cos(a) * b.orbit, y: p.y + Math.sin(a) * b.orbit * ci, z: (p.z || 0) + Math.sin(a) * b.orbit * si };
   }
   function starVelOf(b, t) {
-    if (!b.parent) return { x: 0, y: 0 };
+    if (!b.parent) return { x: 0, y: 0, z: 0 };
     var pv = starVelOf(BODY[b.parent], t), a = b.angle0 + b.omega * (t || 0), v = b.orbit * b.omega;
-    return { x: pv.x - Math.sin(a) * v, y: pv.y + Math.cos(a) * v };
+    var ci = Math.cos(b.inc || 0), si = Math.sin(b.inc || 0);
+    return { x: pv.x - Math.sin(a) * v, y: pv.y + Math.cos(a) * v * ci, z: (pv.z || 0) + Math.cos(a) * v * si };
   }
-  function systemPos(id, t) { var b = typeof id === "string" ? BODY[id] : id; return b ? starPosOf(b, t || 0) : { x: 0, y: 0 }; }
-  function systemVel(id, t) { var b = typeof id === "string" ? BODY[id] : id; return b ? starVelOf(b, t || 0) : { x: 0, y: 0 }; }
+  /* Epoch rotation: turns the whole system about the star so the sun stands ~35° above the pad horizon at t = 0. */
+  var EPOCH = 3.752, EPOCH_C = Math.cos(EPOCH), EPOCH_S = Math.sin(EPOCH);
+  function systemPos(id, t) { var b = typeof id === "string" ? BODY[id] : id; if (!b) return ZERO; var p = starPosOf(b, t || 0); return { x: p.x * EPOCH_C - p.y * EPOCH_S, y: p.x * EPOCH_S + p.y * EPOCH_C, z: p.z || 0 }; }
+  function systemVel(id, t) { var b = typeof id === "string" ? BODY[id] : id; if (!b) return ZERO; var p = starVelOf(b, t || 0); return { x: p.x * EPOCH_C - p.y * EPOCH_S, y: p.x * EPOCH_S + p.y * EPOCH_C, z: p.z || 0 }; }
   function bodyPos(id, t) {
-    var b = typeof id === "string" ? BODY[id] : id; if (!b || b.id === "verdant") return { x: 0, y: 0 };
+    var b = typeof id === "string" ? BODY[id] : id; if (!b || b.id === "verdant") return { x: 0, y: 0, z: 0 };
     var p = starPosOf(b, t || 0), vp = starPosOf(BODY.verdant, t || 0);
-    return { x: p.x - vp.x, y: p.y - vp.y };
+    return { x: p.x - vp.x, y: p.y - vp.y, z: (p.z || 0) - (vp.z || 0) };
   }
   function bodyVel(id, t) {
-    var b = typeof id === "string" ? BODY[id] : id; if (!b || b.id === "verdant") return { x: 0, y: 0 };
+    var b = typeof id === "string" ? BODY[id] : id; if (!b || b.id === "verdant") return { x: 0, y: 0, z: 0 };
     var p = starVelOf(b, t || 0), vv = starVelOf(BODY.verdant, t || 0);
-    return { x: p.x - vv.x, y: p.y - vv.y };
+    return { x: p.x - vv.x, y: p.y - vv.y, z: (p.z || 0) - (vv.z || 0) };
   }
 
   /* ============================================================ EXPERIMENTS */
@@ -653,18 +668,18 @@
   }
   var SITUATION_LABEL = { landed: "Landed", lowAtmo: "Low atmosphere", highAtmo: "High atmosphere", lowSpace: "Low space", highSpace: "Deep space" };
   var SITUATION_MULT = { landed: 1.0, lowAtmo: 0.8, highAtmo: 0.6, lowSpace: 0.75, highSpace: 0.5 };
-  function biomeFor(body, x, y, alt) {
+  function biomeFor(body, x, y, alt, z) {
     if (!body) return "Unknown";
     var bs = body.biomes || ["Surface"];
     if (alt > (body.atmo || 30000)) return "Orbit";
     if (body.id === "verdant") {
-      var r = Math.sqrt(x * x + y * y) || 1, ang = Math.atan2(x, y); // 0 at pad (north)
+      var r = Math.sqrt(x * x + y * y + (z || 0) * (z || 0)) || 1, ang = Math.atan2(x, y); // 0 at pad (north)
       if (alt > 150000) return "Orbit";
       var idx2 = Math.floor(((ang + Math.PI) / (2 * Math.PI)) * 4) % 4;
       if (body.orbit <= 0 && alt > 30000) return bs[Math.min(bs.length - 1, 1 + (idx2 % 2))];
       return bs[idx2];
     }
-    /* x, y are relative to the body centre, so the side of the world picks the biome */
+    /* x, y, z are relative to the body centre, so the side of the world picks the biome */
     var ang = Math.atan2(x || 0, y || 0); /* 0 at the north pole, grows clockwise */
     var bi = Math.floor(((ang + Math.PI) / (2 * Math.PI)) * bs.length) % bs.length;
     if (bi < 0) bi += bs.length;

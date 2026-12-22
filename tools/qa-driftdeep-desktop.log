@@ -12,6 +12,9 @@ ok   mute button unmutes
 ok   W key swims forward
 ok   mouse drag turns the view
 ok   holding Space swims up to the surface and refills air
+ok   the diver floats with their eyes above the waterline so the horizon is in view
+ok   from the first minutes the compass, goal row and objective point to the six islands above
+ok   the dive reports ABOVE WATER and the title says how to reach the islands
 ok   the diver stands on dry land at Launch Cay
 ok   air refills above water on land
 ok   HUD shows ABOVE WATER, the day clock and the island name
@@ -191,6 +194,6 @@ ok   victory stats show 4/4 rocket parts
 ok   victory -> Back to title
 ok   save cleared after victory (no stale Continue)
 ok   desktop: no page or console errors
-
+ok   an old save parked after the camps enters the new Signal Isle chapter
 
 QA finished: all checks passed

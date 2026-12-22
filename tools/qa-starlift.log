@@ -18,27 +18,27 @@ PASS researching Rocketry spends 35 science — science 545
 PASS tech tree: all branches researched with real clicks — basic,survivability,rocketry,electrics,science,aeronautics,advanced,interplanetary,exploration
 PASS Exploration unlocks the Pebble Rover in the palette
 PASS Launch button starts the flight
-PASS flight view uses the 3D WebGL renderer — {"webgl":2,"calls":90,"tris":13728}
-PASS 3D scene draws the rocket and the launch pad — calls 90 tris 13728 parts 4
+PASS flight view uses the 3D WebGL renderer — {"webgl":2,"calls":93,"tris":13764}
+PASS 3D scene draws the rocket and the launch pad — calls 93 tris 13764 parts 4
 PASS 3D canvas is visible behind the HUD — {"shown":true,"w":1180,"h":760,"body":true}
-PASS HUD shows dynamic pressure, Mach, TWR and time to apoapsis — {"q":"2Pa M0.0","twr":"1.87","orb":"+0:00"}
+PASS HUD shows dynamic pressure, Mach, TWR and time to apoapsis — {"q":"11Pa M0.0","twr":"1.87","orb":"+0:00"}
 PASS dragging and the mouse wheel orbit and zoom the 3D camera — yaw 0.42->0.00 zoom 1.00->1.14
 PASS First Flight contract completes after the 5 km hop and landing — first_flight
 PASS Kestrel I lands safely under the chute — result recovered
 PASS R opens the flight report — results
 PASS Return to Hangar goes back to the VAB
 PASS orbit rocket built from palette parts is valid — dv 4563 twr 1.89
-note orbit ascent trace: [{"i":0,"alt":1,"sp":5,"vs":5,"apo":3,"pe":-600000,"ang":0,"st":0,"fuel":7.46,"body":"verdant","hold":0},{"i":400,"alt":9984,"sp":505,"vs":442,"apo":20577,"pe":-596876,"ang":32,"st":0,"fuel":4.56,"body":"verdant","hold":0},{"i":800,"alt":39442,"sp":1302,"vs":685,"apo":76123,"pe":-520677,"ang":80,"st":1,"fuel":2.13,"body":"verdant","hold":0},{"i":1200,"alt":67168,"sp":1615,"vs":533,"apo":100105,"pe":-414893,"ang":79,"st":1,"fuel":1.56,"body":"verdant","hold":0}]
+note orbit ascent trace: [{"i":400,"alt":8712,"sp":462,"vs":413,"apo":17846,"pe":-597719,"ang":32,"st":0,"fuel":4.76,"body":"verdant","hold":0},{"i":800,"alt":36207,"sp":1248,"vs":699,"apo":72658,"pe":-532679,"ang":70,"st":1,"fuel":2.24,"body":"verdant","hold":0},{"i":1200,"alt":64344,"sp":1630,"vs":557,"apo":100259,"pe":-414648,"ang":78,"st":1,"fuel":1.56,"body":"verdant","hold":0},{"i":1600,"alt":98609,"sp":2256,"vs":-73,"apo":126647,"pe":80190,"ang":121,"st":1,"fuel":0.82,"body":"verdant","hold":4}]
 PASS Reach Space contract completes — first_flight,reach_space,orbit_verdant
-PASS Orbit Verdant contract completes after holding orbit — first_flight,reach_space,orbit_verdant pe 81300
+PASS Orbit Verdant contract completes after holding orbit — first_flight,reach_space,orbit_verdant pe 80190
 PASS orbit view shows the 3D planet below the ship — {"planet":true,"tris":13120,"depth":156}
-PASS V steps outside for an EVA in orbit — {"x":344145.68762565,"y":607853.2684788574,"vx":1926.8451233285107,"vy":-1165.8506306559066,"onGround":false,"prop":25,"body":"verdant"}
+PASS V steps outside for an EVA in orbit — {"x":346066.7062369842,"y":606645.2245366663,"z":0,"vx":1924.1087956604356,"vy":-1181.379443937492,"vz":0,"onGround":false,"prop":25,"body":"verdant","rx":346066.7062369842,"ry":60
 PASS EVA Report experiment is available while outside
 PASS V climbs back aboard (EVA ends)
 PASS First Spacewalk contract completes — first_flight,reach_space,orbit_verdant,eva_orbit
 PASS science data is stored in the hold — entries 1
-PASS F5 writes a quick save — saved sim t=297
-PASS F9 restores the quick save — mission time 298 vs 297
+PASS F5 writes a quick save — saved sim t=299
+PASS F9 restores the quick save — mission time 299 vs 299
 PASS orbit ship returns under its chute and lands on Verdant — result recovered
 PASS flight report opens after landing on Verdant
 PASS side contracts accepted (Cinder orbit, boots and dust, field study) — orbit_cinder,eva_cinder,science_cinder
@@ -48,7 +48,7 @@ PASS Cinder Flyby story contract completes — first_flight,reach_space,orbit_ve
 PASS Cinder Orbit side contract completes after coasting in orbit — orbit_cinder
 PASS I switches to the IVA cockpit view
 PASS I switches back to the external view
-PASS Landing Assist sets the ship down softly on Cinder — result landed_cinder impact 1.5971213433815934
+PASS Landing Assist sets the ship down softly on Cinder — result landed_cinder impact 1.0250026639236984
 PASS rover is ready to deploy after landing
 PASS Cinder landing renders the 3D moon surface — {"body":"cinder","planet":true,"alt":0}
 PASS V steps out onto the Cinder surface
@@ -59,15 +59,15 @@ PASS surface sample data logged — science entries 1
 PASS recover from Cinder opens the flight report — results
 PASS Cinder Field Study side contract completes on recovery — orbit_cinder,eva_cinder,science_cinder
 PASS docking ship built (docking port + RCS) — dv 3961
-note docking ascent trace: [{"i":0,"alt":2,"sp":6,"vs":6,"apo":4,"pe":-600000,"ang":0,"st":0,"fuel":7.46,"body":"verdant","hold":0},{"i":500,"alt":11337,"sp":544,"vs":467,"apo":23259,"pe":-595829,"ang":33,"st":0,"fuel":4.34,"body":"verdant","hold":0},{"i":1000,"alt":48959,"sp":1493,"vs":630,"apo":86173,"pe":-470127,"ang":88,"st":1,"fuel":1.75,"body":"verdant","hold":0},{"i":1500,"alt":95490,"sp":2043,"vs":-76,"apo":97691,"pe":-116307,"ang":119,"st":1,"fuel":0.93,"body":"verdant","hold":0}]
-PASS docking ship reaches low orbit with real controls — pe 78646 fuel 0.73
+note docking ascent trace: [{"i":0,"alt":2,"sp":6,"vs":6,"apo":3,"pe":-600000,"ang":0,"st":0,"fuel":7.46,"body":"verdant","hold":0},{"i":500,"alt":10556,"sp":519,"vs":450,"apo":21550,"pe":-596425,"ang":34,"st":0,"fuel":4.45,"body":"verdant","hold":0},{"i":1000,"alt":40395,"sp":1303,"vs":661,"apo":74852,"pe":-517846,"ang":79,"st":1,"fuel":2.06,"body":"verdant","hold":0},{"i":1500,"alt":68954,"sp":1591,"vs":490,"apo":96557,"pe":-416644,"ang":81,"st":1,"fuel":1.51,"body":"verdant","hold":0}]
+PASS docking ship reaches low orbit with real controls — pe 79500 fuel 0.74
 PASS ship docks at Starlift Station (within 65 m and 6.5 m/s) — docked true
 PASS Docking Trial story contract completes — first_flight,reach_space,orbit_verdant,eva_orbit,cinder_flyby,dock_station
 PASS station reports 1 vessel attached — docked 1
 PASS U opens the tracking station
 PASS Leave & Track keeps the docked ship in the tracking list — ["Docked · Starlift Station"]
-note second docking ascent trace: [{"i":0,"alt":1,"sp":4,"vs":4,"apo":2,"pe":-600000,"ang":0,"st":0,"fuel":7.47,"body":"verdant","hold":0},{"i":500,"alt":15366,"sp":673,"vs":533,"apo":31485,"pe":-590851,"ang":47,"st":0,"fuel":3.82,"body":"verdant","hold":0},{"i":1000,"alt":53493,"sp":1614,"vs":611,"apo":93482,"pe":-432512,"ang":88,"st":1,"fuel":1.57,"body":"verdant","hold":0},{"i":1500,"alt":95553,"sp":2254,"vs":-59,"apo":114315,"pe":77679,"ang":119,"st":1,"fuel":0.75,"body":"verdant","hold":0}]
-PASS second docking ship reaches orbit — pe 80731
+note second docking ascent trace: [{"i":0,"alt":2,"sp":6,"vs":6,"apo":4,"pe":-600000,"ang":0,"st":0,"fuel":7.46,"body":"verdant","hold":0},{"i":500,"alt":9711,"sp":491,"vs":431,"apo":19728,"pe":-597042,"ang":33,"st":0,"fuel":4.57,"body":"verdant","hold":0},{"i":1000,"alt":39829,"sp":1292,"vs":664,"apo":74218,"pe":-520283,"ang":79,"st":1,"fuel":2.08,"body":"verdant","hold":0},{"i":1500,"alt":67984,"sp":1596,"vs":498,"apo":96476,"pe":-416333,"ang":81,"st":1,"fuel":1.51,"body":"verdant","hold":0}]
+PASS second docking ship reaches orbit — pe 79442
 PASS two vessels are docked at the station at once — docked 2
 PASS Station Assembly side contract completes — orbit_cinder,eva_cinder,science_cinder,dock_assembly
 PASS tracking list shows both vessels — rows 2
@@ -76,16 +76,16 @@ PASS Fly in the tracking list switches to the other vessel — current 4 vs 4
 PASS back in the hangar with both vessels tracked
 PASS rover lander touches down on Cinder — result landed_cinder
 PASS Cinder Landing story contract completes — first_flight,reach_space,orbit_verdant,eva_orbit,cinder_flyby,dock_station,cinder_landing
-PASS H deploys the Pebble Rover on the surface — {"body":"cinder","ang":0.05880525407150973,"rv":0,"odo":0,"battery":100,"head":0.05880525407150973}
-PASS holding D drives the rover across Cinder — odo 12.3 m, speed 10.9
-PASS rover deploy switches to the 3D rover view — {"mode":"rover","calls":37}
+PASS H deploys the Pebble Rover on the surface — {"body":"cinder","ang":0.03140475823746504,"rv":0,"odo":0,"battery":100,"head":1.6022010850323616,"dir":{"x":0.031399596288600645,"y":0.9995069111075827,"z":0.000001044871203885423
+PASS holding D drives the rover across Cinder — odo 11.6 m, speed 10.2
+PASS rover deploy switches to the 3D rover view — {"mode":"rover","calls":36}
 PASS Rover Survey experiment is available after driving
 PASS Rover deployed milestone reached — liftoff,alt5k,mach1,space,orbit,eva,return,flyby_cinder,land_cinder,flag,dock,rover
 PASS rover survey data is stored — entries 1
 PASS ship lands softly on Moss — result landed_moss
 PASS Moss Landing story contract completes — first_flight,reach_space,orbit_verdant,eva_orbit,cinder_flyby,dock_station,cinder_landing,moss_landing
 PASS re-entry heats the hull — peak heat 2.00
-PASS ablator is consumed during re-entry — ablator 388 / 460
+PASS ablator is consumed during re-entry — ablator 390 / 460
 PASS ship survives re-entry and lands on Verdant — result recovered heat 2.00
 PASS Ember Flyby story contract completes — first_flight,reach_space,orbit_verdant,eva_orbit,cinder_flyby,dock_station,cinder_landing,moss_landing,ember_flyby
 PASS ship lands on Ember — result landed_ember heat 0.00
@@ -95,8 +95,8 @@ PASS recovering on Ember opens the victory screen — victory
 PASS victory screen shows 10 / 10 story contracts — Story contracts10 / 10Side contracts4 / 27Worlds visited3 / 6Science earned565Funds46,845Flights8Flags plantedYesProgram
 PASS victory headline names Ember — Ember: a new world, one flag.
 PASS Title button on the victory screen returns to the title
-PASS audio engine is running after user gestures — {"created":6628,"state":"running","n":1}
-PASS sound effects and music created Web Audio sources — sources/gains 6628
+PASS audio engine is running after user gestures — {"created":6364,"state":"running","n":1}
+PASS sound effects and music created Web Audio sources — sources/gains 6364
 PASS mute button toggles and saves the setting — null -> true (×)
 PASS mute setting survives a page reload — {"ls":"true","pressed":"true","txt":"×"}
 PASS Continue button is shown after reload
@@ -130,23 +130,23 @@ PASS content checks had no page errors — []
 
 ===== PHONE (390x844 touch) =====
 PASS phone: loads to title
-PASS phone: title buttons are on-screen and tappable — ["titleNewBtn 129x39","titleContinueBtn 242x39","titleTrainingBtn 91x39","titleHowBtn 119x39","titleSettingsBtn 93x39"]
+PASS phone: title buttons are on-screen and tappable — ["titleNewBtn 129x39","titleTrainingBtn 91x39","titleHowBtn 119x39","titleSettingsBtn 93x39"]
 PASS phone: New Game modal opens
 PASS phone: career opens the VAB
 PASS phone: Launch button is fixed on-screen and enabled — {"x":19,"y":768,"w":352,"h":42,"dis":false,"vw":390,"vh":844}
 PASS phone: tapping palette cards builds a valid rocket — parts 9 dv 3233
 PASS phone: tapping Launch starts the flight
-PASS phone: 3D flight view renders on the touch layout — {"calls":112,"canvas":"390x844"}
+PASS phone: 3D flight view renders on the touch layout — {"calls":115,"canvas":"390x844"}
 PASS phone: flight HUD panels and touch controls do not overlap — []
 PASS phone: flight HUD and touch controls stay inside the 390x844 screen — []
 PASS phone: touch flight controls are shown
 PASS phone: touch buttons are large enough and on-screen — count 11 min 38px
 PASS phone: − / + throttle buttons change the throttle — 1 -> 0.9 -> 1
 PASS phone: SAS button toggles steering assist — true -> false
-PASS phone: holding ↻ rotates the rocket — 0.00 -> 0.42
+PASS phone: holding ↻ rotates the rocket — 0.00 -> 0.39
 PASS phone: IVA button switches to the cockpit view
 PASS phone: MAP button opens the orbit map
-PASS phone: map controls fit on screen — {"vis":true,"x":10,"y":732,"w":371,"h":100,"vw":390,"vh":844}
+PASS phone: map controls fit on screen — {"vis":true,"x":10,"y":703,"w":371,"h":129,"vw":390,"vh":844}
 PASS phone: ZOOM on the map switches to the system view — 0 -> 1
 PASS phone: CLOSE MAP returns to flight
 PASS phone: Science panel fits the screen — {"x":18,"y":25,"w":354,"h":793,"cx":336,"cy":61}
@@ -155,11 +155,11 @@ PASS phone: EVA button starts a spacewalk
 PASS phone: EVA button climbs back aboard
 PASS phone: ROVER touch button appears after landing — canDeploy true
 PASS phone: ROVER button deploys the rover
-PASS phone: holding ↻ drives the rover — odo 11.5
+PASS phone: holding ↻ drives the rover — odo 9.7
 PASS phone: HUD still clean after rover deployment — []
 PASS phone: Tracking panel fits the screen — {"vis":true,"x":18,"w":354,"cx":336,"cy":227}
 PASS phone: Tracking close button responds to touch
-PASS phone: audio runs after touch gestures — {"created":363,"state":"running"}
+PASS phone: audio runs after touch gestures — {"created":365,"state":"running"}
 PASS phone run had no page or console errors — []
 phone errors: []
 

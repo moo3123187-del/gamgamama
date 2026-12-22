@@ -186,7 +186,7 @@
       for (var s3 = 0; s3 < SEG; s3++) {
         var sn = (s3 + 1) % SEG;
         var a0 = r3 * SEG + s3, a1 = r3 * SEG + sn, b0 = (r3 + 1) * SEG + s3, b1 = (r3 + 1) * SEG + sn;
-        idx.push(a0, b0, a1, a1, b0, b1);
+        idx.push(a0, a1, b0, a1, b1, b0);
       }
     }
     var geo = new T.BufferGeometry();

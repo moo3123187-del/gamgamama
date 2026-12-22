@@ -24,6 +24,8 @@
   function surfOn() { return !!(window.DDSurf && window.DDSurf.groundY); }
   function groundH(x, z) { return surfOn() ? window.DDSurf.groundY(x, z) : DW.floorY(x, z); }
   function landH(x, z) { return surfOn() ? window.DDSurf.landY(x, z) : -999; }
+  /* Open ocean: the diver floats with their eyes just above the waterline, so the sky and the islands are in view. */
+  var SURF_Y = 0.26;
   function crushLimit() { return S.gear.suit3 ? 999 : S.gear.suit2 ? 128 : S.gear.suit ? 72 : 38; }
   function crushHint() {
     if (S.gear.suit3) return "Crush depth!";
@@ -165,7 +167,7 @@
     fps: 60, fpsLow: 0, autoDropped: false, resolvedQuality: "high", softwareGL: false, autoLow: false, qualityChosen: false, renderScaleOverride: null, bannerTimer: null, toastN: 0, floatingT: 0,
     nowMs: 0, expectingUnlock: false, locked: false, stunFlash: 0, ventT: 0.3,
     intro: { active: false, t: 0, dur: 3.1 }, introBub: 0, viewScan: 0, dossierTimer: null,
-    surfTaken: {}, onLand: false, jumpHeld: false, sprinting: false, purifierT: 0, dockT: 0
+    surfTaken: {}, isleSeen: {}, onLand: false, jumpHeld: false, sprinting: false, purifierT: 0, dockT: 0
   };
   var player = {
     x: DW.SPAWN.x, y: DW.SPAWN.y, z: DW.SPAWN.z, vx: 0, vy: 0, vz: 0, yaw: DW.SPAWN.yaw, pitch: DW.SPAWN.pitch,
@@ -176,7 +178,7 @@
   var touchMove = { x: 0, y: 0, id: null };
   var touchAct = { rise: false, dive: false, boost: false, scan: false };
   var dusk = [], duskDefs = [];
-  var compassTicks = [], compassPins = {}, markers = {}, markerCache = {};
+  var compassTicks = [], compassPins = {}, markers = {}, markerCache = {}, isleMarkers = {};
   var _v = new T.Vector3(), _v2 = new T.Vector3(), _fwd = new T.Vector3(), _tmpM = new T.Matrix4();
   var KNIFE_BASE = { x: 0.355, y: -0.315, z: -0.5, rx: 0.06, ry: 0.24, rz: -0.14 };
   var LANCE_BASE = { x: 0.335, y: -0.31, z: -0.47, rx: 0.05, ry: 0.22, rz: -0.12 };
@@ -334,7 +336,8 @@
       bases: JSON.parse(JSON.stringify(S.bases)), vehicles: JSON.parse(JSON.stringify(S.vehicles)), riding: null,
       frags: JSON.parse(JSON.stringify(S.frags)), beacons: JSON.parse(JSON.stringify(S.beacons)),
       loose: Object.keys(S.loose).filter(function (k) { return S.loose[k] === "taken"; }),
-      surfTaken: Object.keys(S.surfTaken).filter(function (k) { return S.surfTaken[k]; })
+      surfTaken: Object.keys(S.surfTaken).filter(function (k) { return S.surfTaken[k]; }),
+      isleSeen: Object.keys(S.isleSeen).filter(function (k) { return S.isleSeen[k]; })
     };
   }
   function saveGame(silent) {
@@ -361,7 +364,7 @@
       scans: {}, cellTaken: { cargo: !!(sv.cellTaken && sv.cellTaken.cargo), trench: !!(sv.cellTaken && sv.cellTaken.trench) },
       nodes: Array.isArray(sv.nodes) ? sv.nodes.filter(function (x) { return typeof x === "string"; }) : [],
       batteryCrafted: !!sv.batteryCrafted, installed: !!sv.installed, visited: (sv.visited && typeof sv.visited === "object") ? sv.visited : {},
-      frags: {}, beacons: [], loose: {}, bases: [], vehicles: newVehicles(), riding: null, surfTaken: []
+      frags: {}, beacons: [], loose: {}, bases: [], vehicles: newVehicles(), riding: null, surfTaken: [], isleSeen: []
     };
     if (sv.v === 2) {
       if (sv.flags && typeof sv.flags === "object") {
@@ -426,6 +429,7 @@
       clean.story = savedStage > 6 ? savedStage : clamp(Math.max(savedStage, ms), 0, X.STAGES.length - 1);
     })();
     if (Array.isArray(sv.surfTaken)) clean.surfTaken = sv.surfTaken.filter(function (x) { return typeof x === "string"; }).slice(0, 80);
+    if (Array.isArray(sv.isleSeen)) clean.isleSeen = sv.isleSeen.filter(function (x) { return x === "launch" || x === "signal" || x === "wreck" || x === "tower" || x === "gull" || x === "skerry"; }).slice(0, 6);
     return clean;
   }
 
@@ -535,6 +539,12 @@
       row("Escape Rocket parts", doneParts + "/4", doneParts >= 4 ? "done" : "active");
       row("Launch from the pad on Launch Cay", "—", doneParts >= 4 ? "active" : "semi");
       now = doneParts >= 4 ? "The rocket is ready. Go to the pad on Launch Cay, south of the lifepod, and launch." : "Fabricate the four Escape Rocket parts. They need Nickel, Sulfur and Ion too.";
+    }
+    /* Early story stages still point at the islands above the waves: a nudge to surface and a tappable goal row. */
+    var anyIsle = false; for (var ik in S.isleSeen) if (S.isleSeen[ik]) anyIsle = true;
+    if (st < 4) {
+      steps.push('<li class="isle-goal ' + (anyIsle ? "done" : "active") + '"><i class="step-dot"></i><span class="step-txt">Reach the islands above the waves</span><b>' + (anyIsle ? "Seen" : "Hold Space") + '</b></li>');
+      if (!anyIsle) now += " Hold Space to surface: six islands sit above the waves, marked on your compass.";
     }
     D.objSteps.innerHTML = steps.join("");
     setTxt(D.objTitle, eyebrow);
@@ -690,6 +700,14 @@
     scanPin = document.createElement("div");
     scanPin.className = "c-pin scan"; scanPin.style.display = "none";
     D.compassPins.appendChild(scanPin);
+    /* the six islands above the waves are always marked, from the first minute of the dive */
+    if (window.DDSurf && window.DDSurf.ISLANDS) {
+      window.DDSurf.ISLANDS.forEach(function (isl) {
+        var ip = document.createElement("div");
+        ip.className = "c-pin isle"; ip.style.display = "none"; ip.title = isl.name;
+        D.compassPins.appendChild(ip); compassPins["isle_" + isl.id] = ip;
+      });
+    }
     for (var bk in beaconPins) delete beaconPins[bk];
     syncBeaconUI();
   }
@@ -765,6 +783,23 @@
     }
     var ping = scannerPing();
     if (scanPin) placePin(scanPin, ping ? ping.x : 0, ping ? ping.z : 0, !!ping && !S.hab && Math.hypot(player.x - ping.x, player.z - ping.z) > 4, "scan");
+    /* island pins: green diamonds that point the way to dry land at any stage of the story */
+    if (window.DDSurf && window.DDSurf.ISLANDS) {
+      var isleHere = window.DDSurf.islandAt(player.x, player.z);
+      var onIsle = !!(S.onLand && isleHere && player.y > -1.4);
+      for (var ii = 0; ii < window.DDSurf.ISLANDS.length; ii++) {
+        var il = window.DDSurf.ISLANDS[ii], ipin = compassPins["isle_" + il.id]; if (!ipin) continue;
+        var idist = Math.hypot(player.x - il.x, player.z - il.z);
+        placePin(ipin, il.x, il.z, !(onIsle && isleHere.id === il.id) && idist < 640 && idist > il.r * 0.85, "isle");
+      }
+      /* First time above the waterline: the lifepod radio points out the islands and the compass pins. */
+      var sinfo = window.DDSurf.info(S.vt, camera.position.y);
+      if (sinfo.above && !S.flags.surfaced) { S.flags.surfaced = true; queueRadio("surface_isles", 0.15); S.objDirty = true; }
+      if (onIsle && !S.isleSeen[isleHere.id]) {
+        S.isleSeen[isleHere.id] = true; S.objDirty = true;
+        toast(isleHere.name + " · " + isleHere.sub, "mint");
+      }
+    }
   }
 
   function buildMarkers() {
@@ -785,6 +820,18 @@
     sEl.style.display = "none";
     D.markers.appendChild(sEl);
     markers.scan = { el: sEl, title: sEl.querySelector("b"), dist: sEl.querySelector("small"), shown: false };
+    /* name tags over the six islands, so a surfaced diver can pick a shore and swim to it */
+    isleMarkers = {};
+    if (window.DDSurf && window.DDSurf.ISLANDS) {
+      window.DDSurf.ISLANDS.forEach(function (isl) {
+        var el = document.createElement("div");
+        el.className = "wm isle";
+        el.innerHTML = '<i class="wm-ic"></i><div class="wm-txt"><b></b><small></small></div>';
+        el.style.display = "none";
+        D.markers.appendChild(el);
+        isleMarkers[isl.id] = { el: el, title: el.querySelector("b"), dist: el.querySelector("small"), shown: false };
+      });
+    }
     beaconMarkers = {}; syncBeaconUI();
   }
   function projectPoint(x, y, z) {
@@ -812,6 +859,7 @@
     if (!on) {
       ["cargo", "trench", "pod", "signal", "scan"].forEach(function (id) { if (markers[id]) placeMarker(markers[id], { x: 0, y: -999, z: 0 }, "", 0, false); });
       for (var bmk in beaconMarkers) placeMarker(beaconMarkers[bmk], { x: 0, y: -999, z: 0 }, "", 0, false);
+      for (var imk in isleMarkers) placeMarker(isleMarkers[imk], { x: 0, y: -999, z: 0 }, "", 0, false);
       return;
     }
     var cc = DW.CELL_POS.cargo, tc = DW.CELL_POS.trench;
@@ -843,6 +891,18 @@
       var pingM = scannerPing();
       if (pingM) { var pF = projectPoint(pingM.x, pingM.y, pingM.z); placeMarker(markers.scan, { x: pingM.x, y: pingM.y, z: pingM.z }, "FRAGMENT", pF.dist, pF.dist > 4.5, "scan"); }
       else placeMarker(markers.scan, { x: 0, y: -999, z: 0 }, "", 0, false);
+    }
+    if (window.DDSurf && window.DDSurf.ISLANDS) {
+      var isleHere2 = window.DDSurf.islandAt(player.x, player.z);
+      var islesBy = window.DDSurf.ISLANDS.slice().sort(function (a, b) { return Math.hypot(player.x - a.x, player.z - a.z) - Math.hypot(player.x - b.x, player.z - b.z); });
+      for (var iw = 0; iw < islesBy.length; iw++) {
+        var isl2 = islesBy[iw], im2 = isleMarkers[isl2.id]; if (!im2) continue;
+        var idist2 = Math.hypot(player.x - isl2.x, player.z - isl2.z);
+        var onIt2 = !!(isleHere2 && isleHere2.id === isl2.id && player.y > -1.4 && S.onLand);
+        var showIw = !onIt2 && idist2 < 640 && (iw < 2 || idist2 < isl2.r + 30);
+        var iwy = isl2.peak + 2.0;
+        placeMarker(im2, { x: isl2.x, y: iwy, z: isl2.z }, isl2.name, idist2, showIw, "isle");
+      }
     }
   }
 
@@ -1556,7 +1616,7 @@
     document.body.classList.remove("radio-open");
     if (D.radioBox) { D.radioBox.classList.add("hidden"); D.radioBox.classList.remove("show"); }
     S.dead = false; S.deadT = 0; S.deadCause = "bitten"; S.playTime = 0; S.zone = ""; S.zoneId = ""; S.zoneCheck = 0.08; S.visited = {};
-    S.surfTaken = {}; S.onLand = false; S.sprinting = false; S.jumpHeld = false; S.purifierT = 0; S.dockT = 0;
+    S.surfTaken = {}; S.isleSeen = {}; S.onLand = false; S.sprinting = false; S.jumpHeld = false; S.purifierT = 0; S.dockT = 0;
     if (window.DDSurf) window.DDSurf.todOffset = 0;
     S.tipsShown = false; S.tipT = 0; S.tipsDone = 0; S.takenNodes = {};
     S.scan = { id: "", progress: 0, doneT: 0, doneSpecies: null }; S.scanCand = null; S.scanTickT = 0; S.target = null;
@@ -1596,7 +1656,7 @@
     player.x = clamp(sv.player.x, -lim, lim); player.z = clamp(sv.player.z, -lim, lim);
     var lh0 = landH(player.x, player.z);
     if (lh0 > 0.05) { player.y = groundH(player.x, player.z) + EYE_LAND; player.onLand = true; S.onLand = true; }
-    else { player.y = clamp(sv.player.y, DW.floorY(player.x, player.z) + 1.08, -0.55); player.onLand = false; S.onLand = false; }
+    else { player.y = clamp(sv.player.y, DW.floorY(player.x, player.z) + 1.08, SURF_Y); player.onLand = false; S.onLand = false; }
     player.airborne = false; player.vy = 0;
     player.yaw = sv.player.yaw; player.pitch = sv.player.pitch;
     S.resources = sv.resources; S.gear = sv.gear; S.scans = sv.scans;
@@ -1607,6 +1667,7 @@
     S.bases = sv.bases; S.vehicles = sv.vehicles; S.riding = null;
     S.frags = sv.frags || {}; S.beacons = sv.beacons || []; S.loose = sv.loose || {}; S.beaconSeq = S.beacons.length + 1;
     S.surfTaken = {}; (sv.surfTaken || []).forEach(function (id) { S.surfTaken[id] = true; });
+    S.isleSeen = {}; (sv.isleSeen || []).forEach(function (id) { S.isleSeen[id] = true; });
     S.cellTaken = sv.cellTaken; S.cells = cellCountFrom(sv.cellTaken);
     S.batteryCrafted = sv.batteryCrafted; S.installed = sv.installed; S.visited = sv.visited || {};
     S.playTime = sv.time; S.takenNodes = {};
@@ -1672,6 +1733,7 @@
     player.yaw = DW.SPAWN.yaw; player.pitch = DW.SPAWN.pitch;
     camera.fov = 72; camera.updateProjectionMatrix();
     S.zoneCheck = 0.06; S.zoneId = "";
+    if (S.story < 4 && !S.isleSeen.launch) toast("New: six islands sit above the waves. Hold Space (or \u25B2) to surface and follow the green pins.", "mint");
     A.sfx("ui");
   }
   function updateIntro(dt) {
@@ -2776,7 +2838,7 @@
       var nx = clamp(player.x + rx * -2.1, -boundLim(), boundLim()), nz = clamp(player.z + rz * -2.1, -boundLim(), boundLim());
       player.x = nx; player.z = nz;
       if (landH(nx, nz) > 0.05) { player.y = groundH(nx, nz) + EYE_LAND; player.onLand = true; S.onLand = true; }
-      else { player.y = clamp(Math.max(player.y + 0.4, DW.floorY(nx, nz) + 1.08), -172, -0.6); player.onLand = false; S.onLand = false; }
+      else { player.y = clamp(Math.max(player.y + 0.4, DW.floorY(nx, nz) + 1.08), -172, SURF_Y); player.onLand = false; S.onLand = false; }
       player.airborne = false; player.vy = 0;
     } else {
       v.built = false; v.hull = vehicleMaxHull(kind); v.power = 100;
@@ -3181,7 +3243,7 @@
       if (lhere > 0.05) {
         /* under an island: stay below the rock shelf until clear water */
         if (player.y > -1.9) { player.y = -1.9; if (player.vy > 0) player.vy = 0; }
-      } else if (player.y > -0.55) { player.y = -0.55; if (player.vy > 0) player.vy = 0; }
+      } else if (player.y > SURF_Y) { player.y = SURF_Y; if (player.vy > 0) player.vy = 0; }
       /* solid rocks, spires and the lifepod */
       for (var i = 0; i < world.colliders.length; i++) {
         var c = world.colliders[i];
@@ -3805,7 +3867,7 @@
       player.y = clamp(ty, lg + EYE_LAND, lg + EYE_LAND + 0.25);
       player.onLand = true; S.onLand = true;
     } else {
-      player.y = clamp(ty, DW.floorY(player.x, player.z) + 1.08, -0.55);
+      player.y = clamp(ty, DW.floorY(player.x, player.z) + 1.08, SURF_Y);
       player.onLand = false; S.onLand = false;
     }
     player.airborne = false; S.jumpHeld = false;

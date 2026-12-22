@@ -100,15 +100,17 @@
   }
 
   /* ------------------------------------------------------------ sky, sun, stars */
-  var skyMesh, skyMat, skyY = [], skyKey = "";
+  var skyMesh, skyMat, skyDirs = null, skyKey = "";
   var starsMat, starsObj, sunSprite, sunGlow, ambient, sunLight;
-  var SUN_DIR = (function () { var v = [0.62, 0.5, 0.6], l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); return { x: v[0] / l, y: v[1] / l, z: v[2] / l }; })();
 
   function buildSky() {
     var g = new T.SphereGeometry(4500, 28, 18);
     var pos = g.attributes.position, cols = new Float32Array(pos.count * 3);
-    skyY = new Float32Array(pos.count);
-    for (var i = 0; i < pos.count; i++) skyY[i] = clamp(pos.getY(i) / 4500, -1, 1);
+    skyDirs = new Float32Array(pos.count * 3);
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), l = Math.sqrt(x * x + y * y + z * z) || 1;
+      skyDirs[i * 3] = x / l; skyDirs[i * 3 + 1] = y / l; skyDirs[i * 3 + 2] = z / l;
+    }
     g.setAttribute("color", new T.BufferAttribute(cols, 3));
     skyMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, depthWrite: false, fog: false });
     skyMesh = new T.Mesh(g, skyMat); skyMesh.frustumCulled = false; skyMesh.renderOrder = -100;
@@ -128,8 +130,6 @@
     sunGlow = new T.Sprite(sm); sunGlow.scale.set(340, 340, 1); sunGlow.renderOrder = -88; scene.add(sunGlow);
     var dm = new T.SpriteMaterial({ map: TX.soft, color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, fog: false });
     sunSprite = new T.Sprite(dm); sunSprite.scale.set(120, 120, 1); sunSprite.renderOrder = -87; scene.add(sunSprite);
-    sunGlow.position.set(SUN_DIR.x * 3600, SUN_DIR.y * 3600, SUN_DIR.z * 3600);
-    sunSprite.position.copy(sunGlow.position);
   }
   var SKY_STYLE = {
     verdant: { day: [0.56, 0.78, 0.95], zen: [0.09, 0.27, 0.62] },
@@ -139,25 +139,25 @@
   };
   function atmoStyle(body) { return SKY_STYLE[body.id] || { day: [0.32, 0.42, 0.56], zen: [0.05, 0.08, 0.16] }; }
   var skyHorizon = [0.02, 0.04, 0.1];
-  function updateSky(body, k) {
-    var key = body.id + "|" + Math.round(k * 30);
-    if (key !== skyKey) {
-      skyKey = key;
-      var st = atmoStyle(body), glow = hex(body.glow && body.glow.indexOf("rgba") === 0 ? "#8fb8d8" : (body.glow || "#8fb8d8"));
-      var spaceHor = [0.012, 0.02, 0.055], spaceZen = [0.004, 0.008, 0.022];
-      var hor = mixc(st.day, spaceHor, 1 - k), zen = mixc(st.zen, spaceZen, 1 - k);
-      if (k <= 0.01) hor = mixc(spaceHor, glow, 0.035);
-      skyHorizon = hor;
-      var cols = skyMesh.geometry.attributes.color, low = mixc(hor, [0, 0, 0], 0.62);
-      for (var i = 0; i < skyY.length; i++) {
-        var y = skyY[i], c;
-        if (y >= 0) c = mixc(hor, zen, smoothstep(0, 0.78, y));
-        else c = mixc(hor, low, smoothstep(0, -0.4, y));
-        cols.setXYZ(i, c[0], c[1], c[2]);
-      }
-      cols.needsUpdate = true;
-      renderer.setClearColor(new T.Color(hor[0], hor[1], hor[2]));
+  /* Sky dome gradient follows the local up vector U of the camera, so the horizon stays level in 3D. */
+  function updateSky(body, k, U) {
+    var key = body.id + "|" + Math.round(k * 30) + "|" + Math.round(U.x * 180) + "," + Math.round(U.y * 180) + "," + Math.round(U.z * 180);
+    if (key === skyKey) return;
+    skyKey = key;
+    var st = atmoStyle(body), glow = hex(body.glow && body.glow.indexOf("rgba") === 0 ? "#8fb8d8" : (body.glow || "#8fb8d8"));
+    var spaceHor = [0.012, 0.02, 0.055], spaceZen = [0.004, 0.008, 0.022];
+    var hor = mixc(st.day, spaceHor, 1 - k), zen = mixc(st.zen, spaceZen, 1 - k);
+    if (k <= 0.01) hor = mixc(spaceHor, glow, 0.035);
+    skyHorizon = hor;
+    var cols = skyMesh.geometry.attributes.color, low = mixc(hor, [0, 0, 0], 0.62);
+    for (var i = 0; i < skyDirs.length / 3; i++) {
+      var h = skyDirs[i * 3] * U.x + skyDirs[i * 3 + 1] * U.y + skyDirs[i * 3 + 2] * U.z, c;
+      if (h >= 0) c = mixc(hor, zen, smoothstep(0, 0.78, h));
+      else c = mixc(hor, low, smoothstep(0, -0.4, h));
+      cols.setXYZ(i, c[0], c[1], c[2]);
     }
+    cols.needsUpdate = true;
+    renderer.setClearColor(new T.Color(hor[0], hor[1], hor[2]));
   }
 
   /* ------------------------------------------------------------ planets (procedural textures) */
@@ -980,7 +980,7 @@
       camera = new T.PerspectiveCamera(48, 1, 0.35, 9000);
       camera.position.set(10, 12, 40);
       ambient = new T.AmbientLight(0xffffff, 0.42); scene.add(ambient);
-      sunLight = new T.DirectionalLight(0xffffff, 0.95); sunLight.position.set(SUN_DIR.x * 100, SUN_DIR.y * 100, SUN_DIR.z * 100); scene.add(sunLight);
+      sunLight = new T.DirectionalLight(0xffffff, 0.95); sunLight.position.set(0, 70, 70); scene.add(sunLight);
       buildTextures();
       buildSky();
       buildPad();
@@ -1024,81 +1024,135 @@
     ev.addEventListener("dblclick", function () { if (active) { cam.yaw = 0.42; cam.pitch = 0.15; cam.zoom = 1; } });
   }
 
+  /* ------------------------------------------------------------ 3D local frame helpers */
+  var AXIS_N = { x: 0, y: 0, z: 1 }, IDENT_Q = [0, 0, 0, 1];
+  function dot3(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+  function cross3(a, b) { return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }; }
+  function norm3(v) { var l = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; }
+  /* Local frame in sim coordinates (= Three coordinates): U is radial up, E is east (prograde in the
+     ecliptic), C = E x U closes the right-handed basis. Rocket, planet, pad and camera all use it. */
+  function localFrame(U) {
+    var E = cross3(U, AXIS_N), l = Math.sqrt(E.x * E.x + E.y * E.y + E.z * E.z);
+    if (l < 0.05) { E = cross3(U, { x: 1, y: 0, z: 0 }); l = Math.sqrt(E.x * E.x + E.y * E.y + E.z * E.z) || 1; }
+    E = { x: E.x / l, y: E.y / l, z: E.z / l };
+    var Cv = cross3(E, U);
+    var f = {
+      U: U, E: E, C: Cv,
+      v: function (e, c, u) { return new T.Vector3(E.x * e + Cv.x * c + U.x * u, E.y * e + Cv.y * c + U.y * u, E.z * e + Cv.z * c + U.z * u); },
+      mat: new T.Matrix4().makeBasis(new T.Vector3(E.x, E.y, E.z), new T.Vector3(U.x, U.y, U.z), new T.Vector3(Cv.x, Cv.y, Cv.z))
+    };
+    f.quat = function () { return new T.Quaternion().setFromRotationMatrix(f.mat); };
+    return f;
+  }
+  function simQuat(q) { q = q && q.length === 4 ? q : IDENT_Q; return new T.Quaternion(q[0], q[1], q[2], q[3]).normalize(); }
+  /* Quaternion that stands an upright model (nose +Y, facing +Z) on radial up with a chosen facing. */
+  function uprightQuat(U, facing) {
+    var E = cross3(U, AXIS_N), l = Math.sqrt(E.x * E.x + E.y * E.y + E.z * E.z);
+    if (l < 0.05) { E = cross3(U, { x: 1, y: 0, z: 0 }); l = Math.sqrt(E.x * E.x + E.y * E.y + E.z * E.z) || 1; }
+    E = { x: E.x / l, y: E.y / l, z: E.z / l };
+    var Zf = facing ? norm3(facing) : E, zz = dot3(Zf, U);
+    var Zp = { x: Zf.x - U.x * zz, y: Zf.y - U.y * zz, z: Zf.z - U.z * zz };
+    if (Math.sqrt(Zp.x * Zp.x + Zp.y * Zp.y + Zp.z * Zp.z) < 0.02) Zp = E;
+    var X = cross3(U, Zp), xl = Math.sqrt(X.x * X.x + X.y * X.y + X.z * X.z) || 1;
+    X = { x: X.x / xl, y: X.y / xl, z: X.z / xl };
+    var Z2 = cross3(X, U);
+    var m = new T.Matrix4().makeBasis(new T.Vector3(X.x, X.y, X.z), new T.Vector3(U.x, U.y, U.z), new T.Vector3(Z2.x, Z2.y, Z2.z));
+    return new T.Quaternion().setFromRotationMatrix(m);
+  }
+  function spawnSmokeLocal(F, base, e, c, u, ve, vc, vu, size, life, colr) {
+    var p = F.v((base ? base.x : 0) + e, (base ? base.y : 0) + c, (base ? base.z : 0) + u), v = F.v(ve, vc, vu);
+    spawnSmoke(p.x, p.y, p.z, v.x, v.y, v.z, size, life, colr);
+  }
+
   /* ------------------------------------------------------------ render */
   function render(sim, s, vd, opts) {
     if (!renderer && !tryInit()) return false;
     opts = opts || {};
     var dt = clamp(opts.dt || 0.016, 0.001, 0.05), t = opts.time || 0, time = t;
     clockT = t;
+    if (mapGroup && mapGroup.visible) { mapGroup.visible = false; }
     W = Math.max(2, opts.W || W); H = Math.max(2, opts.H || H);
     if (VW !== W || VH !== H) { VW = W; VH = H; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
     var body = D.BODY[s.body] || D.BODY.verdant, tb = sim.missionTime || 0;
     var bp = D.bodyPos(body, tb);
-    var rx = sim.x - bp.x, ry = sim.y - bp.y, rd = Math.sqrt(rx * rx + ry * ry) || 1;
-    var Ux = rx / rd, Uy = ry / rd, Rx = Uy, Ry = -Ux;
-    var alt = Math.max(0, s.inBodySOI ? s.relAlt : s.alt);
+    var sx = sim.x || 0, sy = sim.y || 0, sz = sim.z || 0;
+    var rx = sx - bp.x, ry = sy - bp.y, rz = sz - (bp.z || 0);
+    var rd = Math.sqrt(rx * rx + ry * ry + rz * rz) || 1;
+    var U = { x: rx / rd, y: ry / rd, z: rz / rd };
+    if (body.star) { var vr = Math.sqrt(sx * sx + sy * sy + sz * sz) || 1; U = { x: sx / vr, y: sy / vr, z: sz / vr }; }
+    var F = localFrame(U);
+    var alt = Math.max(0, body.star ? s.alt : (s.inBodySOI ? s.relAlt : s.alt));
     var atmo = body.atmo || 0;
     var k = atmo > 0 ? clamp(1 - alt / atmo, 0, 1) : 0;
-    function loc(dx, dy) { return { x: dx * Rx + dy * Ry, y: dx * Ux + dy * Uy }; }
+    var isRover = !!(s.rov && !s.crashed);
+    var rocketVisible = !s.crashed && !isRover;
+    last.body = body.id; last.mode = isRover ? "rover" : "rocket";
 
-    last.body = body.id; last.mode = s.rov && !s.crashed ? "rover" : "rocket";
-    var bank = Math.round(t / 2);
-    var key = body.id + "|" + (k > 0.6 ? 2 : (k > 0.2 ? 1 : 0)) + "|" + alt.toFixed(0).slice(0, -1) + "|" + bank;
+    /* the sun keeps its true 3D direction from the ship */
+    var sunP = D.bodyPos("solace", tb) || { x: 0, y: 0, z: 0 };
+    var sunDir = norm3({ x: sunP.x - sx, y: sunP.y - sy, z: (sunP.z || 0) - sz });
+    var sunV = F.v(dot3(sunDir, F.E), dot3(sunDir, F.C), dot3(sunDir, F.U));
 
-    /* sky, fog, lights, sun */
-    updateSky(body, k);
-    skyMesh.position.copy(camera.position);
+    /* sky, fog, lights */
+    updateSky(body, k, U);
     starsMat.opacity = clamp((1 - k * 1.1) * 0.95, 0.02, 0.95);
     sunSprite.material.opacity = 1; sunGlow.material.opacity = 0.5;
-    sunGlow.position.set(SUN_DIR.x * 3600, SUN_DIR.y * 3600, SUN_DIR.z * 3600);
-    sunSprite.position.copy(sunGlow.position);
     scene.fog.color.setRGB(skyHorizon[0], skyHorizon[1], skyHorizon[2]);
     scene.fog.density = k > 0.01 ? 0.00034 * k + 0.000015 : 0.0000012;
+    sunLight.position.set(sunDir.x * 100, sunDir.y * 100, sunDir.z * 100);
     sunLight.intensity = 0.86 + 0.24 * (1 - k);
     ambient.intensity = 0.4 + 0.1 * k;
 
-    /* hide all planets and patches, then show the current one */
+    /* hide all planets and patches, then show the one under the ship */
     for (var pk in planets) planets[pk].pivot.visible = false;
     for (var qk in patches) patches[qk].visible = false;
-    var isRover = !!(s.rov && !s.crashed);
-    var P = getPlanet(body);
-    P.pivot.visible = false;
-    /* Planet below: true altitude near the ground, then a compressed orbit diorama so the limb fills the lower view. */
-    var RvP = P.Rv, dvBase = clamp(RvP * 0.065, 40, 160), depthP;
-    if (alt <= 800) depthP = alt;
-    else if (alt >= 3200) depthP = dvBase;
-    else { var ttP = (alt - 800) / 2400; ttP = ttP * ttP * (3 - 2 * ttP); depthP = lerp(800, dvBase, ttP); }
-    P.pivot.position.set(0, -(depthP + RvP), 0);
-    setPlanetOpacity(P, 1);
-    P.pivot.visible = !isRover;
-    last.planet = P.pivot.visible; last.planetDepth = depthP; last.planetId = P.pivot.visible ? body.id : "";
-    var padLoc = { x: 0, y: 0 };
-    if (padGroup) padGroup.visible = false;
-    if (body.id === "verdant") {
-      padLoc = loc(-sim.x, C.R - sim.y);
-      if (padGroup) {
-        padGroup.visible = alt < 5600 && Math.abs(padLoc.x) < 7000 && !isRover;
-        padGroup.position.set(padLoc.x, -alt, 0);
-      }
-      if (alt < 360 && !isRover && Math.abs(padLoc.x) >= 7000) {
-        var ptv = getPatch(body);
-        ptv.visible = true; ptv.position.set(0, -alt, 0);
-      }
-    } else if (alt < 360 && !isRover) {
-      var pt = getPatch(body);
-      pt.visible = true; pt.position.set(0, -alt, 0);
+    var P = body.star ? null : getPlanet(body);
+    var RvP = P ? P.Rv : 0, depthP = 0;
+    last.planet = false; last.planetId = ""; last.planetDepth = 0;
+    if (P) {
+      /* true altitude near the ground, then a compressed orbit diorama so the limb fills the lower view */
+      var dvBase = clamp(RvP * 0.065, 40, 160);
+      if (alt <= 800) depthP = alt;
+      else if (alt >= 3200) depthP = dvBase;
+      else { var ttP = (alt - 800) / 2400; ttP = ttP * ttP * (3 - 2 * ttP); depthP = lerp(800, dvBase, ttP); }
+      P.pivot.position.copy(F.v(0, 0, -(depthP + RvP)));
+      P.pivot.quaternion.copy(F.quat());
+      setPlanetOpacity(P, 1);
+      P.pivot.visible = !isRover;
+      P.mesh.rotation.y = t * 0.012;
+      last.planet = P.pivot.visible; last.planetDepth = depthP; last.planetId = last.planet ? body.id : "";
     }
-    P.mesh.rotation.y = t * 0.012;
-    if (P.cloud) P.cloud.rotation.y = 0.7 + t * 0.021;
+
+    /* launch pad and landing patch, placed in the local tangent frame */
+    var padDx = sx, padDy = sy - C.R, padDz = sz;
+    var padDist = Math.sqrt(padDx * padDx + padDy * padDy + padDz * padDz);
+    var padPos = null;
+    if (padGroup) {
+      padGroup.visible = false;
+      if (body.id === "verdant" && alt < 5600 && padDist < 7000 && !isRover) {
+        padGroup.visible = true;
+        var pe2 = dot3({ x: -padDx, y: -padDy, z: -padDz }, F.E), pc2 = dot3({ x: -padDx, y: -padDy, z: -padDz }, F.C);
+        padPos = { x: pe2, y: pc2, z: -depthP };
+        padGroup.position.copy(F.v(pe2, pc2, -depthP));
+        padGroup.quaternion.copy(F.quat());
+      }
+    }
+    var patchObj = null;
+    if (P && !isRover && alt < 360 && (body.id !== "verdant" || padDist >= 7000)) {
+      patchObj = getPatch(body);
+      patchObj.visible = true;
+      patchObj.position.copy(F.v(0, 0, -alt));
+      patchObj.quaternion.copy(F.quat());
+    }
 
     /* clouds (atmosphere only) */
     var tint = body.id === "verdant" ? [1, 1, 1] : body.id === "ember" ? [1, 0.78, 0.66] : body.id === "mire" ? [0.86, 1, 0.92] : [1, 0.9, 0.74];
     for (var ci = 0; ci < cloudDefs.length; ci++) {
       var cd = cloudDefs[ci], cy = cd.alt - alt;
-      if (atmo <= 0 || isRover || cy < -140 || cy > 7200) { cd.sp.visible = false; continue; }
+      if (atmo <= 0 || isRover || !P || cy < -140 || cy > 7200) { cd.sp.visible = false; continue; }
       var ca = cd.ang + t * cd.spd;
       cd.sp.visible = true;
-      cd.sp.position.set(Math.cos(ca) * cd.rad, cy, Math.sin(ca) * cd.rad);
+      cd.sp.position.copy(F.v(Math.cos(ca) * cd.rad, Math.sin(ca) * cd.rad, cy));
       var fade = smoothstep(-140, 260, cy) * (1 - smoothstep(4200, 7200, cy)) * clamp(k * 1.25, 0, 1);
       cd.sp.material.opacity = cd.baseOp * fade;
       cd.sp.material.color.setRGB(tint[0], tint[1], tint[2]);
@@ -1106,32 +1160,33 @@
       cd.sp.scale.set(sc, sc * 0.62, 1);
     }
 
-    /* rocket */
+    /* rocket: true 3D attitude from the simulation quaternion, sitting at the camera focus */
     var sig = (vd.stack || []).map(function (q) { return q.uid + q.id; }).join(",") + "|" + (vd.radials || []).map(function (r) { return r.uid + r.id + ":" + r.anchor; }).join(",");
     if (sig !== ROCKET.sig || !ROCKET.group) { ROCKET.sig = sig; buildRocket(vd); }
     var R = ROCKET;
-    var rocketVisible = !s.crashed && !isRover;
     var ivaOn = !!opts.iva && !isRover && !s.crashed && !s.eva && rocketVisible;
     last.iva = ivaOn;
+    var qR = simQuat(sim.q);
+    var nose = new T.Vector3(0, 1, 0).applyQuaternion(qR);
     if (COCKPIT) COCKPIT.visible = ivaOn;
     if (R.group) {
       R.group.visible = rocketVisible && !ivaOn;
-      R.group.rotation.z = -s.angle;
+      R.group.quaternion.copy(qR);
       R.group.position.set(0, 0, 0);
     }
     if (R.chute) R.chute.visible = !!(s.chuteDeployed && !s.crashed && !isRover && !ivaOn);
     if (R.chute && R.chute.visible) {
-      var open = clamp(s.chuteOpen == null ? 1 : s.chuteOpen, 0, 1), topX = Math.sin(s.angle) * R.height, topY = Math.cos(s.angle) * R.height;
-      R.chute.position.set(topX + Math.sin(t * 1.5) * 0.4 * open, topY + 1.2 + 5.6 * open, 0);
+      var open = clamp(s.chuteOpen == null ? 1 : s.chuteOpen, 0, 1), chLen = R.height + 1.2 + 5.6 * open, sway = Math.sin(t * 1.5) * 0.4 * open;
+      R.chute.position.set(nose.x * chLen + F.E.x * sway, nose.y * chLen + F.E.y * sway, nose.z * chLen + F.E.z * sway);
+      R.chute.quaternion.copy(qR);
       R.chute.scale.setScalar(0.22 + 0.78 * open);
-      R.chute.rotation.z = Math.sin(t * 1.2) * 0.06 * open;
+      R.chute.rotateY(Math.sin(t * 1.2) * 0.06 * open);
     }
 
-    /* flames */
+    /* flames and launch pad effects */
     var info = sim.engineInfo ? sim.engineInfo() : { coreOn: s.thrust > 0, boosterAlive: 0 };
     var th = s.throttle || 0, burningCore = !!(s.active && !s.eva && !s.crashed && th > 0.02 && info.coreOn);
     var burningBoost = !!(s.active && !s.eva && !s.crashed && th > 0.02 && info.boosterAlive > 0);
-    /* launch pad: clamp release, swing arms retract, deluge steam and trench glow */
     var padRetractT = ((burningCore || burningBoost) && alt < 900) ? 1 : 0;
     padRetract += clamp(padRetractT - padRetract, -dt * 1.8, dt * 1.8);
     if (padRetract < 0.002) padRetract = 0;
@@ -1139,11 +1194,10 @@
     for (var pa = 0; pa < padArms.length; pa++) padArms[pa].rotation.z = padRetract * 1.05;
     var padLit = (burningCore || burningBoost) && alt < 180;
     if (padGlow) padGlow.material.opacity = padLit ? 0.4 + 0.16 * Math.sin(t * 41) : 0;
-    if (padLit && alt < 60) {
-      var padX = padLoc.x, padY = -alt;
+    if (padLit && alt < 60 && padPos) {
       for (var ds = 0; ds < 2; ds++) {
         var side = Math.random() < 0.5 ? -1 : 1;
-        spawnSmoke(padX + side * (10 + Math.random() * 26), padY + 0.7 + Math.random() * 2.2, (Math.random() - 0.5) * 20, side * (7 + Math.random() * 17), 3 + Math.random() * 7, (Math.random() - 0.5) * 9, 3.2 + Math.random() * 4.2, 1.15 + Math.random() * 0.95, ds ? 0xf2f5fa : 0xdde3ee);
+        spawnSmokeLocal(F, padPos, side * (10 + Math.random() * 26), (Math.random() - 0.5) * 20, 0.7 + Math.random() * 2.2, side * (7 + Math.random() * 17), (Math.random() - 0.5) * 9, 3 + Math.random() * 7, 3.2 + Math.random() * 4.2, 1.15 + Math.random() * 0.95, ds ? 0xf2f5fa : 0xdde3ee);
       }
     }
     for (var fi = 0; fi < R.flames.length; fi++) {
@@ -1156,44 +1210,45 @@
       fo.outer.material.opacity = 0.9; fo.core.material.opacity = 0.92;
       fo.glow.scale.set(fo.nr * 6.5 * (0.85 + 0.2 * flick), fo.nr * 6.5 * (0.85 + 0.2 * flick), 1);
     }
-
-    /* engine smoke on the pad and low in the air (kept small so it reads as a plume, not a whiteout) */
     if ((burningCore || burningBoost) && alt < 450 && Math.random() < 0.8) {
-      spawnSmoke((Math.random() - 0.5) * 14, Math.random() * 2, (Math.random() - 0.5) * 8, (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 12), 2 + Math.random() * 5, (Math.random() - 0.5) * 5, 2.6 + Math.random() * 3.4, 0.9 + Math.random() * 0.8);
+      spawnSmokeLocal(F, null, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 8, Math.random() * 2, (Math.random() < 0.5 ? -1 : 1) * (5 + Math.random() * 12), (Math.random() - 0.5) * 5, 2 + Math.random() * 5, 2.6 + Math.random() * 3.4, 0.9 + Math.random() * 0.8);
     }
     var highUp = alt > 900;
     for (var si = smokes.length - 1; si >= 0; si--) {
       var smk = smokes[si]; smk.life -= dt * (highUp ? 7 : 1);
       if (smk.life <= 0) { scene.remove(smk.sp); smk.sp.material.dispose(); smokes.splice(si, 1); continue; }
       smk.sp.position.x += smk.vx * dt; smk.sp.position.y += smk.vy * dt; smk.sp.position.z += smk.vz * dt;
-      smk.vx *= Math.exp(-0.6 * dt); smk.vy *= Math.exp(-0.4 * dt);
+      smk.vx *= Math.exp(-0.6 * dt); smk.vy *= Math.exp(-0.4 * dt); smk.vz *= Math.exp(-0.6 * dt);
       var sk = smk.life / smk.max, ssize = smk.size0 * (1.5 - sk * 0.7);
-      smk.sp.scale.set(ssize, ssize, 1); smk.sp.material.opacity = 0.34 * sk;
+      smk.sp.scale.set(ssize, ssize, 1);
+      smk.sp.material.opacity = 0.34 * sk;
     }
 
     /* explosion on a crash */
     if (explosion) {
-      explosion.visible = !!s.crashed;
-      if (s.crashed) { var ek2 = 0.8 + 0.2 * Math.sin(t * 23); explosion.position.set(0, R.height * 0.3, 0); explosion.scale.set(16 * ek2, 16 * ek2, 1); explosion.material.opacity = 0.75 + 0.2 * Math.sin(t * 31); }
+      explosion.visible = !!s.crashed && !isRover;
+      if (explosion.visible) { var ek2 = 0.8 + 0.2 * Math.sin(t * 23), ep = F.v(0, 0, R.height * 0.3); explosion.position.copy(ep); explosion.scale.set(16 * ek2, 16 * ek2, 1); explosion.material.opacity = 0.75 + 0.2 * Math.sin(t * 31); }
     }
 
-    /* distant bodies in the sky */
-    updateSkyBodies(body, tb, sim, Ux, Uy, Rx, Ry, loc, k);
+    /* distant bodies keep their true 3D directions */
+    updateSkyBodies(body, tb, sim, F, k);
 
-    /* astronaut and flags */
-    var curvOf = function (x) { if (body.id === "verdant") return 0; var rv2 = planetRadius(body), ax2 = Math.min(Math.abs(x), rv2 * 0.9); return rv2 - Math.sqrt(rv2 * rv2 - ax2 * ax2); };
+    /* astronaut outside in 3D */
     if (ASTRONAUT) {
       ASTRONAUT.visible = !!(s.eva && !isRover && rocketVisible);
       if (ASTRONAUT.visible) {
-        var d = { x: s.eva.x - sim.x, y: s.eva.y - sim.y }, lp = loc(d.x, d.y);
-        ASTRONAUT.position.set(lp.x, lp.y - (s.eva.onGround ? curvOf(lp.x) : 0), 0);
-        ASTRONAUT.rotation.y = s.eva.onGround && sim.eva ? Math.atan2((sim.eva.ax || 0) * Rx + (sim.eva.ay || 0) * Ry, 0.0) : Math.sin(t * 0.4) * 0.6;
-        if (s.eva.onGround && sim.eva && (Math.abs(sim.eva.ax) > 0.1 || Math.abs(sim.eva.ay) > 0.1)) {
-          var fx2 = (sim.eva.ax || 0) * Rx + (sim.eva.ay || 0) * Ry, fy2 = (sim.eva.ax || 0) * Ux + (sim.eva.ay || 0) * Uy;
-          ASTRONAUT.rotation.y = Math.atan2(fx2, fy2);
-        }
+        var ew = sim.evaWorld ? sim.evaWorld() : s.eva;
+        ASTRONAUT.position.set(ew.x - sx, ew.y - sy, ew.z - sz);
+        var eb = D.BODY[ew.body || s.body] || body, ebp = D.bodyPos(eb, tb);
+        var eu = norm3({ x: (ew.rx != null ? ew.rx : ew.x - ebp.x), y: (ew.ry != null ? ew.ry : ew.y - ebp.y), z: (ew.rz != null ? ew.rz : (ew.z || 0) - (ebp.z || 0)) });
+        var mv = { x: sim.eva ? (sim.eva.ax || 0) : 0, y: sim.eva ? (sim.eva.ay || 0) : 0, z: sim.eva ? (sim.eva.az || 0) : 0 };
+        var md = dot3(mv, eu), mf = { x: mv.x - eu.x * md, y: mv.y - eu.y * md, z: mv.z - eu.z * md };
+        var face = Math.sqrt(mf.x * mf.x + mf.y * mf.y + mf.z * mf.z) > 0.15 ? mf : null;
+        ASTRONAUT.quaternion.copy(uprightQuat(eu, face));
       }
     }
+
+    /* flags on the current body */
     var flags = sim.flags || [], fkey = body.id + "|" + flags.length;
     if (fkey !== flagKey) {
       flagKey = fkey;
@@ -1215,67 +1270,59 @@
         var f = flags[fj], fgObj = flagGroup.children[fj]; if (!fgObj) continue;
         if (f.body !== sim.body) { fgObj.visible = false; continue; }
         fgObj.visible = true;
-        var fb = D.BODY[f.body] || body;
-        var fpos = loc(f.x - sim.x, f.y - sim.y);
-        fgObj.position.set(fpos.x, fpos.y - curvOf(fpos.x), 0);
-        fgObj.rotation.y = Math.sin(t * 1.2 + fj) * 0.15;
+        var fb2 = D.BODY[f.body] || body, fbp = D.bodyPos(fb2, tb);
+        fgObj.position.set(f.x - sx, f.y - sy, (f.z != null ? f.z : (sim.z || 0)) - sz);
+        var frx = f.rx != null ? f.rx : f.x - fbp.x, fry = f.ry != null ? f.ry : f.y - fbp.y, frz = f.rz != null ? f.rz : (f.z || 0) - (fbp.z || 0);
+        fgObj.quaternion.copy(uprightQuat(norm3({ x: frx, y: fry, z: frz }), null));
+        fgObj.rotateY(Math.sin(t * 1.2 + fj) * 0.15);
       }
     }
 
-    /* station in orbit (real offset when close, direction marker when far) */
+    /* station in orbit (true 3D offset when close, direction marker when far) */
     if (STATION) {
       var sr = sim.stationRelative ? sim.stationRelative() : null;
-      var showSt = !!(sr && body.id === "verdant" && sr.dist < 80000 && !isRover && !s.crashed);
       STATION.visible = false; stationLabel.visible = false;
-      if (showSt) {
-        var sd = loc(-sr.x, -sr.y);
+      if (sr && body.id === "verdant" && sr.dist < 80000 && !isRover && !s.crashed) {
+        var srx = -sr.x, sry = -sr.y, srz = -(sr.z || 0);
         if (sr.dist < 2400) {
-          STATION.visible = true; STATION.position.set(sd.x, sd.y, 0); STATION.rotation.y = 0.5 + Math.sin(t * 0.1) * 0.1; STATION.scale.setScalar(1);
-          stationLabel.visible = true; stationLabel.position.set(sd.x, sd.y + 13, 0);
+          STATION.visible = true; STATION.position.set(srx, sry, srz); STATION.quaternion.identity(); STATION.scale.setScalar(1);
+          stationLabel.visible = true; stationLabel.position.copy(STATION.position).add(F.v(0, 0, 13));
           var lw2 = clamp(sr.dist * 0.3, 10, 64); stationLabel.scale.set(lw2, lw2 * 0.25, 1);
           stationLabel.__col = "#bfe9f5"; setLabel(stationLabel, "STARLIFT STATION · " + fmtDistShort(sr.dist));
         } else {
-          var sl = Math.sqrt(sd.x * sd.x + sd.y * sd.y) || 1, bx2 = sd.x / sl * 1500, by2 = sd.y / sl * 1500;
-          STATION.visible = true; STATION.position.set(bx2, by2, 0); STATION.scale.setScalar(3.2);
-          stationLabel.visible = true; stationLabel.position.set(bx2, by2 + 46, 0); stationLabel.scale.set(210, 52, 1);
+          var sl = Math.sqrt(srx * srx + sry * sry + srz * srz) || 1, bx2 = srx / sl * 1500, by2 = sry / sl * 1500, bz2 = srz / sl * 1500;
+          STATION.visible = true; STATION.position.set(bx2, by2, bz2); STATION.quaternion.identity(); STATION.scale.setScalar(3.2);
+          stationLabel.visible = true; stationLabel.position.copy(STATION.position).add(F.v(0, 0, 46)); stationLabel.scale.set(210, 52, 1);
           stationLabel.__col = "#bfe9f5"; setLabel(stationLabel, "STARLIFT STATION · " + fmtDistShort(sr.dist));
         }
       }
     }
 
-    /* rover mode */
+    /* rover mode keeps its dedicated ground diorama */
     if (isRover) {
       var robj = getRoverGround(body);
-      robj.visible = true;
-      robj.position.set(0, 0, 0);
+      robj.visible = true; robj.position.set(0, 0, 0);
       var rv = s.rov.rv || 0, spin = (sim.rov && sim.rov.wheel) || t * rv;
       if (robj.__wheels) for (var wi2 = 0; wi2 < robj.__wheels.length; wi2++) robj.__wheels[wi2].rotation.z = -spin;
-      /* drift rocks past the rover */
       if (robj.__rocks) for (var ri = 0; ri < robj.__rocks.length; ri++) {
         var rk2 = robj.__rocks[ri]; rk2.position.x -= rv * dt; if (rk2.position.x < -68) rk2.position.x += 136; if (rk2.position.x > 68) rk2.position.x -= 136;
       }
       if (Math.abs(rv) > 1 && Math.random() < 0.5) spawnSmoke((rv > 0 ? -1 : 1) * (1.6 + Math.random() * 0.6), 0.4, (Math.random() - 0.5) * 1.8, (rv > 0 ? -1 : 1) * 2.5, 0.8 + Math.random(), (Math.random() - 0.5), 0.7 + Math.random() * 0.6, 0.9 + Math.random() * 0.5, 0xd8cfc0);
-    } else if (roverObj) {
-      roverObj.visible = false;
-    }
+    } else if (roverObj) roverObj.visible = false;
 
-    /* camera */
+    /* camera: local-up orbit view, the way a 3D space sim frames a ship */
     var shake = 0, zf = 1;
     if (opts.launchCine && opts.launchCine.active && alt < 9000) {
       var kk = clamp(opts.launchCine.t / 1.6, 0, 1), amp = (1 - kk) * 0.24 + 0.035;
       shake = amp; zf = 1 + (1 - kk) * 0.2;
     }
     if (ivaOn) {
-      /* IVA: camera sits in the command seat. The view stays aimed at the planet and horizon with a
-         partial roll from the ship's attitude, so the window always shows the world below. */
-      var eyeY = ROCKET.eyeY || R.height * 0.8;
-      var eyeL = new T.Vector3(0, eyeY, 0.04);
-      var tgtL = new T.Vector3(0, eyeY - 0.5, 1.0);
-      var mL = new T.Matrix4().lookAt(eyeL, tgtL, new T.Vector3(0, 1, 0));
-      var qL = new T.Quaternion().setFromRotationMatrix(mL);
-      var qRoll = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -s.angle * 0.18);
-      camera.position.copy(eyeL);
-      camera.quaternion.copy(qL).multiply(qRoll);
+      var eyeB = new T.Vector3(0, ROCKET.eyeY || R.height * 0.8, 0.04).applyQuaternion(qR);
+      var upB = new T.Vector3(0, 0, 1).applyQuaternion(qR);
+      var lookM = new T.Matrix4().lookAt(eyeB, eyeB.clone().add(nose), upB);
+      camera.position.copy(eyeB);
+      camera.quaternion.setFromRotationMatrix(lookM);
+      camera.up.set(0, 1, 0);
       camera.fov = 62;
       if (COCKPIT) {
         COCKPIT.position.copy(camera.position); COCKPIT.quaternion.copy(camera.quaternion);
@@ -1285,19 +1332,26 @@
       if (cockpitKnob) cockpitKnob.position.x = -0.14 + clamp(th, 0, 1) * 0.28;
     } else if (isRover) {
       var distR = 11.5 * (0.6 + 0.4 * cam.zoom);
+      camera.up.set(0, 1, 0);
       camera.position.set(Math.sin(cam.yaw) * distR, 3.4 + Math.sin(cam.pitch) * 9, Math.cos(cam.yaw) * distR);
       camera.lookAt(0, 1.3, 0);
       camera.fov = 46;
     } else {
-      var tgt = { x: 0, y: R.height * 0.48, z: 0 };
-      var base = R.height * 1.45 + 10;
-      var dist = base * cam.zoom * zf;
-      var cp = Math.cos(cam.pitch + (shake ? Math.sin(t * 53) * shake * 0.03 : 0)), sp2 = Math.sin(cam.pitch);
-      camera.position.set(Math.sin(cam.yaw) * cp * dist + Math.sin(t * 61) * shake * 0.5, tgt.y + sp2 * dist + Math.sin(t * 47) * shake * 0.4, Math.cos(cam.yaw) * cp * dist);
-      camera.lookAt(tgt.x, tgt.y, tgt.z);
+      var base = R.height * 1.45 + 10, dist = base * cam.zoom * zf, midU = R.height * 0.48;
+      var pitch = cam.pitch + (shake ? Math.sin(t * 53) * shake * 0.03 : 0);
+      var cp = Math.cos(pitch), ce2 = Math.sin(cam.yaw) * cp, cc2 = Math.cos(cam.yaw) * cp, cu2 = Math.sin(pitch);
+      camera.position.copy(F.v(ce2 * dist + (shake ? Math.sin(t * 61) * shake * 0.5 : 0), cc2 * dist, midU + cu2 * dist + (shake ? Math.sin(t * 47) * shake * 0.4 : 0)));
+      camera.up.set(U.x, U.y, U.z);
+      camera.lookAt(F.v(0, 0, midU));
       camera.fov = W / H < 0.7 ? 58 : 48;
     }
     camera.near = 0.3; camera.far = 9500; camera.updateProjectionMatrix();
+
+    /* sky dome, stars and sun sit at infinity around the camera */
+    skyMesh.position.copy(camera.position);
+    if (starsObj) starsObj.position.copy(camera.position);
+    sunGlow.position.copy(camera.position).addScaledVector(sunV, 3600);
+    sunSprite.position.copy(sunGlow.position);
 
     renderer.render(scene, camera);
     last.calls = renderer.info.render.calls; last.tris = renderer.info.render.triangles;
@@ -1316,19 +1370,19 @@
     if (ringM) { ringM.transparent = tr; ringM.opacity = 0.72 * op; }
     P.pivot.visible = op > 0.01;
   }
+
   var skyBodies = {}, skyLabelGroup = null;
-  function updateSkyBodies(body, tb, sim, Ux, Uy, Rx, Ry, loc, k) {
+  function updateSkyBodies(body, tb, sim, F, k) {
     if (!skyLabelGroup) { skyLabelGroup = new T.Group(); scene.add(skyLabelGroup); }
     var vis = clamp(0.25 + 0.75 * (1 - k), 0, 0.96);
-    var ids = ["verdant", "cinder", "moss", "ember", "halcyon", "kiln", "willow", "nemeris"];
+    var ids = ["verdant", "cinder", "moss", "ember", "halcyon", "kiln", "willow", "nemeris", "scoria", "tessaly", "aurelia", "sable", "mire"];
     for (var n = 0; n < ids.length; n++) {
       var id = ids[n], ob = D.BODY[id];
       if (!ob || !D.bodyPos) continue;
       if (id === body.id) { hideSky(id); continue; }
-      var op2 = id === "verdant" ? { x: 0, y: 0 } : D.bodyPos(id, tb);
-      var dx = op2.x - sim.x, dy = op2.y - sim.y;
-      var lp = loc(dx, dy), l = Math.sqrt(lp.x * lp.x + lp.y * lp.y) || 1;
-      var dirx = lp.x / l, diry = lp.y / l;
+      var op2 = D.bodyPos(id, tb);
+      var d = { x: op2.x - sim.x, y: op2.y - sim.y, z: (op2.z || 0) - (sim.z || 0) };
+      var de = dot3(d, F.E), dc = dot3(d, F.C), du = dot3(d, F.U), l = Math.sqrt(de * de + dc * dc + du * du) || 1;
       var size = clamp(9 + Math.sqrt(ob.radius) * 0.05, 12, 74);
       var sb = skyBodies[id];
       if (!sb) {
@@ -1336,10 +1390,12 @@
         scene.add(sb.mesh);
         sb.label = makeLabelSprite(ob.name.toUpperCase(), "#cfe2ff", 120, 30); sb.label.__col = "#cfe2ff";
       }
-      var px = dirx * 3100, py = diry * 3100;
-      sb.mesh.visible = true; sb.mesh.position.set(px, py, 0); sb.mesh.scale.setScalar(size);
+      var pos = F.v(de / l * 3100, dc / l * 3100, du / l * 3100);
+      sb.mesh.visible = true; sb.mesh.position.copy(pos); sb.mesh.scale.setScalar(size);
       sb.mesh.material.opacity = vis;
-      sb.label.visible = true; sb.label.position.set(px, py - size - 26, 0); sb.label.scale.set(size * 3.2 + 40, size * 0.8 + 10, 1);
+      sb.label.visible = true;
+      sb.label.position.copy(pos).add(F.v(0, 0, -(size + 26)));
+      sb.label.scale.set(size * 3.2 + 40, size * 0.8 + 10, 1);
     }
     function hideSky(id) { var sb = skyBodies[id]; if (sb) { sb.mesh.visible = false; sb.label.visible = false; } }
   }
@@ -1362,7 +1418,246 @@
     smokes.length = 0;
     if (explosion) explosion.visible = false;
   };
+  /* ------------------------------------------------------------ 3D orbit map (shown when M is pressed) */
+  var mapGroup = null, mapBodyObjs = {}, mapLabels = {}, mapSunSpr = null, mapSunLabel = null, mapStation = null, mapStationLabel = null;
+  var mapShip = null, mapShipLabel = null, mapApSpr = null, mapPeSpr = null, mapApLabel = null, mapPeLabel = null, mapNodeSpr = null, mapNodeLabel = null;
+  var mapLines = [], mapLineCache = [];
+  function mapLabelSprite(text, color, w, h) {
+    var cvs = makeCanvas(256, 64, function (x) {
+      x.font = "700 26px ui-monospace, Menlo, monospace"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillStyle = "rgba(4,8,18,.6)"; var tw = Math.min(244, x.measureText(text).width + 22); x.fillRect(128 - tw / 2, 12, tw, 40);
+      x.fillStyle = color || "#dbe9ff"; x.fillText(text, 128, 33);
+    });
+    var tex = new T.CanvasTexture(cvs); tex.__own = true;
+    var mat = new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false }); mat.__own = true;
+    var sp = new T.Sprite(mat); sp.scale.set(w || 14, h || 3.5, 1); sp.renderOrder = 30;
+    return sp;
+  }
+  function mapLabelText(sp, text) {
+    if (!sp || sp.__t === text) return;
+    sp.__t = text;
+    var tex = sp.material.map;
+    tex.image = makeCanvas(256, 64, function (x) {
+      x.clearRect(0, 0, 256, 64); x.font = "700 26px ui-monospace, Menlo, monospace"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.fillStyle = "rgba(4,8,18,.6)"; var tw = Math.min(244, x.measureText(text).width + 22); x.fillRect(128 - tw / 2, 12, tw, 40);
+      x.fillStyle = sp.__col || "#dbe9ff"; x.fillText(text, 128, 33);
+    });
+    tex.needsUpdate = true;
+  }
+  function mapDot(color, size) {
+    var m = new T.SpriteMaterial({ map: TX.soft, color: color, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, fog: false, blending: T.AdditiveBlending });
+    var s = new T.Sprite(m); s.scale.set(size, size, 1); s.renderOrder = 20;
+    return s;
+  }
+  function ensureMap() {
+    if (mapGroup) return mapGroup;
+    mapGroup = new T.Group(); mapGroup.visible = false; scene.add(mapGroup);
+    mapLines = [];
+    for (var i = 0; i < 6; i++) {
+      var lm = new T.LineBasicMaterial({ color: 0x5fe3f0, transparent: true, opacity: 0.75, depthWrite: false, fog: false });
+      var line = new T.Line(new T.BufferGeometry(), lm); line.frustumCulled = false; line.visible = false; line.renderOrder = 10;
+      mapGroup.add(line); mapLines.push(line);
+    }
+    return mapGroup;
+  }
+  function setMapLine(i, pts, color, opacity, dashed) {
+    var line = mapLines[i]; if (!line) return;
+    if (!pts || pts.length < 2) { line.visible = false; return; }
+    var arr = new Float32Array(pts.length * 3);
+    for (var k = 0; k < pts.length; k++) { arr[k * 3] = pts[k].x; arr[k * 3 + 1] = pts[k].y; arr[k * 3 + 2] = pts[k].z || 0; }
+    if (line.geometry) line.geometry.dispose();
+    var g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(arr, 3));
+    line.geometry = g;
+    line.material.color.setHex(color); line.material.opacity = opacity == null ? 0.8 : opacity;
+    line.visible = true;
+  }
+  function renderMap(sim, s, opts) {
+    if (!renderer && !tryInit()) return false;
+    opts = opts || {};
+    var t = opts.time || 0, sys = !!opts.sys, tb = sim.missionTime || 0;
+    W = Math.max(2, opts.W || W); H = Math.max(2, opts.H || H);
+    if (VW !== W || VH !== H) { VW = W; VH = H; renderer.setSize(W, H, false); camera.aspect = W / H; }
+    ensureMap();
+    /* hide the flight scene */
+    for (var pk in planets) planets[pk].pivot.visible = false;
+    for (var qk in patches) patches[qk].visible = false;
+    if (padGroup) padGroup.visible = false;
+    if (ROCKET.group) ROCKET.group.visible = false;
+    if (ROCKET.chute) ROCKET.chute.visible = false;
+    if (COCKPIT) COCKPIT.visible = false;
+    if (ASTRONAUT) ASTRONAUT.visible = false;
+    if (flagGroup) flagGroup.visible = false;
+    if (STATION) STATION.visible = false;
+    if (stationLabel) stationLabel.visible = false;
+    if (roverObj) roverObj.visible = false;
+    if (explosion) explosion.visible = false;
+    if (sunSprite) sunSprite.visible = false;
+    if (sunGlow) sunGlow.visible = false;
+    for (var cdi = 0; cdi < cloudDefs.length; cdi++) cloudDefs[cdi].sp.visible = false;
+    for (var sbi in skyBodies) { skyBodies[sbi].mesh.visible = false; skyBodies[sbi].label.visible = false; }
+    for (var smi = 0; smi < smokes.length; smi++) smokes[smi].sp.visible = false;
+    mapGroup.visible = true;
+
+    /* dark space backdrop with the local horizon level on the map plane */
+    updateSky(D.BODY.verdant, 0, { x: 0, y: 1, z: 0 });
+    starsMat.opacity = 0.92;
+    scene.fog.density = 0.0000012;
+    ambient.intensity = 0.75; sunLight.intensity = 1;
+
+    var body = D.BODY[s.body] || D.BODY.verdant;
+    var span = opts.span || 4600000;
+    var k = 100 / span;
+    function off(t) { if (!sys) return { x: 0, y: 0, z: 0 }; return D.systemPos("verdant", t == null ? tb : t) || { x: 0, y: 0, z: 0 }; }
+    function mpos(x, y, z, t) { var o = off(t); return new T.Vector3((o.x + x) * k, (o.y + y) * k, ((o.z || 0) + (z || 0)) * k); }
+    function bodyMapPos(id, t) { var b = D.BODY[id] || D.BODY.verdant; if (sys) { var p = D.systemPos(b, t); return new T.Vector3(p.x * k, p.y * k, (p.z || 0) * k); } var q = D.bodyPos(b, t); return new T.Vector3(q.x * k, q.y * k, (q.z || 0) * k); }
+
+    /* clear old lane lines and body objects each rebuild (sprites reused through caches) */
+    setMapLine(0, null); setMapLine(1, null); setMapLine(2, null); setMapLine(3, null); setMapLine(4, null); setMapLine(5, null);
+    /* lanes */
+    var laneIdx = 0;
+    function lane(center, orbit, inc, color, opacity) {
+      if (laneIdx >= mapLines.length) return;
+      var pts = [], ci = Math.cos(inc || 0), si = Math.sin(inc || 0), n = 72;
+      for (var i = 0; i <= n; i++) { var a = i / n * TAU, r = orbit * k; pts.push({ x: center.x + Math.cos(a) * r, y: center.y + Math.sin(a) * r * ci, z: center.z + Math.sin(a) * r * si }); }
+      setMapLine(laneIdx++, pts, color, opacity);
+    }
+    if (sys) {
+      D.BODIES.forEach(function (b) {
+        if (b.parent !== "solace") return;
+        if (b.orbit * k > 108) return;
+        lane(new T.Vector3(0, 0, 0), b.orbit, b.inc || 0, 0xffb454, 0.22);
+      });
+      if (!mapSunSpr) { mapSunSpr = mapDot(0xffd27a, 12); mapGroup.add(mapSunSpr); mapSunLabel = mapLabelSprite("SOLACE", "#ffe6a8", 12, 3); mapSunLabel.position.set(0, -4.6, 0); mapGroup.add(mapSunLabel); }
+      mapSunSpr.visible = true; mapSunLabel.visible = true;
+      mapSunSpr.position.set(0, 0, 0);
+    } else {
+      if (mapSunSpr) { mapSunSpr.visible = false; mapSunLabel.visible = false; }
+      /* moon lanes around other planets, when they fit on the map */
+      D.BODIES.forEach(function (b) {
+        if (!b.parent || b.star) return;
+        var par = D.BODY[b.parent];
+        if (!par || b.parent === "solace" || b.parent === "verdant") return;
+        if (b.orbit * k < 3 || b.orbit * k > 110) return;
+        var pp = D.bodyPos(par, tb);
+        lane(new T.Vector3(pp.x * k, pp.y * k, (pp.z || 0) * k), b.orbit, b.inc || 0, 0xffb454, 0.24);
+      });
+      /* station orbit and station marker */
+      if (D.CONST.STATION_R * k > 2 && D.CONST.STATION_R * k < 110) lane(new T.Vector3(0, 0, 0), D.CONST.STATION_R, 0, 0x5fe3f0, 0.22);
+      var sp0 = sim.stationPosition(tb);
+      if (!mapStation) { mapStation = mapDot(0x5fe3f0, 4); mapGroup.add(mapStation); mapStationLabel = mapLabelSprite("STATION", "#5fe3f0", 11, 2.8); mapGroup.add(mapStationLabel); }
+      mapStation.visible = true; mapStationLabel.visible = true;
+      mapStation.position.set(sp0.x * k, sp0.y * k, (sp0.z || 0) * k);
+      mapStationLabel.position.copy(mapStation.position).add(new T.Vector3(0, -3.1, 0));
+    }
+
+    /* bodies */
+    var shown = {};
+    D.BODIES.forEach(function (bb) {
+      if (bb.star || bb.id === "verdant" && false) return;
+      if (sys && bb.id === "verdant") { /* still shown as a planet */ }
+      if (!sys && bb.parent === "solace") {
+        /* planets other than Verdant can sit inside the local span when close */
+        var q0 = D.bodyPos(bb.id, tb);
+        if (Math.abs(q0.x) * k > 118 || Math.abs(q0.y) * k > 118) return;
+      }
+      shown[bb.id] = true;
+      var bp = bodyMapPos(bb.id, tb);
+      var ob = mapBodyObjs[bb.id];
+      if (!ob) {
+        var g = new T.Group();
+        var meshB = new T.Mesh(new T.SphereGeometry(1, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(bb.col), fog: false }));
+        g.add(meshB);
+        var halo = mapDot(new T.Color(bb.col).getHex(), 1); g.add(halo);
+        var lab = mapLabelSprite(bb.name.toUpperCase(), "#eaf2ff", 13, 3.2);
+        g.add(lab);
+        mapGroup.add(g);
+        ob = mapBodyObjs[bb.id] = { g: g, mesh: meshB, halo: halo, label: lab, r: 2 };
+      }
+      var br = clamp(bb.radius * k * 3.2, sys ? 1.2 : 1.7, sys ? 3.4 : 5.5);
+      ob.r = br;
+      ob.mesh.scale.setScalar(br);
+      ob.halo.scale.set(br * 7, br * 7, 1);
+      ob.label.scale.set(13, 3.2, 1);
+      ob.label.position.set(0, -(br + 3.4), 0);
+      ob.label.__col = (sim.body === bb.id) ? "#5fe3f0" : "#eaf2ff";
+      var ltxt = bb.name.toUpperCase() + (sim.visited && sim.visited[bb.id] ? " ✓" : "");
+      mapLabelText(ob.label, ltxt);
+      ob.g.visible = true; ob.g.position.copy(bp);
+    });
+    for (var bid in mapBodyObjs) if (!shown[bid]) mapBodyObjs[bid].g.visible = false;
+
+    /* predicted trajectory */
+    var node = sim.node;
+    var pts = sim.predictPoints(node, node ? 460 : 560, 26);
+    function mapPts(list) { var out = []; for (var i = 0; i < list.length; i++) out.push(mpos(list[i].x, list[i].y, list[i].z, list[i].t)); return out; }
+    var li = laneIdx;
+    if (node) {
+      var split = pts.length, best = 1e9;
+      for (var q2 = 0; q2 < pts.length; q2++) { var dd = Math.abs(pts[q2].t - node.t); if (dd < best) { best = dd; split = q2 + 1; } }
+      setMapLine(li++, mapPts(pts.slice(0, split)), 0xffffff, 0.4);
+      setMapLine(li++, mapPts(pts.slice(split)), 0x5fe3f0, 0.95);
+    } else setMapLine(li++, mapPts(pts), 0x5fe3f0, 0.9);
+
+    /* AP / PE markers for the current orbit */
+    var el = sim.elements(sim.body), bb2 = D.BODY[sim.body] || D.BODY.verdant;
+    var cWorld = bodyMapPos(sim.body, tb), cu = { x: cWorld.x / k, y: cWorld.y / k, z: cWorld.z / k };
+    function orbitPoint(rRel, dir) { return new T.Vector3((cu.x + dir.x * rRel) * k, (cu.y + dir.y * rRel) * k, (cu.z + (dir.z || 0) * rRel) * k); }
+    if (!mapApSpr) {
+      mapApSpr = mapDot(0xffb454, 4); mapGroup.add(mapApSpr); mapApLabel = mapLabelSprite("APO", "#ffb454", 13, 3.2); mapGroup.add(mapApLabel);
+      mapPeSpr = mapDot(0x5fe3f0, 4); mapGroup.add(mapPeSpr); mapPeLabel = mapLabelSprite("PE", "#5fe3f0", 13, 3.2); mapGroup.add(mapPeLabel);
+    }
+    mapApSpr.visible = mapApLabel.visible = false; mapPeSpr.visible = mapPeLabel.visible = false;
+    if (!el.escape && isFinite(el.apo) && el.apo > 0) {
+      var pa = orbitPoint(bb2.radius + el.apo, el.peDir);
+      mapApSpr.visible = true; mapApSpr.position.copy(pa); mapApLabel.visible = true; mapApLabel.position.copy(pa).add(new T.Vector3(0, 3.4, 0));
+      mapLabelText(mapApLabel, "APO " + fmtDistShort(el.apo));
+    }
+    if (el.pe > 0 && !el.escape) {
+      var pp2 = orbitPoint(bb2.radius + el.pe, { x: -el.peDir.x, y: -el.peDir.y, z: -el.peDir.z });
+      mapPeSpr.visible = true; mapPeSpr.position.copy(pp2); mapPeLabel.visible = true; mapPeLabel.position.copy(pp2).add(new T.Vector3(0, -3.4, 0));
+      mapLabelText(mapPeLabel, "PE " + fmtDistShort(el.pe));
+    }
+
+    /* node marker */
+    if (!mapNodeSpr) { mapNodeSpr = mapDot(0xffd166, 6); mapGroup.add(mapNodeSpr); mapNodeLabel = mapLabelSprite("NODE", "#ffd166", 20, 3.2); mapGroup.add(mapNodeLabel); }
+    mapNodeSpr.visible = mapNodeLabel.visible = false;
+    if (node) {
+      var pn = sim.propagate(sim.missionTime, node.t, null, 20);
+      if (pn.length) {
+        var np = pn[pn.length - 1], nv = mpos(np.x, np.y, np.z, node.t);
+        mapNodeSpr.visible = true; mapNodeSpr.position.copy(nv); mapNodeLabel.visible = true; mapNodeLabel.position.copy(nv).add(new T.Vector3(0, 3.8, 0));
+        mapLabelText(mapNodeLabel, "NODE " + Math.round(sim.nodeDv()) + " m/s · T" + Math.max(0, Math.round(node.t - sim.missionTime)) + "s");
+      }
+    }
+
+    /* ship marker */
+    if (!mapShip) {
+      mapShip = new T.Group();
+      var core = new T.Mesh(new T.SphereGeometry(1, 10, 8), new T.MeshBasicMaterial({ color: 0xffffff, fog: false })); core.scale.setScalar(1.0); mapShip.add(core);
+      var halo2 = mapDot(0x9fe6ff, 6); mapShip.add(halo2);
+      mapShipLabel = mapLabelSprite("SHIP", "#ffffff", 9, 2.4); mapShipLabel.position.set(0, 2.8, 0); mapShip.add(mapShipLabel);
+      mapGroup.add(mapShip);
+    }
+    mapShip.visible = true;
+    mapShip.position.copy(mpos(sim.x || 0, sim.y || 0, sim.z || 0, tb));
+
+    /* camera looks down on the ecliptic from a slight tilt so the 3D planes show as ellipses */
+    var aspect = W / H, tilt = 0.34, halfH = 112 * (aspect < 1 ? 1 / aspect : 1), dist = halfH / Math.tan(21 * Math.PI / 180);
+    scene.fog.color.setRGB(0.012, 0.02, 0.055);
+    renderer.setClearColor(new T.Color(0.012, 0.02, 0.055));
+    camera.position.set(0, -Math.sin(tilt) * dist, Math.cos(tilt) * dist);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(0, 0, 0);
+    camera.fov = 42; camera.near = 0.5; camera.far = 16000; camera.updateProjectionMatrix();
+    skyMesh.position.copy(camera.position);
+    if (starsObj) starsObj.position.copy(camera.position);
+    renderer.render(scene, camera);
+    last.calls = renderer.info.render.calls; last.tris = renderer.info.render.triangles;
+    last.mode = "map"; last.planet = false; last.planetId = ""; last.planetDepth = 0; last.iva = false; last.body = s.body; last.alt = s.inBodySOI ? s.relAlt : s.alt;
+    return true;
+  }
   S.render = render;
+  S.renderMap = renderMap;
   S.info = function () {
     return {
       available: !failed && !!T, active: active, webgl: last.webgl || 0, calls: last.calls, triangles: last.tris,

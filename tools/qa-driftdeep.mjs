@@ -163,6 +163,12 @@ async function desktopRun(browser) {
   await keyHold(page, 'Space', 1500);
   const upState = await getState(page);
   check(upState.airSource === 'SURFACE AIR' && upState.pos.y > -1.7, 'holding Space swims up to the surface and refills air', { y: upState.pos.y, air: upState.airSource });
+  check(upState.pos.y > 0.04 && upState.surf && upState.surf.above === true, 'the diver floats with their eyes above the waterline so the horizon is in view', { y: upState.pos.y, above: upState.surf && upState.surf.above });
+  {
+    const isleUi = await page.evaluate(() => ({ pins: document.querySelectorAll('#compassPins .c-pin.isle').length, shown: [...document.querySelectorAll('#compassPins .c-pin.isle')].filter(p => p.style.display !== 'none').length, depth: document.getElementById('depthTxt').textContent, steps: document.getElementById('objSteps').textContent, now: document.getElementById('objectiveNow').textContent, news: (document.querySelector('.title-news') || {}).textContent || '' }));
+    check(isleUi.pins >= 6 && isleUi.shown >= 1 && /islands above/i.test(isleUi.steps) && /six islands/i.test(isleUi.now), 'from the first minutes the compass, goal row and objective point to the six islands above', isleUi);
+    check(/ABOVE WATER/.test(isleUi.depth) && /hold Space/i.test(isleUi.news), 'the dive reports ABOVE WATER and the title says how to reach the islands', { depth: isleUi.depth, news: isleUi.news });
+  }
   await page.evaluate(() => __driftdeep.goto('pad')); await sleep(520);
   let padState = await getState(page);
   padState = Object.assign({}, padState, await page.evaluate(() => ({ surfInfo: __driftdeep.surfInfo(), hud: { depth: document.getElementById('depthTxt').textContent, clock: document.getElementById('surfClock').textContent, zone: document.getElementById('surfZone').textContent, chip: !document.getElementById('surfChip').classList.contains('hidden'), chipShown: document.getElementById('surfChip').getBoundingClientRect().height > 3 } })));
@@ -689,6 +695,25 @@ async function desktopRun(browser) {
 
   await logErrors(page, 'desktop');
   await page._ctx.close();
+
+  // --- old save migration: a pre-island save parked after the camps enters the new Signal Isle chapter
+  {
+    const oldPage = await newPage(browser, false);
+    await boot(oldPage);
+    await oldPage.evaluate(() => {
+      const sv = { v: 2, time: 900, story: 3, flags: { camp_seabase1: true, camp_seabase2: true, camp_seabase3: true }, bp: { builder: true, skiff: true, rig: true }, items: { food: 2, water: 2, med: 1 }, hunger: 80, thirst: 80, infection: 0, rocketStage: 0, radioLog: [], player: { x: 0.9, y: -4.2, z: 15, yaw: 0.02, pitch: 0, hp: 100, o2: 60, stamina: 100, lampOn: true }, resources: {}, gear: {}, scans: {}, cells: 2, cellTaken: { cargo: true, trench: true }, nodes: [], batteryCrafted: true, installed: true, visited: {}, bases: [], vehicles: {}, riding: null, frags: {}, beacons: [], loose: [], surfTaken: [] };
+      localStorage.setItem('arcade.driftdeep.v1', JSON.stringify(sv));
+    });
+    await oldPage.reload({ waitUntil: 'load' });
+    await oldPage.waitForFunction(() => window.__driftdeep && window.__driftdeep.ready && window.__driftdeep.mode === 'title', { timeout: 45000 });
+    const oldCont = await oldPage.$eval('#continueBtn', el => el.textContent);
+    await oldPage.click('#continueBtn'); await sleep(600);
+    for (let i = 0; i < 10; i++) { const on = await oldPage.evaluate(() => __driftdeep.introActive()); if (!on) break; await oldPage.keyboard.press('Escape'); await sleep(160); }
+    await sleep(350);
+    const oldSt = await oldPage.evaluate(() => ({ st: __driftdeep.storyState(), steps: document.getElementById('objSteps').textContent, pins: document.querySelectorAll('#compassPins .c-pin.isle').length }));
+    check(oldSt.st.stage === 4 && /Signal Isle/i.test(oldSt.steps) && oldSt.pins >= 6, 'an old save parked after the camps enters the new Signal Isle chapter', { stage: oldSt.st.stage, text: oldCont, pins: oldSt.pins });
+    await oldPage._ctx.close();
+  }
 }
 
 /* ===================================================================================== PHONE */

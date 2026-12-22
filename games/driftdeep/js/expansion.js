@@ -127,6 +127,7 @@
   /* ------------------------------------------------------------ radio script */
   X.RADIO = {
     vantage_wake: { speaker: "VANTAGE EMERGENCY BAND", title: "Lifepod 07", text: "This is the survey ship Vantage. We broke apart in the storm above the reef. You are alive in Lifepod 07. Light the beacon and someone will come for you." },
+    surface_isles: { speaker: "LIFEPOD 07 · SURFACE SCAN", title: "Six islands above the reef", text: "The storm swell has dropped. Six islands rise out of the water: Launch Cay with the rocket pad, Signal Isle with the relay mast, Wreck Beach, Tower Rock, Gull Atoll and Pale Skerry. They are marked on your compass. Swim ashore and look for what the survey left behind." },
     rescue_answer: { speaker: "RESCUE RELAY · KESTREL", title: "Beacon heard", text: "Lifepod 07, this is the relief ship Kestrel. We have your beacon and we are coming down. Hold your position." },
     quarantine_fire: { speaker: "ORBITAL DEFENSE GRID", title: "The sky just fired back", text: "A beam from orbit cut the Kestrel in half before it reached the water. Something on this planet does not let ships leave. The signal comes from the north — a vault in the Lost River. Find out what is up there." },
     radio_online: { speaker: "LIFEPOD 07 · LONG-RANGE RADIO", title: "Three survivor beacons", text: "The band is full of voices. Camp Alpha on the Crimson Plateau, Camp Beta in the Mushroom Groves, and Camp Gamma out on the Grand Reef. I have marked all three on your compass." },

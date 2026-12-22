@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script src="../../js/game-audio.js?v=20261222a"></script>
-<script src="../../js/game-perf.js?v=20261222a"></script>
-<script src="../lib/arcade-kit.js?v=20261222a"></script>
+<script src="../../js/game-audio.js?v=20261222b"></script>
+<script src="../../js/game-perf.js?v=20261222b"></script>
+<script src="../lib/arcade-kit.js?v=20261222b"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b18">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Starlift Program — build a rocket part by part, launch from Verdant in a 3D flight view, reach orbit and explore fourteen worlds. A space-programme simulator with career mode, science, research, contracts and a full storyline.">
 <title>Starlift Program</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230b1226'/%3E%3Cpath d='M50 12c14 12 18 30 14 50H36c-4-20 0-38 14-50z' fill='%23f4f1e6'/%3E%3Cpath d='M50 12c8 8 13 19 14 30H36c1-11 6-22 14-30z' fill='%23ffb454'/%3E%3Ccircle cx='50' cy='44' r='7' fill='%2322d3ee' stroke='%230b1226' stroke-width='3'/%3E%3Cpath d='M36 62l-12 16 14-4zM64 62l12 16-14-4z' fill='%23ff6b4a'/%3E%3Cpath d='M44 66h12l-6 22z' fill='%23ffd166'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20261222a">
+<link rel="stylesheet" href="style.css?v=20261222b">
 </head>
 <body class="mode-loading">
 <canvas id="scene3d" aria-hidden="true"></canvas>
@@ -73,6 +73,7 @@
     </aside>
     <main class="vab-stage">
       <canvas id="vabCanvas" aria-label="Rocket under construction"></canvas>
+      <canvas id="vab3d" aria-label="Rocket under construction in 3D"></canvas>
       <div class="vab-stage-top">
         <div class="stage-title"><b id="vabRocketName">KESTREL I</b><span id="vabRocketSub">Crewed suborbital hop</span></div>
         <div class="vab-quick">
@@ -133,6 +134,8 @@
     <div class="tele-row"><span>APOAPSIS</span><b id="tApo">—</b></div>
     <div class="tele-row"><span>PERIAPSIS</span><b id="tPe">—</b></div>
     <div class="tele-row"><span>G-FORCE</span><b id="tG">0.0 g</b></div>
+    <div class="tele-row"><span>PITCH / YAW</span><b id="tAtt">0° / 0°</b></div>
+    <div class="tele-row"><span>INCLINATION</span><b id="tInc">0.0°</b></div>
     <div class="tele-row"><span>Q / M</span><b id="tQ">0Pa M0.0</b></div>
     <div class="tele-row"><span>TWR</span><b id="tTwr">0.00</b></div>
     <div class="tele-row"><span>NEXT APO</span><b id="tOrbit">—</b></div>
@@ -185,6 +188,8 @@
       <button id="mapProPlus" class="hud-btn" type="button">PRO +</button>
       <button id="mapRadMinus" class="hud-btn" type="button">RAD −</button>
       <button id="mapRadPlus" class="hud-btn" type="button">RAD +</button>
+      <button id="mapNorMinus" class="hud-btn" type="button">NOR −</button>
+      <button id="mapNorPlus" class="hud-btn" type="button">NOR +</button>
       <button id="mapWarpBtn" class="hud-btn" type="button">WARP &amp; BURN</button>
       <button id="mapBurnBtn" class="hud-btn" type="button">BURN NOW</button>
       <button id="mapCloseBtn" class="hud-btn" type="button">CLOSE MAP</button>
@@ -290,7 +295,7 @@
     <div class="how-grid">
       <div>
         <h3>1 · Build in the hangar</h3>
-        <p>Pick parts from the catalogue to add them. A <b>command pod</b> (or probe core) and an <b>engine</b> are required. Tanks hold fuel. A <b>decoupler</b> splits the stack into stages. Boosters, fins, landing legs, RCS blocks and solar panels strap to the sides — use <b>SYM</b> to add 2, 4 or 6 at once.</p>
+        <p>Drag the hangar view to turn the 3D rocket and use the wheel or a pinch to zoom. Pick parts from the catalogue to add them. A <b>command pod</b> (or probe core) and an <b>engine</b> are required. Tanks hold fuel. A <b>decoupler</b> splits the stack into stages. Boosters, fins, landing legs, RCS blocks and solar panels strap to the sides — use <b>SYM</b> to add 2, 4 or 6 at once.</p>
         <p>Watch <b>Δv</b> (how much speed the rocket can change), <b>TWR</b> (liftoff thrust vs weight — it must be above 1.05) and <b>cost</b>. <b>Advanced Systems</b> adds docking ports, landers and vacuum engines.</p>
         <h3>2 · Fly it</h3>
         <p>Launch starts at full throttle. Climb, then cut the throttle with <kbd>X</kbd> or <kbd>S</kbd>. Press <kbd>P</kbd> under 3.5 km to open the Canopy Chute (it also opens by itself under 1 km once the air has slowed you), and press <kbd>R</kbd> after touchdown to recover the ship and its data.</p>
@@ -304,11 +309,13 @@
           <li><kbd>Drag</kbd> / <kbd>Wheel</kbd> <span>Orbit and zoom the 3D flight camera (drag and pinch on touch, double-click to reset)</span></li>
           <li><kbd>W</kbd> / <kbd>S</kbd> <span>Throttle up / down (jetpack on EVA)</span></li>
           <li><kbd>Z</kbd> / <kbd>X</kbd> <span>Full throttle / cut</span></li>
-          <li><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> <span>Tilt rocket / walk on EVA</span></li>
+          <li><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> <span>Pitch the rocket nose up / down. On EVA: walk along the ground</span></li>
+          <li><kbd>Q</kbd> / <kbd>E</kbd> <span>Yaw the rocket left / right. On EVA: jetpack up / down (3D axes)</span></li>
+          <li><kbd>K</kbd> / <kbd>L</kbd> <span>Roll the rocket left / right</span></li>
           <li><kbd>Space</kbd> <span>Next stage / drop boosters</span></li>
-          <li><kbd>T</kbd> <span>Stability assist (hold prograde)</span></li>
+          <li><kbd>T</kbd> <span>SAS on / off · <kbd>Y</kbd> cycle SAS mode: prograde, retrograde, radial, normal, node, stability</span></li>
           <li><kbd>P</kbd> <span>Deploy Canopy Chute</span></li>
-          <li><kbd>M</kbd> <span>Orbit map · <kbd>N</kbd> add maneuver node · <kbd>B</kbd> burn</span></li>
+          <li><kbd>M</kbd> <span>3D orbit map · <kbd>N</kbd> add maneuver node · <kbd>B</kbd> burn · <kbd>Z</kbd> system view · drag to turn the map</span></li>
           <li><kbd>O</kbd> <span>Science experiments and data</span></li>
           <li><kbd>V</kbd> <span>EVA spacewalk / board the ship</span></li>
           <li><kbd>H</kbd> <span>Deploy or stow the Pebble Rover after landing</span></li>
@@ -397,11 +404,12 @@
 <div id="cineCard" class="cine-card" aria-hidden="true"></div>
 <div id="loading" class="loading"><div class="load-box"><div class="load-mark">▲</div><b>STARLIFT PROGRAM</b><span>Rolling out the rocket…</span></div></div>
 
-<script src="../assets/three.min.js?v=20261222a"></script>
-<script src="js/data.js?v=20261222a"></script>
-<script src="js/physics.js?v=20261222a"></script>
-<script src="js/audio.js?v=20261222a"></script>
-<script src="js/render3d.js?v=20261222a"></script>
-<script src="js/game.js?v=20261222a"></script>
+<script src="../assets/three.min.js?v=20261222b"></script>
+<script src="js/data.js?v=20261222b"></script>
+<script src="js/physics.js?v=20261222b"></script>
+<script src="js/audio.js?v=20261222b"></script>
+<script src="js/vab3d.js?v=20261222b"></script>
+<script src="js/render3d.js?v=20261222b"></script>
+<script src="js/game.js?v=20261222b"></script>
 </body>
 </html>
