@@ -109,48 +109,48 @@
   var FOUNDRY = {
     wall: "wallFoundry", floorA: "floorFoundry", floorB: "floorFoundry", hazard: "hazard",
     trim: "trim", ceiling: "ceiling", accentA: 0xff8a3a, accentB: 0x68e6ff,
-    bg: 0x1a0c08, fog: 0x1a0c08, fogNear: 10, fogFar: 64,
-    hemiSky: 0xffc090, hemiGround: 0x3a1c12, hemiInt: 0.88,
-    dir: 0xffd8b8, dirInt: 0.94, dirPos: [-0.45, 1, 0.32], ambient: 0x5a3424, ambientInt: 0.5,
+    bg: 0x1a0c08, fog: 0x1a0c08, fogNear: 8, fogFar: 54,
+    hemiSky: 0xffc090, hemiGround: 0x3a1c12, hemiInt: 0.6,
+    dir: 0xffd8b8, dirInt: 0.7, dirPos: [-0.45, 1, 0.32], ambient: 0x5a3424, ambientInt: 0.34,
     light: 0xffc78e
   };
-  var FOUNDRY_DEEP = P(FOUNDRY, { bg: 0x120908, fog: 0x120908, fogNear: 9, fogFar: 58, hemiInt: 0.8, dirInt: 0.82, ambientInt: 0.46, accentA: 0xff7a2a });
+  var FOUNDRY_DEEP = P(FOUNDRY, { bg: 0x120908, fog: 0x120908, fogNear: 8, fogFar: 50, hemiInt: 0.52, dirInt: 0.62, ambientInt: 0.3, accentA: 0xff7a2a });
   var FOUNDRY_RED = P(FOUNDRY, { bg: 0x160a07, fog: 0x160a07, fogNear: 10, fogFar: 62, hemiSky: 0xffb080, ambient: 0x5c2a1c, accentA: 0xffa63e });
   var OSSUARY = {
     wall: "wallOssuary", floorA: "floorOssuary", floorB: "floorOssuary", hazard: "hazard",
     trim: "trim", ceiling: "ceiling", accentA: 0x63e6b0, accentB: 0x7fe9ff,
-    bg: 0x071515, fog: 0x071515, fogNear: 9, fogFar: 60,
-    hemiSky: 0x9fe4d4, hemiGround: 0x122a2b, hemiInt: 0.8,
-    dir: 0xc2e2dc, dirInt: 0.8, dirPos: [0.38, 1, 0.25], ambient: 0x1e4444, ambientInt: 0.52,
+    bg: 0x071515, fog: 0x071515, fogNear: 8, fogFar: 52,
+    hemiSky: 0x9fe4d4, hemiGround: 0x122a2b, hemiInt: 0.56,
+    dir: 0xc2e2dc, dirInt: 0.6, dirPos: [0.38, 1, 0.25], ambient: 0x1e4444, ambientInt: 0.34,
     light: 0x9adfd0
   };
   var OSSUARY_TOXIC = P(OSSUARY, { hazard: "toxic", bg: 0x0e1408, fog: 0x0e1408, accentA: 0xa8e65a, hemiSky: 0xcde0a0, ambient: 0x2c3a18, light: 0xb6e070 });
   var REACTOR = {
     wall: "wallReactor", floorA: "floorReactor", floorB: "floorReactor", hazard: "hazard",
     trim: "trim", ceiling: "ceiling", accentA: 0xffa63e, accentB: 0x74eaff,
-    bg: 0x0d0707, fog: 0x0d0707, fogNear: 11, fogFar: 66,
-    hemiSky: 0xffc090, hemiGround: 0x2a1414, hemiInt: 0.94,
-    dir: 0xffe0c6, dirInt: 1.0, dirPos: [-0.3, 1, 0.4], ambient: 0x5c352a, ambientInt: 0.56,
+    bg: 0x0d0707, fog: 0x0d0707, fogNear: 9, fogFar: 56,
+    hemiSky: 0xffc090, hemiGround: 0x2a1414, hemiInt: 0.64,
+    dir: 0xffe0c6, dirInt: 0.74, dirPos: [-0.3, 1, 0.4], ambient: 0x5c352a, ambientInt: 0.36,
     light: 0xffb46a
   };
   var COLONY = P(OSSUARY, { bg: 0x0b1014, fog: 0x0b1014, fogFar: 58, hemiSky: 0xa9d8d0, ambient: 0x1c3a3a, accentA: 0x8fe6a8, light: 0x8ad8c0 });
   var COLONY_FOUNDRY = P(FOUNDRY, { wall: "wallReactor", floorA: "floorReactor", floorB: "floorReactor", hazard: "toxic", bg: 0x0a120f, fog: 0x0a120f, hemiSky: 0xb2d8b8, hemiGround: 0x16261e, ambient: 0x243a2c, accentA: 0x9fe66a, light: 0xa8e080 });
   var BLIGHT = P(REACTOR, { hazard: "toxic", bg: 0x0a120c, fog: 0x0a120c, hemiSky: 0xc2d8a0, hemiGround: 0x1c2a1e, ambient: 0x2c3c2a, accentA: 0xb4e65a, accentB: 0xffd166, light: 0xb0e06a });
   var BLIGHT_RED = P(REACTOR, { hazard: "toxic", bg: 0x140a09, fog: 0x140a09, hemiSky: 0xffb890, ambient: 0x4a2c22, accentA: 0xff8a4a, accentB: 0xb4e65a, light: 0xffa860 });
-  var HELL_1 = P(REACTOR, { hazard: "lava", bg: 0x160606, fog: 0x1c0705, fogNear: 11, fogFar: 68, hemiSky: 0xff9a70, hemiGround: 0x2c0c0c, hemiInt: 1.02, dir: 0xffc8a8, dirInt: 1.08, ambient: 0x6a2a20, ambientInt: 0.62, accentA: 0xff5a2a, accentB: 0xffc266, light: 0xff8040 });
+  var HELL_1 = P(REACTOR, { hazard: "lava", bg: 0x160606, fog: 0x1c0705, fogNear: 9, fogFar: 58, hemiSky: 0xff9a70, hemiGround: 0x2c0c0c, hemiInt: 0.72, dir: 0xffc8a8, dirInt: 0.8, ambient: 0x6a2a20, ambientInt: 0.42, accentA: 0xff5a2a, accentB: 0xffc266, light: 0xff8040 });
   var HELL_2 = P(HELL_1, { wall: "wallOssuary", floorA: "floorReactor", floorB: "floorReactor", bg: 0x1a0805, fog: 0x220906, fogFar: 62, accentA: 0xff6a2a, light: 0xff8a48 });
-  var HELL_3 = P(REACTOR, { hazard: "lava", bg: 0x1c0605, fog: 0x260805, fogNear: 10, fogFar: 64, hemiSky: 0xffa070, hemiGround: 0x300a0a, hemiInt: 1.05, dir: 0xffd0b0, dirInt: 1.1, ambient: 0x742c20, ambientInt: 0.66, accentA: 0xff4a22, accentB: 0xffd27a, light: 0xff7438 });
+  var HELL_3 = P(REACTOR, { hazard: "lava", bg: 0x1c0605, fog: 0x260805, fogNear: 9, fogFar: 56, hemiSky: 0xffa070, hemiGround: 0x300a0a, hemiInt: 0.74, dir: 0xffd0b0, dirInt: 0.82, ambient: 0x742c20, ambientInt: 0.44, accentA: 0xff4a22, accentB: 0xffd27a, light: 0xff7438 });
   var CRYO = {
     wall: "wallCryo", floorA: "floorCryo", floorB: "floorCryo", hazard: "frost",
     trim: "trim", ceiling: "ceiling", accentA: 0x8fe6ff, accentB: 0xbfefff,
-    bg: 0x07131e, fog: 0x07131e, fogNear: 11, fogFar: 68,
-    hemiSky: 0xc2e8ff, hemiGround: 0x16283a, hemiInt: 0.96,
-    dir: 0xe2f4ff, dirInt: 1.02, dirPos: [0.35, 1, 0.3], ambient: 0x2c4c64, ambientInt: 0.56,
+    bg: 0x07131e, fog: 0x07131e, fogNear: 9, fogFar: 58,
+    hemiSky: 0xc2e8ff, hemiGround: 0x16283a, hemiInt: 0.66,
+    dir: 0xe2f4ff, dirInt: 0.74, dirPos: [0.35, 1, 0.3], ambient: 0x2c4c64, ambientInt: 0.36,
     light: 0x9fe2ff
   };
   var CRYO_1 = P(CRYO, { bg: 0x061019, fog: 0x061019, near: 10, accentA: 0x8fe6ff });
   var CRYO_2 = P(CRYO, { wall: "wallReactor", bg: 0x0a1622, fog: 0x0a1622, hemiSky: 0xb6e2ff, ambient: 0x34506a, accentA: 0xaeeaff, light: 0xa8e6ff });
-  var CRYO_3 = P(CRYO, { bg: 0x0c1a26, fog: 0x0c1a26, fogNear: 10, fogFar: 62, hemiSky: 0xd6f0ff, hemiGround: 0x1e3246, hemiInt: 1.04, dir: 0xf0faff, dirInt: 1.1, ambient: 0x3a5c78, ambientInt: 0.62, accentA: 0x6fdcff, accentB: 0xffffff, light: 0xc2eeff });
+  var CRYO_3 = P(CRYO, { bg: 0x0c1a26, fog: 0x0c1a26, fogNear: 9, fogFar: 54, hemiSky: 0xd6f0ff, hemiGround: 0x1e3246, hemiInt: 0.72, dir: 0xf0faff, dirInt: 0.8, ambient: 0x3a5c78, ambientInt: 0.42, accentA: 0x6fdcff, accentB: 0xffffff, light: 0xc2eeff });
   var CRYO_VAULT = P(CRYO, { bg: 0x050d16, fog: 0x050d16, fogNear: 9, fogFar: 58, hemiSky: 0xa8d8ff, ambient: 0x223e58, accentA: 0x6fdcff, light: 0x8ad8ff });
 
   /* ------------------------------------------------------------ tables */
@@ -587,6 +587,16 @@
 
     /* ---------- props, lights ---------- */
     var props = [], lights = [], pal = T.pal;
+    // A corner prop must never sit in front of a door or a corridor mouth, or it can wall off the way through.
+    function cornerBlocked(cc, rr) {
+      for (var oz = -1; oz <= 1; oz++) for (var ox = -1; ox <= 1; ox++) {
+        if (!ox && !oz) continue;
+        var nc = cc + ox, nr = rr + oz;
+        if (doorCell[nc + "," + nr]) return true;
+        if (cellTag(nc, nr) === 2 && roomAt(nc, nr) < 0) return true;
+      }
+      return false;
+    }
     var propTypes = ep === 0 ? ["crate", "barrel", "crucible", "crate", "barrel"] : ep === 1 ? ["crate", "barrel", "vat", "barrel", "brazier"] : ep === 2 ? ["brazier", "barrel", "crucible", "barrel", "crate"] : ["brazier", "crate", "vat", "barrel", "brazier"];
     rooms.forEach(function (rm, qi) {
       // ceiling lights
@@ -600,10 +610,12 @@
       props.push({ type: "pipe", a: [rm.x0 + 0.15, rm.z0 + 1.3], b: [rm.x0 + 0.15, rm.z1 + 1 - 1.3], y: 4.05 });
       // corner props
       var corners = [[rm.x0 + 0.4, rm.z0 + 0.4], [rm.x1 + 0.6, rm.z0 + 0.4], [rm.x0 + 0.4, rm.z1 + 0.6], [rm.x1 + 0.6, rm.z1 + 0.6]];
+      var cornerCells = [[rm.x0, rm.z0], [rm.x1, rm.z0], [rm.x0, rm.z1], [rm.x1, rm.z1]];
       var nprops = qi === 0 ? 2 : ri(r, 2, 4);
       for (var pi = 0; pi < nprops; pi++) {
-        var cn = corners[(pi + qi) % 4];
+        var cnIdx = (pi + qi) % 4, cn = corners[cnIdx];
         if (pi >= 2 && ri(r, 0, 2) === 0) break;
+        if (cornerBlocked(cornerCells[cnIdx][0], cornerCells[cnIdx][1])) continue;
         var pt = propTypes[ri(r, 0, propTypes.length - 1)];
         // never put a crucible / vat in a boss room doorway or in the start room's first corner
         if ((pt === "crucible" || pt === "vat") && (rm.x1 - rm.x0) < 6) pt = "crate";

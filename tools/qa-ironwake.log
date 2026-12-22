@@ -1,563 +1,565 @@
-19:20:30 ===== CAMPAIGN (desktop, real keyboard + mouse) =====
-19:20:33   PASS SOLDIER difficulty selected on title with a real click
-19:20:34   PASS title mute button toggles sound and saves ug.mute ({"muted":true,"ls":"true"})
-19:20:36   audio after start click: {"a":{"state":"running","muted":false,"music":"title"},"probe":{"started":25,"osc":18,"ctxCount":1,"state":"running"}}
-19:20:36   PASS AudioContext is running after a real click
-19:20:36   PASS Web Audio sources are playing (25 started)
-19:20:37   PASS gameplay music track active (level1)
-19:20:37   PASS sources increase while playing (25 -> 52)
-19:20:37 == PLAY E1M1 Slagworks (EP1) enemies=11 secrets=1 par=120s
-19:20:38   PASS E1M1 is in play
-19:20:40   PASS real mouse drag looks and clicks fire (yaw -1.512->1.860, shots 0->4)
-19:20:41   PASS holding Tab opens the automap
-19:20:43   PASS releasing Tab closes the automap
-19:20:47   PASS P pauses the game
-19:20:47   PASS Resume returns to play
-19:20:47   weapon selected: {"slot":2,"weapon":"RIVET","ok":true}
-19:20:49   secret door opened with E at 30,15 (1/1)
-19:21:20   combat result: {"ok":true,"remains":0,"rounds":38}
-19:21:20   PASS sector cleared of monsters by real fire (kills 11/11)
-19:21:20   PASS E1M1 exit gate (E) completes the sector (mode intermission)
-19:21:20   intermission E1M1 Slagworks: {"info":{"rank":"S","score":2262,"kills":11,"spawned":11,"items":0,"itemsTotal":17,"secrets":1,"secretsTotal":1,"next":"Next: E1M2 Cold Drains ▶"},"hidden":false,"kills":"11 / 11  (100%)","items":"0 / 17  (0%)","secrets":"1 / 1  (100%)","time":"0:34  / par 2:00 ✓","acc":"90%","score":"2,262","rank":"S","btn":"Next: E1M2 Cold Drains ▶"}
-19:21:20   PASS intermission screen visible for E1M1 Slagworks
-19:21:20   PASS intermission shows time against par
-19:21:20   PASS intermission shows kills/items/secrets/accuracy percentages
-19:21:22   continue after reload: {"hidden":false,"text":"Continue · E1M2 Cold Drains →","titleMeta":"1 / 20 sectors reached · next: E1M2 Cold Drains · career score 2,262.","ls":true}
-19:21:22   PASS after reload the title offers Continue at E1M2 (Continue · E1M2 Cold Drains →)
-19:21:22   PASS save exists in localStorage
-19:21:23   PASS Continue resumes E1M2 Cold Drains (level 1 Cold Drains)
-19:21:24   PASS lethal damage shows the death screen
-19:21:24   PASS dead screen visible
-19:21:25   PASS Retry restarts the sector at full health (level 1, hp 100)
-19:21:26 == PLAY E1M2 Cold Drains (EP1) enemies=11 secrets=1 par=134s
-19:21:26   PASS E1M2 is in play
-19:21:27   weapon selected: {"slot":2,"weapon":"RIVET","ok":true}
-19:21:28   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:21:29   weapon pickup breacher -> acquired (gauntlet,rivet,breacher)
-19:21:30   PASS picked up blue keycard by walking onto it
-19:21:31   PASS blue door 10,15 opened with card via walking up to it
-19:21:32   secret door opened with E at 35,13 (1/1)
-19:21:47   combat result: {"ok":true,"remains":0,"rounds":18}
-19:21:47   PASS sector cleared of monsters by real fire (kills 11/11)
-19:21:48   PASS E1M2 exit gate (E) completes the sector (mode intermission)
-19:21:48   intermission E1M2 Cold Drains: {"info":{"rank":"S","score":2766,"kills":11,"spawned":11,"items":4,"itemsTotal":23,"secrets":1,"secretsTotal":1,"next":"Next: E1M3 Bonefoundry Wing ▶"},"hidden":false,"kills":"11 / 11  (100%)","items":"4 / 23  (17%)","secrets":"1 / 1  (100%)","time":"0:19  / par 2:14 ✓","acc":"100%","score":"2,766","rank":"S","btn":"Next: E1M3 Bonefoundry Wing ▶"}
-19:21:48   PASS intermission screen visible for E1M2 Cold Drains
-19:21:48   PASS intermission shows time against par
-19:21:48   PASS intermission shows kills/items/secrets/accuracy percentages
-19:21:49 == PLAY E1M3 Bonefoundry Wing (EP1) enemies=13 secrets=1 par=148s
-19:21:52   PASS E1M3 is in play
-19:21:52   weapon selected: {"slot":3,"weapon":"BREACHER","ok":true}
-19:21:54   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:21:55   weapon pickup vulcan -> acquired (gauntlet,rivet,breacher,vulcan)
-19:21:55   PASS picked up blue keycard by walking onto it
-19:21:57   PASS blue door 10,12 opened with card via walking up to it
-19:21:58   secret door opened with E at 22,15 (1/1)
-19:22:26   combat result: {"ok":true,"remains":0,"rounds":33}
-19:22:27   PASS sector cleared of monsters by real fire (kills 13/13)
-19:22:28   entered secret sector: E1M9 The Black Vault (secret=true)
-19:22:28   PASS E1M3 hidden gate (E) enters the secret sector
-19:22:28 == PLAY E1M9 The Black Vault (SECRET) enemies=27 secrets=2 par=105s
-19:22:29   PASS E1M9 is in play
-19:22:30   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:22:31   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:22:32   PASS picked up blue keycard by walking onto it
-19:22:33   PASS picked up yellow keycard by walking onto it
-19:22:35   PASS blue door 30,8 opened with card via walking up to it
-19:22:36   PASS yellow door 7,19 opened with card via walking up to it
-19:22:38   secret door opened with E at 3,24 (1/2)
-19:22:40   secret door opened with E at 17,21 (2/2)
-19:23:34   combat result: {"ok":true,"remains":0,"rounds":50}
-19:23:34   PASS sector cleared of monsters by real fire (kills 32/32)
-19:23:35   PASS E1M9 exit gate (E) completes the sector (mode intermission)
-19:23:35   secret intermission: {"info":{"rank":"S","score":11719,"kills":32,"spawned":32,"items":3,"itemsTotal":39,"secrets":2,"secretsTotal":2,"next":"Return: E1M4 The Undercroft ▶"},"btn":"Return: E1M4 The Undercroft ▶","tag":"SECRET SECTOR CLEARED · E1M9"}
-19:23:35   PASS secret sector intermission returns to the main line ("Return: E1M4 The Undercroft ▶")
-19:23:35   PASS secret sector recorded in save
-19:23:36 == PLAY E1M4 The Undercroft (EP1) enemies=15 secrets=2 par=162s
-19:23:39   PASS E1M4 is in play
-19:23:39   weapon selected: {"slot":3,"weapon":"RIVET","ok":false}
-19:23:41   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:23:42   weapon pickup hammer -> acquired (gauntlet,rivet,breacher,vulcan,hammer)
-19:23:42   PASS picked up blue keycard by walking onto it
-19:23:43   PASS picked up yellow keycard by walking onto it
-19:23:44   PASS blue door 32,8 opened with card via walking up to it
-19:23:45   PASS yellow door 4,19 opened with card via walking up to it
-19:23:47   secret door opened with E at 3,12 (1/2)
-19:23:48   secret door opened with E at 20,22 (2/2)
-19:24:22   combat result: {"ok":true,"remains":0,"rounds":37}
-19:24:22   PASS sector cleared of monsters by real fire (kills 15/15)
-19:24:23   PASS E1M4 exit gate (E) completes the sector (mode intermission)
-19:24:23   intermission E1M4 The Undercroft: {"info":{"rank":"S","score":4039,"kills":15,"spawned":15,"items":4,"itemsTotal":27,"secrets":2,"secretsTotal":2,"next":"Next: E1M5 Core Crucible ▶"},"hidden":false,"kills":"15 / 15  (100%)","items":"4 / 27  (15%)","secrets":"2 / 2  (100%)","time":"0:34  / par 2:42 ✓","acc":"87%","score":"4,039","rank":"S","btn":"Next: E1M5 Core Crucible ▶"}
-19:24:23   PASS intermission screen visible for E1M4 The Undercroft
-19:24:23   PASS intermission shows time against par
-19:24:23   PASS intermission shows kills/items/secrets/accuracy percentages
-19:24:24 == PLAY E1M5 Core Crucible (EP1) enemies=18 secrets=2 par=176s
-19:24:27   PASS E1M5 is in play
-19:24:27   weapon selected: {"slot":3,"weapon":"BREACHER","ok":true}
-19:24:29   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.The Forgeheart is awake.")
-19:24:30   weapon pickup ion -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion)
-19:24:30   PASS picked up blue keycard by walking onto it
-19:24:31   PASS picked up yellow keycard by walking onto it
-19:24:33   PASS blue door 31,8 opened with card via walking up to it
-19:24:34   PASS yellow door 5,17 opened with card via walking up to it
-19:24:35   secret door opened with E at 5,26 (1/2)
-19:24:36   secret door opened with E at 20,22 (2/2)
-19:26:47   combat result: {"ok":true,"remains":0,"rounds":128}
-19:26:47   PASS sector cleared of monsters by real fire (kills 74/74)
-19:26:47   PASS boss death opened the exit gate
-19:26:47   PASS E1M5 exit gate (E) completes the sector (mode intermission)
-19:26:47   intermission E1M5 Core Crucible: {"info":{"rank":"S","score":23457,"kills":74,"spawned":74,"items":7,"itemsTotal":31,"secrets":2,"secretsTotal":2,"next":"Next: Episode II · Ashen Colony ▶"},"hidden":false,"kills":"74 / 74  (100%)","items":"7 / 31  (23%)","secrets":"2 / 2  (100%)","time":"2:01  / par 2:56 ✓","acc":"96%","score":"23,457","rank":"S","btn":"Next: Episode II · Ashen Colony ▶"}
-19:26:47   PASS intermission screen visible for E1M5 Core Crucible
-19:26:47   PASS intermission shows time against par
-19:26:47   PASS intermission shows kills/items/secrets/accuracy percentages
-19:26:48   story: {"kicker":"EPISODE I CLEARED · NEXT: EPISODE II · ASHEN COLONY","title":"Ashen Colony","outro":true,"begin":"Begin Episode II ▶","len":634}
-19:26:48   PASS episode briefing has story text
-19:26:48   PASS episode 1 briefing shows previous episode outro
-19:26:48 == PLAY E2M1 Dead Harbour (EP2) enemies=11 secrets=3 par=190s
-19:26:49   PASS E2M1 is in play
-19:26:49   weapon selected: {"slot":3,"weapon":"BREACHER","ok":true}
-19:26:51   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:26:51   weapon pickup twin -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin)
-19:26:52   PASS picked up blue keycard by walking onto it
-19:26:53   PASS blue door 11,14 opened with card via walking up to it
-19:26:54   secret door opened with E at 17,22 (1/3)
-19:26:55   secret door opened with E at 21,7 (2/3)
-19:26:56   secret door opened with E at 30,22 (3/3)
-19:27:15   combat result: {"ok":true,"remains":0,"rounds":22}
-19:27:15   PASS sector cleared of monsters by real fire (kills 11/11)
-19:27:15   PASS E2M1 exit gate (E) completes the sector (mode intermission)
-19:27:15   intermission E2M1 Dead Harbour: {"info":{"rank":"S","score":4405,"kills":11,"spawned":11,"items":2,"itemsTotal":34,"secrets":3,"secretsTotal":3,"next":"Next: E2M2 The Bonefoundry ▶"},"hidden":false,"kills":"11 / 11  (100%)","items":"2 / 34  (6%)","secrets":"3 / 3  (100%)","time":"0:25  / par 3:10 ✓","acc":"100%","score":"4,405","rank":"S","btn":"Next: E2M2 The Bonefoundry ▶"}
-19:27:15   PASS intermission screen visible for E2M1 Dead Harbour
-19:27:15   PASS intermission shows time against par
-19:27:15   PASS intermission shows kills/items/secrets/accuracy percentages
-19:27:16 == PLAY E2M2 The Bonefoundry (EP2) enemies=13 secrets=3 par=204s
-19:27:19   PASS E2M2 is in play
-19:27:19   weapon selected: {"slot":3,"weapon":"BREACHER","ok":true}
-19:27:20   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:27:21   weapon pickup ripper -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper)
-19:27:21   PASS picked up blue keycard by walking onto it
-19:27:22   PASS picked up yellow keycard by walking onto it
-19:27:23   PASS blue door 31,7 opened with card via walking up to it
-19:27:24   PASS yellow door 7,18 opened with card via walking up to it
-19:27:25   secret door opened with E at 19,6 (1/3)
-19:27:26   secret door opened with E at 35,20 (2/3)
-19:27:27   secret door opened with E at 34,11 (3/3)
-19:28:02   combat result: {"ok":true,"remains":0,"rounds":41}
-19:28:02   PASS sector cleared of monsters by real fire (kills 21/21)
-19:28:03   PASS E2M2 exit gate (E) completes the sector (mode intermission)
-19:28:03   intermission E2M2 The Bonefoundry: {"info":{"rank":"S","score":6641,"kills":21,"spawned":21,"items":5,"itemsTotal":36,"secrets":3,"secretsTotal":3,"next":"Next: E2M3 Fleshwarped Halls ▶"},"hidden":false,"kills":"21 / 21  (100%)","items":"5 / 36  (14%)","secrets":"3 / 3  (100%)","time":"0:40  / par 3:24 ✓","acc":"97%","score":"6,641","rank":"S","btn":"Next: E2M3 Fleshwarped Halls ▶"}
-19:28:03   PASS intermission screen visible for E2M2 The Bonefoundry
-19:28:03   PASS intermission shows time against par
-19:28:03   PASS intermission shows kills/items/secrets/accuracy percentages
-19:28:04 == PLAY E2M3 Fleshwarped Halls (EP2) enemies=15 secrets=3 par=218s
-19:28:06   PASS E2M3 is in play
-19:28:07   weapon selected: {"slot":3,"weapon":"BREACHER","ok":true}
-19:28:08   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:28:09   weapon pickup sunfire -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire)
-19:28:09   PASS picked up blue keycard by walking onto it
-19:28:10   PASS picked up yellow keycard by walking onto it
-19:28:11   PASS blue door 32,9 opened with card via walking up to it
-19:28:12   PASS yellow door 4,18 opened with card via walking up to it
-19:28:13   secret door opened with E at 35,23 (1/3)
-19:28:14   secret door opened with E at 35,5 (2/3)
-19:28:15   secret door opened with E at 18,11 (3/3)
-19:28:36   combat result: {"ok":true,"remains":0,"rounds":24}
-19:28:36   PASS sector cleared of monsters by real fire (kills 15/15)
-19:28:37   entered secret sector: E2M9 The Drowned Nursery (secret=true)
-19:28:37   PASS E2M3 hidden gate (E) enters the secret sector
-19:28:37 == PLAY E2M9 The Drowned Nursery (SECRET) enemies=19 secrets=3 par=105s
-19:28:38   PASS E2M9 is in play
-19:28:39   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:28:40   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:28:41   PASS picked up blue keycard by walking onto it
-19:28:41   PASS picked up yellow keycard by walking onto it
-19:28:43   PASS blue door 30,9 opened with card via walking up to it
-19:28:44   PASS yellow door 3,17 opened with card via walking up to it
-19:28:45   secret door opened with E at 17,21 (1/3)
-19:28:46   secret door opened with E at 18,3 (2/3)
-19:28:47   secret door opened with E at 29,26 (3/3)
-19:29:22   combat result: {"ok":true,"remains":0,"rounds":38}
-19:29:22   PASS sector cleared of monsters by real fire (kills 25/25)
-19:29:22   PASS E2M9 exit gate (E) completes the sector (mode intermission)
-19:29:22   secret intermission: {"info":{"rank":"S","score":12583,"kills":25,"spawned":25,"items":3,"itemsTotal":42,"secrets":3,"secretsTotal":3,"next":"Return: E2M4 The Blight Silos ▶"},"btn":"Return: E2M4 The Blight Silos ▶","tag":"SECRET SECTOR CLEARED · E2M9"}
-19:29:22   PASS secret sector intermission returns to the main line ("Return: E2M4 The Blight Silos ▶")
-19:29:22   PASS secret sector recorded in save
-19:29:23 == PLAY E2M4 The Blight Silos (EP2) enemies=17 secrets=3 par=232s
-19:29:26   PASS E2M4 is in play
-19:29:27   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:29:28   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:29:29   weapon pickup rail -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire,rail)
-19:29:29   PASS picked up blue keycard by walking onto it
-19:29:30   PASS picked up yellow keycard by walking onto it
-19:29:30   PASS picked up red keycard by walking onto it
-19:29:32   PASS blue door 32,9 opened with card via walking up to it
-19:29:33   PASS yellow door 12,12 opened with card via walking up to it
-19:29:34   PASS red door 13,24 opened with card via walking up to it
-19:29:35   secret door opened with E at 32,18 (1/3)
-19:29:36   secret door opened with E at 21,10 (2/3)
-19:29:37   secret door opened with E at 3,21 (3/3)
-19:30:09   combat result: {"ok":true,"remains":0,"rounds":35}
-19:30:09   PASS sector cleared of monsters by real fire (kills 21/21)
-19:30:10   PASS E2M4 exit gate (E) completes the sector (mode intermission)
-19:30:10   intermission E2M4 The Blight Silos: {"info":{"rank":"S","score":10794,"kills":21,"spawned":21,"items":5,"itemsTotal":34,"secrets":3,"secretsTotal":3,"next":"Next: E2M5 The Iron Bridge ▶"},"hidden":false,"kills":"21 / 21  (100%)","items":"5 / 34  (15%)","secrets":"3 / 3  (100%)","time":"0:37  / par 3:52 ✓","acc":"100%","score":"10,794","rank":"S","btn":"Next: E2M5 The Iron Bridge ▶"}
-19:30:10   PASS intermission screen visible for E2M4 The Blight Silos
-19:30:10   PASS intermission shows time against par
-19:30:10   PASS intermission shows kills/items/secrets/accuracy percentages
-19:30:11 == PLAY E2M5 The Iron Bridge (EP2) enemies=20 secrets=3 par=246s
-19:30:14   PASS E2M5 is in play
-19:30:14   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:30:16   PASS locked blue door refuses to open and says so ("Iron Gunner is on the floor!Locked — needs the blue keycard.The Warlor")
-19:30:17   weapon pickup rime -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire,rail,rime)
-19:30:18   PASS picked up blue keycard by walking onto it
-19:30:18   PASS picked up yellow keycard by walking onto it
-19:30:19   PASS picked up red keycard by walking onto it
-19:30:20   PASS blue door 30,8 opened with card via walking up to it
-19:30:21   PASS yellow door 10,13 opened with card via walking up to it
-19:30:22   PASS red door 13,24 opened with card via walking up to it
-19:30:24   secret door opened with E at 35,16 (1/3)
-19:30:25   secret door opened with E at 19,10 (2/3)
-19:30:26   secret door opened with E at 3,12 (3/3)
-19:30:56   combat result: {"ok":true,"remains":0,"rounds":26}
-19:30:56   PASS sector cleared of monsters by real fire (kills 20/20)
-19:30:56   PASS boss death opened the exit gate
-19:30:57   PASS E2M5 exit gate (E) completes the sector (mode intermission)
-19:30:57   intermission E2M5 The Iron Bridge: {"info":{"rank":"S","score":17609,"kills":20,"spawned":20,"items":5,"itemsTotal":41,"secrets":3,"secretsTotal":3,"next":"Next: Episode III · The Burning Gate ▶"},"hidden":false,"kills":"20 / 20  (100%)","items":"5 / 41  (12%)","secrets":"3 / 3  (100%)","time":"0:35  / par 4:06 ✓","acc":"100%","score":"17,609","rank":"S","btn":"Next: Episode III · The Burning Gate ▶"}
-19:30:57   PASS intermission screen visible for E2M5 The Iron Bridge
-19:30:57   PASS intermission shows time against par
-19:30:57   PASS intermission shows kills/items/secrets/accuracy percentages
-19:30:57   story: {"kicker":"EPISODE II CLEARED · NEXT: EPISODE III · THE BURNING GATE","title":"The Burning Gate","outro":true,"begin":"Begin Episode III ▶","len":684}
-19:30:57   PASS episode briefing has story text
-19:30:57   PASS episode 1 briefing shows previous episode outro
-19:30:58 == PLAY E3M1 Cinder Shore (EP3) enemies=13 secrets=3 par=260s
-19:30:59   PASS E3M1 is in play
-19:30:59   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:31:00   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:31:01   weapon pickup thumper -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire,rail,rime,thumper)
-19:31:02   PASS picked up blue keycard by walking onto it
-19:31:02   PASS picked up yellow keycard by walking onto it
-19:31:04   PASS blue door 29,9 opened with card via walking up to it
-19:31:05   PASS yellow door 6,16 opened with card via walking up to it
-19:31:06   secret door opened with E at 17,11 (1/3)
-19:31:07   secret door opened with E at 4,11 (2/3)
-19:31:08   secret door opened with E at 8,25 (3/3)
-19:31:25   combat result: {"ok":true,"remains":0,"rounds":19}
-19:31:25   PASS sector cleared of monsters by real fire (kills 17/17)
-19:31:26   PASS E3M1 exit gate (E) completes the sector (mode intermission)
-19:31:26   intermission E3M1 Cinder Shore: {"info":{"rank":"S","score":7830,"kills":17,"spawned":17,"items":4,"itemsTotal":36,"secrets":3,"secretsTotal":3,"next":"Next: E3M2 Halls of Ash ▶"},"hidden":false,"kills":"17 / 17  (100%)","items":"4 / 36  (11%)","secrets":"3 / 3  (100%)","time":"0:23  / par 4:20 ✓","acc":"100%","score":"7,830","rank":"S","btn":"Next: E3M2 Halls of Ash ▶"}
-19:31:26   PASS intermission screen visible for E3M1 Cinder Shore
-19:31:26   PASS intermission shows time against par
-19:31:26   PASS intermission shows kills/items/secrets/accuracy percentages
-19:31:27 == PLAY E3M2 Halls of Ash (EP3) enemies=15 secrets=3 par=274s
-19:31:30   PASS E3M2 is in play
-19:31:31   weapon selected: {"slot":9,"weapon":"RIVET","ok":false}
-19:31:32   PASS locked blue door refuses to open and says so ("Ash Mortar is on the floor!Locked — needs the blue keycard.")
-19:31:33   weapon pickup arc -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire,rail,rime,thumper,arc)
-19:31:34   PASS picked up blue keycard by walking onto it
-19:31:35   PASS picked up yellow keycard by walking onto it
-19:31:35   PASS picked up red keycard by walking onto it
-19:31:37   PASS blue door 30,9 opened with card via walking up to it
-19:31:38   PASS yellow door 12,13 opened with card via walking up to it
-19:31:39   PASS red door 13,23 opened with card via walking up to it
-19:31:40   secret door opened with E at 7,12 (1/3)
-19:31:42   secret door opened with E at 7,26 (2/3)
-19:31:43   secret door opened with E at 20,20 (3/3)
-19:32:10   combat result: {"ok":true,"remains":0,"rounds":28}
-19:32:10   PASS sector cleared of monsters by real fire (kills 17/17)
-19:32:11   PASS E3M2 exit gate (E) completes the sector (mode intermission)
-19:32:11   intermission E3M2 Halls of Ash: {"info":{"rank":"S","score":9397,"kills":17,"spawned":17,"items":4,"itemsTotal":38,"secrets":3,"secretsTotal":3,"next":"Next: E3M3 The Bone Throne ▶"},"hidden":false,"kills":"17 / 17  (100%)","items":"4 / 38  (11%)","secrets":"3 / 3  (100%)","time":"0:29  / par 4:34 ✓","acc":"100%","score":"9,397","rank":"S","btn":"Next: E3M3 The Bone Throne ▶"}
-19:32:11   PASS intermission screen visible for E3M2 Halls of Ash
-19:32:11   PASS intermission shows time against par
-19:32:11   PASS intermission shows kills/items/secrets/accuracy percentages
-19:32:12 == PLAY E3M3 The Bone Throne (EP3) enemies=17 secrets=3 par=288s
-19:32:15   PASS E3M3 is in play
-19:32:15   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:32:17   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:32:18   PASS picked up blue keycard by walking onto it
-19:32:18   PASS picked up yellow keycard by walking onto it
-19:32:19   PASS picked up red keycard by walking onto it
-19:32:20   PASS blue door 34,7 opened with card via walking up to it
-19:32:21   PASS yellow door 12,13 opened with card via walking up to it
-19:32:22   PASS red door 14,25 opened with card via walking up to it
-19:32:24   secret door opened with E at 3,26 (1/3)
-19:32:25   secret door opened with E at 20,26 (2/3)
-19:32:27   secret door opened with E at 19,5 (3/3)
-19:33:07   combat result: {"ok":true,"remains":0,"rounds":38}
-19:33:07   PASS sector cleared of monsters by real fire (kills 24/24)
-19:33:09   entered secret sector: E3M9 Cinder Cloister (secret=true)
-19:33:09   PASS E3M3 hidden gate (E) enters the secret sector
-19:33:10 == PLAY E3M9 Cinder Cloister (SECRET) enemies=31 secrets=3 par=105s
-19:33:11   PASS E3M9 is in play
-19:33:12   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:33:14   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:33:15   PASS picked up blue keycard by walking onto it
-19:33:16   PASS picked up yellow keycard by walking onto it
-19:33:17   PASS picked up red keycard by walking onto it
-19:33:18   PASS blue door 30,8 opened with card via walking up to it
-19:33:19   PASS yellow door 12,13 opened with card via walking up to it
-19:33:21   PASS red door 12,24 opened with card via walking up to it
-19:33:22   secret door opened with E at 15,2 (1/3)
-19:33:24   secret door opened with E at 33,20 (2/3)
-19:33:25   secret door opened with E at 33,5 (3/3)
-19:34:05   combat result: {"ok":true,"remains":0,"rounds":35}
-19:34:05   PASS sector cleared of monsters by real fire (kills 31/31)
-19:34:06   PASS E3M9 exit gate (E) completes the sector (mode intermission)
-19:34:06   secret intermission: {"info":{"rank":"S","score":15254,"kills":31,"spawned":31,"items":4,"itemsTotal":43,"secrets":3,"secretsTotal":3,"next":"Return: E3M4 Infernal Foundry ▶"},"btn":"Return: E3M4 Infernal Foundry ▶","tag":"SECRET SECTOR CLEARED · E3M9"}
-19:34:06   PASS secret sector intermission returns to the main line ("Return: E3M4 Infernal Foundry ▶")
-19:34:06   PASS secret sector recorded in save
-19:34:07 == PLAY E3M4 Infernal Foundry (EP3) enemies=19 secrets=3 par=302s
-19:34:09   PASS E3M4 is in play
-19:34:10   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:34:12   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:34:13   PASS picked up blue keycard by walking onto it
-19:34:13   PASS picked up yellow keycard by walking onto it
-19:34:14   PASS picked up red keycard by walking onto it
-19:34:15   PASS blue door 30,8 opened with card via walking up to it
-19:34:16   PASS yellow door 11,15 opened with card via walking up to it
-19:34:17   PASS red door 13,25 opened with card via walking up to it
-19:34:18   secret door opened with E at 19,25 (1/3)
-19:34:20   secret door opened with E at 19,6 (2/3)
-19:34:21   secret door opened with E at 35,24 (3/3)
-19:34:41   combat result: {"ok":true,"remains":0,"rounds":20}
-19:34:41   PASS sector cleared of monsters by real fire (kills 19/19)
-19:34:41   PASS E3M4 exit gate (E) completes the sector (mode intermission)
-19:34:41   intermission E3M4 Infernal Foundry: {"info":{"rank":"S","score":8215,"kills":19,"spawned":19,"items":4,"itemsTotal":36,"secrets":3,"secretsTotal":3,"next":"Next: E3M5 Heart of the Gate ▶"},"hidden":false,"kills":"19 / 19  (100%)","items":"4 / 36  (11%)","secrets":"3 / 3  (100%)","time":"0:22  / par 5:02 ✓","acc":"100%","score":"8,215","rank":"S","btn":"Next: E3M5 Heart of the Gate ▶"}
-19:34:41   PASS intermission screen visible for E3M4 Infernal Foundry
-19:34:41   PASS intermission shows time against par
-19:34:41   PASS intermission shows kills/items/secrets/accuracy percentages
-19:34:42 == PLAY E3M5 Heart of the Gate (EP3) enemies=22 secrets=3 par=316s
-19:34:45   PASS E3M5 is in play
-19:34:46   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:34:47   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:34:49   PASS picked up blue keycard by walking onto it
-19:34:49   PASS picked up yellow keycard by walking onto it
-19:34:50   PASS picked up red keycard by walking onto it
-19:34:51   PASS blue door 31,8 opened with card via walking up to it
-19:34:52   PASS yellow door 10,14 opened with card via walking up to it
-19:34:53   PASS red door 14,23 opened with card via walking up to it
-19:34:54   secret door opened with E at 15,2 (1/3)
-19:34:55   secret door opened with E at 28,20 (2/3)
-19:34:56   secret door opened with E at 34,13 (3/3)
-19:35:31   combat result: {"ok":true,"remains":0,"rounds":30}
-19:35:31   PASS sector cleared of monsters by real fire (kills 29/29)
-19:35:31   PASS boss death opened the exit gate
-19:35:31   PASS E3M5 exit gate (E) completes the sector (mode intermission)
-19:35:31   intermission E3M5 Heart of the Gate: {"info":{"rank":"S","score":20618,"kills":29,"spawned":29,"items":4,"itemsTotal":37,"secrets":3,"secretsTotal":3,"next":"Next: Episode IV · The Glass Winter ▶"},"hidden":false,"kills":"29 / 29  (100%)","items":"4 / 37  (11%)","secrets":"3 / 3  (100%)","time":"0:43  / par 5:16 ✓","acc":"100%","score":"20,618","rank":"S","btn":"Next: Episode IV · The Glass Winter ▶"}
-19:35:31   PASS intermission screen visible for E3M5 Heart of the Gate
-19:35:31   PASS intermission shows time against par
-19:35:31   PASS intermission shows kills/items/secrets/accuracy percentages
-19:35:32   story: {"kicker":"EPISODE III CLEARED · NEXT: EPISODE IV · THE GLASS WINTER","title":"The Glass Winter","outro":true,"begin":"Begin Episode IV ▶","len":826}
-19:35:32   PASS episode briefing has story text
-19:35:32   PASS episode 2 briefing shows previous episode outro
-19:35:32 == PLAY E4M1 Frostgate Landing (EP4) enemies=15 secrets=4 par=330s
-19:35:33   PASS E4M1 is in play
-19:35:34   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:35:35   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:35:35   PASS picked up blue keycard by walking onto it
-19:35:37   PASS blue door 11,15 opened with card via walking up to it
-19:35:38   secret door opened with E at 32,20 (1/4)
-19:35:39   secret door opened with E at 24,16 (2/4)
-19:35:40   secret door opened with E at 10,13 (3/4)
-19:35:41   secret door opened with E at 21,22 (4/4)
-19:35:57   combat result: {"ok":true,"remains":0,"rounds":20}
-19:35:57   PASS sector cleared of monsters by real fire (kills 15/15)
-19:35:57   PASS E4M1 exit gate (E) completes the sector (mode intermission)
-19:35:57   intermission E4M1 Frostgate Landing: {"info":{"rank":"S","score":7570,"kills":15,"spawned":15,"items":3,"itemsTotal":39,"secrets":4,"secretsTotal":4,"next":"Next: E4M2 The Glass Archive ▶"},"hidden":false,"kills":"15 / 15  (100%)","items":"3 / 39  (8%)","secrets":"4 / 4  (100%)","time":"0:24  / par 5:30 ✓","acc":"100%","score":"7,570","rank":"S","btn":"Next: E4M2 The Glass Archive ▶"}
-19:35:57   PASS intermission screen visible for E4M1 Frostgate Landing
-19:35:57   PASS intermission shows time against par
-19:35:57   PASS intermission shows kills/items/secrets/accuracy percentages
-19:35:58 == PLAY E4M2 The Glass Archive (EP4) enemies=17 secrets=4 par=344s
-19:36:01   PASS E4M2 is in play
-19:36:01   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:36:03   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:36:03   PASS picked up blue keycard by walking onto it
-19:36:04   PASS picked up yellow keycard by walking onto it
-19:36:05   PASS blue door 32,8 opened with card via walking up to it
-19:36:06   PASS yellow door 3,16 opened with card via walking up to it
-19:36:07   secret door opened with E at 35,2 (1/4)
-19:36:08   secret door opened with E at 35,12 (2/4)
-19:36:09   secret door opened with E at 20,12 (3/4)
-19:36:10   secret door opened with E at 7,16 (4/4)
-19:36:30   combat result: {"ok":true,"remains":0,"rounds":25}
-19:36:31   PASS sector cleared of monsters by real fire (kills 25/25)
-19:36:31   PASS E4M2 exit gate (E) completes the sector (mode intermission)
-19:36:31   intermission E4M2 The Glass Archive: {"info":{"rank":"S","score":12504,"kills":25,"spawned":25,"items":2,"itemsTotal":39,"secrets":4,"secretsTotal":4,"next":"Next: E4M3 The Cold Forge ▶"},"hidden":false,"kills":"25 / 25  (100%)","items":"2 / 39  (5%)","secrets":"4 / 4  (100%)","time":"0:30  / par 5:44 ✓","acc":"100%","score":"12,504","rank":"S","btn":"Next: E4M3 The Cold Forge ▶"}
-19:36:31   PASS intermission screen visible for E4M2 The Glass Archive
-19:36:31   PASS intermission shows time against par
-19:36:31   PASS intermission shows kills/items/secrets/accuracy percentages
-19:36:32 == PLAY E4M3 The Cold Forge (EP4) enemies=19 secrets=4 par=358s
-19:36:34   PASS E4M3 is in play
-19:36:35   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:36:36   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:36:37   PASS picked up blue keycard by walking onto it
-19:36:38   PASS picked up yellow keycard by walking onto it
-19:36:38   PASS picked up red keycard by walking onto it
-19:36:39   PASS blue door 30,8 opened with card via walking up to it
-19:36:40   PASS yellow door 12,13 opened with card via walking up to it
-19:36:41   PASS red door 12,22 opened with card via walking up to it
-19:36:42   secret door opened with E at 33,15 (1/4)
-19:36:43   secret door opened with E at 19,17 (2/4)
-19:36:44   secret door opened with E at 3,17 (3/4)
-19:36:45   secret door opened with E at 6,25 (4/4)
-19:37:13   combat result: {"ok":true,"remains":0,"rounds":35}
-19:37:13   PASS sector cleared of monsters by real fire (kills 27/27)
-19:37:15   entered secret sector: E4M9 The Silent Greenhouse (secret=true)
-19:37:15   PASS E4M3 hidden gate (E) enters the secret sector
-19:37:15 == PLAY E4M9 The Silent Greenhouse (SECRET) enemies=33 secrets=4 par=105s
-19:37:16   PASS E4M9 is in play
-19:37:16   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:37:17   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
-19:37:18   PASS picked up blue keycard by walking onto it
-19:37:18   PASS picked up yellow keycard by walking onto it
-19:37:19   PASS picked up red keycard by walking onto it
-19:37:20   PASS blue door 31,9 opened with card via walking up to it
-19:37:21   PASS yellow door 9,13 opened with card via walking up to it
-19:37:22   PASS red door 12,24 opened with card via walking up to it
-19:37:23   secret door opened with E at 31,26 (1/4)
-19:37:24   secret door opened with E at 34,6 (2/4)
-19:37:25   secret door opened with E at 34,11 (3/4)
-19:37:27   secret door opened with E at 15,17 (4/4)
-19:38:11   combat result: {"ok":true,"remains":0,"rounds":53}
-19:38:11   PASS sector cleared of monsters by real fire (kills 52/52)
-19:38:12   PASS E4M9 exit gate (E) completes the sector (mode intermission)
-19:38:12   secret intermission: {"info":{"rank":"S","score":26420,"kills":52,"spawned":52,"items":8,"itemsTotal":45,"secrets":4,"secretsTotal":4,"next":"Return: E4M4 White Cenote ▶"},"btn":"Return: E4M4 White Cenote ▶","tag":"SECRET SECTOR CLEARED · E4M9"}
-19:38:12   PASS secret sector intermission returns to the main line ("Return: E4M4 White Cenote ▶")
-19:38:12   PASS secret sector recorded in save
-19:38:13 == PLAY E4M4 White Cenote (EP4) enemies=22 secrets=4 par=372s
-19:38:15   PASS E4M4 is in play
-19:38:16   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:38:17   PASS locked blue door refuses to open and says so ("The Glazier is awake.Locked — needs the blue keycard.")
-19:38:18   PASS picked up blue keycard by walking onto it
-19:38:18   PASS picked up yellow keycard by walking onto it
-19:38:19   PASS picked up red keycard by walking onto it
-19:38:20   PASS blue door 34,7 opened with card via walking up to it
-19:38:21   PASS yellow door 11,14 opened with card via walking up to it
-19:38:22   PASS red door 14,22 opened with card via walking up to it
-19:38:23   secret door opened with E at 18,17 (1/4)
-19:38:24   secret door opened with E at 6,11 (2/4)
-19:38:26   secret door opened with E at 5,22 (3/4)
-19:38:27   secret door opened with E at 16,3 (4/4)
-19:39:21   combat result: {"ok":true,"remains":0,"rounds":49}
-19:39:21   PASS sector cleared of monsters by real fire (kills 44/44)
-19:39:21   PASS boss death opened the exit gate
-19:39:22   PASS E4M4 exit gate (E) completes the sector (mode intermission)
-19:39:22   intermission E4M4 White Cenote: {"info":{"rank":"S","score":25033,"kills":44,"spawned":44,"items":3,"itemsTotal":42,"secrets":4,"secretsTotal":4,"next":"Next: E4M5 Heart of the Engine ▶"},"hidden":false,"kills":"44 / 44  (100%)","items":"3 / 42  (7%)","secrets":"4 / 4  (100%)","time":"0:57  / par 6:12 ✓","acc":"100%","score":"25,033","rank":"S","btn":"Next: E4M5 Heart of the Engine ▶"}
-19:39:22   PASS intermission screen visible for E4M4 White Cenote
-19:39:22   PASS intermission shows time against par
-19:39:22   PASS intermission shows kills/items/secrets/accuracy percentages
-19:39:23 == PLAY E4M5 Heart of the Engine (EP4) enemies=24 secrets=4 par=386s
-19:39:26   PASS E4M5 is in play
-19:39:26   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
-19:39:27   PASS locked blue door refuses to open and says so ("The Architect is awake.Locked — needs the blue keycard.")
-19:39:28   PASS picked up blue keycard by walking onto it
-19:39:28   PASS picked up yellow keycard by walking onto it
-19:39:29   PASS picked up red keycard by walking onto it
-19:39:30   PASS blue door 30,7 opened with card via walking up to it
-19:39:31   PASS yellow door 11,14 opened with card via walking up to it
-19:39:32   PASS red door 14,23 opened with card via walking up to it
-19:39:34   secret door opened with E at 3,12 (1/4)
-19:39:35   secret door opened with E at 5,23 (2/4)
-19:39:36   secret door opened with E at 16,22 (3/4)
-19:39:37   secret door opened with E at 17,7 (4/4)
-19:40:27   combat result: {"ok":true,"remains":0,"rounds":46}
-19:40:27   PASS sector cleared of monsters by real fire (kills 41/41)
-19:40:27   PASS boss death opened the exit gate
-19:40:28   PASS E4M5 exit gate (E) completes the sector (mode victory)
-19:40:28   victory: {"hidden":false,"title":"The engine sleeps","credits":true,"score":"255,958","rank":"S","textLen":1224}
-19:40:28   PASS victory screen shown after the final boss and exit
-19:40:28   PASS victory screen includes the credits block
-19:40:28   PASS save marks campaignDone
-19:40:28   PASS all four secret sectors found and cleared (0,1,2,3)
-19:40:28   PASS no page/console errors during desktop campaign
-19:40:28   audio probe at end: {"started":57844,"errors":[]}
-19:40:28   PASS audio kept producing sound sources through the campaign (57844)
-19:40:29   episode select: {"cards":24,"secret":4,"secretText":"E1M9The Black VaultSECRET · BEST 11,719 · RANK S | E2M9The Drowned NurserySECRET · BEST 12,583 · RANK S | E3M9Cinder CloisterSECRET · BEST 15,254 · RANK S | E4M9The Silent GreenhouseSECRET · BEST 26,420 · RANK S"}
-19:40:29   PASS episode select lists 20 sectors + 4 unlocked secret sectors
-19:40:29 ===== PHONE (390x844 touch) =====
-19:40:34   PASS phone: campaign starts with taps
-19:40:34   PASS phone: audio runs after touch ({"a":{"state":"running","muted":false,"music":"level1"},"started":93})
-19:40:34   PASS phone: touch controls visible
-19:40:35   PASS phone: stick moves the player (5.42 m)
-19:40:35   PASS phone: dragging the view turns the camera (-1.51 -> -1.76)
-19:40:36   PASS phone: FIRE button fires (0 -> 2 shots)
-19:40:37   PASS phone: SWAP changes weapon (RIVET -> GAUNTLET)
-19:40:37   PASS phone: MAP opens the automap
-19:40:38   PASS phone: MAP closes the automap
-19:40:39   PASS phone: JUMP lifts the player (y=0.85)
-19:40:40   PASS phone: USE grabs a nearby pickup / uses things (0->1 items, hp 65->90)
-19:40:40   phone rects: {"hudTop":{"x":0,"y":0,"w":390,"h":124.03125,"vis":true},"hudBottom":{"x":0,"y":621,"w":390,"h":63,"vis":true},"tStick":{"x":14,"y":726,"w":102,"h":102,"vis":true},"tBtns":{"x":236,"y":692,"w":142,"h":136,"vis":true}}
-19:40:40   PASS phone: HUD and touch controls do not overlap
-19:40:40   PASS phone: desktop mouse-capture hint is hidden on touch
-19:40:41   PASS phone: USE at the gate completes the sector (intermission)
-19:40:44   PASS phone: Next button loads E1M2 (Cold Drains)
-19:40:45   phone slots: {"visible":13,"panelTop":483,"panelLeft":194,"panelBottom":684,"topBottom":124,"vh":844,"vw":390}
-19:40:45   PASS phone: all 13 weapon slots are shown once owned (13)
-19:40:45   PASS phone: the 13-slot weapon panel stays between the top HUD and the bottom edge
-19:40:45   PASS no page/console errors on phone
-19:40:45 ===== NEW CONTENT (Episode IV, weapons, monsters, pickups, jump pads) =====
-19:40:47   catalog: {"episodes":["The Black Furnace","Ashen Colony","The Burning Gate","The Glass Winter"],"levels":24,"regular":20,"weapons":["gauntlet","rivet","breacher","vulcan","hammer","ion","twin","ripper","sunfire","rail","rime","thumper","arc"],"enemies":17,"bosses":["boss","warlord","overmind","glazier","architect"]}
-19:40:47   PASS campaign lists four episodes, the last is The Glass Winter
-19:40:47   PASS campaign has 20 regular sectors + 4 secret sectors
-19:40:47   PASS arsenal lists 13 weapons including rail, rime, thumper and arc
-19:40:47   PASS bestiary adds The Glazier and The Architect bosses
-19:40:47   PASS bestiary adds six new monsters (17 regular types)
-19:40:47   PASS title screen advertises 4 episodes, 20 sectors and 13 weapons
-19:40:47   PASS how-to-play documents the four new weapons
-19:40:47   PASS how-to-play documents Episode IV and the new bosses
-19:40:47   PASS how-to-play documents jump pads and the new pickups
-19:40:53   ep4 briefing: {"title":"The Glass Winter","kicker":"EPISODE III CLEARED · NEXT: EPISODE IV · THE GLASS WINTER","begin":"Begin Episode IV ▶","len":826}
-19:40:53   PASS clearing E3M5 opens the Episode IV briefing (The Glass Winter)
-19:40:53   PASS Episode III outro leads into the Episode IV story text
-19:40:55   PASS Begin Episode IV loads E4M1 Frostgate Landing
-19:40:55   PASS Episode IV uses the new cryo theme and frozen-floor hazard
-19:40:55   PASS Ep4 sectors place jump pads (2)
-19:40:55   PASS E4M1 spawns new Glass Winter monsters
-19:40:56   E4M1 Frostgate Landing -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":null,"types":["shard","acolyte","ghoul","hailgun"],"gate":false,"pickups":["key_blue","stim","medkit","armor","megaarmor","healthbonus","armorbonus","soulorb","bullets","shells","rockets","cells","fuel","hazmat","supercharge","regen","radar"]}
-19:40:56   PASS E4M1 loads on the cryo theme
-19:40:56   PASS E4M1 has new monsters in its roster
-19:40:56   PASS E4M1 has jump pads (2)
-19:40:58   E4M2 The Glass Archive -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":null,"types":["wisp","hailgun","ghoul","shard","acolyte"],"gate":false,"pickups":["key_blue","key_yellow","medkit","stim","armor","megaarmor","healthbonus","armorbonus","backpack","bullets","shells","rockets","cells","fuel","hazmat","berserk","radar","regen"]}
-19:40:58   PASS E4M2 loads on the cryo theme
-19:40:58   PASS E4M2 has new monsters in its roster
-19:40:58   PASS E4M2 has jump pads (2)
-19:40:59   E4M3 The Cold Forge -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":null,"types":["shard","wisp","acolyte","sentinel","hailgun","ghoul"],"gate":true,"pickups":["key_blue","key_yellow","key_red","stim","medkit","armor","megaarmor","healthbonus","armorbonus","map","bullets","shells","rockets","cells","fuel","hazmat","regen","radar"]}
-19:40:59   PASS E4M3 loads on the cryo theme
-19:40:59   PASS E4M3 has new monsters in its roster
-19:40:59   PASS E4M3 has jump pads (2)
-19:40:59   PASS E4M3 The Cold Forge hides the gate to E4M9
-19:41:01   E4M4 White Cenote -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":"glazier","types":["wisp","ghoul","hailgun","acolyte","shard","glazier"],"gate":false,"pickups":["key_blue","key_yellow","key_red","medkit","stim","armor","megaarmor","healthbonus","armorbonus","soulorb","bullets","shells","rockets","cells","fuel","invuln","hazmat","berserk","regen","radar"]}
-19:41:01   PASS E4M4 loads on the cryo theme
-19:41:01   PASS E4M4 has new monsters in its roster
-19:41:01   PASS E4M4 has jump pads (2)
-19:41:01   PASS E4M4 White Cenote holds The Glazier boss
-19:41:03   PASS E4M4 boss death opens the exit (glazier)
-19:41:06   E4M5 Heart of the Engine -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":"architect","types":["ghoul","wisp","acolyte","hailgun","sentinel","shard","architect"],"gate":false,"pickups":["key_blue","key_yellow","key_red","medkit","stim","armor","megaarmor","healthbonus","armorbonus","bullets","shells","rockets","cells","fuel","invuln","hazmat","radar","regen","supercharge"]}
-19:41:06   PASS E4M5 loads on the cryo theme
-19:41:06   PASS E4M5 has new monsters in its roster
-19:41:06   PASS E4M5 has jump pads (2)
-19:41:06   PASS E4M5 Heart of the Engine holds The Architect boss
-19:41:08   PASS E4M5 boss death opens the exit (architect)
-19:41:09   E4M9 The Silent Greenhouse -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":null,"types":["shard","acolyte","wisp","sentinel","ghoul","gazer","knight","hailgun"],"gate":false,"pickups":["key_blue","key_yellow","key_red","medkit","stim","armor","megaarmor","healthbonus","armorbonus","map","backpack","soulorb","bullets","shells","rockets","cells","fuel","hazmat","berserk","supercharge","regen","radar","invuln"]}
-19:41:09   PASS E4M9 loads on the cryo theme
-19:41:09   PASS E4M9 has new monsters in its roster
-19:41:09   PASS E4M9 has jump pads (2)
-19:41:09   PASS E4M9 The Silent Greenhouse is the fourth secret sector
-19:41:12   PASS key Digit0 selects rail (RAILSPIKE)
-19:41:12   PASS key Minus selects rime (RIME)
-19:41:13   PASS key Equal selects thumper (THUMPER)
-19:41:13   PASS key KeyF selects arc (ARC)
-19:41:15   PASS rail fires with real J input and spends cells
-19:41:15   PASS rail hurts or chills monsters (hp 1638 -> 1518, kills 0 -> 1, chilled 0)
-19:41:16   PASS rime fires with real J input and spends fuel
-19:41:16   PASS rime hurts or chills monsters (hp 1518 -> 1446, kills 1 -> 1, chilled 1)
-19:41:18   PASS thumper fires with real J input and spends rockets
-19:41:18   PASS thumper hurts or chills monsters (hp 1446 -> 1379, kills 1 -> 2, chilled 1)
-19:41:19   PASS arc fires with real J input and spends cells
-19:41:19   PASS arc hurts or chills monsters (hp 1379 -> 1273, kills 2 -> 3, chilled 1)
-19:41:23   PASS fuel canister adds cryo fuel (60 -> 100)
-19:41:23   PASS nano repair pickup starts health regeneration (regen 19.6s)
-19:41:24   PASS pulse scanner pickup turns on the enemy radar
-19:41:25   PASS automap shows RADAR with the pulse scanner ( NONE · SECRETS 0/4 · KILLS 0/15 · RADAR)
-19:41:27   PASS nano repair heals over time (hp 60 -> 73, regen 16.4s left)
-19:41:27   PASS all three new pickups spawn on E4M1 and can be collected
-19:41:27   PASS stepping on a jump pad launches the player (y=1.98)
-19:41:27   PASS no page/console errors during new-content checks
-19:41:27 ===== QA DONE: ALL PASS =====
+00:54:32 ===== CAMPAIGN (desktop, real keyboard + mouse) =====
+00:54:37   PASS SOLDIER difficulty selected on title with a real click
+00:54:38   PASS title mute button toggles sound and saves ug.mute ({"muted":true,"ls":"true"})
+00:54:42   audio after start click: {"a":{"state":"running","muted":false,"music":"title"},"probe":{"started":41,"osc":31,"ctxCount":1,"state":"running"}}
+00:54:42   PASS AudioContext is running after a real click
+00:54:42   PASS Web Audio sources are playing (41 started)
+00:54:45   PASS gameplay music track active (level1)
+00:54:45   PASS sources increase while playing (41 -> 79)
+00:54:46 == PLAY E1M1 Slagworks (EP1) enemies=11 secrets=1 par=120s
+00:54:47   PASS E1M1 is in play
+00:54:51   PASS real mouse drag looks and clicks fire (yaw -1.512->1.860, shots 0->4)
+00:54:53   PASS holding Tab opens the automap
+00:54:55   PASS releasing Tab closes the automap
+00:55:04   PASS P pauses the game
+00:55:04   PASS Resume returns to play
+00:55:05   weapon selected: {"slot":2,"weapon":"RIVET","ok":true}
+00:55:06   secret door opened with E at 30,15 (1/1)
+00:55:46   combat result: {"ok":true,"remains":0,"rounds":38}
+00:55:46   PASS sector cleared of monsters by real fire (kills 11/11)
+00:55:47   PASS E1M1 exit gate (E) completes the sector (mode intermission)
+00:55:47   intermission E1M1 Slagworks: {"info":{"rank":"S","score":2424,"kills":11,"spawned":11,"items":0,"itemsTotal":17,"secrets":1,"secretsTotal":1,"next":"Next: E1M2 Cold Drains ▶"},"hidden":false,"kills":"11 / 11  (100%)","items":"0 / 17  (0%)","secrets":"1 / 1  (100%)","time":"0:31  / par 2:00 ✓","acc":"90%","score":"2,424","rank":"S","btn":"Next: E1M2 Cold Drains ▶"}
+00:55:47   PASS intermission screen visible for E1M1 Slagworks
+00:55:47   PASS intermission shows time against par
+00:55:47   PASS intermission shows kills/items/secrets/accuracy percentages
+00:55:49   continue after reload: {"hidden":false,"text":"Continue · E1M2 Cold Drains →","titleMeta":"1 / 20 sectors reached · next: E1M2 Cold Drains · career score 2,424.","ls":true}
+00:55:49   PASS after reload the title offers Continue at E1M2 (Continue · E1M2 Cold Drains →)
+00:55:49   PASS save exists in localStorage
+00:55:51   PASS Continue resumes E1M2 Cold Drains (level 1 Cold Drains)
+00:55:52   PASS lethal damage shows the death screen
+00:55:52   PASS dead screen visible
+00:55:54   PASS Retry restarts the sector at full health (level 1, hp 100)
+00:55:55 == PLAY E1M2 Cold Drains (EP1) enemies=11 secrets=1 par=134s
+00:55:55   PASS E1M2 is in play
+00:55:56   weapon selected: {"slot":2,"weapon":"RIVET","ok":true}
+00:55:58   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+00:56:00   weapon pickup breacher -> acquired (gauntlet,rivet,breacher)
+00:56:00   PASS picked up blue keycard by walking onto it
+00:56:02   PASS blue door 10,15 opened with card via walking up to it
+00:56:04   secret door opened with E at 35,13 (1/1)
+00:56:31   combat result: {"ok":true,"remains":0,"rounds":24}
+00:56:31   PASS sector cleared of monsters by real fire (kills 11/11)
+00:56:32   PASS E1M2 exit gate (E) completes the sector (mode intermission)
+00:56:32   intermission E1M2 Cold Drains: {"info":{"rank":"S","score":2719,"kills":11,"spawned":11,"items":2,"itemsTotal":23,"secrets":1,"secretsTotal":1,"next":"Next: E1M3 Bonefoundry Wing ▶"},"hidden":false,"kills":"11 / 11  (100%)","items":"2 / 23  (9%)","secrets":"1 / 1  (100%)","time":"0:18  / par 2:14 ✓","acc":"100%","score":"2,719","rank":"S","btn":"Next: E1M3 Bonefoundry Wing ▶"}
+00:56:32   PASS intermission screen visible for E1M2 Cold Drains
+00:56:32   PASS intermission shows time against par
+00:56:32   PASS intermission shows kills/items/secrets/accuracy percentages
+00:56:33 == PLAY E1M3 Bonefoundry Wing (EP1) enemies=13 secrets=1 par=148s
+00:56:36   PASS E1M3 is in play
+00:56:37   weapon selected: {"slot":3,"weapon":"RIVET","ok":false}
+00:56:39   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+00:56:40   weapon pickup vulcan -> acquired (gauntlet,rivet,breacher,vulcan)
+00:56:41   PASS picked up blue keycard by walking onto it
+00:56:43   PASS blue door 10,12 opened with card via walking up to it
+00:56:44   secret door opened with E at 22,15 (1/1)
+00:57:30   combat result: {"ok":true,"remains":0,"rounds":41}
+00:57:30   PASS sector cleared of monsters by real fire (kills 13/13)
+00:57:32   entered secret sector: E1M9 The Black Vault (secret=true)
+00:57:32   PASS E1M3 hidden gate (E) enters the secret sector
+00:57:32 == PLAY E1M9 The Black Vault (SECRET) enemies=27 secrets=2 par=105s
+00:57:34   PASS E1M9 is in play
+00:57:35   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+00:57:37   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+00:57:39   PASS picked up blue keycard by walking onto it
+00:57:40   PASS picked up yellow keycard by walking onto it
+00:57:42   PASS blue door 30,8 opened with card via walking up to it
+00:57:43   PASS yellow door 7,19 opened with card via walking up to it
+00:57:46   WARN secret door not opened at 3,24 open=false secrets=0
+00:57:48   secret door opened with E at 17,21 (1/2)
+00:59:09   combat result: {"ok":true,"remains":0,"rounds":58}
+00:59:09   PASS sector cleared of monsters by real fire (kills 28/28)
+00:59:10   PASS E1M9 exit gate (E) completes the sector (mode intermission)
+00:59:10   secret intermission: {"info":{"rank":"S","score":10161,"kills":28,"spawned":28,"items":2,"itemsTotal":39,"secrets":1,"secretsTotal":2,"next":"Return: E1M4 The Undercroft ▶"},"btn":"Return: E1M4 The Undercroft ▶","tag":"SECRET SECTOR CLEARED · E1M9"}
+00:59:10   PASS secret sector intermission returns to the main line ("Return: E1M4 The Undercroft ▶")
+00:59:10   PASS secret sector recorded in save
+00:59:11 == PLAY E1M4 The Undercroft (EP1) enemies=15 secrets=2 par=162s
+00:59:14   PASS E1M4 is in play
+00:59:15   weapon selected: {"slot":3,"weapon":"RIVET","ok":false}
+00:59:17   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+00:59:18   weapon pickup hammer -> acquired (gauntlet,rivet,breacher,vulcan,hammer)
+00:59:19   PASS picked up blue keycard by walking onto it
+00:59:20   PASS picked up yellow keycard by walking onto it
+00:59:22   PASS blue door 32,8 opened with card via walking up to it
+00:59:23   PASS yellow door 4,19 opened with card via walking up to it
+00:59:25   secret door opened with E at 3,12 (1/2)
+00:59:26   secret door opened with E at 20,22 (2/2)
+01:00:30   combat result: {"ok":true,"remains":0,"rounds":52}
+01:00:30   PASS sector cleared of monsters by real fire (kills 15/15)
+01:00:30   PASS E1M4 exit gate (E) completes the sector (mode intermission)
+01:00:31   intermission E1M4 The Undercroft: {"info":{"rank":"S","score":3804,"kills":15,"spawned":15,"items":4,"itemsTotal":27,"secrets":2,"secretsTotal":2,"next":"Next: E1M5 Core Crucible ▶"},"hidden":false,"kills":"15 / 15  (100%)","items":"4 / 27  (15%)","secrets":"2 / 2  (100%)","time":"0:33  / par 2:42 ✓","acc":"81%","score":"3,804","rank":"S","btn":"Next: E1M5 Core Crucible ▶"}
+01:00:31   PASS intermission screen visible for E1M4 The Undercroft
+01:00:31   PASS intermission shows time against par
+01:00:31   PASS intermission shows kills/items/secrets/accuracy percentages
+01:00:32 == PLAY E1M5 Core Crucible (EP1) enemies=18 secrets=2 par=176s
+01:00:35   PASS E1M5 is in play
+01:00:36   weapon selected: {"slot":3,"weapon":"RIVET","ok":false}
+01:00:38   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:00:40   weapon pickup ion -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion)
+01:00:41   PASS picked up blue keycard by walking onto it
+01:00:43   PASS picked up yellow keycard by walking onto it
+01:00:45   PASS blue door 31,8 opened with card via walking up to it
+01:00:46   PASS yellow door 5,17 opened with card via walking up to it
+01:00:48   secret door opened with E at 5,26 (1/2)
+01:00:49   secret door opened with E at 20,22 (2/2)
+01:03:53   combat result: {"ok":true,"remains":0,"rounds":135}
+01:03:54   PASS sector cleared of monsters by real fire (kills 50/50)
+01:03:54   PASS boss death opened the exit gate
+01:03:55   PASS E1M5 exit gate (E) completes the sector (mode intermission)
+01:03:55   intermission E1M5 Core Crucible: {"info":{"rank":"S","score":18360,"kills":50,"spawned":50,"items":3,"itemsTotal":31,"secrets":2,"secretsTotal":2,"next":"Next: Episode II · Ashen Colony ▶"},"hidden":false,"kills":"50 / 50  (100%)","items":"3 / 31  (10%)","secrets":"2 / 2  (100%)","time":"1:27  / par 2:56 ✓","acc":"97%","score":"18,360","rank":"S","btn":"Next: Episode II · Ashen Colony ▶"}
+01:03:55   PASS intermission screen visible for E1M5 Core Crucible
+01:03:55   PASS intermission shows time against par
+01:03:55   PASS intermission shows kills/items/secrets/accuracy percentages
+01:03:55   story: {"kicker":"EPISODE I CLEARED · NEXT: EPISODE II · ASHEN COLONY","title":"Ashen Colony","outro":true,"begin":"Begin Episode II ▶","len":634}
+01:03:55   PASS episode briefing has story text
+01:03:55   PASS episode 1 briefing shows previous episode outro
+01:03:57 == PLAY E2M1 Dead Harbour (EP2) enemies=11 secrets=3 par=190s
+01:03:59   PASS E2M1 is in play
+01:03:59   weapon selected: {"slot":3,"weapon":"BREACHER","ok":true}
+01:04:02   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:04:03   weapon pickup twin -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin)
+01:04:04   PASS picked up blue keycard by walking onto it
+01:04:06   PASS blue door 11,14 opened with card via walking up to it
+01:04:07   secret door opened with E at 17,22 (1/3)
+01:04:09   secret door opened with E at 21,7 (2/3)
+01:04:10   secret door opened with E at 30,22 (3/3)
+01:04:39   combat result: {"ok":true,"remains":0,"rounds":27}
+01:04:39   PASS sector cleared of monsters by real fire (kills 11/11)
+01:04:40   PASS E2M1 exit gate (E) completes the sector (mode intermission)
+01:04:40   intermission E2M1 Dead Harbour: {"info":{"rank":"S","score":4442,"kills":11,"spawned":11,"items":4,"itemsTotal":34,"secrets":3,"secretsTotal":3,"next":"Next: E2M2 The Bonefoundry ▶"},"hidden":false,"kills":"11 / 11  (100%)","items":"4 / 34  (12%)","secrets":"3 / 3  (100%)","time":"0:23  / par 3:10 ✓","acc":"100%","score":"4,442","rank":"S","btn":"Next: E2M2 The Bonefoundry ▶"}
+01:04:40   PASS intermission screen visible for E2M1 Dead Harbour
+01:04:40   PASS intermission shows time against par
+01:04:40   PASS intermission shows kills/items/secrets/accuracy percentages
+01:04:41 == PLAY E2M2 The Bonefoundry (EP2) enemies=13 secrets=3 par=204s
+01:04:44   PASS E2M2 is in play
+01:04:45   weapon selected: {"slot":3,"weapon":"RIVET","ok":false}
+01:04:46   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:04:47   weapon pickup ripper -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper)
+01:04:47   PASS picked up blue keycard by walking onto it
+01:04:48   PASS picked up yellow keycard by walking onto it
+01:04:50   PASS blue door 31,7 opened with card via walking up to it
+01:04:51   PASS yellow door 7,18 opened with card via walking up to it
+01:04:52   secret door opened with E at 19,6 (1/3)
+01:04:54   secret door opened with E at 35,20 (2/3)
+01:04:55   secret door opened with E at 34,11 (3/3)
+01:05:51   combat result: {"ok":true,"remains":0,"rounds":52}
+01:05:51   PASS sector cleared of monsters by real fire (kills 21/21)
+01:05:52   PASS E2M2 exit gate (E) completes the sector (mode intermission)
+01:05:52   intermission E2M2 The Bonefoundry: {"info":{"rank":"S","score":6627,"kills":21,"spawned":21,"items":4,"itemsTotal":36,"secrets":3,"secretsTotal":3,"next":"Next: E2M3 Fleshwarped Halls ▶"},"hidden":false,"kills":"21 / 21  (100%)","items":"4 / 36  (11%)","secrets":"3 / 3  (100%)","time":"0:38  / par 3:24 ✓","acc":"100%","score":"6,627","rank":"S","btn":"Next: E2M3 Fleshwarped Halls ▶"}
+01:05:52   PASS intermission screen visible for E2M2 The Bonefoundry
+01:05:52   PASS intermission shows time against par
+01:05:52   PASS intermission shows kills/items/secrets/accuracy percentages
+01:05:53 == PLAY E2M3 Fleshwarped Halls (EP2) enemies=15 secrets=3 par=218s
+01:05:56   PASS E2M3 is in play
+01:05:57   weapon selected: {"slot":3,"weapon":"RIVET","ok":false}
+01:05:59   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:06:00   weapon pickup sunfire -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire)
+01:06:02   PASS picked up blue keycard by walking onto it
+01:06:02   PASS picked up yellow keycard by walking onto it
+01:06:04   PASS blue door 32,9 opened with card via walking up to it
+01:06:05   PASS yellow door 4,18 opened with card via walking up to it
+01:06:06   secret door opened with E at 35,23 (1/3)
+01:06:08   secret door opened with E at 35,5 (2/3)
+01:06:09   secret door opened with E at 18,11 (3/3)
+01:06:47   combat result: {"ok":true,"remains":0,"rounds":36}
+01:06:47   PASS sector cleared of monsters by real fire (kills 15/15)
+01:06:49   entered secret sector: E2M9 The Drowned Nursery (secret=true)
+01:06:49   PASS E2M3 hidden gate (E) enters the secret sector
+01:06:49 == PLAY E2M9 The Drowned Nursery (SECRET) enemies=19 secrets=3 par=105s
+01:06:51   PASS E2M9 is in play
+01:06:52   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:06:54   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:06:54   PASS picked up blue keycard by walking onto it
+01:06:55   PASS picked up yellow keycard by walking onto it
+01:06:56   PASS blue door 30,9 opened with card via walking up to it
+01:06:57   PASS yellow door 3,17 opened with card via walking up to it
+01:06:58   secret door opened with E at 17,21 (1/3)
+01:07:00   secret door opened with E at 18,3 (2/3)
+01:07:01   secret door opened with E at 29,26 (3/3)
+01:07:24   combat result: {"ok":true,"remains":0,"rounds":26}
+01:07:24   PASS sector cleared of monsters by real fire (kills 23/23)
+01:07:25   PASS E2M9 exit gate (E) completes the sector (mode intermission)
+01:07:25   secret intermission: {"info":{"rank":"S","score":12154,"kills":23,"spawned":23,"items":2,"itemsTotal":42,"secrets":3,"secretsTotal":3,"next":"Return: E2M4 The Blight Silos ▶"},"btn":"Return: E2M4 The Blight Silos ▶","tag":"SECRET SECTOR CLEARED · E2M9"}
+01:07:25   PASS secret sector intermission returns to the main line ("Return: E2M4 The Blight Silos ▶")
+01:07:25   PASS secret sector recorded in save
+01:07:26 == PLAY E2M4 The Blight Silos (EP2) enemies=17 secrets=3 par=232s
+01:07:29   PASS E2M4 is in play
+01:07:29   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:07:31   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:07:31   weapon pickup rail -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire,rail)
+01:07:32   PASS picked up blue keycard by walking onto it
+01:07:33   PASS picked up yellow keycard by walking onto it
+01:07:33   PASS picked up red keycard by walking onto it
+01:07:35   PASS blue door 32,9 opened with card via walking up to it
+01:07:36   PASS yellow door 12,12 opened with card via walking up to it
+01:07:37   PASS red door 13,24 opened with card via walking up to it
+01:07:38   secret door opened with E at 32,18 (1/3)
+01:07:40   secret door opened with E at 21,10 (2/3)
+01:07:41   secret door opened with E at 3,21 (3/3)
+01:08:14   combat result: {"ok":true,"remains":0,"rounds":31}
+01:08:14   PASS sector cleared of monsters by real fire (kills 19/19)
+01:08:15   PASS E2M4 exit gate (E) completes the sector (mode intermission)
+01:08:15   intermission E2M4 The Blight Silos: {"info":{"rank":"S","score":10097,"kills":19,"spawned":19,"items":5,"itemsTotal":34,"secrets":3,"secretsTotal":3,"next":"Next: E2M5 The Iron Bridge ▶"},"hidden":false,"kills":"19 / 19  (100%)","items":"5 / 34  (15%)","secrets":"3 / 3  (100%)","time":"0:30  / par 3:52 ✓","acc":"100%","score":"10,097","rank":"S","btn":"Next: E2M5 The Iron Bridge ▶"}
+01:08:15   PASS intermission screen visible for E2M4 The Blight Silos
+01:08:15   PASS intermission shows time against par
+01:08:15   PASS intermission shows kills/items/secrets/accuracy percentages
+01:08:16 == PLAY E2M5 The Iron Bridge (EP2) enemies=20 secrets=3 par=246s
+01:08:19   PASS E2M5 is in play
+01:08:20   weapon selected: {"slot":9,"weapon":"RIVET","ok":false}
+01:08:23   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.Iron Gunner is on the floor!")
+01:08:24   weapon pickup rime -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire,rail,rime)
+01:08:26   PASS picked up blue keycard by walking onto it
+01:08:27   PASS picked up yellow keycard by walking onto it
+01:08:28   PASS picked up red keycard by walking onto it
+01:08:30   PASS blue door 30,8 opened with card via walking up to it
+01:08:31   PASS yellow door 10,13 opened with card via walking up to it
+01:08:32   PASS red door 13,24 opened with card via walking up to it
+01:08:34   secret door opened with E at 35,16 (1/3)
+01:08:36   secret door opened with E at 19,10 (2/3)
+01:08:37   secret door opened with E at 3,12 (3/3)
+01:09:40   combat result: {"ok":true,"remains":0,"rounds":43}
+01:09:40   PASS sector cleared of monsters by real fire (kills 20/20)
+01:09:40   PASS boss death opened the exit gate
+01:09:42   PASS E2M5 exit gate (E) completes the sector (mode intermission)
+01:09:42   intermission E2M5 The Iron Bridge: {"info":{"rank":"S","score":17887,"kills":20,"spawned":20,"items":5,"itemsTotal":41,"secrets":3,"secretsTotal":3,"next":"Next: Episode III · The Burning Gate ▶"},"hidden":false,"kills":"20 / 20  (100%)","items":"5 / 41  (12%)","secrets":"3 / 3  (100%)","time":"0:37  / par 4:06 ✓","acc":"100%","score":"17,887","rank":"S","btn":"Next: Episode III · The Burning Gate ▶"}
+01:09:42   PASS intermission screen visible for E2M5 The Iron Bridge
+01:09:42   PASS intermission shows time against par
+01:09:42   PASS intermission shows kills/items/secrets/accuracy percentages
+01:09:42   story: {"kicker":"EPISODE II CLEARED · NEXT: EPISODE III · THE BURNING GATE","title":"The Burning Gate","outro":true,"begin":"Begin Episode III ▶","len":684}
+01:09:42   PASS episode briefing has story text
+01:09:42   PASS episode 1 briefing shows previous episode outro
+01:09:44 == PLAY E3M1 Cinder Shore (EP3) enemies=13 secrets=3 par=260s
+01:09:45   PASS E3M1 is in play
+01:09:46   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:09:48   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:09:49   weapon pickup thumper -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire,rail,rime,thumper)
+01:09:50   PASS picked up blue keycard by walking onto it
+01:09:52   PASS picked up yellow keycard by walking onto it
+01:09:53   PASS blue door 29,9 opened with card via walking up to it
+01:09:54   PASS yellow door 6,16 opened with card via walking up to it
+01:09:56   secret door opened with E at 17,11 (1/3)
+01:09:57   secret door opened with E at 4,11 (2/3)
+01:09:59   secret door opened with E at 8,25 (3/3)
+01:10:52   combat result: {"ok":true,"remains":0,"rounds":44}
+01:10:52   PASS sector cleared of monsters by real fire (kills 17/17)
+01:10:54   PASS E3M1 exit gate (E) completes the sector (mode intermission)
+01:10:54   intermission E3M1 Cinder Shore: {"info":{"rank":"S","score":8070,"kills":17,"spawned":17,"items":4,"itemsTotal":36,"secrets":3,"secretsTotal":3,"next":"Next: E3M2 Halls of Ash ▶"},"hidden":false,"kills":"17 / 17  (100%)","items":"4 / 36  (11%)","secrets":"3 / 3  (100%)","time":"0:32  / par 4:20 ✓","acc":"100%","score":"8,070","rank":"S","btn":"Next: E3M2 Halls of Ash ▶"}
+01:10:54   PASS intermission screen visible for E3M1 Cinder Shore
+01:10:54   PASS intermission shows time against par
+01:10:54   PASS intermission shows kills/items/secrets/accuracy percentages
+01:10:55 == PLAY E3M2 Halls of Ash (EP3) enemies=15 secrets=3 par=274s
+01:10:58   PASS E3M2 is in play
+01:10:58   weapon selected: {"slot":9,"weapon":"RIVET","ok":false}
+01:11:01   PASS locked blue door refuses to open and says so ("Ash Mortar is on the floor!Locked — needs the blue keycard.")
+01:11:02   weapon pickup arc -> acquired (gauntlet,rivet,breacher,vulcan,hammer,ion,twin,ripper,sunfire,rail,rime,thumper,arc)
+01:11:03   PASS picked up blue keycard by walking onto it
+01:11:04   PASS picked up yellow keycard by walking onto it
+01:11:05   PASS picked up red keycard by walking onto it
+01:11:06   PASS blue door 30,9 opened with card via walking up to it
+01:11:07   PASS yellow door 12,13 opened with card via walking up to it
+01:11:08   PASS red door 13,23 opened with card via walking up to it
+01:11:10   secret door opened with E at 7,12 (1/3)
+01:11:12   secret door opened with E at 7,26 (2/3)
+01:11:14   secret door opened with E at 20,20 (3/3)
+01:11:56   combat result: {"ok":true,"remains":0,"rounds":33}
+01:11:56   PASS sector cleared of monsters by real fire (kills 18/18)
+01:11:57   PASS E3M2 exit gate (E) completes the sector (mode intermission)
+01:11:57   intermission E3M2 Halls of Ash: {"info":{"rank":"S","score":9916,"kills":18,"spawned":18,"items":6,"itemsTotal":38,"secrets":3,"secretsTotal":3,"next":"Next: E3M3 The Bone Throne ▶"},"hidden":false,"kills":"18 / 18  (100%)","items":"6 / 38  (16%)","secrets":"3 / 3  (100%)","time":"0:24  / par 4:34 ✓","acc":"100%","score":"9,916","rank":"S","btn":"Next: E3M3 The Bone Throne ▶"}
+01:11:57   PASS intermission screen visible for E3M2 Halls of Ash
+01:11:57   PASS intermission shows time against par
+01:11:57   PASS intermission shows kills/items/secrets/accuracy percentages
+01:11:59 == PLAY E3M3 The Bone Throne (EP3) enemies=17 secrets=3 par=288s
+01:12:02   PASS E3M3 is in play
+01:12:03   weapon selected: {"slot":9,"weapon":"RIVET","ok":false}
+01:12:04   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:12:05   PASS picked up blue keycard by walking onto it
+01:12:06   PASS picked up yellow keycard by walking onto it
+01:12:07   PASS picked up red keycard by walking onto it
+01:12:09   PASS blue door 34,7 opened with card via walking up to it
+01:12:10   PASS yellow door 12,13 opened with card via walking up to it
+01:12:13   PASS red door 14,25 opened with card via walking up to it
+01:12:14   secret door opened with E at 3,26 (1/3)
+01:12:16   secret door opened with E at 20,26 (2/3)
+01:12:17   secret door opened with E at 19,5 (3/3)
+01:13:21   combat result: {"ok":true,"remains":0,"rounds":67}
+01:13:21   PASS sector cleared of monsters by real fire (kills 39/39)
+01:13:23   entered secret sector: E3M9 Cinder Cloister (secret=true)
+01:13:23   PASS E3M3 hidden gate (E) enters the secret sector
+01:13:23 == PLAY E3M9 Cinder Cloister (SECRET) enemies=31 secrets=3 par=105s
+01:13:24   PASS E3M9 is in play
+01:13:25   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:13:26   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:13:27   PASS picked up blue keycard by walking onto it
+01:13:28   PASS picked up yellow keycard by walking onto it
+01:13:28   PASS picked up red keycard by walking onto it
+01:13:30   PASS blue door 30,8 opened with card via walking up to it
+01:13:30   PASS yellow door 12,13 opened with card via walking up to it
+01:13:31   PASS red door 12,24 opened with card via walking up to it
+01:13:33   secret door opened with E at 15,2 (1/3)
+01:13:34   secret door opened with E at 33,20 (2/3)
+01:13:36   secret door opened with E at 33,5 (3/3)
+01:14:15   combat result: {"ok":true,"remains":0,"rounds":40}
+01:14:15   PASS sector cleared of monsters by real fire (kills 31/31)
+01:14:16   PASS E3M9 exit gate (E) completes the sector (mode intermission)
+01:14:16   secret intermission: {"info":{"rank":"S","score":14259,"kills":31,"spawned":31,"items":5,"itemsTotal":43,"secrets":3,"secretsTotal":3,"next":"Return: E3M4 Infernal Foundry ▶"},"btn":"Return: E3M4 Infernal Foundry ▶","tag":"SECRET SECTOR CLEARED · E3M9"}
+01:14:16   PASS secret sector intermission returns to the main line ("Return: E3M4 Infernal Foundry ▶")
+01:14:16   PASS secret sector recorded in save
+01:14:16 == PLAY E3M4 Infernal Foundry (EP3) enemies=19 secrets=3 par=302s
+01:14:19   PASS E3M4 is in play
+01:14:20   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:14:21   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:14:21   PASS picked up blue keycard by walking onto it
+01:14:22   PASS picked up yellow keycard by walking onto it
+01:14:22   PASS picked up red keycard by walking onto it
+01:14:24   PASS blue door 30,8 opened with card via walking up to it
+01:14:24   PASS yellow door 11,15 opened with card via walking up to it
+01:14:25   PASS red door 13,25 opened with card via walking up to it
+01:14:26   secret door opened with E at 19,25 (1/3)
+01:14:27   secret door opened with E at 19,6 (2/3)
+01:14:28   secret door opened with E at 35,24 (3/3)
+01:14:45   combat result: {"ok":true,"remains":0,"rounds":17}
+01:14:45   PASS sector cleared of monsters by real fire (kills 19/19)
+01:14:45   PASS E3M4 exit gate (E) completes the sector (mode intermission)
+01:14:45   intermission E3M4 Infernal Foundry: {"info":{"rank":"S","score":8215,"kills":19,"spawned":19,"items":4,"itemsTotal":36,"secrets":3,"secretsTotal":3,"next":"Next: E3M5 Heart of the Gate ▶"},"hidden":false,"kills":"19 / 19  (100%)","items":"4 / 36  (11%)","secrets":"3 / 3  (100%)","time":"0:22  / par 5:02 ✓","acc":"100%","score":"8,215","rank":"S","btn":"Next: E3M5 Heart of the Gate ▶"}
+01:14:45   PASS intermission screen visible for E3M4 Infernal Foundry
+01:14:45   PASS intermission shows time against par
+01:14:45   PASS intermission shows kills/items/secrets/accuracy percentages
+01:14:47 == PLAY E3M5 Heart of the Gate (EP3) enemies=22 secrets=3 par=316s
+01:14:49   PASS E3M5 is in play
+01:14:50   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:14:52   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.The Overmind is awake.")
+01:14:53   PASS picked up blue keycard by walking onto it
+01:14:54   PASS picked up yellow keycard by walking onto it
+01:14:55   PASS picked up red keycard by walking onto it
+01:14:56   PASS blue door 31,8 opened with card via walking up to it
+01:14:57   PASS yellow door 10,14 opened with card via walking up to it
+01:14:58   PASS red door 14,23 opened with card via walking up to it
+01:14:59   secret door opened with E at 15,2 (1/3)
+01:15:01   secret door opened with E at 28,20 (2/3)
+01:15:02   secret door opened with E at 34,13 (3/3)
+01:15:55   combat result: {"ok":true,"remains":0,"rounds":44}
+01:15:56   PASS sector cleared of monsters by real fire (kills 29/29)
+01:15:56   PASS boss death opened the exit gate
+01:15:56   PASS E3M5 exit gate (E) completes the sector (mode intermission)
+01:15:56   intermission E3M5 Heart of the Gate: {"info":{"rank":"S","score":20776,"kills":29,"spawned":29,"items":5,"itemsTotal":37,"secrets":3,"secretsTotal":3,"next":"Next: Episode IV · The Glass Winter ▶"},"hidden":false,"kills":"29 / 29  (100%)","items":"5 / 37  (14%)","secrets":"3 / 3  (100%)","time":"0:49  / par 5:16 ✓","acc":"100%","score":"20,776","rank":"S","btn":"Next: Episode IV · The Glass Winter ▶"}
+01:15:56   PASS intermission screen visible for E3M5 Heart of the Gate
+01:15:56   PASS intermission shows time against par
+01:15:56   PASS intermission shows kills/items/secrets/accuracy percentages
+01:15:57   story: {"kicker":"EPISODE III CLEARED · NEXT: EPISODE IV · THE GLASS WINTER","title":"The Glass Winter","outro":true,"begin":"Begin Episode IV ▶","len":826}
+01:15:57   PASS episode briefing has story text
+01:15:57   PASS episode 2 briefing shows previous episode outro
+01:15:58 == PLAY E4M1 Frostgate Landing (EP4) enemies=15 secrets=4 par=330s
+01:15:59   PASS E4M1 is in play
+01:15:59   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:16:01   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:16:02   PASS picked up blue keycard by walking onto it
+01:16:03   PASS blue door 11,15 opened with card via walking up to it
+01:16:04   secret door opened with E at 32,20 (1/4)
+01:16:06   secret door opened with E at 24,16 (2/4)
+01:16:07   secret door opened with E at 10,13 (3/4)
+01:16:08   secret door opened with E at 21,22 (4/4)
+01:16:28   combat result: {"ok":true,"remains":0,"rounds":23}
+01:16:28   PASS sector cleared of monsters by real fire (kills 15/15)
+01:16:29   PASS E4M1 exit gate (E) completes the sector (mode intermission)
+01:16:29   intermission E4M1 Frostgate Landing: {"info":{"rank":"S","score":7548,"kills":15,"spawned":15,"items":3,"itemsTotal":39,"secrets":4,"secretsTotal":4,"next":"Next: E4M2 The Glass Archive ▶"},"hidden":false,"kills":"15 / 15  (100%)","items":"3 / 39  (8%)","secrets":"4 / 4  (100%)","time":"0:26  / par 5:30 ✓","acc":"100%","score":"7,548","rank":"S","btn":"Next: E4M2 The Glass Archive ▶"}
+01:16:29   PASS intermission screen visible for E4M1 Frostgate Landing
+01:16:29   PASS intermission shows time against par
+01:16:29   PASS intermission shows kills/items/secrets/accuracy percentages
+01:16:30 == PLAY E4M2 The Glass Archive (EP4) enemies=17 secrets=4 par=344s
+01:16:33   PASS E4M2 is in play
+01:16:33   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:16:35   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:16:36   PASS picked up blue keycard by walking onto it
+01:16:36   PASS picked up yellow keycard by walking onto it
+01:16:38   PASS blue door 32,8 opened with card via walking up to it
+01:16:39   PASS yellow door 3,16 opened with card via walking up to it
+01:16:40   secret door opened with E at 35,2 (1/4)
+01:16:41   secret door opened with E at 35,12 (2/4)
+01:16:42   secret door opened with E at 20,12 (3/4)
+01:16:44   secret door opened with E at 7,16 (4/4)
+01:17:15   combat result: {"ok":true,"remains":0,"rounds":35}
+01:17:15   PASS sector cleared of monsters by real fire (kills 25/25)
+01:17:16   PASS E4M2 exit gate (E) completes the sector (mode intermission)
+01:17:16   intermission E4M2 The Glass Archive: {"info":{"rank":"S","score":12472,"kills":25,"spawned":25,"items":3,"itemsTotal":39,"secrets":4,"secretsTotal":4,"next":"Next: E4M3 The Cold Forge ▶"},"hidden":false,"kills":"25 / 25  (100%)","items":"3 / 39  (8%)","secrets":"4 / 4  (100%)","time":"0:35  / par 5:44 ✓","acc":"100%","score":"12,472","rank":"S","btn":"Next: E4M3 The Cold Forge ▶"}
+01:17:16   PASS intermission screen visible for E4M2 The Glass Archive
+01:17:16   PASS intermission shows time against par
+01:17:16   PASS intermission shows kills/items/secrets/accuracy percentages
+01:17:17 == PLAY E4M3 The Cold Forge (EP4) enemies=19 secrets=4 par=358s
+01:17:20   PASS E4M3 is in play
+01:17:20   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:17:22   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:17:23   PASS picked up blue keycard by walking onto it
+01:17:24   PASS picked up yellow keycard by walking onto it
+01:17:24   PASS picked up red keycard by walking onto it
+01:17:26   PASS blue door 30,8 opened with card via walking up to it
+01:17:27   PASS yellow door 12,13 opened with card via walking up to it
+01:17:28   PASS red door 12,22 opened with card via walking up to it
+01:17:29   secret door opened with E at 33,15 (1/4)
+01:17:30   secret door opened with E at 19,17 (2/4)
+01:17:31   secret door opened with E at 3,17 (3/4)
+01:17:33   secret door opened with E at 6,25 (4/4)
+01:18:39   combat result: {"ok":true,"remains":0,"rounds":72}
+01:18:39   PASS sector cleared of monsters by real fire (kills 39/39)
+01:18:41   entered secret sector: E4M9 The Silent Greenhouse (secret=true)
+01:18:41   PASS E4M3 hidden gate (E) enters the secret sector
+01:18:41 == PLAY E4M9 The Silent Greenhouse (SECRET) enemies=33 secrets=4 par=105s
+01:18:42   PASS E4M9 is in play
+01:18:43   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:18:44   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.")
+01:18:45   PASS picked up blue keycard by walking onto it
+01:18:46   PASS picked up yellow keycard by walking onto it
+01:18:46   PASS picked up red keycard by walking onto it
+01:18:48   PASS blue door 31,9 opened with card via walking up to it
+01:18:49   PASS yellow door 9,13 opened with card via walking up to it
+01:18:50   PASS red door 12,24 opened with card via walking up to it
+01:18:52   secret door opened with E at 31,26 (1/4)
+01:18:53   secret door opened with E at 34,6 (2/4)
+01:18:54   secret door opened with E at 34,11 (3/4)
+01:18:56   secret door opened with E at 15,17 (4/4)
+01:20:06   combat result: {"ok":true,"remains":0,"rounds":72}
+01:20:07   PASS sector cleared of monsters by real fire (kills 57/57)
+01:20:07   PASS E4M9 exit gate (E) completes the sector (mode intermission)
+01:20:07   secret intermission: {"info":{"rank":"S","score":27042,"kills":57,"spawned":57,"items":7,"itemsTotal":45,"secrets":4,"secretsTotal":4,"next":"Return: E4M4 White Cenote ▶"},"btn":"Return: E4M4 White Cenote ▶","tag":"SECRET SECTOR CLEARED · E4M9"}
+01:20:07   PASS secret sector intermission returns to the main line ("Return: E4M4 White Cenote ▶")
+01:20:07   PASS secret sector recorded in save
+01:20:08 == PLAY E4M4 White Cenote (EP4) enemies=22 secrets=4 par=372s
+01:20:11   PASS E4M4 is in play
+01:20:11   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:20:13   PASS locked blue door refuses to open and says so ("The Glazier is awake.Locked — needs the blue keycard.")
+01:20:13   PASS picked up blue keycard by walking onto it
+01:20:14   PASS picked up yellow keycard by walking onto it
+01:20:15   PASS picked up red keycard by walking onto it
+01:20:16   PASS blue door 34,7 opened with card via walking up to it
+01:20:17   PASS yellow door 11,14 opened with card via walking up to it
+01:20:18   PASS red door 14,22 opened with card via walking up to it
+01:20:19   secret door opened with E at 18,17 (1/4)
+01:20:21   secret door opened with E at 6,11 (2/4)
+01:20:22   secret door opened with E at 5,22 (3/4)
+01:20:24   secret door opened with E at 16,3 (4/4)
+01:21:34   combat result: {"ok":true,"remains":0,"rounds":64}
+01:21:34   PASS sector cleared of monsters by real fire (kills 46/46)
+01:21:34   PASS boss death opened the exit gate
+01:21:35   PASS E4M4 exit gate (E) completes the sector (mode intermission)
+01:21:35   intermission E4M4 White Cenote: {"info":{"rank":"S","score":24582,"kills":46,"spawned":46,"items":4,"itemsTotal":42,"secrets":4,"secretsTotal":4,"next":"Next: E4M5 Heart of the Engine ▶"},"hidden":false,"kills":"46 / 46  (100%)","items":"4 / 42  (10%)","secrets":"4 / 4  (100%)","time":"1:04  / par 6:12 ✓","acc":"100%","score":"24,582","rank":"S","btn":"Next: E4M5 Heart of the Engine ▶"}
+01:21:35   PASS intermission screen visible for E4M4 White Cenote
+01:21:35   PASS intermission shows time against par
+01:21:35   PASS intermission shows kills/items/secrets/accuracy percentages
+01:21:36 == PLAY E4M5 Heart of the Engine (EP4) enemies=24 secrets=4 par=386s
+01:21:39   PASS E4M5 is in play
+01:21:40   weapon selected: {"slot":9,"weapon":"SUNFIRE","ok":true}
+01:21:41   PASS locked blue door refuses to open and says so ("Locked — needs the blue keycard.The Architect is awake.")
+01:21:42   PASS picked up blue keycard by walking onto it
+01:21:43   PASS picked up yellow keycard by walking onto it
+01:21:43   PASS picked up red keycard by walking onto it
+01:21:45   PASS blue door 30,7 opened with card via walking up to it
+01:21:46   PASS yellow door 11,14 opened with card via walking up to it
+01:21:46   PASS red door 14,23 opened with card via walking up to it
+01:21:48   secret door opened with E at 3,12 (1/4)
+01:21:50   secret door opened with E at 5,23 (2/4)
+01:21:51   secret door opened with E at 16,22 (3/4)
+01:21:52   secret door opened with E at 17,7 (4/4)
+01:23:17   combat result: {"ok":true,"remains":0,"rounds":59}
+01:23:18   PASS sector cleared of monsters by real fire (kills 37/37)
+01:23:18   PASS boss death opened the exit gate
+01:23:18   PASS E4M5 exit gate (E) completes the sector (mode victory)
+01:23:18   victory: {"hidden":false,"title":"The engine sleeps","credits":true,"score":"248,421","rank":"S","textLen":1224}
+01:23:18   PASS victory screen shown after the final boss and exit
+01:23:18   PASS victory screen includes the credits block
+01:23:18   PASS save marks campaignDone
+01:23:18   PASS all four secret sectors found and cleared (0,1,2,3)
+01:23:18   PASS no page/console errors during desktop campaign
+01:23:18   audio probe at end: {"started":76545,"errors":[]}
+01:23:18   PASS audio kept producing sound sources through the campaign (76545)
+01:23:19   episode select: {"cards":24,"secret":4,"secretText":"E1M9The Black VaultSECRET · BEST 10,161 · RANK S | E2M9The Drowned NurserySECRET · BEST 12,154 · RANK S | E3M9Cinder CloisterSECRET · BEST 14,259 · RANK S | E4M9The Silent GreenhouseSECRET · BEST 27,042 · RANK S"}
+01:23:19   PASS episode select lists 20 sectors + 4 unlocked secret sectors
+01:23:19 ===== PHONE (390x844 touch) =====
+01:23:26   PASS phone: campaign starts with taps
+01:23:26   PASS phone: audio runs after touch ({"a":{"state":"running","muted":false,"music":"level1"},"started":104})
+01:23:26   PASS phone: touch controls visible
+01:23:27   PASS phone: stick moves the player (5.28 m)
+01:23:28   PASS phone: dragging the view turns the camera (-1.51 -> -1.76)
+01:23:29   PASS phone: FIRE button fires (0 -> 2 shots)
+01:23:30   PASS phone: SWAP changes weapon (RIVET -> GAUNTLET)
+01:23:30   PASS phone: MAP opens the automap
+01:23:31   PASS phone: MAP closes the automap
+01:23:32   PASS phone: JUMP lifts the player (y=0.91)
+01:23:33   PASS phone: USE grabs a nearby pickup / uses things (0->1 items, hp 65->90)
+01:23:34   phone rects: {"hudTop":{"x":0,"y":0,"w":390,"h":124.03125,"vis":true},"hudBottom":{"x":0,"y":621,"w":390,"h":63,"vis":true},"tStick":{"x":14,"y":726,"w":102,"h":102,"vis":true},"tBtns":{"x":236,"y":692,"w":142,"h":136,"vis":true}}
+01:23:34   PASS phone: HUD and touch controls do not overlap
+01:23:34   PASS phone: desktop mouse-capture hint is hidden on touch
+01:23:35   PASS phone: USE at the gate completes the sector (intermission)
+01:23:38   PASS phone: Next button loads E1M2 (Cold Drains)
+01:23:38   phone slots: {"visible":13,"panelTop":483,"panelLeft":194,"panelBottom":684,"topBottom":124,"vh":844,"vw":390}
+01:23:38   PASS phone: all 13 weapon slots are shown once owned (13)
+01:23:38   PASS phone: the 13-slot weapon panel stays between the top HUD and the bottom edge
+01:23:39   PASS no page/console errors on phone
+01:23:39 ===== NEW CONTENT (Episode IV, weapons, monsters, pickups, jump pads) =====
+01:23:41   catalog: {"episodes":["The Black Furnace","Ashen Colony","The Burning Gate","The Glass Winter"],"levels":24,"regular":20,"weapons":["gauntlet","rivet","breacher","vulcan","hammer","ion","twin","ripper","sunfire","rail","rime","thumper","arc"],"enemies":17,"bosses":["boss","warlord","overmind","glazier","architect"]}
+01:23:41   PASS campaign lists four episodes, the last is The Glass Winter
+01:23:41   PASS campaign has 20 regular sectors + 4 secret sectors
+01:23:41   PASS arsenal lists 13 weapons including rail, rime, thumper and arc
+01:23:41   PASS bestiary adds The Glazier and The Architect bosses
+01:23:41   PASS bestiary adds six new monsters (17 regular types)
+01:23:41   PASS title screen advertises 4 episodes, 20 sectors and 13 weapons
+01:23:43   PASS how-to-play documents the four new weapons
+01:23:43   PASS how-to-play documents Episode IV and the new bosses
+01:23:43   PASS how-to-play documents jump pads and the new pickups
+01:23:50   ep4 briefing: {"title":"The Glass Winter","kicker":"EPISODE III CLEARED · NEXT: EPISODE IV · THE GLASS WINTER","begin":"Begin Episode IV ▶","len":826}
+01:23:50   PASS clearing E3M5 opens the Episode IV briefing (The Glass Winter)
+01:23:50   PASS Episode III outro leads into the Episode IV story text
+01:23:52   PASS Begin Episode IV loads E4M1 Frostgate Landing
+01:2===== QA DONE: ALL PASS =====
+e new cryo theme and frozen-floor hazard
+01:23:52   PASS Ep4 sectors place jump pads (2)
+01:23:52   PASS E4M1 spawns new Glass Winter monsters
+01:23:54   E4M1 Frostgate Landing -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":null,"types":["shard","acolyte","ghoul","hailgun"],"gate":false,"pickups":["key_blue","stim","medkit","armor","megaarmor","healthbonus","armorbonus","soulorb","bullets","shells","rockets","cells","fuel","hazmat","supercharge","regen","radar"]}
+01:23:54   PASS E4M1 loads on the cryo theme
+01:23:54   PASS E4M1 has new monsters in its roster
+01:23:54   PASS E4M1 has jump pads (2)
+01:23:56   E4M2 The Glass Archive -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":null,"types":["wisp","hailgun","ghoul","shard","acolyte"],"gate":false,"pickups":["key_blue","key_yellow","medkit","stim","armor","megaarmor","healthbonus","armorbonus","backpack","bullets","shells","rockets","cells","fuel","hazmat","berserk","radar","regen"]}
+01:23:56   PASS E4M2 loads on the cryo theme
+01:23:56   PASS E4M2 has new monsters in its roster
+01:23:56   PASS E4M2 has jump pads (2)
+01:23:58   E4M3 The Cold Forge -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":null,"types":["shard","wisp","acolyte","sentinel","hailgun","ghoul"],"gate":true,"pickups":["key_blue","key_yellow","key_red","stim","medkit","armor","megaarmor","healthbonus","armorbonus","map","bullets","shells","rockets","cells","fuel","hazmat","regen","radar"]}
+01:23:58   PASS E4M3 loads on the cryo theme
+01:23:58   PASS E4M3 has new monsters in its roster
+01:23:58   PASS E4M3 has jump pads (2)
+01:23:58   PASS E4M3 The Cold Forge hides the gate to E4M9
+01:24:00   E4M4 White Cenote -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":"glazier","types":["wisp","ghoul","hailgun","acolyte","shard","glazier"],"gate":false,"pickups":["key_blue","key_yellow","key_red","medkit","stim","armor","megaarmor","healthbonus","armorbonus","soulorb","bullets","shells","rockets","cells","fuel","invuln","hazmat","berserk","regen","radar"]}
+01:24:00   PASS E4M4 loads on the cryo theme
+01:24:00   PASS E4M4 has new monsters in its roster
+01:24:00   PASS E4M4 has jump pads (2)
+01:24:00   PASS E4M4 White Cenote holds The Glazier boss
+01:24:03   PASS E4M4 boss death opens the exit (glazier)
+01:24:05   E4M5 Heart of the Engine -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":"architect","types":["ghoul","wisp","acolyte","hailgun","sentinel","shard","architect"],"gate":false,"pickups":["key_blue","key_yellow","key_red","medkit","stim","armor","megaarmor","healthbonus","armorbonus","bullets","shells","rockets","cells","fuel","invuln","hazmat","radar","regen","supercharge"]}
+01:24:05   PASS E4M5 loads on the cryo theme
+01:24:05   PASS E4M5 has new monsters in its roster
+01:24:05   PASS E4M5 has jump pads (2)
+01:24:05   PASS E4M5 Heart of the Engine holds The Architect boss
+01:24:08   PASS E4M5 boss death opens the exit (architect)
+01:24:10   E4M9 The Silent Greenhouse -> {"theme":"cryo","hazard":"frost","secrets":4,"jumpPads":2,"boss":null,"types":["shard","acolyte","wisp","sentinel","ghoul","gazer","knight","hailgun"],"gate":false,"pickups":["key_blue","key_yellow","key_red","medkit","stim","armor","megaarmor","healthbonus","armorbonus","map","backpack","soulorb","bullets","shells","rockets","cells","fuel","hazmat","berserk","supercharge","regen","radar","invuln"]}
+01:24:10   PASS E4M9 loads on the cryo theme
+01:24:10   PASS E4M9 has new monsters in its roster
+01:24:10   PASS E4M9 has jump pads (2)
+01:24:10   PASS E4M9 The Silent Greenhouse is the fourth secret sector
+01:24:13   PASS key Digit0 selects rail (RAILSPIKE)
+01:24:13   PASS key Minus selects rime (RIME)
+01:24:14   PASS key Equal selects thumper (THUMPER)
+01:24:14   PASS key KeyF selects arc (ARC)
+01:24:16   PASS rail fires with real J input and spends cells
+01:24:16   PASS rail hurts or chills monsters (hp 1638 -> 1518, kills 0 -> 1, chilled 0)
+01:24:18   PASS rime fires with real J input and spends fuel
+01:24:18   PASS rime hurts or chills monsters (hp 1518 -> 1486, kills 1 -> 1, chilled 1)
+01:24:20   PASS thumper fires with real J input and spends rockets
+01:24:20   PASS thumper hurts or chills monsters (hp 1486 -> 1406, kills 1 -> 1, chilled 2)
+01:24:21   PASS arc fires with real J input and spends cells
+01:24:21   PASS arc hurts or chills monsters (hp 1406 -> 1256, kills 1 -> 2, chilled 1)
+01:24:25   PASS fuel canister adds cryo fuel (60 -> 100)
+01:24:26   PASS nano repair pickup starts health regeneration (regen 19.7s)
+01:24:27   PASS pulse scanner pickup turns on the enemy radar
+01:24:27   PASS automap shows RADAR with the pulse scanner ( NONE · SECRETS 0/4 · KILLS 0/15 · RADAR)
+01:24:30   PASS nano repair heals over time (hp 60 -> 68, regen 17.9s left)
+01:24:30   PASS all three new pickups spawn on E4M1 and can be collected
+01:24:30   PASS stepping on a jump pad launches the player (y=2.04)
+01:24:31   PASS no page/console errors during new-content checks
+01:24:31 ===== QA DONE: ALL PASS =====
+exit=0 secs=1800

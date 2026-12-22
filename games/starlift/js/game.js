@@ -69,8 +69,10 @@
     var id = ++state.toastId;
     setTimeout(function () { if (el.parentNode) { el.classList.add("out"); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 320); } }, 2600);
   }
+  var bannerTitle = "";
   function banner(title, sub, ms) {
     var b = $("banner");
+    bannerTitle = title || "";
     $("bannerTitle").textContent = title || "";
     $("bannerSub").textContent = sub || "";
     b.classList.add("show");
@@ -1343,18 +1345,21 @@
     var sub = phase2 ? "The rocket is away · all engines nominal" : "Main engine start · flame trench clear";
     var phT = phase2 ? (t - 1.05) : t, slide = (1 - easeOutCubic(clamp(phT / 0.3, 0, 1))) * 22;
     var small = Math.max(10, Math.round(Math.min(w, h) * 0.015));
-    var big = Math.round(clamp(Math.min(w * 0.085, h * 0.105), 28, 60));
+    var wide = w >= 720;
+    var big = wide ? Math.round(clamp(h * 0.062, 26, 46)) : Math.round(clamp(Math.min(w * 0.085, h * 0.105), 28, 60));
     c.globalAlpha *= fadeIn;
-    c.textAlign = "center";
-    var pw = Math.min(w * 0.86, 620), ph = big * 1.5 + small * 1.7, px0 = w * 0.5 - pw / 2, py0 = h * 0.83 + slide - big * 0.74;
+    c.textAlign = wide ? "left" : "center";
+    var pw = wide ? Math.min(430, w * 0.36) : Math.min(w * 0.86, 620), ph = big * 1.5 + small * 1.7;
+    var px0 = wide ? 22 : w * 0.5 - pw / 2, py0 = wide ? h * 0.6 + slide : h * 0.83 + slide - big * 0.74;
+    var tx = wide ? px0 + 18 : w * 0.5;
     c.fillStyle = "rgba(5,9,20,.66)"; roundRect(c, px0, py0, pw, ph, 16); c.fill();
     c.strokeStyle = "rgba(255,180,84,.45)"; c.lineWidth = 1.5; c.stroke();
     c.fillStyle = phase2 ? "#ffd08a" : "#8fe9f5"; c.font = "800 " + small + "px ui-monospace,monospace";
-    c.fillText(phase2 ? "PAD ONE · T+ LIFTOFF" : "PAD ONE · T- 00:00", w * 0.5, py0 + small * 1.35);
+    c.fillText(phase2 ? "PAD ONE · T+ LIFTOFF" : "PAD ONE · T- 00:00", tx, py0 + small * 1.35);
     c.fillStyle = "#fff6e4"; c.font = "900 " + big + "px ui-sans-serif,system-ui,sans-serif";
-    c.fillText(title, w * 0.5, py0 + small * 1.35 + big * 0.92);
+    c.fillText(title, tx, py0 + small * 1.35 + big * 0.92);
     c.fillStyle = "#ffd9a2"; c.font = "600 " + Math.round(small * 1.05) + "px ui-sans-serif,system-ui,sans-serif";
-    c.fillText(sub, w * 0.5, py0 + ph - small * 0.62);
+    c.fillText(sub, tx, py0 + ph - small * 0.62);
     c.globalAlpha = (1 - kOut) * 0.55; c.fillStyle = "#dbe6ff"; c.font = "600 " + Math.max(10, small * 0.9) + "px ui-monospace,monospace";
     if (w < 620) { c.textAlign = "center"; c.fillText("TAP TO SKIP", w * 0.5, bar + 22); }
     else { c.textAlign = "right"; c.fillText("CLICK OR PRESS SPACE TO SKIP", w - 18, h - bar - 12); }
@@ -1401,7 +1406,7 @@
         var cineOn = launchCine.active && !s.inBodySOI && s.alt < 9000;
         if (!s.rov) {
           if (s.heat > 0.12) drawReentryGlow(s);
-          if (state.iva) drawIVA(s);
+          if (state.iva) drawIVAOverlay(s);
         }
         if (cineOn) drawLaunchCineOverlay(ctx, W, H);
         use3D = true;
@@ -1463,6 +1468,21 @@
       c.fillStyle = "rgba(255," + (120 + Math.floor(Math.random() * 100)) + ",60," + (0.25 + Math.random() * 0.4 * k) + ")";
       c.beginPath(); c.arc(w * 0.5 + Math.cos(a) * r, h * 0.56 + Math.sin(a) * r * 0.7 - 20, 1.5 + Math.random() * 3, 0, 6.283); c.fill();
     }
+  }
+  /* Slim overlay for the 3D IVA: the frame, dashboard and window are real 3D geometry in render3d.js. */
+  function drawIVAOverlay(s) {
+    var c = ctx, w = W, h = H;
+    c.save();
+    var vg = c.createRadialGradient(w * 0.5, h * 0.52, Math.min(w, h) * 0.3, w * 0.5, h * 0.52, Math.max(w, h) * 0.72);
+    vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(2,5,14,.42)");
+    c.fillStyle = vg; c.fillRect(0, 0, w, h);
+    c.fillStyle = "rgba(6,11,24,.62)"; roundRect(c, w * 0.5 - 96, h - 96, 192, 24, 12); c.fill();
+    c.fillStyle = "#ffd9a2"; c.font = "700 10px ui-monospace,monospace"; c.textAlign = "center";
+    c.fillText("COMMAND SEAT · IVA · I TO EXIT", w * 0.5, h - 80);
+    c.strokeStyle = "rgba(160,220,255,.45)"; c.lineWidth = 1.5;
+    var cx = w * 0.5, cy = h * 0.46;
+    c.beginPath(); c.moveTo(cx - 16, cy); c.lineTo(cx - 6, cy); c.moveTo(cx + 6, cy); c.lineTo(cx + 16, cy); c.moveTo(cx, cy - 16); c.lineTo(cx, cy - 6); c.moveTo(cx, cy + 6); c.lineTo(cx, cy + 16); c.stroke();
+    c.textAlign = "left"; c.restore();
   }
   function drawIVA(s) {
     var c = ctx, w = W, h = H;
@@ -2535,10 +2555,15 @@
     if (sim.landed) flagT += dt;
     if (launchCine.active) {
       launchCine.t += dt;
-      if (launchCine.t >= launchCine.dur) {
+      if (launchCine.t >= launchCine.dur || sim.relAltitude() > 9000 || sim.body !== "verdant") {
         launchCine.active = false; setCineHud(false);
-        if (sim && sim.relAltitude() < 12000) banner("LIFTOFF", "Hold the climb past 5 km, then cut throttle and open the chute to bring the crew home.", 3400);
+        if (sim && sim.relAltitude() < 12000 && sim.body === "verdant") banner("LIFTOFF", "Hold the climb past 5 km, then cut throttle and open the chute to bring the crew home.", 3400);
       }
+    }
+    /* a stale LIFTOFF banner must not hang over orbit or space */
+    if (bannerTitle === "LIFTOFF" && (sim.relAltitude() > 45000 || sim.body !== "verdant") && $("banner").classList.contains("show")) {
+      $("banner").classList.remove("show");
+      if (state.bannerTimer) { clearTimeout(state.bannerTimer); state.bannerTimer = null; }
     }
     if (state.overlay) { updateParticles(dt * 0.2); return; }
     if (sim.eva) {

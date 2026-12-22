@@ -28,7 +28,7 @@
     scoreTxt: $("scoreTxt"), comboTxt: $("comboTxt"), crosshair: $("crosshair"), hitmark: $("hitmark"), prompt: $("prompt"), promptTxt: $("promptTxt"),
     banner: $("banner"), bannerSub: $("bannerSub"), bannerTitle: $("bannerTitle"), feed: $("feed"), floaters: $("floaters"), powerRow: $("powerRow"),
     hpTxt: $("hpTxt"), armorTxt: $("armorTxt"), hpFill: $("hpFill"), armorFill: $("armorFill"), hpBar: document.querySelector(".bar.hp"), armorBar: document.querySelector(".bar.armor"), visor: $("visor"),
-    weaponName: $("weaponName"), weaponSub: $("weaponSub"), slotsWrap: $("weaponSlots"), slots: [],
+    weaponName: $("weaponName"), weaponSub: $("weaponSub"), ammoBig: $("ammoBig"), slotsWrap: $("weaponSlots"), slots: [],
     lockHint: $("lockHint"), touch: $("touch"), tStick: $("tStick"), tKnob: $("tKnob"), tFire: $("tFire"), tJump: $("tJump"), tSwap: $("tSwap"), tUse: $("tUse"), tMap: $("tMap"),
     hurt: $("hurt"), lowHp: $("lowHp"), mapOverlay: $("mapOverlay"), mapCanvas: $("mapCanvas"), mapInfo: $("mapInfo"),
     title: $("title"), titleMeta: $("titleMeta"), startBtn: $("startBtn"), continueBtn: $("continueBtn"), levelsBtn: $("levelsBtn"), howBtn: $("howBtn"),
@@ -68,7 +68,7 @@
   var backpack = false, areaMap = false, teleportCd = 0, teleportLock = false, crushT = 0, respawnT = 26, deadSpawns = [], infightsSeen = 0;
   var regenT = 0, regenTick = 0, radar = false, jumpCd = 0;
   var bannerTimer = 0, titleT = 0, emberAcc = 0, worldTime = 0, visorT = 0, crossGapCache = -1, howReturn = "title", currentMusic = "none", lastT = 0, titleBoss = null, titleLights = [], titleCoreGlow = null;
-  var introT = 0, INTRO_DUR = 2.35, introLook = 0, bossCardT = 0, bossCardShown = false, hitmarkKillT = 0, dmgArrows = [], scorchDecals = [], scorchGeo = null, scorchMat = null;
+  var introT = 0, INTRO_DUR = 2.35, introLook = 0, bossCardT = 0, bossCardShown = false, hitmarkKillT = 0, dmgArrows = [], scorchDecals = [], scorchGeo = null, scorchMat = null, bloodDecals = [], bloodGeo = null, bloodMat = null;
   var storyEpisode = 0, storyAction = "begin", mapOpen = false, mapTemp = false, promptState = false, promptMode = "", powerKey = "", titleSceneActive = false;
   var ctx = null;
 
@@ -513,6 +513,10 @@
     setText(D.comboTxt, stats.combo >= 2 && stats.comboT > 0 ? "×" + stats.combo + " COMBO" : "");
     var cur = Wp.LIST[currentWeapon];
     setText(D.weaponName, cur ? cur.name : ""); setText(D.weaponSub, cur ? cur.sub : "");
+    if (D.ammoBig) {
+      setText(D.ammoBig, cur ? (cur.ammo ? String(ammo[cur.ammo]) : "\u221e") : "");
+      D.ammoBig.classList.toggle("low", !!cur && !!cur.ammo && ammo[cur.ammo] <= Math.ceil(ammoCap(cur.ammo) * 0.2));
+    }
     for (var i = 0; i < D.slots.length; i++) {
       var sl = D.slots[i], w = Wp.LIST[i], has = owned[i], at = w.ammo ? ammo[w.ammo] : Infinity;
       sl.btn.classList.toggle("hidden", !has);
@@ -885,6 +889,8 @@
     resetDmgArrows();
     for (var sd = 0; sd < scorchDecals.length; sd++) { if (scorchDecals[sd].parent) scorchDecals[sd].parent.remove(scorchDecals[sd]); }
     scorchDecals.length = 0;
+    for (var bd = 0; bd < bloodDecals.length; bd++) { if (bloodDecals[bd].parent) bloodDecals[bd].parent.remove(bloodDecals[bd]); }
+    bloodDecals.length = 0;
     if (D.hud) D.hud.classList.remove("inIntro");
     clearFeed(); hideBanner();
     D.prompt.classList.add("hidden"); D.bossBar.classList.add("hidden");
@@ -1072,6 +1078,13 @@
       }
       syncMusic();
     } else {
+      addBlood(e.x, e.z, e.gibbed ? 1.15 : 0.78);
+      if (e.gibbed) {
+        var gcol = e.stats.blood || 0xaa1a12;
+        fx.gib(e.x, 1.0, e.z, gcol, e.stats.heavy ? 18 : 12);
+        fx.burst(e.x, 1.0, e.z, gcol, 16, 7.4, { life: 0.85, gravity: -12, drag: 1.2, up: 1.15 });
+        trauma = Math.min(1, trauma + 0.12);
+      }
       if (e.stats.heavy) { trauma = Math.min(1, trauma + 0.34); addFeed(e.stats.name + " destroyed", "good"); }
       rollDrop(e);
     }
@@ -1329,6 +1342,33 @@
     decal.position.set(x, 0.023, z); decal.scale.setScalar(scale || (0.75 + Math.random() * 0.35));
     scene.add(decal); scorchDecals.push(decal);
     if (scorchDecals.length > 14) { var old = scorchDecals.shift(); if (old.parent) old.parent.remove(old); }
+  }
+  /* Blood splats stay on the floor after a kill, so a cleared room reads like a battle. */
+  function ensureBlood() {
+    if (bloodGeo) return;
+    bloodGeo = new THREE.CircleGeometry(1.15, 16);
+    var c = document.createElement("canvas"); c.width = c.height = 64;
+    var g = c.getContext("2d");
+    var gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gr.addColorStop(0, "rgba(152,20,12,0.88)"); gr.addColorStop(0.45, "rgba(104,12,8,0.66)"); gr.addColorStop(0.8, "rgba(62,6,4,0.34)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
+    for (var i = 0; i < 16; i++) {
+      var a = Math.random() * Math.PI * 2, r = 13 + Math.random() * 18;
+      g.fillStyle = "rgba(126,14,8," + (0.32 + Math.random() * 0.36).toFixed(2) + ")";
+      g.beginPath(); g.arc(32 + Math.cos(a) * r, 32 + Math.sin(a) * r, 1 + Math.random() * 2.8, 0, Math.PI * 2); g.fill();
+    }
+    var tx = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) tx.colorSpace = THREE.SRGBColorSpace;
+    bloodMat = new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.92, depthWrite: false });
+  }
+  function addBlood(x, z, scale) {
+    if (!level || level.isSolid(x, z)) return;
+    ensureBlood();
+    var decal = new THREE.Mesh(bloodGeo, bloodMat);
+    decal.rotation.x = -Math.PI / 2; decal.rotation.z = Math.random() * Math.PI * 2;
+    decal.position.set(x + rnd(-0.18, 0.18), 0.027 + (bloodDecals.length % 6) * 0.001, z + rnd(-0.18, 0.18));
+    decal.scale.setScalar(scale || (0.6 + Math.random() * 0.45));
+    scene.add(decal); bloodDecals.push(decal);
+    if (bloodDecals.length > 26) { var old = bloodDecals.shift(); if (old.parent) old.parent.remove(old); }
   }
   function damageBarrel(b, dmg) {
     if (!b || !b.alive) return;

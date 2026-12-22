@@ -11,6 +11,17 @@ ok   mute button mutes and persists
 ok   mute button unmutes
 ok   W key swims forward
 ok   mouse drag turns the view
+ok   holding Space swims up to the surface and refills air
+ok   the diver stands on dry land at Launch Cay
+ok   air refills above water on land
+ok   HUD shows ABOVE WATER, the day clock and the island name
+ok   Launch Cay pad prompt shows 0/4 rocket parts
+ok   W walks on the island sand
+ok   Space jumps on land
+ok   the diver lands back on the sand
+ok   night falls above water and the clock shows 22:xx
+ok   morning returns above water
+ok   Signal Isle relay site is reachable on foot
 ok   prompt offers Energy Cell pickup
 ok   E collects cargo Energy Cell
 ok   E collects trench Energy Cell
@@ -41,6 +52,24 @@ ok   camp terminal read: seabase2
 ok   camp prompt at seabase3
 ok   camp terminal read: seabase3
 ok   all 3 camps give blueprints and advance to stage 4
+ok   island stop reachable: Gull Atoll supply crate
+ok   E reads Gull Atoll supply crate
+ok   Twin-Cell Tank blueprint unlocked
+ok   island stop reachable: Signal Isle relay terminal
+ok   E reads Signal Isle relay terminal
+ok   Signal Isle relay advances the story to stage 5
+ok   island stop reachable: Wreck Beach salvage terminal
+ok   E reads Wreck Beach salvage terminal
+ok   Dart Seaglide blueprint unlocked
+ok   Wreck Beach advances the story to stage 6
+ok   island stop reachable: Tower Rock survey mast
+ok   E reads Tower Rock survey mast
+ok   Abyssal Pressure Suit blueprint unlocked
+ok   Tower Rock advances the story to stage 7
+ok   four island sites read and three blueprints unlocked
+ok   island pickup prompt offers Beach Fiber
+ok   E collects Beach Fiber on the island
+ok   gathered Nickel Ore at a deep node
 ok   scan label names the fragment
 ok   hold K scans fragment 1
 ok   hold K scans fragment 2
@@ -122,20 +151,39 @@ ok   leviathan grab hurts then releases the diver
 ok   slashing a Sunfin school catches a meal
 ok   open fabricator for suit
 ok   craft Reinforced Dive Suit
+ok   Reinforced Suit raises the crush limit to 72 m
 ok   vault terminal prompt
-ok   vault read: infected, rocket blueprint, stage 5
+ok   vault read: infected and story advances to stage 8
+ok   rocket blueprint is not given by the vault any more
+ok   the story has at least 14 stages
+ok   open fabricator for Abyssal Pressure Suit
+ok   craft Abyssal Pressure Suit
+ok   Abyssal Pressure Suit raises the crush limit to 128 m
+ok   Sunken City Warden lab prompt
+ok   Sunken City zone reached
+ok   Sunken City lab gives the Aegis Warden Suit blueprint and stage 9
+ok   open fabricator for Aegis Warden Suit
+ok   craft Aegis Warden Suit
+ok   Aegis Warden Suit removes the crush limit
+ok   Glass Reef observatory prompt
+ok   Glass Reef gives the Warden Lens and stage 10
+ok   Whalefall Basin reactor prompt
+ok   Whalefall Basin gives the Reactor Core and stage 11
 ok   Bloom prompt
 ok   Bloom sample collected
 ok   open fabricator for Panacea
-ok   craft Panacea
-ok   Panacea cures the Bloom and advances to stage 6
+ok   craft Panacea from sample, lens, core and ion
+ok   Panacea cures the Bloom and advances to stage 12
+ok   Abyss Gate Atlas prompt
+ok   Atlas gives the Escape Rocket blueprint and stage 13
 ok   open fabricator for rocket parts
 ok   craft rocketHull
 ok   craft rocketDrive
 ok   craft rocketFuel
 ok   craft rocketCore
 ok   all 4 rocket parts built
-ok   pad prompt offers launch
+ok   Launch Cay pad prompt offers launch
+ok   the launch pad is on Launch Cay above water
 ok   launch starts
 ok   launch cinematic ends on victory screen
 ok   victory overlay visible
@@ -143,5 +191,6 @@ ok   victory stats show 4/4 rocket parts
 ok   victory -> Back to title
 ok   save cleared after victory (no stale Continue)
 ok   desktop: no page or console errors
+
 
 QA finished: all checks passed

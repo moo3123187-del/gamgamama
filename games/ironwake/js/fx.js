@@ -76,6 +76,43 @@
         rnd(-0.25, 0.35), rnd(0.12, 0.5), rnd(-0.25, 0.35), rnd(2.2, 4.4), Math.random() < 0.3 ? 0xffd38a : 0xff7a28, 0.05, 0.35, 0.95);
     };
 
+    /* ---------------- overkill gib chunks ---------------- */
+    var gibGeo = new THREE.BoxGeometry(0.15, 0.15, 0.15), gibs = [], gibHead = 0;
+    for (var gi = 0; gi < 28; gi++) {
+      var gm = new THREE.Mesh(gibGeo, new THREE.MeshBasicMaterial({ color: 0xaa1a12 }));
+      gm.visible = false; gm.frustumCulled = false; scene.add(gm);
+      gibs.push({ mesh: gm, on: false, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, life: 0, s: 1 });
+    }
+    fx.gib = function (x, y, z, color, count) {
+      var n = count || 10;
+      for (var i = 0; i < n; i++) {
+        var g = gibs[gibHead++ % gibs.length];
+        g.on = true; g.life = rnd(0.8, 1.45);
+        g.mesh.material.color.setHex(color || 0xaa1a12);
+        var a = Math.random() * Math.PI * 2, sp = rnd(1.4, 5.4);
+        g.mesh.position.set(x + rnd(-0.22, 0.22), y + rnd(-0.3, 0.4), z + rnd(-0.22, 0.22));
+        g.vx = Math.cos(a) * sp; g.vz = Math.sin(a) * sp; g.vy = rnd(2.2, 6.4);
+        g.rx = rnd(-11, 11); g.ry = rnd(-11, 11); g.rz = rnd(-11, 11);
+        g.s = rnd(0.55, 1.4); g.mesh.scale.set(g.s, g.s * rnd(0.55, 1.5), g.s);
+        g.mesh.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
+        g.mesh.visible = true;
+      }
+    };
+    fx.gibCount = function () { var n = 0; for (var i = 0; i < gibs.length; i++) if (gibs[i].on) n++; return n; };
+    function stepGibs(dt) {
+      for (var i = 0; i < gibs.length; i++) {
+        var g = gibs[i]; if (!g.on) continue;
+        g.life -= dt;
+        if (g.life <= 0) { g.on = false; g.mesh.visible = false; continue; }
+        g.vy -= 20 * dt;
+        g.mesh.position.x += g.vx * dt; g.mesh.position.y += g.vy * dt; g.mesh.position.z += g.vz * dt;
+        if (g.mesh.position.y < 0.09) { g.mesh.position.y = 0.09; g.vy = Math.abs(g.vy) * 0.3; g.vx *= 0.55; g.vz *= 0.55; }
+        g.mesh.rotation.x += g.rx * dt; g.mesh.rotation.y += g.ry * dt; g.mesh.rotation.z += g.rz * dt;
+        if (g.life < 0.25) { var f = Math.max(0.02, g.life / 0.25); g.mesh.scale.setScalar(g.s * f); }
+      }
+    }
+    fx.clearGibs = function () { for (var i = 0; i < gibs.length; i++) { gibs[i].on = false; gibs[i].mesh.visible = false; } };
+
     /* ---------------- tracers ---------------- */
     var tracers = [];
     for (var ti = 0; ti < 22; ti++) {
@@ -248,11 +285,11 @@
     fx.activeShocks = function () { var n = 0; for (var i = 0; i < shocks.length; i++) if (shocks[i].active) n++; return n; };
 
     fx.clear = function () {
-      fx.clearOrbs(); fx.clearShocks(); fx.clearParticles();
+      fx.clearOrbs(); fx.clearShocks(); fx.clearParticles(); fx.clearGibs();
       for (var i = 0; i < tracers.length; i++) { tracers[i].life = 0; tracers[i].line.visible = false; }
     };
     fx.update = function (dt, ctx) {
-      stepPool(sparks, dt); stepPool(embers, dt); stepTracers(dt);
+      stepPool(sparks, dt); stepPool(embers, dt); stepGibs(dt); stepTracers(dt);
       if (ctx) { stepOrbs(dt, ctx); stepShocks(dt, ctx); }
     };
     return fx;

@@ -63,6 +63,7 @@
   var armor = { head: null, chest: null, legs: null, feet: null }, armorDur = { head: 0, chest: 0, legs: 0, feet: 0 }, toolUse = {};
   var chests = {}, openChest = null, adv = {}, smelts = [], dragon = null, projectiles = [], portalT = 0, portalCd = 0, lastOverworld = null, deathCause = "", victoryT = -1;
   var newMode = "survival", invTab = "craft", craftFilter = "all", lastSpaceTap = 0, hungerDrain = 0, starveT = 0, drownT = 0, lavaT = 0, cropCoords = [];
+  var kegs = [], saplings = [];
   var quality = "high", pDirty = false, skyPaintKey = "", mobGeoCache = {}, prewarmed = false;
   var keys = {}, lmb = false, mouseDown = false, dragButton = -1, drag = null, isLocked = false, ignoreLockLoss = false;
   var touch = { moveX: 0, moveY: 0, stickId: null, lookId: null, lookX: 0, lookY: 0, jump: false, mine: false };
@@ -744,6 +745,8 @@
     torchList = scanTorches(world);
     cropCoords = [];
     for (var ci0 = 0; ci0 < w.data.length; ci0++) { var c0t = w.data[ci0]; if (c0t === B.CROP || c0t === B.CORN_CROP || c0t === B.TOMATO_CROP || c0t === B.PUMPKIN_CROP) { var cy0 = Math.floor(ci0 / (WD.WX * WD.WZ)), rem0 = ci0 % (WD.WX * WD.WZ); cropCoords.push([rem0 % WD.WX, cy0, Math.floor(rem0 / WD.WX)]); } }
+    saplings = []; kegs = [];
+    if (w.edits) for (var se0 = 0; se0 < w.edits.length; se0++) { var ed0 = w.edits[se0]; if (ed0[3] === B.SAPLING) saplings.push({ x: ed0[0], y: ed0[1], z: ed0[2], age: 0, need: rnd(5, 10) }); }
     clearChunkMeshes(); chunks = []; clearNpcs();
     for (var cz = 0; cz < WD.NCZ; cz++) for (var cx = 0; cx < WD.NCX; cx++) {
       var ch = { cx: cx, cz: cz, opaque: null, trans: null, torch: null, water: null, lava: null };
@@ -1183,9 +1186,9 @@
   function heldItem() { var id = hotbar[sel]; if (!id) return null; if (ITEMS[id] && !ITEMS[id].tool && !ITEMS[id].rod && getCount(id) <= 0) return null; return id; }
   function selectedItem() { return heldItem(); }
   function toolPrefFor(b) {
-    if (b === B.LOG || b === B.PLANKS || b === B.WORKBENCH || b === B.CHEST || b === B.BED || b === B.ACACIA_LOG || b === B.DARK_PLANKS || b === B.HAY_BALE) return "axe";
+    if (b === B.LOG || b === B.PLANKS || b === B.WORKBENCH || b === B.CHEST || b === B.BED || b === B.ACACIA_LOG || b === B.DARK_PLANKS || b === B.HAY_BALE || b === B.BLAST_KEG) return "axe";
     if (b === B.GRASS || b === B.DIRT || b === B.SAND || b === B.SNOW || b === B.CINDERSOIL || b === B.FARMLAND || b === B.MUD || b === B.SWAMP_GRASS || b === B.SAVANNA_GRASS || b === B.MESA_SAND || b === B.PACKED_PATH) return "shovel";
-    if (b === B.LEAVES || b === B.WOOL || b === B.CROP || b === B.CROP_RIPE || b === B.EMBERBLOOM || b === B.CORN_CROP || b === B.CORN_RIPE || b === B.TOMATO_CROP || b === B.TOMATO_RIPE || b === B.PUMPKIN_CROP || b === B.PUMPKIN_RIPE || b === B.ACACIA_LEAVES || b === B.VINE || b === B.REED || b === B.GLOWCAP || b === B.CACTUS) return "hoe";
+    if (b === B.LEAVES || b === B.WOOL || b === B.CROP || b === B.CROP_RIPE || b === B.EMBERBLOOM || b === B.CORN_CROP || b === B.CORN_RIPE || b === B.TOMATO_CROP || b === B.TOMATO_RIPE || b === B.PUMPKIN_CROP || b === B.PUMPKIN_RIPE || b === B.ACACIA_LEAVES || b === B.VINE || b === B.REED || b === B.GLOWCAP || b === B.CACTUS || b === B.SAPLING) return "hoe";
     return "pick";
   }
   function canMineBlock(b) {
@@ -1302,11 +1305,15 @@
     var id = heldItem(), it = id ? ITEMS[id] : null, dmg = (it && it.dmg) ? it.dmg : 2;
     if (id && enchants[id] && enchants[id].sharp) dmg += Math.round(enchants[id].sharp * 1.5);
     if (player.fx && player.fx.strength > 0) dmg = Math.round(dmg * 1.4);
+    /* falling strike: hitting a creature while you drop down lands a critical hit */
+    var crit = !player.onGround && player.vy < -0.4 && !player.flying && worldMode !== "creative";
+    if (crit) dmg = Math.round(dmg * 1.5);
     if (dimName === "void" && dragon && dragon.hp > 0) {
       var cp0 = Math.cos(player.pitch), fx0 = -Math.sin(player.yaw) * cp0, fy0 = Math.sin(player.pitch), fz0 = -Math.cos(player.yaw) * cp0;
       var dx0 = dragon.x - player.x, dy0 = (dragon.y + dragon.hitY) - (player.y + EYE), dz0 = dragon.z - player.z, d3 = Math.sqrt(dx0 * dx0 + dy0 * dy0 + dz0 * dz0) || 0.001;
       if (d3 < 7.4 && (dx0 * fx0 + dy0 * fy0 + dz0 * fz0) / d3 > 0.25) {
         damageDragon(dmg);
+        if (crit) { burstPuff(dragon.x, dragon.y + dragon.hitY, dragon.z, 0xffe27a, 10, 1.4); floatText("CRIT -" + dmg, dragon.x, dragon.y + dragon.hitY + 0.7, dragon.z, ""); }
         if (id && enchants[id] && enchants[id].vamp && Math.random() < enchants[id].vamp * 0.22) heal(1);
         if (worldMode !== "creative") wearTool(1);
         return true;
@@ -1318,7 +1325,8 @@
     var dx = m.x - player.x, dz = m.z - player.z, dl = Math.hypot(dx, dz) || 1;
     m.kx = dx / dl * 5.6; m.kz = dz / dl * 5.6; if (m.onGround) { m.vy = 3.3; m.onGround = false; }
     burstPuff(m.x, m.y + hy2, m.z, m.def.passive ? 0xf0c0b0 : 0x8b5cab, 6, 1.1);
-    floatText("-" + dmg, m.x, m.y + hy2 + 0.75, m.z, "");
+    if (crit) burstPuff(m.x, m.y + hy2 + 0.2, m.z, 0xffe27a, 8, 1.3);
+    floatText((crit ? "CRIT -" : "-") + dmg, m.x, m.y + hy2 + 0.75, m.z, "");
     audio.sfx("hit"); player.shake = Math.max(player.shake, 0.3);
     if (m.def.passive) m.hurtFlee = 4.5;
     if (id && enchants[id] && enchants[id].vamp && Math.random() < enchants[id].vamp * 0.22) heal(1);
@@ -1349,7 +1357,7 @@
     if (!creative) {
       if (b === B.LEAVES) {
         var r = Math.random();
-        if (r < 0.26) addItem("apple", 1, false); else if (r < 0.5) addItem("stick", 1, false); else if (r < 0.74) addItem("leaves", 1, false); else if (r < 0.86) addItem("seeds", 1, false);
+        if (r < 0.14) addItem("sapling", 1, false); else if (r < 0.36) addItem("apple", 1, false); else if (r < 0.58) addItem("stick", 1, false); else if (r < 0.8) addItem("leaves", 1, false); else if (r < 0.9) addItem("seeds", 1, false);
       } else if (b === B.SWAMP_GRASS) {
         var rs2 = Math.random(); if (rs2 < 0.2) addItem("seeds", 1, false); else if (rs2 < 0.3) addItem("glowcap", 1, false); else addItem("mud", 1, false);
       } else if (b === B.SAVANNA_GRASS) {
@@ -1521,6 +1529,7 @@
     if (b === B.DOOR_CLOSED || b === B.DOOR_OPEN) return toggleDoor(t.x, t.y, t.z);
     if (b === B.PLATE_OFF || b === B.PLATE_ON) { feedText("Pressure plates work when you stand on them", ""); return true; }
     if (b === B.PISTON) { feedText("Pistons push when sparkwire powers them", ""); return true; }
+    if (b === B.BLAST_KEG) return igniteKeg(t.x, t.y, t.z, 2.2);
     return false;
   }
   function tryPlace() {
@@ -1537,6 +1546,50 @@
     if (id === "fishing_rod") { placeCd = 0.3; if (fishing.active) return reelRod(); return castRod(); }
     if (!id) return false;
     var it = ITEMS[id];
+    /* wheat: feed a farm animal. Two fed animals of the same kind make a baby. */
+    if (id === "wheat") {
+      var fm = findMobInFront();
+      if (fm && fm.def.passive && FARM_ANIMALS[fm.type] && !fm.baby) {
+        placeCd = 0.35; swing = 1;
+        if (fm.breedCd > 0) { feedText(fm.def.name + " needs a rest before breeding again", "warn"); audio.sfx("error"); return true; }
+        if (worldMode !== "creative" && getCount("wheat") <= 0) return false;
+        if (worldMode !== "creative") removeItem("wheat", 1);
+        burstPuff(fm.x, fm.y + fm.def.hitY + 0.5, fm.z, 0xff7fa8, 7, 0.9); audio.sfx("eat");
+        var mate = null, md2 = 1e9;
+        for (var mi = 0; mi < mobs.length; mi++) {
+          var om = mobs[mi]; if (!om || om === fm || om.type !== fm.type || om.baby || om.loveT <= 0 || om.breedCd > 0) continue;
+          var dm2 = Math.hypot(om.x - fm.x, om.z - fm.z); if (dm2 < 7 && dm2 < md2) { md2 = dm2; mate = om; }
+        }
+        if (mate) {
+          fm.loveT = 0; mate.loveT = 0; fm.breedCd = 28; mate.breedCd = 28;
+          var bx2 = (fm.x + mate.x) / 2, bz2 = (fm.z + mate.z) / 2, by2 = Math.max(fm.y, mate.y) + 0.02;
+          var baby = spawnMob(fm.type, bx2, by2, bz2);
+          baby.baby = true; baby.growT = 70; baby.hp = baby.maxHp = Math.max(3, Math.ceil(fm.def.hp * 0.5));
+          burstPuff(bx2, by2 + 0.5, bz2, 0xffb3cd, 12, 1.3);
+          floatText("A baby " + fm.def.name + "!", bx2, by2 + 1.3, bz2, "");
+          audio.sfx("levelup"); addXp(3);
+        } else {
+          fm.loveT = 22;
+          floatText("\u2665", fm.x, fm.y + fm.def.hitY + 0.9, fm.z, "");
+          feedText("Fed " + fm.def.name + " wheat. Feed a second " + fm.def.name + " nearby to breed", "");
+        }
+        return true;
+      }
+    }
+    /* sapling: right-click grass or dirt to plant a new oak tree */
+    if (it.block === B.SAPLING) {
+      var soil = target ? target.block : 0;
+      if (target && target.ny === 1 && (soil === B.GRASS || soil === B.DIRT || soil === B.SWAMP_GRASS || soil === B.SAVANNA_GRASS || soil === B.MUD)) {
+        var px2 = target.x, py2 = target.y + 1, pz2 = target.z;
+        if (WD.get(world, px2, py2, pz2) === B.AIR) {
+          setWorldBlock(px2, py2, pz2, B.SAPLING); saplings.push({ x: px2, y: py2, z: pz2, age: 0, need: rnd(5, 10) });
+          if (worldMode !== "creative") removeItem(id, 1);
+          stats.placed++; placeCd = 0.24; swing = 1; audio.sfx("place"); burstPuff(px2 + 0.5, py2 + 0.3, pz2 + 0.5, 0x7dbd5a, 5, 0.8);
+          target = null; saveTimer = Math.max(saveTimer, 3.5); return true;
+        }
+      }
+      feedText("Saplings need grass or dirt to grow", "warn"); audio.sfx("error"); placeCd = 0.4; return false;
+    }
     if (it.food) { eatSelected(id); placeCd = 0.3; return true; }
     if (it.potion) { placeCd = 0.3; return drinkPotion(id); }
     var seedCrop = id === "seeds" ? B.CROP : id === "corn_seeds" ? B.CORN_CROP : id === "tomato_seeds" ? B.TOMATO_CROP : id === "pumpkin_seeds" ? B.PUMPKIN_CROP : 0;
@@ -2165,6 +2218,7 @@
     return out;
   }
   /* Mob table: style drives movement and limb animation. Drops are [item, count, chance]. */
+  var FARM_ANIMALS = { cow: 1, pig: 1, sheep: 1, chicken: 1 };
   var MOB_DEFS = {
     gloam: { name: "Gloamling", style: "hopper", hw: 0.32, hh: 0.86, hp: 12, spd: 0.65, dmg: 2, hostile: true, night: true, xp: 4, hitY: 0.5, drops: [["apple", 1, 0.12], ["stick", 1, 0.3], ["seeds", 1, 0.15]] },
     husk: { name: "Husk", style: "humanoid", hw: 0.26, hh: 1.74, hp: 20, spd: 1.72, dmg: 4, hostile: true, night: true, undead: true, xp: 5, hitY: 1.05, drops: [["coal", 1, 0.25], ["iron", 1, 0.08], ["bread", 1, 0.06]] },
@@ -2187,7 +2241,7 @@
     goldmane: { name: "Goldmane", style: "quad", hw: 0.44, hh: 1.05, hp: 24, spd: 2.6, dmg: 5, hostile: true, diurnal: true, biome: 7, xp: 9, hitY: 0.58, drops: [["raw_beef", 1, 0.7], ["leather", 1, 0.5]] },
     gazelle: { name: "Gazelle", style: "quad", hw: 0.38, hh: 1.12, hp: 9, spd: 2.0, passive: true, biome: 7, xp: 2, hitY: 0.62, drops: [["raw_mutton", 1, 1], ["leather", 1, 0.3]] },
     frostfang: { name: "Frostfang", style: "quad", hw: 0.4, hh: 0.95, hp: 22, spd: 2.5, dmg: 5, hostile: true, night: true, biome: 3, xp: 8, hitY: 0.52, drops: [["leather", 1, 0.7], ["raw_mutton", 1, 0.6]] },
-    mire_hydra: { name: "Mire Hydra", style: "humanoid", hw: 0.78, hh: 2.3, hp: 280, spd: 1.45, dmg: 7, hostile: true, ranged: 11, boss: true, biome: 5, xp: 60, hitY: 1.55, drops: [["hydra_scale", 2, 1], ["hydra_scale", 1, 0.6], ["diamond", 1, 0.6], ["glowcap", 3, 1]] }
+    mire_hydra: { name: "Mire Hydra", style: "humanoid", hw: 0.78, hh: 2.3, hp: 320, spd: 1.45, dmg: 7, hostile: true, ranged: 11, boss: true, biome: 5, xp: 60, hitY: 2.2, scale: 1.15, drops: [["hydra_scale", 2, 1], ["hydra_scale", 1, 0.6], ["diamond", 1, 0.6], ["glowcap", 3, 1]] }
   };
   var HOSTILE_TYPES = ["husk", "gloam", "rattler", "boomer", "skitter", "voidstalker"];
   var PASSIVE_TYPES = ["pig", "cow", "sheep", "chicken"];
@@ -2298,22 +2352,58 @@
       return true;
     }
     if (type === "mire_hydra") {
-      var HG = 0x2f6a4a, HG2 = 0x3f8a5c, HL = 0x7fbf72, HD = 0x1f4430, HH = 0xe8e0b8, HGL = 0xa8ff6a;
-      mesh(root, [[1.1, 1.05, 0.9, 0, 1.15, 0, 0, 0, 0, HG], [0.8, 0.5, 0.14, 0, 1.05, -0.46, 0, 0, 0, HL], [0.5, 0.3, 0.2, 0, 1.68, 0.5, 0.2, 0, 0, HD], [0.36, 0.24, 0.16, 0, 1.92, 0.32, 0.3, 0, 0, HG2], [0.1, 0.42, 0.2, -0.34, 1.84, 0.5, 0.3, 0, 0.3, HH], [0.1, 0.42, 0.2, 0.34, 1.84, 0.5, 0.3, 0, -0.3, HH]]);
-      mesh(root, [[0.1, 0.1, 0.1, 0, 1.35, -0.5, 0, 0, 0, HGL], [0.08, 0.08, 0.08, -0.28, 1.2, -0.48, 0, 0, 0, HGL], [0.08, 0.08, 0.08, 0.28, 1.2, -0.48, 0, 0, 0, HGL]], true);
-      parts.head = group(0, 1.92, -0.3);
-      mesh(parts.head, [[0.5, 0.42, 0.66, 0, 0.08, -0.28, 0, 0, 0, HG2], [0.36, 0.22, 0.4, 0, -0.04, -0.62, 0.08, 0, 0, HL], [0.1, 0.3, 0.1, -0.2, 0.32, 0.02, -0.3, 0, 0.3, HH], [0.1, 0.3, 0.1, 0.2, 0.32, 0.02, -0.3, 0, -0.3, HH], [0.08, 0.14, 0.06, -0.12, -0.16, -0.5, 0, 0, 0, HH], [0.08, 0.14, 0.06, 0.12, -0.16, -0.5, 0, 0, 0, HH]]);
-      mesh(parts.head, [[0.1, 0.09, 0.04, -0.17, 0.14, -0.42, 0, 0, 0.2, HGL], [0.1, 0.09, 0.04, 0.17, 0.14, -0.42, 0, 0, -0.2, HGL]], true);
-      var hyHead = function (side) {
-        var gr = group(side * 0.52, 1.7, -0.1);
-        mesh(gr, [[0.22, 0.24, 0.6, 0, 0.02, -0.2, 0.12, side * 0.25, 0, HG], [0.34, 0.3, 0.46, 0, 0.06, -0.56, 0.08, side * 0.3, 0, HG2], [0.26, 0.16, 0.3, 0, -0.02, -0.82, 0.1, side * 0.3, 0, HL], [0.08, 0.22, 0.08, side * 0.14, 0.26, -0.5, -0.25, 0, side * -0.3, HH]]);
-        mesh(gr, [[0.08, 0.07, 0.04, side * 0.13, 0.12, -0.72, 0, 0, side * 0.25, HGL], [0.08, 0.07, 0.04, side * -0.05, 0.12, -0.72, 0, 0, side * 0.25, HGL]], true);
+      var HG = 0x2f6a4a, HG2 = 0x3f8a5c, HL = 0x7fbf72, HD = 0x1f4430, HH = 0xe8e0b8, HGL = 0xa8ff6a, HGB = 0x25543a;
+      /* barrel body, pale belly, spiny hump, ridge spines and a long curling tail */
+      mesh(root, [
+        [1.18, 1.0, 0.92, 0, 1.12, 0.06, 0, 0, 0, HG],
+        [0.9, 0.5, 0.64, 0, 1.72, 0.16, -0.12, 0, 0, HG2],
+        [0.82, 0.5, 0.12, 0, 1.02, -0.43, 0, 0, 0, HL],
+        [0.56, 0.26, 0.1, 0, 1.06, -0.51, 0, 0, 0, HGB],
+        [0.22, 0.3, 0.34, 0, 1.9, 0.5, 0.5, 0, 0, HD],
+        [0.16, 0.24, 0.24, 0, 1.6, 0.84, 0.85, 0, 0, HD],
+        [0.16, 0.36, 0.16, 0, 2.0, 0.18, -0.12, 0, 0, HH],
+        [0.12, 0.28, 0.12, 0, 1.9, 0.5, -0.3, 0, 0, HH],
+        [0.1, 0.22, 0.1, -0.34, 1.84, 0.28, -0.15, 0, 0.35, HH],
+        [0.1, 0.22, 0.1, 0.34, 1.84, 0.28, -0.15, 0, -0.35, HH],
+        [0.52, 0.52, 0.86, 0, 0.74, 0.82, -0.28, 0, 0, HG],
+        [0.38, 0.38, 0.78, 0, 0.5, 1.42, -0.36, 0, 0, HG2],
+        [0.26, 0.26, 0.62, 0, 0.32, 1.96, -0.44, 0, 0, HD],
+        [0.34, 0.16, 0.34, 0, 0.24, 2.28, -0.5, 0, 0, HH]
+      ]);
+      mesh(root, [[0.12, 0.12, 0.1, -0.3, 1.3, -0.4, 0, 0, 0, HGL], [0.1, 0.1, 0.1, 0.27, 1.18, -0.4, 0, 0, 0, HGL], [0.12, 0.12, 0.1, 0, 1.46, -0.37, 0, 0, 0, HGL]], true);
+      /* two side necks rise from the shoulders so the heads can sway and lunge */
+      function hyNeck(side) {
+        var gr = group(side * 0.48, 1.64, -0.02);
+        mesh(gr, [
+          [0.32, 0.86, 0.32, side * 0.1, 0.34, -0.04, 0.16, 0, side * -0.26, HG2],
+          [0.44, 0.38, 0.5, side * 0.3, 0.8, -0.24, 0.1, side * -0.28, side * -0.22, HG],
+          [0.32, 0.2, 0.42, side * 0.4, 0.7, -0.6, 0.1, side * -0.28, 0, HL],
+          [0.26, 0.1, 0.3, side * 0.4, 0.6, -0.6, 0.1, side * -0.28, 0, HGB],
+          [0.07, 0.3, 0.1, side * 0.16, 1.04, -0.14, -0.25, 0, side * 0.32, HH],
+          [0.07, 0.3, 0.1, side * 0.48, 1.0, -0.2, -0.25, 0, side * 0.5, HH],
+          [0.06, 0.15, 0.06, side * 0.34, 0.62, -0.64, 0.2, 0, 0, HH],
+          [0.06, 0.15, 0.06, side * 0.5, 0.64, -0.64, 0.2, 0, 0, HH]
+        ]);
+        mesh(gr, [[0.09, 0.08, 0.04, side * 0.26, 0.86, -0.5, 0, side * -0.2, 0, HGL], [0.09, 0.08, 0.04, side * 0.46, 0.86, -0.53, 0, side * -0.2, 0, HGL]], true);
         return gr;
-      };
-      hyHead(-1); hyHead(1);
-      var hyArm = function (side) { var gr = group(side * 0.68, 1.35, 0); mesh(gr, [[0.34, 0.9, 0.4, 0, -0.42, 0, 0, 0, 0, HG], [0.4, 0.3, 0.46, 0, -0.92, -0.06, 0, 0, 0, HG2], [0.1, 0.3, 0.12, side * 0.08, -1.12, -0.2, 0.3, 0, 0, HH], [0.1, 0.24, 0.12, side * -0.06, -1.14, -0.2, 0.3, 0, 0, HH]]); return gr; };
+      }
+      parts.neckL = hyNeck(-1); parts.neckR = hyNeck(1);
+      /* centre neck and head rise between the two side heads */
+      parts.head = group(0, 1.78, -0.16);
+      mesh(parts.head, [
+        [0.38, 0.92, 0.38, 0, 0.32, -0.06, 0.18, 0, 0, HG2],
+        [0.5, 0.42, 0.56, 0, 0.92, -0.28, 0.12, 0, 0, HG],
+        [0.36, 0.22, 0.44, 0, 0.82, -0.68, 0.12, 0, 0, HL],
+        [0.3, 0.1, 0.32, 0, 0.71, -0.68, 0.12, 0, 0, HGB],
+        [0.08, 0.34, 0.12, -0.22, 1.22, -0.18, -0.3, 0, 0.32, HH],
+        [0.08, 0.34, 0.12, 0.22, 1.22, -0.18, -0.3, 0, -0.32, HH],
+        [0.07, 0.17, 0.07, -0.13, 0.74, -0.7, 0.25, 0, 0, HH],
+        [0.07, 0.17, 0.07, 0.13, 0.74, -0.7, 0.25, 0, 0, HH]
+      ]);
+      mesh(parts.head, [[0.11, 0.09, 0.05, -0.17, 0.98, -0.55, 0, 0, 0.2, HGL], [0.11, 0.09, 0.05, 0.17, 0.98, -0.55, 0, 0, -0.2, HGL]], true);
+      var hyArm = function (side) { var gr = group(side * 0.72, 1.32, 0); mesh(gr, [[0.36, 0.92, 0.42, 0, -0.42, 0, 0, 0, 0, HG], [0.42, 0.32, 0.48, 0, -0.94, -0.06, 0, 0, 0, HG2], [0.1, 0.32, 0.12, side * 0.08, -1.14, -0.2, 0.3, 0, 0, HH], [0.1, 0.26, 0.12, side * -0.06, -1.16, -0.2, 0.3, 0, 0, HH]]); return gr; };
       parts.armL = hyArm(-1); parts.armR = hyArm(1);
-      var hyLeg = function (side) { var gr = group(side * 0.34, 0.78, 0); mesh(gr, [[0.4, 0.76, 0.5, 0, -0.38, 0, 0, 0, 0, HG], [0.46, 0.16, 0.62, 0, -0.7, -0.04, 0, 0, 0, HL]]); return gr; };
+      var hyLeg = function (side) { var gr = group(side * 0.36, 0.8, 0); mesh(gr, [[0.42, 0.78, 0.52, 0, -0.38, 0, 0, 0, 0, HG], [0.48, 0.16, 0.64, 0, -0.7, -0.04, 0, 0, 0, HL]]); return gr; };
       parts.legL = hyLeg(-1); parts.legR = hyLeg(1);
       return true;
     }
@@ -2606,7 +2696,7 @@
     var hpBase = def.hp + ((def.hostile && dimName === "overworld") ? Math.min(8, Math.max(0, day - 1) * 2) : 0);
     var m = { type: type, def: def, group: g, x: x, y: y, z: z, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, yaw: 0, onGround: false, hp: hpBase, maxHp: hpBase,
       age: Math.random() * 10, seed: Math.random() * 10, flashT: 0, stun: 0, attackCd: 0.6, hopT: rnd(0.35, 0.9), lunge: 0, parts: parts, mats: mats, flashMats: flashMats, disposeMats: mats,
-      wanderT: rnd(0.5, 2.5), wx: 0, wz: 0, hurtFlee: 0, fuse: -1, tpCd: rnd(1.5, 4), shootCd: rnd(0.5, 2), leapCd: rnd(1, 2), dead: false };
+      wanderT: rnd(0.5, 2.5), wx: 0, wz: 0, hurtFlee: 0, fuse: -1, tpCd: rnd(1.5, 4), shootCd: rnd(0.5, 2), leapCd: rnd(1, 2), dead: false, loveT: 0, breedCd: 0, baby: false, growT: 0 };
     g.position.set(x, y, z); scene.add(g); mobSeq++; return m;
   }
   function spawnMob(type, x, y, z) { var m = createMob(type, x, y, z); mobs.push(m); return m; }
@@ -2677,7 +2767,7 @@
   function explodeAt(x, y, z, power, cause) {
     audio.sfx("explode");
     burstPuff(x, y + 0.4, z, 0xffd24a, 18, 3.4); burstPuff(x, y + 0.4, z, 0x6a6a6a, 18, 3.0); burstPuff(x, y + 0.4, z, 0xff7a1c, 12, 2.6);
-    var r = Math.ceil(power), dirty = {}, rebuild = [];
+    var r = Math.ceil(power), dirty = {}, rebuild = [], chain = [];
     for (var dx = -r; dx <= r; dx++) for (var dy = -r; dy <= r; dy++) for (var dz = -r; dz <= r; dz++) {
       var d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > power || d < 0.001) continue;
       var bx = Math.floor(x) + dx, by = Math.floor(y) + dy, bz = Math.floor(z) + dz;
@@ -2685,6 +2775,7 @@
       var cur = WD.get(world, bx, by, bz); var dd = DEFS[cur];
       if (!cur || cur === B.AIR || cur === B.BEDROCK || cur === B.VOIDSTONE || cur === B.PALE_ALTAR || cur === B.WATER || cur === B.LAVA) continue;
       if (dd && (dd.portal || dd.hard > 3.6 || cur === B.CHEST || cur === B.FURNACE || cur === B.WORKBENCH)) continue;
+      if (cur === B.BLAST_KEG) chain.push([bx, by, bz]);
       WD.setEdit(world, bx, by, bz, B.AIR);
       var ck = Math.floor(bx / WD.CH) + "," + Math.floor(bz / WD.CH);
       if (!dirty[ck]) { dirty[ck] = 1; rebuild.push([Math.floor(bx / WD.CH), Math.floor(bz / WD.CH)]); }
@@ -2704,17 +2795,77 @@
         if (m.hp <= 0 && mobs.indexOf(m) >= 0) killMob(m, true);
       }
     }
+    /* other kegs inside the blast catch the spark and go off a moment later */
+    for (var ci9 = 0; ci9 < chain.length; ci9++) {
+      var ck9 = chain[ci9];
+      if (queueKeg(ck9[0], ck9[1], ck9[2], rnd(0.18, 0.42))) audio.sfx("fuse");
+    }
     player.shake = Math.max(player.shake, 0.9);
+  }
+  /* ---------------------------------------------------------------- blast kegs, saplings and tree growing */
+  function queueKeg(x, y, z, fuse) {
+    for (var q = 0; q < kegs.length; q++) if (kegs[q].x === x && kegs[q].y === y && kegs[q].z === z) return false;
+    kegs.push({ x: x, y: y, z: z, t: fuse, spark: 0 }); return true;
+  }
+  function igniteKeg(x, y, z, fuse) {
+    if (WD.get(world, x, y, z) !== B.BLAST_KEG) return false;
+    if (!queueKeg(x, y, z, fuse)) return true;
+    audio.sfx("fuse"); swing = 1; feedText("Blast Keg lit! Get clear!", "warn"); floatText("Lit!", x + 0.5, y + 1.25, z + 0.5, "");
+    return true;
+  }
+  function detonateKeg(k) {
+    if (WD.get(world, k.x, k.y, k.z) === B.BLAST_KEG) { setWorldBlock(k.x, k.y, k.z, B.AIR); stats.mined++; }
+    explodeAt(k.x + 0.5, k.y + 0.5, k.z + 0.5, 3.3, "You were caught in a Blast Keg blast");
+    saveTimer = Math.max(saveTimer, 3.5);
+  }
+  function updateKegs(dt) {
+    for (var i = kegs.length - 1; i >= 0; i--) {
+      var k = kegs[i]; k.t -= dt; k.spark += dt;
+      if (WD.get(world, k.x, k.y, k.z) !== B.BLAST_KEG) { kegs.splice(i, 1); continue; }
+      if (Math.random() < dt * 16) {
+        var fl = k.spark % 0.24 < 0.12;
+        spawnParticle({ x: k.x + 0.5 + rnd(-0.22, 0.22), y: k.y + 1.02, z: k.z + 0.5 + rnd(-0.22, 0.22), vx: rnd(-0.3, 0.3), vy: rnd(0.8, 1.9), vz: rnd(-0.3, 0.3), size: rnd(0.05, 0.1), life: rnd(0.3, 0.6), color: fl ? 0xffe27a : 0xff8a1f, grav: -2, drag: 1.2 });
+        if (Math.random() < 0.35) burstPuff(k.x + 0.5, k.y + 1.05, k.z + 0.5, 0x555555, 1, 0.4);
+      }
+      if (k.t <= 0) { kegs.splice(i, 1); detonateKeg(k); }
+    }
+  }
+  function growTreeAt(x, y, z) {
+    if (!WD.inBounds(x, y, z) || WD.get(world, x, y, z) !== B.SAPLING) return false;
+    var h = 4 + (Math.random() < 0.5 ? 1 : 0);
+    /* the trunk needs a clear column; leaves may be replaced, solid blocks block growth */
+    for (var i = 0; i <= h + 1; i++) {
+      if (y + i >= WD.WY) return false;
+      var b = WD.get(world, x, y + i, z);
+      if (i > 0 && !(b === B.AIR || b === B.LEAVES || (DEFS[b] && (DEFS[b].plant || DEFS[b].cross)))) return false;
+    }
+    for (var t = 0; t < h; t++) setWorldBlock(x, y + t, z, B.LOG);
+    /* leaf crown: two wide layers, two narrow ones, with ragged corners */
+    for (var ly = -2; ly <= 1; ly++) {
+      var rad = ly <= -1 ? 2 : 1, ty = y + h + ly;
+      for (var dx = -rad; dx <= rad; dx++) for (var dz = -rad; dz <= rad; dz++) {
+        if (dx === 0 && dz === 0 && ly < 1) continue;
+        if (rad === 2 && Math.abs(dx) === 2 && Math.abs(dz) === 2 && (ly === -2 || Math.random() < 0.45)) continue;
+        if (!WD.inBounds(x + dx, ty, z + dz)) continue;
+        var cb = WD.get(world, x + dx, ty, z + dz);
+        if (cb === B.AIR || (DEFS[cb] && (DEFS[cb].plant || DEFS[cb].cross))) setWorldBlock(x + dx, ty, z + dz, B.LEAVES);
+      }
+    }
+    burstPuff(x + 0.5, y + h * 0.6, z + 0.5, 0x7dbd5a, 16, 1.5); burstPuff(x + 0.5, y + h + 0.4, z + 0.5, 0x5fae46, 10, 1.2);
+    audio.sfx("break_leaves"); saveTimer = Math.max(saveTimer, 3.5);
+    return true;
   }
   function updateMobs(dt) {
     for (var i = mobs.length - 1; i >= 0; i--) {
       var m = mobs[i]; if (!m) continue; var def = m.def;
-      m.age += dt; m.flashT -= dt; m.stun -= dt; m.attackCd -= dt; m.lunge = damp(m.lunge, 0, 7, dt); m.hopT -= dt; m.tpCd -= dt; m.shootCd -= dt; m.leapCd -= dt; m.hurtFlee = Math.max(0, m.hurtFlee - dt); m.wanderT -= dt;
+      m.age += dt; m.flashT -= dt; m.stun -= dt; m.attackCd -= dt; m.lunge = damp(m.lunge, 0, 7, dt); m.hopT -= dt; m.tpCd -= dt; m.shootCd -= dt; m.leapCd -= dt; m.hurtFlee = Math.max(0, m.hurtFlee - dt); m.wanderT -= dt; m.loveT = Math.max(0, m.loveT - dt); m.breedCd = Math.max(0, m.breedCd - dt);
       m.kx *= Math.exp(-5 * dt); m.kz *= Math.exp(-5 * dt);
       if (m.flashT <= 0 && m.wasFlash) { m.wasFlash = false; for (var fm = 0; fm < m.flashMats.length; fm++) m.flashMats[fm].emissive.setHex(0x000000); }
       if (m.flashT > 0 && !m.wasFlash) { m.wasFlash = true; for (var fn = 0; fn < m.flashMats.length; fn++) m.flashMats[fn].emissive.setHex(0x8a3218); }
       var dx = player.x - m.x, dz = player.z - m.z, dist = Math.hypot(dx, dz), dy = player.y - m.y;
       if (dist > 64 || Math.abs(dy) > 32) { mobs.splice(i, 1); disposeMob(m); continue; }
+      if (m.growT > 0) { m.growT -= dt; if (m.growT <= 0) { m.baby = false; m.growT = 0; m.hp = m.maxHp = def.hp; burstPuff(m.x, m.y + def.hitY, m.z, 0xffd9e8, 10, 1.0); } }
+      if (m.loveT > 0 && Math.random() < dt * 2.4) spawnParticle({ x: m.x + rnd(-0.3, 0.3), y: m.y + def.hitY + rnd(0.5, 0.9), z: m.z + rnd(-0.3, 0.3), vx: 0, vy: rnd(0.5, 1.1), vz: 0, size: rnd(0.07, 0.12), life: 0.6, color: 0xff86ad, grav: -0.6, drag: 1.4 });
       if (def.undead && dimName === "overworld" && !nightNow() && mode === "playing" && mobAtSkyLight(m)) {
         m.burnAcc = (m.burnAcc || 0) + dt;
         if (Math.random() < dt * 10) spawnParticle({ x: m.x + rnd(-0.3, 0.3), y: m.y + def.hitY + rnd(0, 0.6), z: m.z + rnd(-0.3, 0.3), vx: 0, vy: rnd(0.8, 1.6), vz: 0, size: rnd(0.05, 0.1), life: 0.4, color: 0xff9a3a, grav: -2, drag: 1 });
@@ -2792,40 +2943,43 @@
       if (m.y < (dimName === "ember" ? 4 : -6)) { mobs.splice(i, 1); disposeMob(m); continue; }
       if (wantYaw != null) m.yaw += angDiff(m.yaw, wantYaw) * Math.min(1, dt * 8);
       var sw = Math.sin(m.age * 8) * (moving ? 1 : 0.18);
+      var ms = (m.baby ? 0.55 : 1) * (def.scale || 1);
       if (def.style === "hopper") {
         var sy = m.onGround ? 0.94 + 0.06 * Math.sin(m.age * 7) : 1.13; var sxz = 1 / Math.sqrt(sy);
-        m.group.scale.set(sxz, sy, sxz); m.group.position.set(m.x, m.y + 0.01, m.z); m.group.rotation.set(0, m.yaw, 0);
+        m.group.scale.set(sxz * ms, sy * ms, sxz * ms); m.group.position.set(m.x, m.y + 0.01, m.z); m.group.rotation.set(0, m.yaw, 0);
         var gsw = m.onGround ? Math.sin(m.age * 9) * 0.55 * moving : 0.75;
         if (m.parts.legL) { m.parts.legL.rotation.x = gsw; m.parts.legR.rotation.x = -gsw; }
         if (m.parts.armL) { var aSw = Math.sin(m.age * 6.5) * 0.28; m.parts.armL.rotation.x = -0.28 + aSw - m.lunge * 1.5; m.parts.armR.rotation.x = -0.28 - aSw - m.lunge * 1.5; m.parts.armL.rotation.z = -0.14; m.parts.armR.rotation.z = 0.14; }
         if (m.parts.head) { m.parts.head.rotation.x = Math.sin(m.age * 3.1) * 0.06 - m.lunge * 0.25; m.parts.head.rotation.z = Math.sin(m.age * 1.7 + m.seed) * 0.08; m.parts.head.position.y = 0.86 + Math.sin(m.age * 6) * 0.015; }
       } else if (def.style === "humanoid") {
         var hbob = Math.abs(Math.sin(m.age * 7.5)) * 0.035 * moving;
-        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y + hbob, m.z); m.group.rotation.set(0, m.yaw, 0);
+        m.group.scale.set(ms, ms, ms); m.group.position.set(m.x, m.y + hbob, m.z); m.group.rotation.set(0, m.yaw, 0);
         if (m.parts.legL) { m.parts.legL.rotation.x = sw * 0.6; m.parts.legR.rotation.x = -sw * 0.6; }
         if (m.parts.armL) { m.parts.armL.rotation.x = -sw * 0.45 - m.lunge * 1.15; m.parts.armR.rotation.x = sw * 0.45 - m.lunge * 1.15; }
         if (m.parts.head) { m.parts.head.rotation.x = Math.sin(m.age * 2.3) * 0.05 + m.lunge * 0.2; m.parts.head.rotation.z = Math.sin(m.age * 1.3 + m.seed) * 0.06; }
+        if (m.parts.neckL) { m.parts.neckL.rotation.x = Math.sin(m.age * 1.9 + 0.7) * 0.1 + m.lunge * 0.28; m.parts.neckL.rotation.z = Math.sin(m.age * 1.4) * 0.07; }
+        if (m.parts.neckR) { m.parts.neckR.rotation.x = Math.sin(m.age * 2.15 + 2.1) * 0.1 + m.lunge * 0.28; m.parts.neckR.rotation.z = Math.sin(m.age * 1.55 + 1.1) * 0.07; }
       } else if (def.style === "creeper") {
         var swell = m.fuse >= 0 ? 1 + (1 - Math.max(0, m.fuse) / 1.5) * 0.38 : 1;
-        m.group.scale.set(swell, swell, swell); m.group.position.set(m.x, m.y, m.z); m.group.rotation.set(0, m.yaw, 0);
+        m.group.scale.set(swell * ms, swell * ms, swell * ms); m.group.position.set(m.x, m.y, m.z); m.group.rotation.set(0, m.yaw, 0);
         if (m.parts.legFL) { m.parts.legFL.rotation.x = sw * 0.5; m.parts.legBR.rotation.x = -sw * 0.5; m.parts.legFR.rotation.x = -sw * 0.5; m.parts.legBL.rotation.x = sw * 0.5; }
         if (m.parts.head) { m.parts.head.rotation.x = Math.sin(m.age * 2.1) * 0.06; m.parts.head.rotation.y = Math.sin(m.age * 1.3 + m.seed) * 0.15 * (m.fuse >= 0 ? 0 : 1); }
       } else if (def.style === "spider") {
-        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y + Math.abs(Math.sin(m.age * 10)) * 0.03 * moving, m.z); m.group.rotation.set(0, m.yaw, 0);
+        m.group.scale.set(ms, ms, ms); m.group.position.set(m.x, m.y + Math.abs(Math.sin(m.age * 10)) * 0.03 * moving, m.z); m.group.rotation.set(0, m.yaw, 0);
         var spw = Math.sin(m.age * 11) * 0.2 * (moving ? 1 : 0.3);
         if (m.parts.legL) { m.parts.legL.rotation.z = spw; m.parts.legR.rotation.z = -spw; }
         if (m.parts.head) m.parts.head.rotation.x = m.lunge * 0.3;
       } else if (def.style === "floater") {
-        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y + Math.sin(m.age * 2.6 + m.seed) * 0.14, m.z); m.group.rotation.set(0, m.yaw, 0);
+        m.group.scale.set(ms, ms, ms); m.group.position.set(m.x, m.y + Math.sin(m.age * 2.6 + m.seed) * 0.14, m.z); m.group.rotation.set(0, m.yaw, 0);
         var ra = m.age * 2.2;
         if (m.parts.armL) { m.parts.armL.rotation.y = ra; m.parts.armR.rotation.y = -ra; m.parts.rodB.rotation.y = -ra * 0.8; m.parts.rodF.rotation.y = ra * 0.8; }
         if (m.parts.head) { m.parts.head.rotation.y = Math.sin(m.age * 1.4) * 0.3; m.parts.head.rotation.x = m.lunge * 0.2; }
       } else if (def.style === "quad") {
-        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y, m.z); m.group.rotation.set(0, m.yaw, 0);
+        m.group.scale.set(ms, ms, ms); m.group.position.set(m.x, m.y, m.z); m.group.rotation.set(0, m.yaw, 0);
         if (m.parts.legFL) { m.parts.legFL.rotation.x = sw * 0.55; m.parts.legBR.rotation.x = sw * 0.55; m.parts.legFR.rotation.x = -sw * 0.55; m.parts.legBL.rotation.x = -sw * 0.55; }
         if (m.parts.head) { m.parts.head.rotation.x = Math.sin(m.age * 1.6 + m.seed) * 0.08 + (m.hurtFlee > 0 ? -0.18 : 0); m.parts.head.rotation.y = Math.sin(m.age * 0.9 + m.seed) * 0.16; }
       } else if (def.style === "biped") {
-        m.group.scale.set(1, 1, 1); m.group.position.set(m.x, m.y + Math.abs(Math.sin(m.age * 9)) * 0.02 * moving, m.z); m.group.rotation.set(0, m.yaw, 0);
+        m.group.scale.set(ms, ms, ms); m.group.position.set(m.x, m.y + Math.abs(Math.sin(m.age * 9)) * 0.02 * moving, m.z); m.group.rotation.set(0, m.yaw, 0);
         if (m.parts.legL) { m.parts.legL.rotation.x = sw * 0.5; m.parts.legR.rotation.x = -sw * 0.5; }
         if (m.parts.armL) { var wf = 0.2 + Math.abs(Math.sin(m.age * 12)) * 0.5 * (moving ? 1 : 0.3); m.parts.armL.rotation.z = wf; m.parts.armR.rotation.z = -wf; }
         if (m.parts.head) { m.parts.head.position.y = 0.58 + Math.sin(m.age * 8) * 0.012 * moving; m.parts.head.rotation.x = Math.sin(m.age * 5 + m.seed) * 0.1; }
@@ -2860,6 +3014,14 @@
         for (var k = 0; k < 4; k++) { var dx = k === 0 ? 1 : k === 1 ? -1 : 0, dz = k === 2 ? 1 : k === 3 ? -1 : 0; if (WD.get(world, x + dx, y, z + dz) === B.GRASS) { near = true; break; } }
         if (near) { setWorldBlock(x, y, z, B.GRASS); changed++; }
       }
+    }
+    /* planted saplings grow into full oak trees after a short wait */
+    for (var si = saplings.length - 1; si >= 0; si--) {
+      var sp = saplings[si];
+      if (WD.get(world, sp.x, sp.y, sp.z) !== B.SAPLING) { saplings.splice(si, 1); continue; }
+      if (Math.abs(sp.x + 0.5 - player.x) > 44 || Math.abs(sp.z + 0.5 - player.z) > 44) continue;
+      sp.age++;
+      if (sp.age >= sp.need) { if (growTreeAt(sp.x, sp.y, sp.z)) saplings.splice(si, 1); else sp.age = sp.need - 3; }
     }
   }
   function spawnHostileTypeFor(dim) {
@@ -4371,7 +4533,7 @@
       }
       updateClock(dt); updateLookKeys(dt); updatePlayerPhysics(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; renderAll(false); return; }
-      updateCameraPlay(dt); recalcTargetNow(); updateAction(dt); updateMobs(dt); updateBossBar(); updateProjectiles(dt); updateVillagers(dt); updatePlates(dt); updateFishing(dt);
+      updateCameraPlay(dt); recalcTargetNow(); updateAction(dt); updateMobs(dt); updateBossBar(); updateProjectiles(dt); updateKegs(dt); updateVillagers(dt); updatePlates(dt); updateFishing(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; floatLayer.style.display = "none"; renderAll(false); return; }
       updateDragon(dt); updateSmelting(dt); updateBrewing(dt);
       if (mode !== "playing") { if (viewRoot) viewRoot.visible = false; if (mode !== "win") floatLayer.style.display = "none"; updateParticles(dt); renderAll(false); return; }
@@ -4428,7 +4590,7 @@
         edits: world ? world.edits.slice(-60) : [], editsCount: world ? world.edits.length : 0, dims: { ember: !!dims.ember, void: !!dims.void }, stats: Object.assign({}, stats), flags: JSON.parse(JSON.stringify(flags)),
         adv: Object.keys(adv).filter(function (k) { return adv[k]; }), smelts: smelts.map(function (s) { return { out: s.out, t: s.t, total: s.total }; }),
         dragon: dragon ? { x: dragon.x, y: dragon.y, z: dragon.z, hp: dragon.hp, maxHp: dragon.maxHp, phase: dragon.phase, crystals: dragon.crystals.length } : null,
-        mobs: mobs.map(function (m) { return { type: m.type, x: m.x, y: m.y, z: m.z, hp: m.hp }; }), projectiles: projectiles.length, target: api.target };
+        mobs: mobs.map(function (m) { return { type: m.type, x: m.x, y: m.y, z: m.z, hp: m.hp, baby: !!m.baby, love: +(m.loveT || 0).toFixed(1), breedCd: +(m.breedCd || 0).toFixed(1) }; }), projectiles: projectiles.length, target: api.target };
     },
     startNew: function (seed, playIntro) { startNewWorld(seed, !playIntro); },
     continueGame: function (playIntro) { continueGame(!playIntro); },
@@ -4494,10 +4656,11 @@
     drink: function (id) { return drinkPotion(id); },
     get fx() { return JSON.parse(JSON.stringify(player.fx)); },
     get fishing() { return { active: fishing.active, state: fishing.state, bite: fishing.bite, x: fishing.x, y: fishing.y, z: fishing.z }; },
-    cast: function () { return fishing.active ? reelRod() : castRod(); },
+    get kegs() { return kegs.map(function (k) { return { x: k.x, y: k.y, z: k.z, t: k.t }; }); },
+    get saplings() { return saplings.map(function (s) { return { x: s.x, y: s.y, z: s.z, age: s.age, need: s.need }; }); },
+    igniteKeg: igniteKeg,    cast: function () { return fishing.active ? reelRod() : castRod(); },
     setFishingBite: function (t) { fishing.bite = t; return fishing.bite; },
-    get rain() { return rainOn; },
-    setWeather: function (on) { setWeather(!!on, false); return rainOn; },
+    get rain() { return rainOn; },    setWeather: function (on) { setWeather(!!on, false); return rainOn; },
     get mech() { return { pistons: mech.pistons, extended: mech.extended, powerDoors: mech.powerDoors, pushed: mech.pushed }; },
     power: function (x, y, z) { recomputePower(x, y, z); return true; },
     toggleLever: toggleLever, toggleDoor: toggleDoor,

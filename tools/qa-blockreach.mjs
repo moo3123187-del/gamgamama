@@ -903,6 +903,177 @@ async function runDesktop(browser) {
   const seenMobs = expMobTypes.filter((t) => s.mobs.some((m) => m.type === t));
   check('eight new mobs spawn and update (Mireling, Bogtoad, Dunelisk, Mesa Ram, Vultair, Goldmane, Gazelle, Frostfang)', seenMobs.length === expMobTypes.length && s.mode === 'playing', 'seen=' + seenMobs.join(',') + ' mode=' + s.mode);
 
+  // --- genre-fidelity additions: saplings, animal breeding, blast kegs and critical hits (real inputs) ---
+  await closeAny();
+  {
+    // Sapling: plant it on open grass with a real right-click, then let it grow into an oak tree.
+    const sp = await api(() => {
+      const b = window.__blockreach, W = window.BRWorld; const p = b.state.player;
+      const qc = window.__qaCells || []; const far = (x, z) => qc.every((c) => Math.hypot(x - c[0], z - c[2]) > 12);
+      const vs = b.villagers || []; const farV = (x, z) => vs.every((v) => Math.hypot(v.x - x, v.z - z) > 16);
+      let best = null, bd = 1e9;
+      for (let x = 6; x < W.WX - 6; x++) for (let z = 6; z < W.WZ - 6; z++) {
+        for (let y = 18; y < 38; y++) {
+          const blk = b.getBlock(x, y, z); if (blk !== W.B.GRASS && blk !== W.B.DIRT) continue;
+          let clear = true; for (let k = 1; k <= 10; k++) if (b.getBlock(x, y + k, z) !== 0) { clear = false; break; }
+          if (clear) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd && far(x, z) && farV(x, z)) { bd = d; best = { x, y, z }; } }
+          break;
+        }
+      }
+      if (best) { b.give('sapling', 1); b.teleport(best.x + 2.6, best.y + 1.02, best.z + 0.5); b.lookAt(best.x + 0.5, best.y + 0.99, best.z + 0.5); }
+      return best;
+    });
+    await wait(500);
+    const heldSap = !!sp && await holdItem('sapling');
+    if (sp) await api((t) => window.__blockreach.lookAt(t.x + 0.5, t.y + 0.99, t.z + 0.5), sp);
+    await page.mouse.move(590, 380); await wait(600);
+    await clickAt(page, 590, 380, { button: 'right' }); await wait(500);
+    const planted = sp ? await api((t) => ({ b: window.__blockreach.getBlock(t.x, t.y + 1, t.z), n: window.__blockreach.saplings.length }), sp) : null;
+    check('sapling planted on grass with a real right-click', heldSap && !!planted && planted.b === B.SAPLING && planted.n >= 1, JSON.stringify(planted));
+    let grew = false;
+    if (planted && planted.b === B.SAPLING) {
+      for (let i = 0; i < 34; i++) {
+        await wait(2000);
+        const tr = await api((t) => {
+          const b = window.__blockreach; const col = [];
+          for (let k = 1; k <= 8; k++) col.push(b.getBlock(t.x, t.y + k, t.z));
+          let leaves = 0; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) for (let k = 1; k <= 8; k++) if (b.getBlock(t.x + dx, t.y + k, t.z + dz) === window.BRWorld.B.LEAVES) leaves++;
+          return { col, leaves };
+        }, sp);
+        /* the trunk is 4 or 5 logs tall and the crown leaves sit above it */
+        if (tr.col[0] === B.LOG) { const logs = tr.col.filter((v) => v === B.LOG).length; grew = logs >= 4 && logs <= 5 && tr.leaves >= 6; break; }
+      }
+    }
+    check('planted sapling grows into an oak tree (trunk and leaves)', grew, 'grown=' + grew);
+  }
+  {
+    // Breeding: feed two cows wheat with real right-clicks; a baby appears.
+    const base = await api(() => {
+      const b = window.__blockreach, W = window.BRWorld; const p = b.state.player;
+      /* stay well away from villages: a villager in front would take the right-click as a trade */
+      const vs = b.villagers || []; const farV = (x, z) => vs.every((v) => Math.hypot(v.x - x, v.z - z) > 16);
+      let best = null, bd = 1e9;
+      for (let x = 8; x < W.WX - 8; x++) for (let z = 8; z < W.WZ - 8; z++) {
+        for (let y = 18; y < 38; y++) {
+          let ok = b.getBlock(x, y, z) === 0 && b.getBlock(x, y + 1, z) === 0 && b.getBlock(x, y + 2, z) === 0 && W.solidBlock(b.getBlock(x, y - 1, z));
+          if (!ok) continue;
+          /* include the stand column two cells west so the player stays at the same height */
+          for (let dx = -2; dx <= 1 && ok; dx++) for (let dz = 0; dz <= 2 && ok; dz++) if (b.getBlock(x + dx, y, z + dz) !== 0 || b.getBlock(x + dx, y + 1, z + dz) !== 0 || !W.solidBlock(b.getBlock(x + dx, y - 1, z + dz))) ok = false;
+          if (ok) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd && farV(x, z) && b.state.mobs.every((m) => Math.hypot(m.x - (x + 0.5), m.z - (z + 0.5)) > 9)) { bd = d; best = { x, y, z }; } }
+          break;
+        }
+      }
+      if (best) {
+        b.give('wheat', 4);
+        b.teleport(best.x - 1.6, best.y + 0.05, best.z + 1.0);
+        b.spawnMobAny('cow', best.x + 0.5, best.y + 0.05, best.z + 0.4);
+        b.spawnMobAny('cow', best.x + 0.5, best.y + 0.05, best.z + 1.9);
+      }
+      return best;
+    });
+    await wait(800);
+    const heldWheat = !!base && await holdItem('wheat');
+    await wait(250);
+    const nearBase = (m) => base && Math.hypot(m.x - (base.x + 0.5), m.z - (base.z + 1.0)) < 7;
+    const cows0 = (await state()).mobs.filter((m) => m.type === 'cow' && nearBase(m));
+    await page.mouse.move(590, 380);
+    let baby = false;
+    /* aim at the cow's fresh position for each click; cows wander, so retry until two are fed and a baby appears */
+    for (let round = 0; round < 10 && !baby; round++) {
+      const ms = (await state()).mobs.filter((m) => m.type === 'cow' && nearBase(m));
+      baby = ms.some((m) => m.baby);
+      if (baby) break;
+      const ready = ms.filter((m) => !m.baby && !(m.love > 0.2));
+      if (!ready.length) { await wait(300); continue; }
+      const c = ready[0];
+      await api((c) => window.__blockreach.lookAt(c.x, c.y + 0.75, c.z), c);
+      await wait(40);
+      await clickAt(page, 590, 380, { button: 'right' }); await wait(450);
+    }
+    baby = baby || (await state()).mobs.some((m) => m.type === 'cow' && m.baby && nearBase(m));
+    check('feeding two cows wheat breeds a baby cow (real right-clicks)', heldWheat && cows0.length >= 2 && baby, 'cows=' + cows0.length + ' baby=' + baby + ' held=' + heldWheat);
+  }
+  {
+    // Blast keg: place with a real right-click, light the fuse with a second right-click, stand clear.
+    const base = await api(() => {
+      const b = window.__blockreach, W = window.BRWorld; const p = b.state.player;
+      const qc = window.__qaCells || []; const far = (x, z) => qc.every((c) => Math.hypot(x - c[0], z - c[2]) > 12);
+      /* open natural ground away from villages: no villagers to take the right-click as a trade, no built planks */
+      const vs = b.villagers || []; const farV = (x, z) => vs.every((v) => Math.hypot(v.x - x, v.z - z) > 16);
+      let best = null, bd = 1e9;
+      for (let x = 8; x < W.WX - 8; x++) for (let z = 8; z < W.WZ - 8; z++) {
+        for (let y = 18; y < 38; y++) {
+          if (!W.solidBlock(b.getBlock(x, y - 1, z)) || b.getBlock(x, y, z) !== 0) continue;
+          /* flat, open strip five cells west of the target: solid ground and clear air for placing and lighting */
+          let open = true;
+          for (let dx = 0; dx <= 5 && open; dx++) { if (!W.solidBlock(b.getBlock(x - dx, y - 1, z))) open = false; for (let dy = 0; dy <= 2; dy++) if (b.getBlock(x - dx, y + dy, z) !== 0) open = false; }
+          if (open) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd && d > 4 && far(x, z) && farV(x, z)) { bd = d; best = { x, y, z }; } }
+          break;
+        }
+      }
+      if (best) { b.give('blast_keg', 2); b.teleport(best.x - 2.2, best.y + 0.05, best.z + 0.5); b.lookAt(best.x + 0.5, best.y - 0.02, best.z + 0.5); }
+      return best;
+    });
+    await wait(500);
+    const heldKeg = !!base && await holdItem('blast_keg');
+    if (base) await api((t) => window.__blockreach.lookAt(t.x + 0.5, t.y - 0.02, t.z + 0.5), base);
+    await page.mouse.move(590, 380); await wait(450);
+    await clickAt(page, 590, 380, { button: 'right' }); await wait(500);
+    let placed = base ? await api((t) => window.__blockreach.getBlock(t.x, t.y, t.z), base) : 0;
+    if (base && placed !== B.BLAST_KEG) { await api((t) => window.__blockreach.lookAt(t.x + 0.5, t.y - 0.02, t.z + 0.5), base); await wait(250); await clickAt(page, 590, 380, { button: 'right' }); await wait(500); placed = await api((t) => window.__blockreach.getBlock(t.x, t.y, t.z), base); }
+    const dbgKeg = base ? await api(() => { const b = window.__blockreach; return { sel: b.state.sel, item: b.state.hotbar[b.state.sel], p: [+b.state.player.x.toFixed(1), +b.state.player.y.toFixed(2), +b.state.player.z.toFixed(1)], tgt: b.target ? [b.target.x, b.target.y, b.target.z, b.target.blockName] : null }; }) : null;
+    check('Blast Keg places on the ground with a real right-click', heldKeg && placed === B.BLAST_KEG, 'block=' + placed + ' ' + JSON.stringify(dbgKeg));
+    let lit = 0, gone = false;
+    if (placed === B.BLAST_KEG) {
+      await api((t) => { const b = window.__blockreach; b.teleport(t.x - 4.2, t.y + 0.05, t.z + 0.5); b.lookAt(t.x + 0.5, t.y + 0.5, t.z + 0.5); }, base);
+      await wait(650);
+      await page.mouse.move(590, 380); await wait(300);
+      await clickAt(page, 590, 380, { button: 'right' }); await wait(400);
+      lit = await api(() => window.__blockreach.kegs.length);
+      if (lit === 0 && await api((t) => window.__blockreach.getBlock(t.x, t.y, t.z) === window.BRWorld.B.BLAST_KEG, base)) { await api((t) => window.__blockreach.lookAt(t.x + 0.5, t.y + 0.5, t.z + 0.5), base); await wait(200); await clickAt(page, 590, 380, { button: 'right' }); await wait(350); lit = await api(() => window.__blockreach.kegs.length); }
+      for (let i = 0; i < 12 && lit > 0; i++) { await wait(500); lit = (await api(() => window.__blockreach.kegs.length)) || (await api((t) => (window.__blockreach.getBlock(t.x, t.y, t.z) === 0 ? 0 : 99), base)); }
+      gone = await api((t) => window.__blockreach.getBlock(t.x, t.y, t.z) === 0 && window.__blockreach.kegs.length === 0, base);
+    }
+    check('lighting a Blast Keg with a real right-click burns its fuse and blasts the block away', placed === B.BLAST_KEG && lit === 0 && gone, 'gone=' + gone);
+    const recipe = await api(() => { const r = window.__blockreach.recipes.find((x) => x.id === 'blast_keg'); return r ? { out: r.out, need: r.need } : null; });
+    check('Blast Keg recipe uses sand, coal and planks at a workbench', !!recipe && recipe.out === 'blast_keg' && recipe.need.sand === 3 && recipe.need.coal === 2 && recipe.need.planks === 1, JSON.stringify(recipe));
+  }
+  {
+    // Critical hit: a falling strike with the iron sword deals extra damage to a farm animal.
+    const base = await api(() => {
+      const b = window.__blockreach, W = window.BRWorld; const p = b.state.player;
+      const qc = window.__qaCells || []; const far = (x, z) => qc.every((c) => Math.hypot(x - c[0], z - c[2]) > 12);
+      let best = null, bd = 1e9;
+      for (let x = 8; x < W.WX - 8; x++) for (let z = 8; z < W.WZ - 8; z++) {
+        for (let y = 18; y < 38; y++) {
+          if (!W.solidBlock(b.getBlock(x, y - 1, z)) || b.getBlock(x, y, z) !== 0) continue;
+          /* the player drops in from 2.6 blocks up, so the whole column above needs headroom */
+          let open = true; for (let k = 0; k <= 5; k++) if (b.getBlock(x, y + k, z) !== 0) open = false;
+          if (open) {
+            const d = Math.hypot(x - p.x, z - p.z); if (d < bd && far(x, z) && b.state.mobs.every((m) => Math.hypot(m.x - (x + 0.5), m.z - (z + 0.5)) > 6)) { bd = d; best = { x, y, z }; }
+          }
+          break;
+        }
+      }
+      if (best) { b.give('sword_iron', 1); b.spawnMobAny('pig', best.x + 0.5, best.y + 0.05, best.z + 0.5); }
+      return best;
+    });
+    await wait(700);
+    const heldSword = !!base && await holdItem('sword_iron');
+    const pig = base ? (await state()).mobs.filter((m) => m.type === 'pig' && Math.hypot(m.x - base.x, m.z - base.z) < 5)[0] : null;
+    let critOk = false;
+    if (pig) {
+      const hp0 = pig.hp;
+      await api((c) => { const b = window.__blockreach; b.teleport(c.x - 0.12, c.y + 2.6, c.z); b.lookAt(c.x, c.y + 0.45, c.z); }, pig);
+      await wait(130);
+      await page.keyboard.press('KeyF');
+      await wait(900);
+      const pig2 = (await state()).mobs.filter((m) => m.type === 'pig' && Math.hypot(m.x - pig.x, m.z - pig.z) < 2)[0];
+      critOk = hp0 >= 6 && (!pig2 || pig2.hp <= hp0 - 9);
+    }
+    check('falling strike lands a critical hit for extra damage', heldSword && !!pig && critOk, 'crit=' + critOk);
+  }
+
   // --- pause, Save & Quit, reload, Continue (saves check) ---
   await api(() => { const b = window.__blockreach; const sl = b.state.hotbar.indexOf('potion_strength'); });
   await keyPress(page, 'Escape'); await wait(350);
@@ -910,14 +1081,14 @@ async function runDesktop(browser) {
   await clickSel(page, '#quitBtn'); await wait(900);
   const titleState = await api(() => ({ mode: window.__blockreach.mode, cont: !document.getElementById('btnContinue').classList.contains('hidden'), line: document.getElementById('titleSaveLine').textContent }));
   check('Save & Quit returns to title with a save', titleState.mode === 'title' && titleState.cont, titleState.line);
-  const before = await api(() => { const sv = JSON.parse(localStorage.getItem('arcade.blockreach.v1')); return { adv: sv.adv.length, inv: Object.keys(sv.inv).length, ench: Object.keys(sv.enchants || {}).length, dims: Object.keys(sv.dims || {}), day: sv.day, flags: sv.flags, edits: ((sv.dims || {}).overworld || {}).edits ? sv.dims.overworld.edits.length : -1, raining: !!sv.raining }; });
+  const before = await api((cells) => { const sv = JSON.parse(localStorage.getItem('arcade.blockreach.v1')); const eds = ((sv.dims || {}).overworld || {}).edits || []; const cellHits = cells.map((c) => { let last = null; for (const e of eds) if (e[0] === c[0] && e[1] === c[1] && e[2] === c[2]) last = e[3]; return last; }); return { adv: sv.adv.length, inv: Object.keys(sv.inv).length, ench: Object.keys(sv.enchants || {}).length, dims: Object.keys(sv.dims || {}), day: sv.day, flags: sv.flags, edits: ((sv.dims || {}).overworld || {}).edits ? sv.dims.overworld.edits.length : -1, cellHits, raining: !!sv.raining }; }, qaCells ? [qaCells.slab, qaCells.lamp, qaCells.lever, qaCells.stairs] : []);
   check('save file keeps the world edits and rain', before.edits > 4 && before.raining === true, 'edits=' + before.edits + ' raining=' + before.raining);
   await page.reload({ waitUntil: 'load' }); await wait(2600);
   await clickSel(page, '#btnContinue'); await wait(3300);
   s = await state();
   const after = await api((cells) => { const b = window.__blockreach; return { adv: b.state.adv.length, inv: Object.keys(b.state.inv).length, ench: Object.keys(b.enchants).length, mode: b.state.mode, dragonDead: b.state.flags.dragon, hydraDead: b.state.flags.hydraDead, bronze: b.state.flags.bronze, steel: b.state.flags.steel, villagers: b.villagers.length, edits: b.state.editsCount, rain: b.rain, cells: cells.map((c) => b.getBlock(c[0], c[1], c[2])) }; }, qaCells ? [qaCells.slab, qaCells.lamp, qaCells.lever, qaCells.stairs] : []);
   check('reload + Continue restores the saved world', s.mode === 'playing' && after.dragonDead === true && after.villagers === 4 && after.adv === before.adv && after.inv === before.inv && after.ench === before.ench, JSON.stringify({ before, after }));
-  check('reload + Continue keeps placed blocks (slab, lamp, lever, stairs) and world edits', after.edits === before.edits && after.edits > 4 && JSON.stringify(after.cells) === JSON.stringify(placedBlocks), 'edits ' + before.edits + ' -> ' + after.edits + ' cells ' + JSON.stringify(after.cells) + ' want ' + JSON.stringify(placedBlocks));
+  check('reload + Continue keeps placed blocks (slab, lamp, lever, stairs) and world edits', after.edits === before.edits && after.edits > 4 && JSON.stringify(after.cells) === JSON.stringify(placedBlocks), 'edits ' + before.edits + ' -> ' + after.edits + ' cells ' + JSON.stringify(after.cells) + ' want ' + JSON.stringify(placedBlocks) + ' savedCells ' + JSON.stringify(before.cellHits));
   check('reload + Continue keeps the rain', after.rain === true, 'rain=' + after.rain);
   check('reload + Continue keeps the new flags (hydra dead, bronze, steel)', after.hydraDead === true && after.bronze === true && after.steel === true, JSON.stringify({ hydraDead: after.hydraDead, bronze: after.bronze, steel: after.steel }));
   await api(() => window.__blockreach.setWeather(false)); await wait(200);

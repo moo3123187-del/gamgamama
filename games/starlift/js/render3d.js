@@ -194,11 +194,13 @@
         if (b.id === "verdant") {
           for (var k2 = 0; k2 < 26; k2++) blob(R() * 512, 40 + R() * 180, 16 + R() * 50, 9 + R() * 26, css(mixc(c2, [0.12, 0.42, 0.2], R() * 0.55)), 0.85);
           for (var k2b = 0; k2b < 14; k2b++) blob(R() * 512, 44 + R() * 172, 10 + R() * 26, 6 + R() * 14, css(mixc(c2, [0.62, 0.58, 0.34], R() * 0.5)), 0.7);
-          for (var k3 = 0; k3 < 70; k3++) blob(R() * 512, 16 + R() * 224, 16 + R() * 46, 3.5 + R() * 8, "rgba(255,255,255," + (0.3 + R() * 0.4) + ")", 1);
+          for (var ko = 0; ko < 18; ko++) blob(R() * 512, 36 + R() * 184, 16 + R() * 46, 8 + R() * 20, "rgba(34,98,152," + (0.5 + R() * 0.3) + ")", 1);
+          for (var k3 = 0; k3 < 70; k3++) blob(R() * 512, 16 + R() * 224, 14 + R() * 40, 3.5 + R() * 8, "rgba(255,255,255," + (0.35 + R() * 0.4) + ")", 1);
         }
         if (b.id === "ember" || b.id === "kiln") { blob(R() * 512, 60 + R() * 130, 46, 12, "rgba(255,214,120,.4)", 1); }
         if (b.id === "moss") { for (var k4 = 0; k4 < 12; k4++) blob(R() * 512, 40 + R() * 176, 20 + R() * 40, 8 + R() * 18, "rgba(120,214,220,.5)", 1); }
         if (b.id === "mire") { for (var k5 = 0; k5 < 14; k5++) blob(R() * 512, 30 + R() * 196, 26 + R() * 46, 5 + R() * 8, "rgba(226,240,228,.28)", 1); }
+        if (b.id !== "verdant" && (b.atmo || 0) > 0) { for (var k6 = 0; k6 < 24; k6++) blob(R() * 512, 18 + R() * 220, 14 + R() * 40, 4 + R() * 10, "rgba(255,255,255," + (0.16 + R() * 0.26) + ")", 1); }
         var catcha = b.id === "ember" || b.id === "kiln" || b.id === "aurelia";
         if (catcha) {
           for (var v = 0; v < 12; v++) blob(R() * 512, 20 + R() * 212, 40 + R() * 64, 2 + R() * 4, b.id === "aurelia" ? "rgba(120,74,34,.42)" : "rgba(40,12,8,.5)", 1);
@@ -228,6 +230,11 @@
       }
     });
   }
+  function glowColor(b) {
+    var m = /rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(b.glow || "");
+    if (!m) return 0x8fc8ff;
+    return ((+m[1] & 255) << 16) | ((+m[2] & 255) << 8) | (+m[3] & 255);
+  }
   function getPlanet(b) {
     if (planets[b.id]) return planets[b.id];
     var Rv = planetRadius(b), pivot = new T.Group();
@@ -235,10 +242,17 @@
     var tilt = new T.Group(); tilt.rotation.x = 1.02; tilt.rotation.z = 0.2; pivot.add(tilt);
     var map = planetTex(b);
     var pm = new T.MeshLambertMaterial({ map: map });
-    var meshP = new T.Mesh(new T.SphereGeometry(Rv, 40, 26), pm);
+    var meshP = new T.Mesh(new T.SphereGeometry(Rv, 72, 48), pm);
     tilt.add(meshP);
-    var glowCol = 0x8fc8ff;
-    var halo = mesh(pivot, new T.SphereGeometry(Rv * 1.035, 28, 18), new T.MeshBasicMaterial({ color: glowCol, transparent: true, opacity: 0.1, side: T.BackSide, blending: T.AdditiveBlending, depthWrite: false, fog: false }), 0, 0, 0);
+    var gc = glowColor(b), hasAir = (b.atmo || 0) > 0;
+    var hOp = hasAir ? 0.16 : 0.085;
+    var haloMat = new T.MeshBasicMaterial({ color: gc, transparent: true, opacity: hOp, side: T.BackSide, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+    haloMat.__base = hOp;
+    var halo = mesh(pivot, new T.SphereGeometry(Rv * 1.04, 40, 28), haloMat, 0, 0, 0);
+    var rim = null;
+    if (hasAir) rim = mesh(pivot, new T.SphereGeometry(Rv * 1.085, 36, 24), new T.MeshBasicMaterial({ color: gc, transparent: true, opacity: 0.06, side: T.BackSide, blending: T.AdditiveBlending, depthWrite: false, fog: false }), 0, 0, 0);
+    /* cloud decks are painted into the planet texture below (a separate cloud shell rendered black on some GPUs) */
+    var cloud = null;
     var ring = null;
     if (b.ring) {
       var rm = new T.MeshBasicMaterial({ map: TX.ring, color: new T.Color(b.col), transparent: true, opacity: 0.72, side: T.DoubleSide, depthWrite: false, fog: false });
@@ -247,39 +261,78 @@
       tilt.add(ring);
     }
     scene.add(pivot);
-    planets[b.id] = { pivot: pivot, tilt: tilt, mesh: meshP, halo: halo, ring: ring, Rv: Rv };
+    planets[b.id] = { pivot: pivot, tilt: tilt, mesh: meshP, halo: halo, rim: rim, cloud: cloud, ring: ring, Rv: Rv };
     return planets[b.id];
   }
+  /* small deterministic value noise for landing-site relief */
+  function hash2(ix, iz, seed) {
+    var h = (ix * 374761393 + iz * 668265263 + seed * 1442695041) | 0;
+    h = (h ^ (h >>> 13)) * 1274126177; h = (h ^ (h >>> 16)) >>> 0;
+    return h / 4294967295;
+  }
+  function vnoise(x, z, seed) {
+    var ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+    var u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+    var a = hash2(ix, iz, seed), b = hash2(ix + 1, iz, seed), c = hash2(ix, iz + 1, seed), d = hash2(ix + 1, iz + 1, seed);
+    return lerp(lerp(a, b, u), lerp(c, d, u), v);
+  }
+  function fbm(x, z, seed) { return vnoise(x, z, seed) * 0.55 + vnoise(x * 2.03, z * 2.03, seed + 7) * 0.28 + vnoise(x * 4.1, z * 4.1, seed + 13) * 0.17; }
   function getPatch(b) {
     if (patches[b.id]) return patches[b.id];
-    var Rv = planetRadius(b), R = 240;
-    var g = new T.CircleGeometry(R, 40, 0, TAU);
+    var Rv = planetRadius(b), R = 290, SEG = 72;
+    var g = new T.PlaneGeometry(R * 2, R * 2, SEG, SEG);
     g.rotateX(-Math.PI / 2);
     var pos = g.attributes.position, cols = new Float32Array(pos.count * 3);
-    var c1 = b.id === "verdant" ? hex("#4f8a52") : hex(b.col), c2 = b.id === "verdant" ? hex("#6ea25e") : hex(b.col2), Rp = prng(b.id.length * 131 + 7);
+    var airless = !((b.atmo || 0) > 0);
+    var c1 = b.id === "verdant" ? hex("#4f8a52") : hex(b.col), c2 = b.id === "verdant" ? hex("#6ea25e") : hex(b.col2);
+    var seed = b.id.length * 131 + 7, Rp = prng(seed), seedN = 17 + b.id.length * 31;
+    /* craters: airless worlds get bowls with raised rims, thick-air worlds get shallow basins */
+    var craters = [];
+    var nCr = airless ? 11 : 5;
+    for (var ci = 0; ci < nCr; ci++) {
+      var crA = Rp() * TAU, crR = 46 + Rp() * 220, crRad = (airless ? 10 : 16) + Rp() * (airless ? 26 : 30);
+      craters.push({ x: Math.cos(crA) * crR, z: Math.sin(crA) * crR, r: crRad, d: (airless ? 2.2 : 1.4) + Rp() * (airless ? 3.2 : 1.6) });
+    }
+    function dropOf(r) { return Rv - Math.sqrt(Math.max(1, Rv * Rv - Math.min(r * r, Rv * Rv * 0.9))); }
+    function hAt(x, z) {
+      var r = Math.sqrt(x * x + z * z), flat = smoothstep(13, 52, r);
+      var h = (fbm(x * 0.012 + 40, z * 0.012 + 40, seedN) - 0.5) * (airless ? 11 : 7.5);
+      h += smoothstep(105, 280, r) * (airless ? 30 : 19) * (0.3 + fbm(x * 0.006 + 5, z * 0.006 + 5, seedN + 3));
+      var bowl = 0;
+      for (var i = 0; i < craters.length; i++) {
+        var cr = craters[i], dx = x - cr.x, dz = z - cr.z, dd = Math.sqrt(dx * dx + dz * dz);
+        if (dd > cr.r * 1.7) continue;
+        if (dd < cr.r) { var q = 1 - (dd / cr.r) * (dd / cr.r); bowl = Math.max(bowl, q * q); h -= (q * q) * cr.d; }
+        var rimD = (dd - cr.r) / (cr.r * 0.2); h += Math.exp(-rimD * rimD) * cr.d * 0.38;
+      }
+      return { h: h * flat, bowl: bowl * flat, flat: flat };
+    }
     for (var i = 0; i < pos.count; i++) {
       var x = pos.getX(i), z = pos.getZ(i), r = Math.sqrt(x * x + z * z);
-      var drop = Rv - Math.sqrt(Math.max(1, Rv * Rv - Math.min(r * r, Rv * Rv * 0.98)));
-      var n = Math.sin(x * 0.07 + 1.3) * Math.cos(z * 0.061 - 0.7) * 0.5 + 0.5;
-      pos.setY(i, -drop + (n - 0.5) * 0.5 * smoothstep(30, 160, r));
-      var c = mixc(mixc(c2, c1, n), mixc(c1, [0.05, 0.05, 0.08], 0.3), Rp() * 0.35);
-      var sh = 0.86 + 0.22 * n;
+      var hs = hAt(x, z);
+      pos.setY(i, -dropOf(r) + hs.h + (fbm(x * 0.09, z * 0.09, seedN + 5) - 0.5) * 0.35 * hs.flat);
+      var n = fbm(x * 0.022 + 3, z * 0.022 + 9, seedN + 11), n2 = fbm(x * 0.07, z * 0.07, seedN + 31);
+      var c = mixc(c2, c1, clamp(n * 1.35 - 0.12, 0, 1));
+      if (b.id === "verdant") c = mixc(c, hex("#a99a64"), smoothstep(0.6, 0.82, n2) * 0.5);
+      c = mixc(c, mixc(c, [1, 1, 1], 0.22), smoothstep(0.58, 0.86, n2) * 0.55);
+      c = mixc(c, mixc(c2, [0.05, 0.05, 0.08], 0.45), hs.bowl * 0.55);
+      var sh = 0.84 + 0.3 * n;
       cols[i * 3] = c[0] * sh; cols[i * 3 + 1] = c[1] * sh; cols[i * 3 + 2] = c[2] * sh;
     }
     g.setAttribute("color", new T.BufferAttribute(cols, 3));
     g.computeVertexNormals();
     var grp = new T.Group();
-    var m = new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true }));
-    grp.add(m);
-    /* scattered boulders for scale around the landing site */
+    grp.add(new T.Mesh(g, new T.MeshLambertMaterial({ vertexColors: true })));
+    /* scattered boulders and a few big outcrops give the landing site scale */
     var rockA = rgbHex(mixc(c1, [0.35, 0.35, 0.38], 0.45)), rockB = rgbHex(mixc(c2, [0.2, 0.2, 0.24], 0.35));
-    for (var rk = 0; rk < 22; rk++) {
-      var ang = Rp() * TAU, rr = 7 + Rp() * 110, rs = 0.35 + Rp() * 1.5;
-      if (Math.abs(Math.sin(ang)) < 0.13 && rr < 26) ang += 0.5;
+    for (var rk = 0; rk < 58; rk++) {
+      var ang = Rp() * TAU, rr = 14 + Math.pow(Rp(), 1.4) * 240, big = rk >= 52, rs = big ? 3.2 + Rp() * 3.4 : 0.4 + Rp() * 2.1;
+      if (Math.abs(Math.sin(ang)) < 0.16 && rr < 32) ang += 0.55;
       var rx2 = Math.cos(ang) * rr, rz2 = Math.sin(ang) * rr;
-      var drop2 = Rv - Math.sqrt(Math.max(1, Rv * Rv - rx2 * rx2 - rz2 * rz2));
-      var rm = mesh(grp, new T.DodecahedronGeometry(rs, 0), lam(rk % 3 ? rockA : rockB), rx2, -drop2 + rs * 0.32, rz2);
+      var hsR = hAt(rx2, rz2);
+      var rm = mesh(grp, new T.DodecahedronGeometry(rs, 0), lam(rk % 3 ? rockA : rockB), rx2, -dropOf(rr) + hsR.h + rs * 0.28, rz2);
       rm.rotation.set(Rp() * 3, Rp() * 3, Rp() * 3);
+      rm.scale.set(1 + Rp() * 0.5, 0.65 + Rp() * 0.5, 1 + Rp() * 0.4);
     }
     grp.visible = false; scene.add(grp);
     patches[b.id] = grp;
@@ -287,7 +340,7 @@
   }
 
   /* ------------------------------------------------------------ launch complex */
-  var padGroup = null, cloudGroup = null, cloudDefs = [];
+  var padGroup = null, cloudGroup = null, cloudDefs = [], padClamps = [], padArms = [], padGlow = null, padRetract = 0;
   function buildPad() {
     padGroup = new T.Group();
     /* terrain disc: fields near the pad, sea beyond */
@@ -317,13 +370,19 @@
     box(padGroup, 15, 0.3, 96, "#141a28", 0, 0.16, 0);
     box(padGroup, 10, 0.22, 96, "#0a0e18", 0, 0.24, 0);
     for (var h = 0; h < 16; h++) { var a = h / 16 * TAU; box(padGroup, 11, 0.16, 1.6, h % 2 ? "#ffb454" : "#262f42", Math.cos(a) * 56, 0.26, Math.sin(a) * 56, -a + Math.PI / 2); }
-    /* hold-down clamps */
+    /* hold-down clamps: pivoted so they tilt outward and fall away at liftoff */
+    padClamps = [];
     for (var cidx = 0; cidx < 4; cidx++) {
       var ca = cidx * Math.PI / 2 + Math.PI / 4;
-      box(padGroup, 0.85, 2.6, 0.85, "#7a8598", Math.cos(ca) * 7.2, 1.3, Math.sin(ca) * 7.2);
-      box(padGroup, 0.9, 0.5, 0.9, "#ffb454", Math.cos(ca) * 7.2, 2.75, Math.sin(ca) * 7.2);
-      box(padGroup, 1.3, 0.45, 1.0, "#3b4660", Math.cos(ca) * 6.35, 2.5, Math.sin(ca) * 6.35, -ca);
+      var cg = new T.Group(); cg.position.set(Math.cos(ca) * 7.2, 0.2, Math.sin(ca) * 7.2); cg.rotation.y = -ca; padGroup.add(cg);
+      box(cg, 0.85, 2.6, 0.85, "#7a8598", 0, 1.3, 0);
+      box(cg, 0.9, 0.5, 0.9, "#ffb454", 0, 2.9, 0);
+      box(cg, 1.3, 0.45, 1.0, "#3b4660", -0.85, 2.65, 0);
+      padClamps.push(cg);
     }
+    /* engine glow on the pad, lit at ignition */
+    padGlow = new T.Sprite(new T.SpriteMaterial({ map: TX.soft, color: 0xffb668, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: T.AdditiveBlending }));
+    padGlow.position.set(0, 1.5, 0); padGlow.scale.set(64, 34, 1); padGroup.add(padGlow);
 
     /* gantry tower */
     var tx = -27, tz = -5, th = 88, hw = 4.6;
@@ -336,10 +395,14 @@
     }
     box(padGroup, 13, 1.3, 13, "#b6c0d2", tx, th, tz);
     box(padGroup, 20, 0.7, 0.7, "#9aa6be", tx + 13, th - 2, tz);
-    box(padGroup, 18, 0.55, 2.2, "#9aa6be", tx + 14, 39, tz);
-    box(padGroup, 18, 0.55, 2.2, "#9aa6be", tx + 14, 63, tz);
-    box(padGroup, 2.4, 0.7, 2.6, "#ffb454", tx + 23.4, 39, tz);
-    box(padGroup, 2.4, 0.7, 2.6, "#ffb454", tx + 23.4, 63, tz);
+    padArms = [];
+    [39, 63].forEach(function (ay) {
+      var ag = new T.Group(); ag.position.set(tx + hw, ay, tz); padGroup.add(ag);
+      box(ag, 18, 0.55, 2.2, "#9aa6be", 9.8, 0, 0);
+      box(ag, 2.4, 0.7, 2.6, "#ffb454", 19.2, 0, 0);
+      box(ag, 0.5, 2.9, 0.5, "#7c8798", 18.6, -1.3, 0);
+      padArms.push(ag);
+    });
     box(padGroup, 1.8, th - 6, 1.8, "#33405c", tx + 3.4, (th - 6) / 2, tz + 3.4);
     function beacon(x, y, z) {
       mesh(padGroup, new T.SphereGeometry(1.15, 8, 6), bas("#ff5a3c"), x, y, z);
@@ -792,6 +855,63 @@
     g.visible = false; scene.add(g);
     return g;
   }
+  /* ------------------------------------------------------------ IVA cockpit (camera-local interior) */
+  var COCKPIT = null, cockpitKnob = null;
+  function buildCockpit() {
+    var g = new T.Group(); g.visible = false;
+    function cm(col, op) { return new T.MeshBasicMaterial({ color: col, fog: false, transparent: op != null, opacity: op == null ? 1 : op, depthWrite: op == null }); }
+    function pn(w, h, d, mat, x, y, z, rz) { var m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (rz) m.rotation.z = rz; g.add(m); return m; }
+    var dark = cm(0x0a1120), mid = cm(0x17243c), edge = cm(0x2c4166), trim = cm(0x0f1a2e);
+    var amber = cm(0xffb454), cyan = cm(0x5fe3f0), pale = cm(0xdfe9ff), red = cm(0xff6b4a);
+    var zF = -1.32, dF = 0.12;
+    /* frame around the window opening: x -0.64..0.64, y -0.34..0.46 */
+    pn(4.8, 0.9, dF, dark, 0, 0.91, zF);              /* brow  y 0.46..1.36 */
+    pn(4.8, 1.3, dF, dark, 0, -0.99, zF);             /* dash  y -1.64..-0.34 */
+    pn(1.9, 1.0, dF, dark, -1.59, 0.06, zF);          /* left pillar  x -2.54..-0.64 */
+    pn(1.9, 1.0, dF, dark, 1.59, 0.06, zF);           /* right pillar */
+    /* bevel trim strips on the inside edges of the window */
+    pn(1.34, 0.045, dF + 0.03, edge, 0, 0.46, zF + 0.02);
+    pn(1.34, 0.045, dF + 0.03, edge, 0, -0.34, zF + 0.02);
+    pn(0.045, 0.84, dF + 0.03, edge, -0.64, 0.06, zF + 0.02);
+    pn(0.045, 0.84, dF + 0.03, edge, 0.64, 0.06, zF + 0.02);
+    /* amber seal line under the brow, cyan strip along the dash */
+    pn(1.3, 0.028, dF + 0.05, amber, 0, 0.415, zF + 0.04);
+    pn(0.9, 0.03, dF + 0.05, cyan, 0, -0.31, zF + 0.04);
+    /* corner gussets */
+    pn(0.36, 0.06, dF + 0.04, mid, -0.79, 0.34, zF + 0.03, -0.78);
+    pn(0.36, 0.06, dF + 0.04, mid, 0.79, 0.34, zF + 0.03, 0.78);
+    pn(0.3, 0.06, dF + 0.04, mid, -0.76, -0.24, zF + 0.03, 0.72);
+    pn(0.3, 0.06, dF + 0.04, mid, 0.76, -0.24, zF + 0.03, -0.72);
+    /* sloped instrument panel that sticks out toward the pilot */
+    var dash = new T.Group(); dash.position.set(0, -0.52, zF + 0.08); dash.rotation.x = -0.42; g.add(dash);
+    function dp(w, h, d, mat, x, y, z) { var m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); dash.add(m); return m; }
+    dp(2.5, 0.46, 0.1, mid, 0, -0.06, 0);
+    dp(2.5, 0.04, 0.12, trim, 0, 0.18, 0);
+    /* two multi-function displays and a gauge cluster */
+    dp(0.46, 0.26, 0.02, cm(0x0b2a3c), -0.62, 0.01, 0.062);
+    dp(0.40, 0.02, 0.025, cyan, -0.62, 0.08, 0.066); dp(0.28, 0.02, 0.025, cyan, -0.68, 0.03, 0.066); dp(0.34, 0.02, 0.025, cyan, -0.66, -0.02, 0.066); dp(0.2, 0.02, 0.025, amber, -0.72, -0.07, 0.066);
+    dp(0.46, 0.26, 0.02, cm(0x0b2a3c), 0.62, 0.01, 0.062);
+    dp(0.38, 0.02, 0.025, cyan, 0.62, 0.08, 0.066); dp(0.3, 0.02, 0.025, cyan, 0.58, 0.03, 0.066); dp(0.36, 0.02, 0.025, amber, 0.6, -0.02, 0.066); dp(0.22, 0.02, 0.025, cyan, 0.66, -0.07, 0.066);
+    [[-0.2, amber], [-0.09, cyan], [0.02, pale], [0.13, red], [0.24, cyan]].forEach(function (b) { dp(0.06, 0.06, 0.03, b[1], b[0], 0.1, 0.065); });
+    dp(0.5, 0.16, 0.02, cm(0x101a2c), 0, -0.06, 0.062);
+    dp(0.1, 0.1, 0.03, cm(0x11223a), 0, -0.04, 0.066);
+    /* throttle lever: the knob slides as the throttle opens */
+    dp(0.44, 0.035, 0.03, trim, 0, -0.13, 0.07);
+    cockpitKnob = dp(0.085, 0.15, 0.075, amber, -0.14, -0.12, 0.095);
+    /* overhead switch row on the brow */
+    for (var s = -2; s <= 2; s++) { pn(0.08, 0.045, 0.04, s === 0 ? amber : pale, s * 0.13, 0.55, zF + 0.075); pn(0.11, 0.03, 0.035, trim, s * 0.13, 0.55, zF + 0.06); }
+    /* side console ribs */
+    pn(0.05, 0.72, 0.07, mid, -0.86, -0.02, zF + 0.09); pn(0.05, 0.72, 0.07, mid, 0.86, -0.02, zF + 0.09);
+    pn(0.2, 0.05, 0.06, trim, -0.86, 0.28, zF + 0.1); pn(0.2, 0.05, 0.06, trim, 0.86, 0.28, zF + 0.1);
+    pn(0.6, 0.05, 0.06, mid, 0, -0.52, zF + 0.09);
+    /* subtle glass pane in the window */
+    var glass = new T.Mesh(new T.PlaneGeometry(1.3, 0.82), new T.MeshBasicMaterial({ color: 0xaad8ff, transparent: true, opacity: 0.05, depthWrite: false, fog: false }));
+    glass.position.set(0, 0.06, zF - 0.02); g.add(glass);
+    g.frustumCulled = false;
+    scene.add(g);
+    COCKPIT = g;
+    return g;
+  }
   function buildExplosion() {
     var m = new T.SpriteMaterial({ map: TX.soft, color: 0xffa050, transparent: true, opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending, fog: false });
     explosion = new T.Sprite(m); explosion.scale.set(18, 18, 1); explosion.visible = false; scene.add(explosion);
@@ -829,7 +949,7 @@
   /* ------------------------------------------------------------ smoke pool */
   var smokes = [], EXPL = null;
   function spawnSmoke(x, y, z, vx, vy, vz, size, life, colr) {
-    if (smokes.length >= 24) { var old = smokes.shift(); scene.remove(old.sp); old.sp.material.dispose(); }
+    if (smokes.length >= 46) { var old = smokes.shift(); scene.remove(old.sp); old.sp.material.dispose(); }
     var m = new T.SpriteMaterial({ map: TX.smoke, color: colr || 0xe8e4dc, transparent: true, opacity: 0.72, depthWrite: false, fog: true });
     m.__own = true;
     var sp = new T.Sprite(m); sp.position.set(x, y, z); sp.scale.set(size, size, 1);
@@ -869,6 +989,7 @@
       STATION = buildStation(); STATION.visible = false;
       stationLabel = makeLabelSprite("STARLIFT STATION", "#bfe9f5", 150, 38); stationLabel.visible = false; stationLabel.__col = "#bfe9f5";
       buildExplosion();
+      buildCockpit();
       wireInput();
       last.webgl = renderer.capabilities.isWebGL2 ? 2 : 1;
       return true;
@@ -934,7 +1055,7 @@
     scene.fog.color.setRGB(skyHorizon[0], skyHorizon[1], skyHorizon[2]);
     scene.fog.density = k > 0.01 ? 0.00034 * k + 0.000015 : 0.0000012;
     sunLight.intensity = 0.86 + 0.24 * (1 - k);
-    ambient.intensity = 0.32 + 0.12 * k;
+    ambient.intensity = 0.4 + 0.1 * k;
 
     /* hide all planets and patches, then show the current one */
     for (var pk in planets) planets[pk].pivot.visible = false;
@@ -952,6 +1073,7 @@
     P.pivot.visible = !isRover;
     last.planet = P.pivot.visible; last.planetDepth = depthP; last.planetId = P.pivot.visible ? body.id : "";
     var padLoc = { x: 0, y: 0 };
+    if (padGroup) padGroup.visible = false;
     if (body.id === "verdant") {
       padLoc = loc(-sim.x, C.R - sim.y);
       if (padGroup) {
@@ -967,6 +1089,7 @@
       pt.visible = true; pt.position.set(0, -alt, 0);
     }
     P.mesh.rotation.y = t * 0.012;
+    if (P.cloud) P.cloud.rotation.y = 0.7 + t * 0.021;
 
     /* clouds (atmosphere only) */
     var tint = body.id === "verdant" ? [1, 1, 1] : body.id === "ember" ? [1, 0.78, 0.66] : body.id === "mire" ? [0.86, 1, 0.92] : [1, 0.9, 0.74];
@@ -988,12 +1111,15 @@
     if (sig !== ROCKET.sig || !ROCKET.group) { ROCKET.sig = sig; buildRocket(vd); }
     var R = ROCKET;
     var rocketVisible = !s.crashed && !isRover;
+    var ivaOn = !!opts.iva && !isRover && !s.crashed && !s.eva && rocketVisible;
+    last.iva = ivaOn;
+    if (COCKPIT) COCKPIT.visible = ivaOn;
     if (R.group) {
-      R.group.visible = rocketVisible;
+      R.group.visible = rocketVisible && !ivaOn;
       R.group.rotation.z = -s.angle;
       R.group.position.set(0, 0, 0);
     }
-    if (R.chute) R.chute.visible = !!(s.chuteDeployed && !s.crashed && !isRover);
+    if (R.chute) R.chute.visible = !!(s.chuteDeployed && !s.crashed && !isRover && !ivaOn);
     if (R.chute && R.chute.visible) {
       var open = clamp(s.chuteOpen == null ? 1 : s.chuteOpen, 0, 1), topX = Math.sin(s.angle) * R.height, topY = Math.cos(s.angle) * R.height;
       R.chute.position.set(topX + Math.sin(t * 1.5) * 0.4 * open, topY + 1.2 + 5.6 * open, 0);
@@ -1005,12 +1131,27 @@
     var info = sim.engineInfo ? sim.engineInfo() : { coreOn: s.thrust > 0, boosterAlive: 0 };
     var th = s.throttle || 0, burningCore = !!(s.active && !s.eva && !s.crashed && th > 0.02 && info.coreOn);
     var burningBoost = !!(s.active && !s.eva && !s.crashed && th > 0.02 && info.boosterAlive > 0);
+    /* launch pad: clamp release, swing arms retract, deluge steam and trench glow */
+    var padRetractT = ((burningCore || burningBoost) && alt < 900) ? 1 : 0;
+    padRetract += clamp(padRetractT - padRetract, -dt * 1.8, dt * 1.8);
+    if (padRetract < 0.002) padRetract = 0;
+    for (var pc = 0; pc < padClamps.length; pc++) padClamps[pc].rotation.z = -padRetract * 1.15;
+    for (var pa = 0; pa < padArms.length; pa++) padArms[pa].rotation.z = padRetract * 1.05;
+    var padLit = (burningCore || burningBoost) && alt < 180;
+    if (padGlow) padGlow.material.opacity = padLit ? 0.4 + 0.16 * Math.sin(t * 41) : 0;
+    if (padLit && alt < 60) {
+      var padX = padLoc.x, padY = -alt;
+      for (var ds = 0; ds < 2; ds++) {
+        var side = Math.random() < 0.5 ? -1 : 1;
+        spawnSmoke(padX + side * (10 + Math.random() * 26), padY + 0.7 + Math.random() * 2.2, (Math.random() - 0.5) * 20, side * (7 + Math.random() * 17), 3 + Math.random() * 7, (Math.random() - 0.5) * 9, 3.2 + Math.random() * 4.2, 1.15 + Math.random() * 0.95, ds ? 0xf2f5fa : 0xdde3ee);
+      }
+    }
     for (var fi = 0; fi < R.flames.length; fi++) {
       var fo = R.flames[fi], on = fo.__booster != null ? burningBoost : burningCore;
-      fo.g.visible = !!on && rocketVisible;
+      fo.g.visible = !!on && rocketVisible && !ivaOn;
       if (!on) continue;
       var flick = 0.86 + 0.1 * Math.sin(t * 43 + fo.seed) + 0.07 * Math.sin(t * 71 + fo.seed * 2.3);
-      var len = (1.3 + th * 3.4) * (fo.kind === "ion" ? 0.75 : 1) * flick * Math.max(1.4, fo.nr * 2.2);
+      var len = (1.3 + th * 3.4) * (fo.kind === "ion" ? 0.75 : 1) * flick * Math.max(1.4, fo.nr * 2.2) * (alt < 80 ? 1.3 : 1);
       fo.outer.scale.set(1, len, 1); fo.core.scale.set(1, len, 1);
       fo.outer.material.opacity = 0.9; fo.core.material.opacity = 0.92;
       fo.glow.scale.set(fo.nr * 6.5 * (0.85 + 0.2 * flick), fo.nr * 6.5 * (0.85 + 0.2 * flick), 1);
@@ -1124,14 +1265,32 @@
       var kk = clamp(opts.launchCine.t / 1.6, 0, 1), amp = (1 - kk) * 0.24 + 0.035;
       shake = amp; zf = 1 + (1 - kk) * 0.2;
     }
-    if (isRover) {
+    if (ivaOn) {
+      /* IVA: camera sits in the command seat. The view stays aimed at the planet and horizon with a
+         partial roll from the ship's attitude, so the window always shows the world below. */
+      var eyeY = ROCKET.eyeY || R.height * 0.8;
+      var eyeL = new T.Vector3(0, eyeY, 0.04);
+      var tgtL = new T.Vector3(0, eyeY - 0.5, 1.0);
+      var mL = new T.Matrix4().lookAt(eyeL, tgtL, new T.Vector3(0, 1, 0));
+      var qL = new T.Quaternion().setFromRotationMatrix(mL);
+      var qRoll = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -s.angle * 0.18);
+      camera.position.copy(eyeL);
+      camera.quaternion.copy(qL).multiply(qRoll);
+      camera.fov = 62;
+      if (COCKPIT) {
+        COCKPIT.position.copy(camera.position); COCKPIT.quaternion.copy(camera.quaternion);
+        var asp = W / H;
+        COCKPIT.scale.set(clamp(asp / 1.6, 0.36, 1), clamp(asp / 1.1, 0.55, 1), 1);
+      }
+      if (cockpitKnob) cockpitKnob.position.x = -0.14 + clamp(th, 0, 1) * 0.28;
+    } else if (isRover) {
       var distR = 11.5 * (0.6 + 0.4 * cam.zoom);
       camera.position.set(Math.sin(cam.yaw) * distR, 3.4 + Math.sin(cam.pitch) * 9, Math.cos(cam.yaw) * distR);
       camera.lookAt(0, 1.3, 0);
       camera.fov = 46;
     } else {
-      var tgt = { x: 0, y: R.height * 0.46, z: 0 };
-      var base = R.height * 1.65 + 12;
+      var tgt = { x: 0, y: R.height * 0.48, z: 0 };
+      var base = R.height * 1.45 + 10;
       var dist = base * cam.zoom * zf;
       var cp = Math.cos(cam.pitch + (shake ? Math.sin(t * 53) * shake * 0.03 : 0)), sp2 = Math.sin(cam.pitch);
       camera.position.set(Math.sin(cam.yaw) * cp * dist + Math.sin(t * 61) * shake * 0.5, tgt.y + sp2 * dist + Math.sin(t * 47) * shake * 0.4, Math.cos(cam.yaw) * cp * dist);
@@ -1149,8 +1308,12 @@
   function setPlanetOpacity(P, op) {
     op = clamp(op, 0, 1);
     var tr = op < 0.999;
-    var mats = [P.mesh.material, P.halo.material]; if (P.ring) mats.push(P.ring.material);
-    for (var i = 0; i < mats.length; i++) { mats[i].transparent = tr; mats[i].opacity = (i === 0 ? 1 : (i === 1 ? 0.1 : 0.72)) * op; }
+    var hm = P.halo.material, rimM = P.rim ? P.rim.material : null, cloudM = P.cloud ? P.cloud.material : null, ringM = P.ring ? P.ring.material : null;
+    P.mesh.material.transparent = tr; P.mesh.material.opacity = op;
+    hm.transparent = tr; hm.opacity = (hm.__base || 0.1) * op;
+    if (rimM) { rimM.transparent = tr; rimM.opacity = 0.06 * op; }
+    if (cloudM) { cloudM.transparent = tr; cloudM.opacity = 0.72 * op; cloudM.depthWrite = false; }
+    if (ringM) { ringM.transparent = tr; ringM.opacity = 0.72 * op; }
     P.pivot.visible = op > 0.01;
   }
   var skyBodies = {}, skyLabelGroup = null;
@@ -1205,7 +1368,7 @@
       available: !failed && !!T, active: active, webgl: last.webgl || 0, calls: last.calls, triangles: last.tris,
       rocketParts: last.rocketParts || 0, rocketHeight: ROCKET.height || 0, yaw: cam.yaw, pitch: cam.pitch, zoom: cam.zoom,
       body: last.body, mode: last.mode, planet: !!last.planet, planetId: last.planetId || "", planetDepth: last.planetDepth || 0,
-      canvas: !!canvas, canvasW: canvas ? canvas.width : 0, canvasH: canvas ? canvas.height : 0, alt: last.alt || 0, failed: failed
+      canvas: !!canvas, canvasW: canvas ? canvas.width : 0, canvasH: canvas ? canvas.height : 0, alt: last.alt || 0, iva: !!last.iva, failed: failed
     };
   };
 })();

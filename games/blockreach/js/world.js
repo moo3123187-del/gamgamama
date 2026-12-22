@@ -30,7 +30,8 @@
     COPPER_ORE: 91, TIN_ORE: 92, LANTERN: 93, PACKED_PATH: 94, HAY_BALE: 95,
     CORN_CROP: 96, CORN_RIPE: 97, TOMATO_CROP: 98, TOMATO_RIPE: 99, PUMPKIN_CROP: 100, PUMPKIN_RIPE: 101,
     TERRACOTTA_SLAB: 102, TERRACOTTA_STAIRS_N: 103, TERRACOTTA_STAIRS_E: 104, TERRACOTTA_STAIRS_S: 105, TERRACOTTA_STAIRS_W: 106,
-    DARKWOOD_SLAB: 107, DARKWOOD_STAIRS_N: 108, DARKWOOD_STAIRS_E: 109, DARKWOOD_STAIRS_S: 110, DARKWOOD_STAIRS_W: 111
+    DARKWOOD_SLAB: 107, DARKWOOD_STAIRS_N: 108, DARKWOOD_STAIRS_E: 109, DARKWOOD_STAIRS_S: 110, DARKWOOD_STAIRS_W: 111,
+    SAPLING: 112, BLAST_KEG: 113
   };
 
   /* Atlas tile indices */
@@ -51,7 +52,8 @@
     TERRACOTTA_BRICKS: 69, DARK_PLANKS: 70, SWAMP_TOP: 71, SWAMP_SIDE: 72, MUD: 73, MESA_SAND: 74, MESA_CLAY: 75,
     SAV_TOP: 76, SAV_SIDE: 77, ACACIA_SIDE: 78, ACACIA_TOP: 79, ACACIA_LEAVES: 80, CACTUS: 81, VINE: 82, REED: 83,
     GLOWCAP: 84, COPPER_ORE: 85, TIN_ORE: 86, LANTERN: 87, PACKED_PATH: 88, HAY_BALE: 89, HAY_TOP: 90,
-    CORN0: 91, CORN1: 92, TOMATO0: 93, TOMATO1: 94, PUMPKIN0: 95, PUMPKIN1: 96
+    CORN0: 91, CORN1: 92, TOMATO0: 93, TOMATO1: 94, PUMPKIN0: 95, PUMPKIN1: 96,
+    SAPLING: 97, KEG_TOP: 98, KEG_SIDE: 99
   };
 
   /* tiles: [top, bottom, side]. solid: blocks the player. opaque: used for face culling.
@@ -140,6 +142,10 @@
   DEFS[B.TOMATO_RIPE] = { name: "Ripe Tomato", tiles: [T.TOMATO1, T.TOMATO1, T.TOMATO1], solid: false, opaque: false, pick: 0, hard: 0.05, drop: null, snd: "leaves", plant: true, cutout: true, crop: true, plantH: 0.82, cropKind: "tomato" };
   DEFS[B.PUMPKIN_CROP] = { name: "Young Pumpkin", tiles: [T.PUMPKIN0, T.PUMPKIN0, T.PUMPKIN0], solid: false, opaque: false, pick: 0, hard: 0.05, drop: null, snd: "leaves", plant: true, cutout: true, crop: true, plantH: 0.42, cropKind: "pumpkin" };
   DEFS[B.PUMPKIN_RIPE] = { name: "Ripe Pumpkin", tiles: [T.PUMPKIN1, T.PUMPKIN1, T.PUMPKIN1], solid: false, opaque: false, pick: 0, hard: 0.05, drop: null, snd: "leaves", plant: true, cutout: true, crop: true, plantH: 0.88, cropKind: "pumpkin" };
+  /* sapling: drops from oak leaves, plants on soil and grows into a new oak tree */
+  DEFS[B.SAPLING] = { name: "Oak Sapling", tiles: [T.SAPLING, T.SAPLING, T.SAPLING], solid: false, opaque: false, pick: 0, hard: 0.05, drop: "sapling", snd: "leaves", plant: true, cutout: true, sapling: true, plantH: 0.42 };
+  /* blast keg: a craftable barrel of blasting powder. Right-click lights the fuse. */
+  DEFS[B.BLAST_KEG] = { name: "Blast Keg", tiles: [T.KEG_TOP, T.KEG_TOP, T.KEG_SIDE], solid: true, opaque: true, pick: 0, hard: 0.7, drop: "blast_keg", snd: "wood", use: "keg" };
   /* slabs and stairs: shape boxes [x0,y0,z0,x1,y1,z1], tile comes from the material. */
   var MAT_TILE = { STONE: T.STONE, COBBLE: T.COBBLE, PLANKS: T.PLANKS, BRICKS: T.BRICKS, TERRACOTTA: T.TERRACOTTA_BRICKS, DARKWOOD: T.DARK_PLANKS };
   var MAT_NAME = { STONE: "Stone", COBBLE: "Cobblestone", PLANKS: "Planks", BRICKS: "Stone Bricks", TERRACOTTA: "Terracotta Bricks", DARKWOOD: "Darkwood Planks" };
@@ -233,6 +239,8 @@
     hay_bale: { name: "Hay Bale", block: B.HAY_BALE, tile: T.HAY_BALE },
     copper_ore: { name: "Copper Ore", block: B.COPPER_ORE, tile: T.COPPER_ORE },
     tin_ore: { name: "Tin Ore", block: B.TIN_ORE, tile: T.TIN_ORE },
+    sapling: { name: "Oak Sapling", block: B.SAPLING, tile: T.SAPLING },
+    blast_keg: { name: "Blast Keg", block: B.BLAST_KEG, tile: T.KEG_SIDE },
     terracotta_slab: { name: "Terracotta Slab", block: B.TERRACOTTA_SLAB, tile: T.TERRACOTTA_BRICKS },
     terracotta_stairs_n: { name: "Terracotta Stairs", block: B.TERRACOTTA_STAIRS_N, tile: T.TERRACOTTA_BRICKS },
     terracotta_stairs_e: { name: "Terracotta Stairs (east)", block: B.TERRACOTTA_STAIRS_E, tile: T.TERRACOTTA_BRICKS },
@@ -358,7 +366,8 @@
     "terracotta_slab", "terracotta_stairs_n", "terracotta_stairs_e", "terracotta_stairs_s", "terracotta_stairs_w", "darkwood_slab", "darkwood_stairs_n", "darkwood_stairs_e", "darkwood_stairs_s", "darkwood_stairs_w",
     "raw_copper", "copper_ingot", "raw_tin", "tin_ingot", "bronze_ingot", "steel_ingot", "hydra_scale",
     "corn_seeds", "corn", "roasted_corn", "tomato_seeds", "tomato", "tomato_bread", "pumpkin_seeds", "pumpkin", "pumpkin_pie", "glowcap", "mushroom_stew",
-    "potion_regen", "potion_haste", "potion_nightsight"
+    "potion_regen", "potion_haste", "potion_nightsight",
+    "sapling", "blast_keg"
   ];
 
   /* Build tool and armour items + recipes from the tier tables. */
@@ -412,7 +421,9 @@
     { id: "hay_bale", out: "hay_bale", n: 1, need: { wheat: 4 }, station: null, cat: "build" },
     { id: "tomato_bread", out: "tomato_bread", n: 1, need: { tomato: 1, bread: 1 }, station: null, cat: "food" },
     { id: "pumpkin_pie", out: "pumpkin_pie", n: 1, need: { pumpkin: 1, wheat: 2, apple: 1 }, station: "workbench", cat: "food" },
-    { id: "mushroom_stew", out: "mushroom_stew", n: 1, need: { glowcap: 2, wheat: 1 }, station: null, cat: "food" }
+    { id: "mushroom_stew", out: "mushroom_stew", n: 1, need: { glowcap: 2, wheat: 1 }, station: null, cat: "food" },
+    { id: "blast_keg", out: "blast_keg", n: 1, need: { sand: 3, coal: 2, planks: 1 }, station: "workbench", cat: "build" },
+    { id: "blast_keg_charcoal", out: "blast_keg", n: 1, need: { sand: 3, charcoal: 2, planks: 1 }, station: "workbench", cat: "build", hideIf: "coal" }
   ];
   (function () {
     function gearNeed(mat, matN, stickN) { var o = {}; o[mat] = matN; o.stick = stickN; return o; }
@@ -2241,8 +2252,34 @@
         ctx.fillStyle = "#f09a2e"; ctx.fillRect(4, 5, 3, 7); ctx.fillRect(9, 5, 3, 7); ctx.fillRect(7, 6, 2, 5);
         ctx.fillStyle = "#b85e12"; ctx.fillRect(6, 5, 1, 8); ctx.fillRect(8, 6, 1, 7); ctx.fillRect(3, 11, 10, 1);
         ctx.fillStyle = "#ffbe5a"; ctx.fillRect(4, 5, 1, 3); ctx.fillRect(9, 5, 1, 2);
-        ctx.fillStyle = "#4f8438"; ctx.fillRect(7, 2, 2, 3); ctx.fillStyle = "#6fae50"; ctx.fillRect(9, 2, 2, 1); px(ctx, 8, 1, "#5c9a42");
+                ctx.fillStyle="#4f8438"; ctx.fillRect(7, 2, 2, 3); ctx.fillStyle="#6fae50"; ctx.fillRect(9, 2, 2, 1); px(ctx, 8, 1, "#5c9a42");
       })();
+      tileEnd(ctx);
+      /* oak sapling: short stem with a crown of new leaves */
+      tileStart(ctx, T.SAPLING);
+      ctx.fillStyle = "#5a3a1e"; ctx.fillRect(7, 9, 2, 7);
+      ctx.fillStyle = "#3f7d33"; ctx.fillRect(4, 5, 5, 5); ctx.fillRect(8, 3, 5, 6); ctx.fillRect(6, 3, 4, 2);
+      ctx.fillStyle = "#5da444"; ctx.fillRect(5, 4, 4, 3); ctx.fillRect(9, 2, 4, 4);
+      ctx.fillStyle = "#86cc62"; ctx.fillRect(6, 4, 2, 1); ctx.fillRect(10, 3, 2, 1); px(ctx, 12, 5, "#a3dc7c");
+      ctx.fillStyle = "#2e5c26"; ctx.fillRect(4, 8, 5, 1); ctx.fillRect(9, 8, 4, 1);
+      tileEnd(ctx);
+      /* blast keg: staved barrel, red hazard band and a fuse hole */
+      tileStart(ctx, T.KEG_SIDE);
+      ctx.fillStyle = "#5f3d22"; ctx.fillRect(2, 2, 12, 13);
+      ctx.fillStyle = "#8a5a33"; ctx.fillRect(3, 2, 2, 13); ctx.fillRect(7, 2, 2, 13); ctx.fillRect(11, 2, 2, 13);
+      ctx.fillStyle = "#3a2412"; ctx.fillRect(2, 2, 1, 13); ctx.fillRect(13, 2, 1, 13); ctx.fillRect(2, 14, 12, 1);
+      ctx.fillStyle = "#d8452e"; ctx.fillRect(3, 6, 10, 4);
+      ctx.fillStyle = "#f4e2bd"; ctx.fillRect(4, 7, 2, 2); ctx.fillRect(10, 7, 2, 2); px(ctx, 7, 8, "#f4e2bd");
+      ctx.fillStyle = "#9c2f1f"; ctx.fillRect(3, 9, 10, 1);
+      ctx.fillStyle = "#3d2714"; ctx.fillRect(7, 2, 2, 3); px(ctx, 7, 1, "#d9c08a");
+      tileEnd(ctx);
+      tileStart(ctx, T.KEG_TOP);
+      ctx.fillStyle = "#3a2412"; ctx.fillRect(1, 1, 14, 14);
+      ctx.fillStyle = "#7b522e"; ctx.fillRect(2, 2, 12, 12);
+      ctx.fillStyle = "#936538"; ctx.fillRect(4, 4, 8, 8);
+      ctx.fillStyle = "#d8452e"; ctx.fillRect(5, 5, 6, 6);
+      ctx.fillStyle = "#f4e2bd"; ctx.fillRect(7, 7, 2, 2);
+      ctx.fillStyle = "#24150a"; ctx.fillRect(7, 6, 2, 2); px(ctx, 8, 5, "#d9c08a");
       tileEnd(ctx);
     })();
 

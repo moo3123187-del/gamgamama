@@ -142,7 +142,7 @@
     return parts;
   }
 
-  DW.buildCargoWreck = function (scene) {
+  DW.buildCargoWreck = function (scene, colliders) {
     var parts = buildCargoParts();
     var glowParts = [];
     /* cabin and hull lights stay faintly alive */
@@ -166,6 +166,13 @@
     var glowMesh = new T.Mesh(G.mergeAll(glowParts), new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
     group.add(glowMesh);
     scene.add(group);
+    /* solid hull halves: the wreck blocks swimmers and subs, and opens only through the torn hold */
+    if (colliders) {
+      var cA = localToWorld(CARGO_MATRIX, 0, 0, -3.4), cB = localToWorld(CARGO_MATRIX, 0.2, 0.08, 4.35), cC = localToWorld(CARGO_MATRIX, -0.15, 2.2, -3.45);
+      colliders.push({ x: cA.x, z: cA.z, r: 2.45, yMin: cA.y - 2.2, yMax: cA.y + 2.2, wreck: true });
+      colliders.push({ x: cB.x, z: cB.z, r: 2.15, yMin: cB.y - 1.95, yMax: cB.y + 1.95, wreck: true });
+      colliders.push({ x: cC.x, z: cC.z, r: 1.55, yMin: cC.y - 0.7, yMax: cC.y + 0.7, wreck: true });
+    }
     return { group: group, mesh: mesh, cellWorld: localToWorld(CARGO_MATRIX, CARGO_CELL_LOCAL[0], CARGO_CELL_LOCAL[1], CARGO_CELL_LOCAL[2]) };
   };
 
@@ -187,7 +194,7 @@
     return mulc(c, k);
   }
 
-  DW.buildTrenchWreck = function (scene) {
+  DW.buildTrenchWreck = function (scene, colliders) {
     var parts = [], sides = DW.LOW_SPEC ? 9 : 16, i;
     var zA = [-4.6, -4.0, -2.8, -1.3, -0.45];
     var rxA = [0.85, 1.42, 1.7, 1.76, 1.65], ryA = [0.8, 1.15, 1.4, 1.46, 1.36];
@@ -246,6 +253,13 @@
     var glowMesh = new T.Mesh(G.mergeAll([gg.geo()]), new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
     group.add(glowMesh);
     scene.add(group);
+    /* solid hull halves and tail fin: enter the hold from its open side */
+    if (colliders) {
+      var tA = localToWorld(TRENCH_MATRIX, 0, 0, -2.55), tB = localToWorld(TRENCH_MATRIX, 0.1, 0.15, 3.4), tF = localToWorld(TRENCH_MATRIX, 0, 1.75, -3.7);
+      colliders.push({ x: tA.x, z: tA.z, r: 1.85, yMin: tA.y - 1.75, yMax: tA.y + 1.75, wreck: true });
+      colliders.push({ x: tB.x, z: tB.z, r: 1.75, yMin: tB.y - 1.6, yMax: tB.y + 2.1, wreck: true });
+      colliders.push({ x: tF.x, z: tF.z, r: 1.15, yMin: tF.y - 0.75, yMax: tF.y + 0.9, wreck: true });
+    }
     return { group: group, mesh: mesh, cellWorld: localToWorld(TRENCH_MATRIX, TRENCH_CELL_LOCAL[0], TRENCH_CELL_LOCAL[1], TRENCH_CELL_LOCAL[2]) };
   };
 

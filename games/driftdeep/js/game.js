@@ -590,6 +590,7 @@
     if (D.radioBox) {
       setTxt(D.radioSpeaker, r.speaker); setTxt(D.radioTitle, r.title); setTxt(D.radioText, r.text);
       D.radioBox.classList.remove("hidden"); D.radioBox.classList.remove("show"); void D.radioBox.offsetWidth; D.radioBox.classList.add("show");
+      document.body.classList.add("radio-open");
     }
     A.sfx("radio");
     return true;
@@ -597,6 +598,7 @@
   function dismissRadio() {
     if (!S.radioShow) return false;
     S.radioShow = null; S.radioT = 0;
+    document.body.classList.remove("radio-open");
     if (D.radioBox) { D.radioBox.classList.remove("show"); setTimeout(function () { if (!S.radioShow && D.radioBox) D.radioBox.classList.add("hidden"); }, 260); }
     A.sfx("radioOff");
     return true;
@@ -1399,7 +1401,7 @@
     world.nodes = worldNodes;
     creatures = DW.buildCreatures(scene, env);
     if (X && X.buildAll) { worldExp = X.buildAll(scene, env); world.exp = worldExp; }
-    if (window.DDSurf && window.DDSurf.init) { try { window.DDSurf.init(scene, env, camera); } catch (e) { if (window.console && console.error) console.error(e); } }
+    if (window.DDSurf && window.DDSurf.init) { try { window.DDSurf.init(scene, env, camera, world); } catch (e) { if (window.console && console.error) console.error(e); } }
 
     spot = new T.SpotLight(0xcdf5ff, 0, 44, 0.56, 0.7, 1.0);
     scene.add(spot); scene.add(spot.target);
@@ -1551,6 +1553,7 @@
     }
     if (buildGhost && buildGhost.parent) { buildGhost.parent.remove(buildGhost); buildGhost = null; }
     if (D.buildPanel) D.buildPanel.classList.add("hidden");
+    document.body.classList.remove("radio-open");
     if (D.radioBox) { D.radioBox.classList.add("hidden"); D.radioBox.classList.remove("show"); }
     S.dead = false; S.deadT = 0; S.deadCause = "bitten"; S.playTime = 0; S.zone = ""; S.zoneId = ""; S.zoneCheck = 0.08; S.visited = {};
     S.surfTaken = {}; S.onLand = false; S.sprinting = false; S.jumpHeld = false; S.purifierT = 0; S.dockT = 0;
@@ -2084,6 +2087,19 @@
     if (s.kind === "cache") return { label: S.flags["read_" + s.id] ? "Inspect the cache terminal (read)" : "Read the Precursor cache terminal", type: "site", id: s.id };
     return null;
   }
+  function cellBlocked(cx, cy, cz) {
+    /* a wreck collider between the diver and the cell hides it until you swim round to the open hold */
+    var dx = cx - player.x, dz = cz - player.z, l2 = dx * dx + dz * dz || 0.0001;
+    for (var i = 0; i < world.colliders.length; i++) {
+      var c = world.colliders[i];
+      if (!c.wreck) continue;
+      if (cy < c.yMin - 0.3 || cy > c.yMax + 0.3) continue;
+      var t = clamp(((c.x - player.x) * dx + (c.z - player.z) * dz) / l2, 0, 1);
+      var px = player.x + dx * t, pz = player.z + dz * t;
+      if (Math.hypot(px - c.x, pz - c.z) < c.r * 0.96) return true;
+    }
+    return false;
+  }
   function findInteraction() {
     if (!activePlay() || S.riding || S.buildMode || S.hab) return null;
     var f = camForward(), i, best = null, bestScore = 1e9;
@@ -2094,11 +2110,12 @@
       var score = a.dist - a.dot * (weight || 2.0) + (bonus || 0);
       if (score < bestScore) { bestScore = score; best = t; }
     }
-    /* energy cells first when aimed at */
+    /* energy cells first when aimed at — but not through a solid wreck hull */
     var order = ["cargo", "trench"];
     for (i = 0; i < order.length; i++) {
       var id = order[i]; if (S.cellTaken[id]) continue;
       var c = DW.CELL_POS[id];
+      if (cellBlocked(c.x, c.y, c.z)) continue;
       consider({ type: "cell", id: id, label: "Take Energy Cell" }, c.x, c.y + 0.05, c.z, 5.6, 0.7, 2.4, 2.2, -0.4);
     }
     /* salvage nodes */
@@ -2793,7 +2810,9 @@
     var powerK = v.power > 0 ? 1 : 0.42;
     var maxSp = (kind === "skiff" ? 10.4 : kind === "rig" ? 6.4 : 6.8) * powerK * (wantBoost ? (kind === "goliath" ? 1.14 : 1.36) : 1);
     var fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
-    var wx = fx * f + rx * r, wz = fz * f + rz * r, wy = up;
+    /* submersibles steer in the direction you look, like the diver */
+    var vFlat = f * Math.cos(player.pitch);
+    var wx = fx * vFlat + rx * r, wz = fz * vFlat + rz * r, wy = up + f * Math.sin(player.pitch);
     var wl = Math.hypot(wx, wy, wz); if (wl > 1) { wx /= wl; wy /= wl; wz /= wl; }
     var rate = wantBoost ? 3.2 : 2.4;
     player.vx = damp(player.vx, wx * maxSp, rate, dt); player.vy = damp(player.vy, wy * maxSp, rate, dt); player.vz = damp(player.vz, wz * maxSp, rate, dt);
@@ -3142,10 +3161,12 @@
     var speedMul = (S.gear.seaglide2 ? 1.24 : S.gear.seaglide ? 1.12 : 1) * (S.gear.fins ? 1.3 : 1);
     var boostMul = S.gear.seaglide2 ? 2.02 : S.gear.seaglide ? 1.82 : 1.6;
     var maxSp = 5.2 * speedMul * (wantBoost ? boostMul : 1);
-    var wy = up;
-    var wl = Math.hypot(wx, wy, wz); if (wl > 1) { wx /= wl; wy /= wl; wz /= wl; }
+    /* swim where you look: W and S follow the camera pitch, Space/C still rise and dive */
+    var fFlat = f * Math.cos(player.pitch);
+    var swx = fx * fFlat + rx * r, swz = fz * fFlat + rz * r, swy = up + f * Math.sin(player.pitch);
+    var wl = Math.hypot(swx, swy, swz); if (wl > 1) { swx /= wl; swy /= wl; swz /= wl; }
     var rate = wantBoost ? 4.4 : 3.3;
-    player.vx = damp(player.vx, wx * maxSp, rate, dt); player.vy = damp(player.vy, wy * maxSp, rate, dt); player.vz = damp(player.vz, wz * maxSp, rate, dt);
+    player.vx = damp(player.vx, swx * maxSp, rate, dt); player.vy = damp(player.vy, swy * maxSp, rate, dt); player.vz = damp(player.vz, swz * maxSp, rate, dt);
     player.x += player.vx * dt; player.y += player.vy * dt; player.z += player.vz * dt;
 
     var bl2 = boundLim();

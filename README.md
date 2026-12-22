@@ -23,13 +23,15 @@ how-to-play screens, touch controls and a local progress save (localStorage).
   levers/pistons/lamps, slabs and stairs, rain and thunder, the Emberdepths and Pale Void
   dimensions, three new biomes (Mirewood swamp, Amber Mesa, Golden Savanna), copper and tin with
   bronze and steel gear, corn, tomato and pumpkin crops, new foods and potions, glow lanterns and
-  four new structures with loot.
+  four new structures with loot, oak saplings that grow into trees, animal feeding and breeding,
+  craftable Blast Kegs that chain-detonate, and falling critical hits.
 - **Hollowroot**: twelve regions (adding the Mistmoor marsh and the Cinderwaste), nine NPCs with
   housing, shops and a healer, mana, new armour sets and trinkets, a grappling hook, summon staffs,
   sentries and whips, new ores and gear, fishing, brewing and potions, new wired mechanisms (timer
   relay, pressure plate, dart trap), Blood Moons, Thornraid invasions, starfall meteors, Mistfall
   and Emberfall events, twelve bosses (adding the Reed Widow, Cinderhorn and the Glass Seraph),
-  six new enemy types, a Hardmode world conversion and 29 journal goals.
+  six new enemy types, a Hardmode world conversion, 29 journal goals and placeable storage chests
+  that keep their contents in the save.
 - **Driftdeep**: above-water play on six walkable islands (Launch Cay, Signal Isle, Wreck Beach,
   Tower Rock, Gull Atoll, Pale Skerry) with a day/night sky and ocean surface, a 14-stage radio
   story, sixteen depth regions (adding Coral Spires, Frost Kelp, Whalefall Basin, Glass Reef,
@@ -37,23 +39,28 @@ how-to-play screens, touch controls and a local progress save (localStorage).
   crush-depth suit tiers, habitat modules you can walk inside, signal beacons and a scanner,
   precursor caches, three vehicles (Skiff, Rig and Goliath mobile base), stalking creatures and
   leviathans, island relay, salvage and survey sites, a cure and an escape rocket launch from
-  Launch Cay.
+  Launch Cay, with surf rings on island shores, a visible sky wreck, solid wreck hulls, a follow
+  camera that tilts with pitch and a cleaner hint bar.
 - **Ironwake**: four episodes of five sectors plus four secret sectors (Episode IV: The Glass
   Winter), five difficulty levels, thirteen weapons, 17 enemy types plus five bosses (including
   The Glazier and The Architect), keycards, secret rooms, teleporters, jump pads, piston
   crushers, toxic and frozen floors, berserk/hazard-suit/invulnerability/area-map/backpack
   pickups plus nano repair, cryo fuel and a pulse scanner, rival infighting, an automap,
-  intermission stats with par times, episode select and an ending.
+  intermission stats with par times, episode select and an ending, plus overkill gibbing, a large
+  ammo readout, a full weapon slot bar and an infinite-ammo RIVET fallback.
 - **Crownbreakers**: a sixteen-stage kingdom map, ten knights with four elements and four spells
   each, 20 enemy types, 2-player local co-op, XP and stat points, shops with 26 weapons, shields
   and 13 pets, sixteen bosses, Boss Rush, a trial arena, Endless Horde mode, seven camp upgrades,
-  a level cap of 40, dodge/block, juggling combos and a multi-phase wizard finale.
+  a level cap of 40, dodge/block, juggling combos and a multi-phase wizard finale, with sword
+  deflection of enemy shots, a treasure chest with weapons and pets at the end of each area and
+  save migration so older profiles keep their stage progress.
 - **Starlift Program**: Career, Science and Sandbox modes, a 3D flight view with a rocket built
   from your design, a star system of fourteen planets and moons, 86 rocket parts, delta-v and TWR
   staging, a tech tree of fourteen technologies, thirteen science experiments, ten story, 27 side
   and eight epilogue contracts, crew, training, EVA, flags, a rover, multi-vessel tracking and
   docking, an IVA view, reentry heat and ablators, maneuver nodes, time warp, quicksave and an
-  epilogue.
+  epilogue, with a 3D cockpit interior for IVA, planets with painted clouds and glowing
+  atmospheres, a launch pad with retracting clamps and swing arms, and cratered 3D terrain.
 
 All 29 games written for the site load `games/lib/arcade-kit.js`. It adds a gear panel with master
 volume, calm motion mode, FPS chip, how-to-play, fullscreen and save reset, and it mirrors every

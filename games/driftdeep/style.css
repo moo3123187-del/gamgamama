@@ -526,7 +526,7 @@ body.in-intro #hud *,body.in-intro #touch *{pointer-events:none!important}
 .wm.pod .wm-ic{background:var(--amber);box-shadow:0 0 12px rgba(255,196,107,.8)}
 .wm.install .wm-ic{background:var(--mint);box-shadow:0 0 12px rgba(116,255,212,.85)}
 
-.toasts{position:absolute;left:50%;bottom:128px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;max-width:82vw;pointer-events:none}
+.toasts{position:absolute;left:50%;bottom:160px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;max-width:82vw;pointer-events:none}
 .toastItem{
   padding:7px 14px;border-radius:999px;background:rgba(4,23,40,.86);border:1px solid rgba(140,232,255,.25);
   color:#e8fbff;font-size:12.5px;font-weight:650;white-space:nowrap;max-width:80vw;overflow:hidden;text-overflow:ellipsis;
@@ -553,9 +553,11 @@ body.in-intro #hud *,body.in-intro #touch *{pointer-events:none!important}
 .banner.mint span{color:var(--mint)}
 
 .hint-bar{
-  position:absolute;left:50%;bottom:92px;transform:translateX(-50%);max-width:92vw;padding:6px 14px;border-radius:999px;
-  font-size:10.3px;font-weight:600;letter-spacing:.02em;color:rgba(214,238,249,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  position:absolute;left:50%;bottom:120px;transform:translateX(-50%);max-width:min(720px,calc(100vw - 560px));padding:6px 14px;border-radius:999px;
+  font-size:10.3px;font-weight:600;letter-spacing:.02em;color:rgba(214,238,249,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  transition:opacity .35s ease;
 }
+body.radio-open .hint-bar{opacity:0}
 .hint-bar i{font-style:normal;opacity:.4;margin:0 3px}
 
 #popupFeed{position:absolute;left:50%;top:calc(50% - 94px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}
@@ -810,6 +812,9 @@ body.rescuing .hud-br{opacity:.35}
 .radio-top button:hover{background:rgba(255,196,107,.28)}
 .radio-box b{display:block;font-size:15px;letter-spacing:-.01em;color:#fff;margin-bottom:3px}
 .radio-box p{margin:0;font-size:12.4px;line-height:1.52;color:#c6deea}
+/* a radio message takes the compass slot on desktop, so push the area banner below it */
+body:not(.touch-mode).radio-open .banner{top:max(23%,152px)}
+body:not(.touch-mode).radio-open .threat{opacity:0}
 
 .veh-card{position:absolute;top:70px;right:18px;width:224px;padding:10px 13px;border-radius:15px}
 .veh-head{display:flex;flex-direction:column;gap:1px;margin-bottom:6px}

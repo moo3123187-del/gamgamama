@@ -37,14 +37,15 @@
     manaFill: $("manaFill"), manaTxt: $("manaTxt"), buffRow: $("buffRow"), mapBtn: $("mapBtn"),
     bossName: $("bossName"), bossCardKicker: $("bossCardKicker"), bossCardTitle: $("bossCardTitle"), bossCardSub: $("bossCardSub"),
     npcPanel: $("npcPanel"), npcClose: $("npcClose"), npcPortrait: $("npcPortrait"), npcRole: $("npcRole"), npcName: $("npcName"), npcLine: $("npcLine"), npcCoins: $("npcCoins"), npcActions: $("npcActions"), npcShop: $("npcShop"),
-    mapPanel: $("mapPanel"), mapClose: $("mapClose"), mapCanvas: $("mapCanvas"), invEquip: $("invEquip"), equipSum: $("equipSum"), equipNote: $("equipNote"), bloodMoon: $("bloodMoon")
+    mapPanel: $("mapPanel"), mapClose: $("mapClose"), mapCanvas: $("mapCanvas"), invEquip: $("invEquip"), equipSum: $("equipSum"), equipNote: $("equipNote"), bloodMoon: $("bloodMoon"),
+    chestPanel: $("chestPanel"), chestItems: $("chestItems"), chestPack: $("chestPack"), chestCount: $("chestCount"), chestClose: $("chestClose")
   };
   const DEFAULT_FLAGS = { woodGathered: false, craftedBench: false, craftedCopperPick: false, npcMoved: false, eyeDead: false, wormDead: false, guardianDead: false, reachedUnderworld: false, hardmode: false, hardmodeGear: false, mechEye: false, mechSkull: false, mechWorm: false, golemDead: false, heartTaken: false, bossDead: false, invasionDone: false, bloodMoonDone: false, meteorLanded: false, moorSeen: false, widowDead: false, pearlGear: false, mirelMoved: false, cinderSeen: false, cinderhornDead: false, ashwrightMoved: false, aetherGear: false, mistDone: false, emberfallDone: false, seraphDead: false, stargazerMoved: false };
 
   /* ---------------------------------------------------------------- state */
   const S = {
     mode: "boot", ready: false, seed: 0, day: 1, tod: 0.335, playTime: 0, animT: 0, coins: 0,
-    inv: {}, hotbar: new Array(10).fill(null), sel: 0, edits: new Map(),
+    inv: {}, hotbar: new Array(10).fill(null), sel: 0, edits: new Map(), store: {}, chest: null,
     equip: { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null },
     flags: Object.assign({}, DEFAULT_FLAGS),
     stats: { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0, fish: 0, meteors: 0 },
@@ -416,7 +417,7 @@
       player: { x: Math.round(P.x * 10) / 10, y: Math.round(P.y * 10) / 10, hp: Math.max(1, Math.round(P.hp)), maxHp: P.maxHp || 100, mana: Math.round(P.mana || 0), maxMana: P.maxMana || 20, buffs: pbuffs },
       inv: Object.assign({}, S.inv), hotbar: S.hotbar.slice(), sel: S.sel, edits, coins: S.coins,
       equip: Object.assign({}, S.equip), flags: Object.assign({}, S.flags), stats: Object.assign({}, S.stats), boss,
-      minions: S.minions.map(function (m) { return m.kind; }), levers: Object.assign({}, S.levers), devices: Object.assign({}, S.devices), timers: Object.assign({}, S.timers || {}), plates: Object.assign({}, S.plates || {}), anglerN: S.anglerN || 0, meteorSpots: (S.meteorSpots || []).slice(-6),
+      store: S.store, minions: S.minions.map(function (m) { return m.kind; }), levers: Object.assign({}, S.levers), devices: Object.assign({}, S.devices), timers: Object.assign({}, S.timers || {}), plates: Object.assign({}, S.plates || {}), anglerN: S.anglerN || 0, meteorSpots: (S.meteorSpots || []).slice(-6),
       npcs: npcs.map(function (n) { return { id: n.id, x: Math.round(n.x), y: Math.round(n.y), homeX: n.homeX, homeY: n.homeY }; })
     };
   }
@@ -557,7 +558,8 @@
       return findGroundSpot(nearTx, true) || { x: world.spawn.x, y: world.spawn.y };
     }
     const taken = [];
-    for (const n of npcs) taken.push({ x: Math.floor((n.homeX == null ? n.x : n.homeX) / TILE), y: Math.floor((n.homeY == null ? n.y : n.homeY) / TILE) });
+    // the Wayfarer wanders camp and does not live in a house, so their spot must not block a house near the fire
+    for (const n of npcs) if (n.id !== "wayfarer") taken.push({ x: Math.floor((n.homeX == null ? n.x : n.homeX) / TILE), y: Math.floor((n.homeY == null ? n.y : n.homeY) / TILE) });
     const house = HC.findHouseSpot(world, Math.floor((P ? P.x : world.spawn.x) / TILE), taken, 56);
     if (house) return house;
     if (!allowWild) return null;
@@ -750,6 +752,8 @@
     if (!isPlaying() || P.dead) return false;
     if (HW.getTile(world, tx, ty) !== T.CHEST) return false;
     const key = tx + "," + ty;
+    // a chest placed by the player (no world loot entry) is real storage
+    if (!(world.chests && world.chests[key])) return openStorage(tx, ty);
     const loot = (world.chests && world.chests[key]) || [];
     setWorldTile(tx, ty, T.CHEST_OPEN, true);
     if (world.chests) delete world.chests[key];
@@ -767,6 +771,59 @@
     else showToast("The chest is empty.");
     renderHotbar(); computeLightNow(); savePending = true;
     return true;
+  }
+  /* ---------------------------------------------------------------- player storage chests */
+  function storageOf(key) { if (!S.store[key]) S.store[key] = {}; return S.store[key]; }
+  function openStorage(tx, ty) {
+    S.chest = { tx: tx, ty: ty, key: tx + "," + ty }; S.mode = "chest";
+    keysDownClear(); mining.active = false; mouse.lmb = false; mouse.rmb = false;
+    AU.sfx("chest"); renderChest(); showScreen(D.chestPanel, true); showScreen(D.touch, false);
+    return true;
+  }
+  function closeStorage() {
+    if (S.mode !== "chest") return;
+    S.mode = "playing"; S.chest = null; showScreen(D.chestPanel, false);
+    lastT = performance.now(); syncHudVisibility(); saveRun(false);
+  }
+  function chestRowHtml(id, cnt, attr, tip) {
+    const it = ITEMS[id]; if (!it) return "";
+    return '<button class="invItem chestItem" type="button" ' + attr + '="' + id + '" title="' + tip + '">' +
+      '<img src="' + HW.iconURL(id) + '" alt=""><span class="invTxt"><span class="invName">' + it.name + '</span><span class="invSub">' + (it.short || "") + '</span></span>' +
+      '<span class="invCnt">×' + cnt + '</span></button>';
+  }
+  function renderChest() {
+    if (!S.chest || !D.chestItems) return;
+    const st = storageOf(S.chest.key);
+    let ch = "", total = 0;
+    for (const id in st) { if (st[id] > 0 && ITEMS[id]) { total += st[id]; ch += chestRowHtml(id, st[id], "data-take", "Click to take " + ITEMS[id].name + " back"); } }
+    D.chestItems.innerHTML = ch || '<div class="chestEmpty">This chest is empty. Click something in your pack to store it.</div>';
+    elText(D.chestCount, total ? total + " item" + (total === 1 ? "" : "s") + " stored" : "nothing stored");
+    let pk = "";
+    for (const id in ITEMS) {
+      if (ITEMS[id].currency) continue;
+      const cnt = itemCount(id); if (cnt <= 0) continue;
+      pk += chestRowHtml(id, cnt, "data-store", "Click to store all " + ITEMS[id].name + " (" + cnt + ")");
+    }
+    D.chestPack.innerHTML = pk || '<div class="chestEmpty">Your pack is empty.</div>';
+  }
+  function storeItem(id) {
+    if (S.mode !== "chest" || !S.chest || !ITEMS[id] || ITEMS[id].currency) return false;
+    const n = itemCount(id); if (n <= 0) return false;
+    selectSlotCleanup(id);
+    const st = storageOf(S.chest.key); st[id] = (st[id] || 0) + n; delete S.inv[id];
+    AU.sfx("click"); renderChest(); renderHotbar(); savePending = true;
+    return true;
+  }
+  function takeItem(id) {
+    if (S.mode !== "chest" || !S.chest) return false;
+    const st = S.store[S.chest.key]; const n = st && st[id]; if (!n) return false;
+    delete st[id]; if (Object.keys(st).length === 0) delete S.store[S.chest.key];
+    addItem(id, n, true); AU.sfx("click"); renderChest(); renderHotbar(); savePending = true;
+    return true;
+  }
+  function selectSlotCleanup(id) {
+    // stored stacks leave the hotbar: clear empty slots that pointed at them
+    for (let i = 0; i < 10; i++) if (S.hotbar[i] === id) S.hotbar[i] = null;
   }
   function currentInteraction() {
     if (!isPlaying() || !P || P.dead) return null;
@@ -1022,7 +1079,7 @@
     S.mode = "title"; S.titleT = 0; S.hitstop = 0; S.boss = null; S.victoryShown = false; S.victorySaved = false;
     resetCombo(); hideBossCard(); if (D.intro) D.intro.classList.add("hidden");
     S.guide = null; S.guideT = 0; S.tutorial = {}; S.nightWarnedDay = 0;
-    S.edits.clear(); S.seed = TITLE_SEED; S.day = 1; S.tod = 0.335; S.playTime = 0; S.coins = 0; S.sel = 0;
+    S.edits.clear(); S.store = {}; S.chest = null; S.seed = TITLE_SEED; S.day = 1; S.tod = 0.335; S.playTime = 0; S.coins = 0; S.sel = 0;
     S.flags = Object.assign({}, DEFAULT_FLAGS);
     S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0, fish: 0, meteors: 0 };
     resetSystems();
@@ -1061,6 +1118,7 @@
     S.stats = { kills: 0, oreMined: 0, deaths: 0, blocksPlaced: 0, woodGathered: 0, chests: 0, bosses: 0, orbs: 0, fish: 0, meteors: 0 };
     resetSystems();
     S.equip = { helm: null, mail: null, greaves: null, acc1: null, acc2: null, acc3: null };
+    S.store = {};
     S.inv = { pick_worn: 1, torch: 3, apple: 2, salve: 1, planks: 6 };
     S.hotbar = ["pick_worn", "torch", "apple", "salve", null, null, null, null, null, null];
     document.body.classList.remove("hardmode");
@@ -1114,6 +1172,14 @@
       if (!HW.inb(x, y) || id < 0 || id >= HW.NUM_TILES) continue;
       if (TILES[id].solid && id === T.THORN) continue;
       world.tiles[y * W + x] = id; S.edits.set(x + "," + y, id);
+    }
+    // storage: only chests that still stand where they were placed keep their contents
+    S.store = {};
+    if (sv.store && typeof sv.store === "object") for (const sk in sv.store) {
+      const sp = sk.split(","); if (HW.getTile(world, +sp[0], +sp[1]) !== T.CHEST) continue;
+      const src = sv.store[sk] || {}, clean = {};
+      for (const ik in src) if (ITEMS[ik] && !ITEMS[ik].currency && src[ik] > 0) clean[ik] = src[ik] | 0;
+      if (Object.keys(clean).length) S.store[sk] = clean;
     }
     let px = sv.player.x, py = sv.player.y;
     if (!isFinite(px) || !isFinite(py) || Math.abs(px) > W * TILE || py < 0 || py > H * TILE) { px = world.spawn.x; py = world.spawn.y; }
@@ -1343,7 +1409,11 @@
     const wx = tx * TILE + 8, wy = ty * TILE + 8;
     const cols = tileBurstColors(id);
     if (id === T.CHEST) {
-      if (isPlaying()) openChest(tx, ty);
+      const ckey = tx + "," + ty, hasLoot = !!(world.chests && world.chests[ckey]);
+      if (!hasLoot && S.store && S.store[ckey]) {
+        for (const sId in S.store[ckey]) if (S.store[ckey][sId] > 0) spawnDrop(sId, S.store[ckey][sId], wx, wy);
+        delete S.store[ckey];
+      } else if (isPlaying()) openChest(tx, ty);
       setWorldTile(tx, ty, T.AIR, true);
       spawnDrop("chest_item", 1, wx, wy); spawnDrop("planks", 2, wx, wy);
       burst(wx, wy, 12, cols, { speed: 115, life: 0.5, size: 2.6, grav: 360 });
@@ -1356,11 +1426,13 @@
       for (let y = ty; y >= Math.max(1, ty - 11); y--) {
         const lid = HW.getTile(world, tx, y); if (lid === T.LOG || lid === T.EBON_LOG || lid === T.JUNGLE_LOG) { setWorldTile(tx, y, T.AIR, true); topY = y; spawnDrop("wood", 1, tx * TILE + 8, y * TILE + 8); }
       }
-      for (let y = topY - 3; y <= topY + 2; y++) for (let x = tx - 3; x <= tx + 3; x++) {
+      // the whole canopy goes with the trunk (no floating leaves left behind)
+      for (let y = topY - 7; y <= topY + 4; y++) for (let x = tx - 6; x <= tx + 6; x++) {
         const lfid = HW.getTile(world, x, y); if (lfid === T.LEAF || lfid === T.EBON_LEAF) {
-          if (Math.abs(x - tx) + Math.abs(y - topY) < 6 && Math.random() < 0.8) {
+          const dx = x - tx, dy = y - (topY - 1);
+          if (dx * dx + dy * dy * 0.9 <= 34) {
             setWorldTile(x, y, T.AIR, true);
-            burst(x * TILE + 8, y * TILE + 8, 2, ["#3d9551", "#8cdc78", "#2b7443"], { speed: 55, life: 0.5, size: 2.1, grav: 150 });
+            if (Math.random() < 0.5) burst(x * TILE + 8, y * TILE + 8, 2, lfid === T.EBON_LEAF ? ["#5a3f8e", "#8a63c4", "#2d2248"] : ["#3d9551", "#8cdc78", "#2b7443"], { speed: 55, life: 0.5, size: 2.1, grav: 150 });
           }
         }
       }
@@ -1461,7 +1533,7 @@
   }
   function tileOverlapsEnemy(tx, ty) {
     const x0 = tx * TILE, x1 = x0 + TILE, y0 = ty * TILE, y1 = y0 + TILE;
-    for (const e of enemies) { if (e.dead) continue; if (e.x + e.w / 2 > x0 && e.x - e.w / 2 < x1 && e.y > y0 && e.y - e.h < y1) return true; }
+    for (const e of enemies) { if (e.dead || e.type === "mossback") continue; if (e.x + e.w / 2 > x0 && e.x - e.w / 2 < x1 && e.y > y0 && e.y - e.h < y1) return true; }
     if (S.boss && !S.boss.dead) { const B = S.boss; if (B.x + B.w / 2 > x0 && B.x - B.w / 2 < x1 && B.y > y0 && B.y - B.h < y1) return true; }
     return false;
   }
@@ -2295,7 +2367,7 @@
     }
   }
   function resetSystems() {
-    S.minions = []; S.sentries = []; S.fish = null; S.levers = {}; S.devices = {}; S.anglerN = 0;
+    S.minions = []; S.sentries = []; S.fish = null; S.levers = {}; S.devices = {}; S.anglerN = 0; S.chest = null;
     S.invasion = null; S.invasionDay = 0; S.invasionAnnounced = false; S.bloodMoonDay = 0; S.nightSeenDay = 0; S.meteorT = 0; S.meteorSpots = [];
     S.timers = {}; S.plates = {}; S.dartCds = {}; S._timerT = 0; S.ventT = 0; S.mistfall = null; S.emberfall = null; S.mistDoneDay = 0; S.mistfallSeen = false;
     setBloodMoonUI(false);
@@ -4266,6 +4338,7 @@
         return;
       }
       if (code === "Escape") {
+        if (S.mode === "chest") { e.preventDefault(); closeStorage(); return; }
         if (S.mode === "npc") { e.preventDefault(); closeNpc(); return; }
         if (S.mode === "map") { e.preventDefault(); closeMap(); return; }
         if (S.mode === "inventory") { e.preventDefault(); closeInventory(); return; }
@@ -4275,6 +4348,7 @@
         return;
       }
       if (S.howReturn) { if (code === "Space" || code === "Enter") { e.preventDefault(); closeHow(); } return; }
+      if (S.mode === "chest") { if (code === "KeyE") { e.preventDefault(); closeStorage(); } return; }
       if (S.mode === "npc") { if (code === "KeyE") { e.preventDefault(); closeNpc(); } return; }
       if (S.mode === "map") { if (code === "KeyM") { e.preventDefault(); closeMap(); } return; }
       if (S.mode === "inventory") { if (code === "KeyE" || code === "Tab") { e.preventDefault(); closeInventory(); } return; }
@@ -4436,6 +4510,9 @@
     D.vicTitle.addEventListener("click", () => { AU.sfx("click"); if (S.mode === "victory") { saveRun(false); quitToTitle(); } });
     if (D.mapBtn) D.mapBtn.addEventListener("click", () => { if (S.mode === "playing") openMap(); });
     if (D.npcClose) D.npcClose.addEventListener("click", () => { AU.sfx("click"); closeNpc(); });
+    if (D.chestClose) D.chestClose.addEventListener("click", () => { AU.sfx("click"); closeStorage(); });
+    if (D.chestItems) D.chestItems.addEventListener("click", (e) => { const b = e.target.closest ? e.target.closest("[data-take]") : null; if (b) takeItem(b.getAttribute("data-take")); });
+    if (D.chestPack) D.chestPack.addEventListener("click", (e) => { const b = e.target.closest ? e.target.closest("[data-store]") : null; if (b) storeItem(b.getAttribute("data-store")); });
     if (D.mapClose) D.mapClose.addEventListener("click", () => { AU.sfx("click"); closeMap(); });
     if (D.npcActions) D.npcActions.addEventListener("click", (e) => { const b = e.target.closest ? e.target.closest("[data-act]") : null; if (!b || b.disabled) return; const act = b.getAttribute("data-act"); if (act === "heal") npcHeal(); else if (act === "angler") anglerTurnIn(); });
     if (D.npcShop) D.npcShop.addEventListener("click", (e) => { const b = e.target.closest ? e.target.closest("[data-buy]") : null; if (!b || b.disabled) return; buyFromNpc(b.getAttribute("data-buy"), Number(b.getAttribute("data-n")) || 1, Number(b.getAttribute("data-price")) || 0); });
@@ -4604,7 +4681,9 @@
       spawnMinion(kind) { return summonMinion(kind || "thornling"); },
       useSelected() { return useSelected(); },
       mech() { return { timers: Object.assign({}, S.timers || {}), plates: Object.assign({}, S.plates || {}), emberfall: S.emberfall ? Object.assign({}, S.emberfall) : null, mistfall: S.mistfall ? Object.assign({}, S.mistfall) : null }; },
-      regionNow() { return world && P ? HC.regionAt(world, P.x, P.y - 8) : null; }
+      regionNow() { return world && P ? HC.regionAt(world, P.x, P.y - 8) : null; },
+      chest() { return S.mode === "chest" && S.chest ? { tx: S.chest.tx, ty: S.chest.ty, items: Object.assign({}, S.store[S.chest.key] || {}) } : null; },
+      storage() { return JSON.parse(JSON.stringify(S.store || {})); }
     };
     window.__hollowroot = dbg;
   }

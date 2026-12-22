@@ -215,6 +215,11 @@
       noise(t, 0.24, 0.3, sfxGain, "bandpass", 900, 180, 0.9);
       osc("sawtooth", 210, 42, t, 0.32, 0.18, sfxGain, { type: "lowpass", f0: 1500, f1: 300, q: 1.5 });
     },
+    gib: function (t) {
+      noise(t, 0.22, 0.34, sfxGain, "bandpass", 720, 190, 1.2);
+      noise(t + 0.04, 0.16, 0.22, sfxGain, "bandpass", 1500, 480, 1.8);
+      osc("sawtooth", 170, 48, t, 0.26, 0.2, sfxGain, { type: "lowpass", f0: 620, q: 1.3 });
+    },
     hurt: function (t) { osc("sawtooth", 150, 64, t, 0.22, 0.26, sfxGain, { type: "lowpass", f0: 800, f1: 250, q: 1 }); noise(t, 0.12, 0.2, sfxGain, "lowpass", 900, 300, 0.8); },
     pickupHealth: function (t) { osc("sine", 392, 392, t, 0.1, 0.14); osc("sine", 523, 523, t + 0.08, 0.1, 0.14); osc("sine", 659, 659, t + 0.16, 0.16, 0.14); },
     pickupArmor: function (t) { osc("triangle", 720, 900, t, 0.08, 0.12); osc("triangle", 1080, 1250, t + 0.06, 0.14, 0.09); noise(t, 0.04, 0.08, sfxGain, "highpass", 3800, 5000, 1); },

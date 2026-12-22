@@ -273,8 +273,39 @@
     return mesh;
   }
 
+  function surfCanvas() {
+    var c = document.createElement("canvas"); c.width = 256; c.height = 256;
+    var x = c.getContext("2d");
+    x.clearRect(0, 0, 256, 256);
+    for (var i = 0; i < 150; i++) {
+      var a = (i * 2.399) % TAU, rr = 88 + ((i * 37) % 23) - 11 + Math.sin(i * 1.7) * 5;
+      var px = 128 + Math.cos(a) * rr, py = 128 + Math.sin(a) * rr, len = 4 + (i * 7) % 9;
+      x.strokeStyle = "rgba(255,255,255," + (0.22 + ((i * 13) % 10) / 28).toFixed(2) + ")";
+      x.lineWidth = 1.6 + ((i * 5) % 3);
+      x.beginPath(); x.arc(128, 128, rr, a, a + len / rr); x.stroke();
+    }
+    for (var j = 0; j < 90; j++) {
+      var a2 = j * 2.17, rr2 = 86 + ((j * 29) % 27) - 13;
+      x.fillStyle = "rgba(255,255,255," + (0.16 + ((j * 11) % 9) / 34).toFixed(2) + ")";
+      x.beginPath(); x.arc(128 + Math.cos(a2) * rr2, 128 + Math.sin(a2) * rr2, 1.3 + ((j * 3) % 3) * 0.7, 0, TAU); x.fill();
+    }
+    return c;
+  }
+  function buildIslandSurf(isl, foamTex) {
+    var g = new T.Group();
+    for (var k = 0; k < 2; k++) {
+      var mat = new T.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: k ? 0.4 : 0.55, depthWrite: false, fog: true, toneMapped: false });
+      var m = new T.Mesh(new T.RingGeometry(isl.r * (k ? 0.66 : 0.58), isl.r * (k ? 0.99 : 0.9), 40, 2), mat);
+      m.rotation.x = -PI / 2; m.rotation.z = k * 1.3 + isl.x * 0.01;
+      m.position.set(isl.x, 0.062 + k * 0.006, isl.z); m.renderOrder = -3;
+      g.add(m); g.userData["ring" + k] = m;
+    }
+    g.userData.isl = isl;
+    return g;
+  }
+
   /* ------------------------------------------------------------ init */
-  S.init = function (scene, env, camera) {
+  S.init = function (scene, env, camera, world) {
     if (S._inited) return S;
     S._inited = true;
     var api = S;
@@ -284,6 +315,8 @@
     /* Heavier models that belong to the underwater view only (the frozen sky wreck). */
     var skyHiddens = [];
     for (var si0 = 0; si0 < scene.children.length; si0++) if (scene.children[si0].userData && scene.children[si0].userData.skyWreck) skyHiddens.push(scene.children[si0]);
+    var skyWreckMats = [];
+    for (var swi = 0; swi < skyHiddens.length; swi++) skyHiddens[swi].traverse(function (o) { if (o.material && skyWreckMats.indexOf(o.material) < 0) skyWreckMats.push(o.material); });
 
     /* sky dome with vertex gradient */
     var domeGeo = new T.SphereGeometry(620, 20, 12);
@@ -347,11 +380,18 @@
     /* islands */
     var islandGroup = new T.Group();
     scene.add(islandGroup);
+    var foamTex = new T.CanvasTexture(surfCanvas()); foamTex.needsUpdate = true;
+    var surfGroups = [];
     for (var ii = 0; ii < S.ISLANDS.length; ii++) {
       var isl = S.ISLANDS[ii];
       islandGroup.add(buildIslandMesh(isl));
       islandGroup.add(buildIslandProps(isl));
+      var surfG = buildIslandSurf(isl, foamTex);
+      islandGroup.add(surfG); surfGroups.push(surfG);
     }
+    /* the sunken reef floor is invisible from above except for its raised outer wall,
+       which would read as a dark ring on the horizon: hide it while the camera is up top */
+    var terrainMesh = (world && world.terrain && world.terrain.mesh) || null;
 
     var fogDay = new T.Color(), fogNight = new T.Color(), horizonC = new T.Color(), zenithC = new T.Color(), tmpC = new T.Color();
     var markedAbove = null;
@@ -368,7 +408,15 @@
       if (above !== markedAbove) {
         markedAbove = above;
         skyGroup.visible = above;
-        for (var sh0 = 0; sh0 < skyHiddens.length; sh0++) skyHiddens[sh0].visible = !above;
+        if (terrainMesh) terrainMesh.visible = !above;
+        for (var sf0 = 0; sf0 < surfGroups.length; sf0++) surfGroups[sf0].visible = above;
+        /* the broken Vantage hangs in the sky from every view: solid silhouette from the islands,
+           ghostly glimmer through the surface from below */
+        for (var sh0 = 0; sh0 < skyHiddens.length; sh0++) skyHiddens[sh0].visible = true;
+        for (var swm = 0; swm < skyWreckMats.length; swm++) {
+          var wm = skyWreckMats[swm];
+          wm.opacity = wm.blending === T.AdditiveBlending ? (above ? 0.95 : 0.85) : (above ? 0.9 : 0.62);
+        }
         /* The sky dome, stars and sun sit far beyond the underwater draw distance. */
         camera.far = above ? 1500 : 230;
         camera.updateProjectionMatrix();
@@ -408,6 +456,15 @@
           var cm = clouds[ci];
           cm.position.x += cm.userData.spd * 0.016 * 2.2;
           if (cm.position.x > 420) cm.position.x = -420;
+        }
+        for (var sf1 = 0; sf1 < surfGroups.length; sf1++) {
+          var sg = surfGroups[sf1], r0 = sg.userData.ring0, r1 = sg.userData.ring1, ph = sf1 * 1.7;
+          r0.rotation.z = time * 0.035 + sf1; r1.rotation.z = -time * 0.022 + sf1 * 0.6;
+          var sw = 0.5 + 0.5 * Math.sin(time * 0.75 + ph);
+          r0.material.opacity = (0.22 + 0.34 * dayK) * (0.72 + 0.28 * sw);
+          r1.material.opacity = (0.18 + 0.26 * dayK) * (0.72 + 0.28 * (1 - sw));
+          r0.material.color.setRGB(lerp(0.22, 1, dayK), lerp(0.28, 1, dayK), lerp(0.42, 1, dayK));
+          r1.material.color.copy(r0.material.color);
         }
       } else {
         env.hemi.intensity = 1.0; env.sun.intensity = 1.7;

@@ -6,7 +6,7 @@
   var W = IW.Weapons = {};
   W.LIST = [
     { id: "gauntlet", name: "GAUNTLET", sub: "POWER STOMP", slot: "1", ammo: null, melee: true, dmg: 42, fireRate: 0.52, range: 2.75, basePos: [0.3, -0.31, -0.6], baseRot: [0.02, -0.08, -0.02], scale: 0.62, recoil: 1.5, flashScale: 0, punch: true },
-    { id: "rivet", name: "RIVET", sub: "PULSE PISTOL", slot: "2", ammo: "bullets", use: 1, basePos: [0.285, -0.245, -0.66], baseRot: [0.025, -0.075, -0.015], scale: 0.6, recoil: 1.0, flashScale: 0.36, fireRate: 0.24, dmg: 20, spread: 0.0025 },
+    { id: "rivet", name: "RIVET", sub: "PULSE PISTOL", slot: "2", ammo: null, dmg: 20, fireRate: 0.24, basePos: [0.285, -0.245, -0.66], baseRot: [0.025, -0.075, -0.015], scale: 0.6, recoil: 1.0, flashScale: 0.36, spread: 0.0025 },
     { id: "breacher", name: "BREACHER", sub: "SCATTERGUN", slot: "3", ammo: "shells", use: 1, basePos: [0.3, -0.285, -0.76], baseRot: [0.035, -0.06, -0.035], scale: 0.58, recoil: 1.65, flashScale: 0.55, fireRate: 0.82, dmg: 13, pellets: 6, spread: 0.062, pump: true },
     { id: "vulcan", name: "VULCAN", sub: "ROTARY CANNON", slot: "4", ammo: "bullets", use: 1, basePos: [0.33, -0.31, -0.56], baseRot: [0.03, -0.075, -0.035], scale: 0.58, recoil: 0.42, flashScale: 0.34, fireRate: 0.075, dmg: 11, spread: 0.02, spin: true },
     { id: "hammer", name: "HAMMER", sub: "ROCKET LAUNCHER", slot: "5", ammo: "rockets", use: 1, projectile: "p_rocket", projSpeed: 34, dmg: 100, splash: 90, splashR: 3.4, basePos: [0.3, -0.3, -0.62], baseRot: [0.03, -0.08, -0.03], scale: 0.62, recoil: 2.1, flashScale: 0.62, fireRate: 0.86, rocket: true },

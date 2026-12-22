@@ -60,6 +60,57 @@ async function realClick(page, sel) {
   await page.waitForSelector(sel, { visible: true, timeout: 5000 });
   await page.click(sel);
 }
+/* Walk the hero to an x position with real movement keys. */
+async function walkToX(page, x, tol) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 6000) {
+    const s = await page.evaluate(() => { const p = window.__crownbreakers.state.player; return { x: p.x, facing: p.facing, dead: p.dead }; });
+    if (!s || s.dead) return false;
+    const dx = x - s.x;
+    if (Math.abs(dx) < (tol || 70)) {
+      if (dx > 12 && s.facing !== 1) { await page.keyboard.down('KeyD'); await sleep(70); await page.keyboard.up('KeyD'); }
+      else if (dx < -12 && s.facing !== -1) { await page.keyboard.down('KeyA'); await sleep(70); await page.keyboard.up('KeyA'); }
+      return true;
+    }
+    const k = dx > 0 ? 'KeyD' : 'KeyA';
+    await page.keyboard.down(k); await sleep(Math.min(110, Math.max(50, Math.abs(dx) * 0.45))); await page.keyboard.up(k);
+  }
+  return false;
+}
+/* Real-key deflection: an archer or crossbow fires a real arrow at the hero; a light swing (or a fresh block parry) sends it back. */
+async function deflectCheck(page, enemyType, useBlock) {
+  const dir = await page.evaluate(() => { const st = window.__crownbreakers.state; return { x: st.player.x, facing: st.player.facing }; });
+  const side = dir.x > 640 ? -1 : 1;
+  if (side < 0) { await tapKey(page, 'KeyA', 60); await sleep(80); } else { await tapKey(page, 'KeyD', 60); await sleep(80); }
+  // park a co-op partner behind the hero so the shooter aims at Player 1
+  await page.evaluate(({ side }) => { const c = window.__crownbreakers, st = c.state; if (st.p2 && !st.p2.dead) c.setPos(2, Math.max(60, st.player.x - side * 130), Math.max(480, Math.min(650, st.player.y + 90))); }, { side });
+  const spawned = await page.evaluate(({ side, enemyType }) => {
+    const c = window.__crownbreakers, p = c.state.player;
+    c.setGod(true); c.spawnEnemy(enemyType, Math.max(90, Math.min(1190, p.x + side * 400)), p.y);
+    const e = c.state.enemyList.find(q => q.type === enemyType); return e ? e.hp : null;
+  }, { side, enemyType });
+  let swung = false, swingAt = 0, blocking = false, blockEnd = 0, seen = false, pop = false, hurt = false;
+  const t0 = Date.now();
+  while (Date.now() - t0 < 15000 && !(seen && pop)) {
+    const s = await page.evaluate(() => { const c = window.__crownbreakers, st = c.state; return { p: st.player, shots: st.shots, pops: st.popups, e: st.enemyList }; });
+    if (s.shots.some(q => q.deflected)) seen = true;
+    if (s.pops.some(t => /DEFLECT/.test(t))) pop = true;
+    if (spawned != null && s.e.some(e => e.type === enemyType && (e.hp < spawned || e.state === 'hurt'))) hurt = true;
+    if (blocking && Date.now() >= blockEnd) { await page.keyboard.up('KeyB'); blocking = false; }
+    if (swung && !blocking && Date.now() - swingAt > 450) swung = false;
+    const arrow = s.shots.find(q => q.owner === 'enemy' && q.type === 'arrow' && Math.sign(q.vx) === -side);
+    if (arrow) {
+      const dx = (arrow.x - s.p.x) * s.p.facing;
+      if (useBlock) {
+        if (!blocking && dx > 20 && dx < 95 && s.p.state !== 'block') { await page.keyboard.down('KeyB'); blocking = true; blockEnd = Date.now() + 280; }
+      } else if (!swung && dx > 112 && dx < 200) { await tapKey(page, 'KeyJ', 40); swung = true; swingAt = Date.now(); }
+    }
+    await sleep(12);
+  }
+  if (blocking) await page.keyboard.up('KeyB');
+  await sleep(50);
+  return { seen, pop, hurt };
+}
 
 /* Real-input fighter: walks (P1 WASD, P2 arrows) to the nearest foe and attacks with the keyboard. */
 async function fight(page, opts = {}) {
@@ -111,6 +162,32 @@ ok('title has Endless Horde button', await page.$eval('#hordeBtn', e => /endless
 ok('title feats list 10 knights and 16 stages', await page.$eval('#titleFeats', e => /10 knights/.test(e.textContent) && /16 stages/.test(e.textContent) && /horde/i.test(e.textContent)), await page.$eval('#titleFeats', e => e.textContent.replace(/\s+/g, ' ')));
 const contentCounts = await page.evaluate(() => { const C = window.CBContent; return { stages: C.STAGES.length, knights: C.KNIGHTS.length, weapons: C.WEAPONS.length, shields: C.SHIELDS.length, pets: C.PETS.length, enemies: Object.keys(C.ENEMIES).length, bosses: new Set(C.STAGES.map(s => s.boss.kind)).size, rush: C.RUSH.order.length }; });
 ok('content expanded: 16 stages, 10 knights, 20 enemies, 16 bosses', contentCounts.stages === 16 && contentCounts.knights === 10 && contentCounts.enemies >= 20 && contentCounts.bosses >= 16 && contentCounts.rush >= 16, JSON.stringify(contentCounts));
+
+// ---- old twelve-chapter saves are remapped onto the sixteen-chapter road
+await page.evaluate(() => {
+  localStorage.clear();
+  const old = { v: 2, knight: 0, unlockedStage: 10, currentStage: 9, gold: 400, cleared: [true, true, true, true, true, true, true, true, true, true, false, false], upgrades: { damage: 1, vitality: 0, focus: 0, fortune: 0 }, heroes: { cinder: { lvl: 5, xp: 0, str: 2, mag: 0, def: 0, agi: 0, points: 1, weapon: '', shield: '', pet: '' } }, ownedWeapons: [], ownedShields: [], ownedPets: [], inventory: { feather: 0 }, princesses: [true, true, true, false], completed: false, seenIntro: true, insane: false, p2: { on: false, knight: 1 }, options: { shake: true, numbers: true } };
+  localStorage.setItem('arcade.crownbreakers.v2', JSON.stringify(old));
+});
+await page.reload({ waitUntil: 'load' });
+await waitFor(page, () => window.__crownbreakers && window.__crownbreakers.ready, 8000, 'ready after old save');
+await sleep(250);
+ok('an old twelve-chapter save still offers Continue', await page.$eval('#continueBtn', e => !e.classList.contains('hidden')));
+await realClick(page, '#continueBtn'); await waitScreen(page, 'map', 3000, 'map after old save');
+const migA = await page.evaluate(() => { const st = window.__crownbreakers.state; return { unlocked: st.unlocked, cleared: st.cleared, c14: st.cleared[14], enabled10: !document.querySelector('.map-node[data-stage="10"]').disabled, enabled14: !document.querySelector('.map-node[data-stage="14"]').disabled, disabled15: document.querySelector('.map-node[data-stage="15"]').disabled }; });
+ok('old save migration: Cloudtop clear opens new chapters and Rookspire Gate, not a shifted stage', migA.unlocked === 14 && migA.c14 === false && migA.cleared[9] === true && migA.enabled10 && migA.enabled14 && migA.disabled15, 'unlocked ' + migA.unlocked + ' cleared ' + migA.cleared.map((v, i) => v ? i : '').filter(String).join(','));
+await page.evaluate(() => { const raw = JSON.parse(localStorage.getItem('arcade.crownbreakers.v2')); raw.v = 2; raw.unlockedStage = 11; raw.currentStage = 10; raw.cleared = [true, true, true, true, true, true, true, true, true, true, true, false]; localStorage.setItem('arcade.crownbreakers.v2', JSON.stringify(raw)); });
+await page.reload({ waitUntil: 'load' });
+await waitFor(page, () => window.__crownbreakers && window.__crownbreakers.ready, 8000, 'ready after old save B');
+await sleep(250);
+await realClick(page, '#continueBtn'); await waitScreen(page, 'map', 3000, 'map after old save B');
+const migB = await page.evaluate(() => { const st = window.__crownbreakers.state; return { unlocked: st.unlocked, c14: st.cleared[14], c11: st.cleared[11], enabled15: !document.querySelector('.map-node[data-stage="15"]').disabled }; });
+ok('old save migration: a cleared Rookspire Gate maps to chapter 15 and opens the Rotten Spire', migB.unlocked === 15 && migB.c14 === true && migB.c11 === false && migB.enabled15, 'unlocked ' + migB.unlocked + ' cleared14 ' + migB.c14 + ' cleared11 ' + migB.c11);
+// back to a clean slate for the fresh-campaign run
+await page.evaluate(() => localStorage.clear());
+await page.reload({ waitUntil: 'load' });
+await waitFor(page, () => window.__crownbreakers && window.__crownbreakers.ready, 8000, 'ready after clean');
+await sleep(300);
 
 // Start adventure with real clicks + Space through the intro cutscene
 await realClick(page, '#startBtn');
@@ -250,6 +327,38 @@ ok('juggle: heavy launch followed by an air hit', jugOk, 'launched=' + launched)
 await fight(page, { maxMs: 26000, coop: true, stop: () => { const st = window.__crownbreakers.state; return st.zonePhase === 'cleared' || st.zone > 0; } });
 st = await ST(page);
 ok('zone 1 cleared with real keyboard combat (P1 + P2)', st.zonePhase === 'cleared' || st.zone > 0, 'kos ' + st.kos + ', combo ' + st.maxCombo + ', hp ' + Math.round(st.player.hp) + '/' + Math.round(st.p2 && st.p2.hp));
+// ---- treasure chest: appears on area clear, opens with a real heavy attack, drops loot
+await waitFor(page, () => !!window.__crownbreakers.state.chest, 3000, 'treasure chest after area clear');
+const ch0 = await ST(page);
+const chObj = await page.$eval('#objectiveText', e => e.textContent);
+ok('clearing an area drops a treasure chest and the HUD points to it', !!ch0.chest && /smash the chest/i.test(chObj), (chObj || '') + ' @ ' + (ch0.chest && ch0.chest.x));
+const chTotal0 = ch0.runGold + ch0.gold, chScore0 = ch0.score;
+let chOpen = false, chTrace = '';
+for (let at = 0; at < 6 && !chOpen; at++) {
+  const cs = await ST(page);
+  if (!cs.chest) { chOpen = true; break; }
+  await walkToX(page, cs.chest.x, 60);
+  const fs = await page.evaluate(() => { const st = window.__crownbreakers.state; return { x: st.player.x, facing: st.player.facing, state: st.player.state }; });
+  const ddx = cs.chest.x - fs.x;
+  if (Math.abs(ddx) > 6) { const k = ddx > 0 ? 'KeyD' : 'KeyA'; if ((ddx > 0 && fs.facing !== 1) || (ddx < 0 && fs.facing !== -1)) { await page.keyboard.down(k); await sleep(70); await page.keyboard.up(k); } }
+  await sleep(180);
+  await tapKey(page, 'KeyK', 45); await sleep(320);
+  if (await page.evaluate(() => !!window.__crownbreakers.state.chest)) { await tapKey(page, 'KeyJ', 45); await sleep(260); await tapKey(page, 'KeyJ', 45); await sleep(260); }
+  chTrace += '[try ' + at + ': P ' + Math.round(fs.x) + ' f' + fs.facing + ' ' + fs.state + ' chest ' + cs.chest.x + '] ';
+  chOpen = !(await page.evaluate(() => !!window.__crownbreakers.state.chest));
+}
+await sleep(600);
+const ch1 = await ST(page);
+ok('a real attack smashes the chest open for loot', chOpen && !ch1.chest && (ch1.runGold + ch1.gold > chTotal0 || ch1.trove.length > 0 || ch1.score > chScore0), 'gold ' + chTotal0 + ' -> ' + (ch1.runGold + ch1.gold) + ', trove [' + ch1.trove.join(', ') + '], score ' + chScore0 + ' -> ' + ch1.score + ' ' + chTrace);
+// ---- deflect shots with weapon swings and parry with a fresh block (real keys, controlled archers)
+const defMelee = await deflectCheck(page, 'archer', false);
+ok('a real light swing bats an arrow back (deflect)', defMelee.pop && (defMelee.seen || defMelee.hurt), JSON.stringify(defMelee));
+const defParry = await deflectCheck(page, 'crossbow', true);
+ok('a fresh block parry bats a bolt back (deflect)', defParry.pop && (defParry.seen || defParry.hurt), JSON.stringify(defParry));
+await page.evaluate(() => { const c = window.__crownbreakers; c.setGod(false); c.damageAll(9999); });
+await sleep(400);
+for (let wi = 0; wi < 30; wi++) { if ((await ST(page)).zonePhase === 'cleared') break; await sleep(100); }
+st = await ST(page);
 // walk right with real D key into zone 2
 const zBefore = await SCREEN(page);
 await page.keyboard.down('KeyD'); await sleep(300);
@@ -280,6 +389,7 @@ await fight(page, { maxMs: 40000, coop: true, stop: () => { const c = window.__c
 await waitScreen(page, 'results', 8000, 'stage 1 results');
 st = await ST(page);
 ok('stage 1 boss beaten with real attacks -> results screen', st.results && st.stage === 0 && st.cleared[0], 'rank ' + (st.results && st.results.rank) + ' time ' + (st.results && st.results.time));
+{ const mh = st.heroes && st.heroes.marigold; ok('Player 2 earns experience and levels up with the party', !!mh && (mh.lvl > 1 || mh.xp > 0), mh ? ('Marigold Lv ' + mh.lvl + ' xp ' + mh.xp + ' points ' + mh.points) : 'no Marigold record'); }
 // audio during gameplay
 const audio2 = await page.evaluate(() => ({ state: window.__qaCtx ? window.__qaCtx.state : 'none', started: window.__qaAudio.started }));
 ok('sound effects fire during combat (oscillators started)', audio2.started > audio1.started + 20, 'started ' + audio1.started + ' -> ' + audio2.started);

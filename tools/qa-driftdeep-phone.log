@@ -1,4 +1,3 @@
-
 === PHONE PLAYTHROUGH (390x844, touch) ===
 ok   phone boots in touch mode
 ok   title has no horizontal overflow
@@ -9,6 +8,10 @@ ok   phone HUD has no overlaps at start
 ok   phone radio box does not overlap other HUD
 ok   touch stick swims the diver
 ok   touch drag looks around
+ok   phone HUD has no overlaps on an island
+ok   phone diver stands on Gull Atoll
+ok   touch USE opens the Gull Atoll supply crate
+ok   touch RISE jumps on land
 ok   touch USE collects a node
 ok   holding touch SCAN reads a fragment
 ok   LOG button opens field log on phone

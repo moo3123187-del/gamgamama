@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="../../js/game-audio.js?v=20261221c"></script>
-<script src="../../js/game-perf.js?v=20261221c"></script>
-<script src="../lib/arcade-kit.js?v=20261221c"></script>
+<script src="../../js/game-audio.js?v=20261222a"></script>
+<script src="../../js/game-perf.js?v=20261222a"></script>
+<script src="../lib/arcade-kit.js?v=20261222a"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b1410">
 <meta name="description" content="Hollowroot — an original pixel-art sandbox adventure. Explore a living grove, mine and build, craft gear, delve into torch-lit caves and face the Rootbound Warden.">
 <title>Hollowroot</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1a13'/%3E%3Cpath d='M32 54V26' stroke='%23e9c46a' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M32 32C20 32 14 24 14 14c11 0 18 7 18 18z' fill='%235fbf6b'/%3E%3Cpath d='M32 38c12 0 18-8 18-18-11 0-18 7-18 18z' fill='%238bd267'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20261221c">
+<link rel="stylesheet" href="style.css?v=20261222a">
 </head>
 <body>
 <canvas id="game" aria-label="Hollowroot pixel world"></canvas>
@@ -217,6 +217,27 @@
   </div>
 </section>
 
+<!-- ======================= STORAGE CHEST ======================= -->
+<section id="chestPanel" class="screen hidden" aria-label="Storage chest">
+  <div class="panel wide chestPanel">
+    <button class="closeX" id="chestClose" type="button" aria-label="Close">✕</button>
+    <p class="kicker">STORAGE CHEST</p>
+    <h2>Wooden Chest</h2>
+    <p class="tag">Click an item in your pack to store the whole stack. Click an item in the chest to take it back. Break the chest to spill what it holds.</p>
+    <div class="chestCols">
+      <div class="chestCol">
+        <div class="colHead"><h3>In the chest</h3><span id="chestCount">nothing stored</span></div>
+        <div id="chestItems" class="invGrid chestGrid"></div>
+      </div>
+      <div class="chestCol">
+        <div class="colHead"><h3>Your pack</h3><span>Click a stack to store it</span></div>
+        <div id="chestPack" class="invGrid chestGrid"></div>
+      </div>
+    </div>
+    <div class="invFoot"><span>Chests found in the wild hold one-time loot. A chest you place yourself keeps whatever you put inside, even after a reload.</span><span><kbd>E</kbd> / <kbd>Esc</kbd> close</span></div>
+  </div>
+</section>
+
 <!-- ======================= MAP ======================= -->
 <section id="mapPanel" class="screen hidden" aria-label="World map">
   <div class="panel wide mapPanel">
@@ -278,10 +299,10 @@
 </div>
 <div id="boot" class="screen"><div class="bootBox"><div class="bootSprout">❧</div><h1>HOLLOWROOT</h1><p id="bootTxt">Waking the grove…</p></div></div>
 
-<script src="js/audio.js?v=20261221c"></script>
-<script src="js/world.js?v=20261221c"></script>
-<script src="js/content.js?v=20261221c"></script>
-<script src="js/art.js?v=20261221c"></script>
-<script src="js/game.js?v=20261221c"></script>
+<script src="js/audio.js?v=20261222a"></script>
+<script src="js/world.js?v=20261222a"></script>
+<script src="js/content.js?v=20261222a"></script>
+<script src="js/art.js?v=20261222a"></script>
+<script src="js/game.js?v=20261222a"></script>
 </body>
 </html>

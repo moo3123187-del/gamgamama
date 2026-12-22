@@ -481,3 +481,16 @@ body.hardmode #depthChip{border-color:rgba(200,140,255,.4);color:#e8d4ff}
 .buffChip.str{border-color:rgba(255,140,120,.55);color:#ffd0c0}
 .buffChip.mregen{border-color:rgba(140,200,255,.55);color:#c8e4ff}
 .chip.blood{border-color:rgba(255,110,100,.7) !important;color:#ffc4bc !important;box-shadow:0 0 14px rgba(255,70,60,.4)}
+
+/* ---------------- Storage chest ---------------- */
+.chestCols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px;max-height:52vh}
+.chestCol{display:flex;flex-direction:column;min-height:0;min-width:0;background:rgba(6,16,11,.46);border:1px solid var(--line);border-radius:13px;padding:10px 11px 9px}
+.chestGrid{overflow:auto;flex:1 1 auto;min-height:132px;align-content:start;scrollbar-width:thin;scrollbar-color:#3e5c44 transparent}
+.chestItem{width:100%;cursor:pointer}
+.chestItem[data-store]:hover{border-color:rgba(121,201,107,.6)}
+.chestItem[data-take]:hover{border-color:var(--amber)}
+.chestEmpty{padding:18px 8px;text-align:center;font-size:12px;color:#91a793;line-height:1.45}
+@media (max-width:760px){
+  .chestCols{grid-template-columns:1fr;max-height:none}
+  .chestGrid{overflow:visible;min-height:0}
+}

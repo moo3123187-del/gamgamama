@@ -924,21 +924,23 @@
       if (tx2 > 0 && tx2 < W && ty2 > 0 && ty2 < H && tiles[ty2 * W + tx2] === T.WATER) tiles[ty2 * W + tx2] = T.AIR;
     }
 
-    // surface height after carving (for camera/depth queries)
+    // ground level for depth, sky and cave queries: the generated terrain height.
+    // Trees, plants, furniture and roofs must not count as ground — standing under a canopy at camp
+    // is still open sky, not a cave. Lake columns read the water line as their open surface.
     const surfFinal = new Int16Array(surface);
     for (let x = 4; x < W - 4; x++) {
-      let y = 0; while (y < H - 3 && tiles[y * W + x] === T.AIR) y++;
-      surfFinal[x] = y;
+      if (surfFinal[x] > waterLevel && tiles[waterLevel * W + x] === T.WATER) surfFinal[x] = waterLevel;
     }
 
     const campY = surfFinal[startX];
-    // skyOpen: air cells with a clear vertical view to the sky. Enclosed cave air gets a rock backwall.
+    // skyOpen: cells with a clear vertical view to the sky (air, leaves, plants and water all let light through).
+    // A cell that holds a leaf today must already count as open sky so a felled tree leaves no dark cave ghost.
     const skyOpen = new Uint8Array(W * H);
     for (let x = 0; x < W; x++) {
       for (let y = 0; y < H; y++) {
         const id = tiles[y * W + x];
         if (TILES[id].opaque) break;
-        if (id === T.AIR) skyOpen[y * W + x] = 1;
+        skyOpen[y * W + x] = 1;
       }
     }
     const world = {

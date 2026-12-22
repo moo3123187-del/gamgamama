@@ -113,6 +113,8 @@ kbd{font-family:var(--mono);font-size:10.5px;font-weight:700;color:#ffe0b8;backg
 .weaponInfo{display:flex;align-items:baseline;gap:8px;padding-right:3px}
 .weaponInfo b{font-family:var(--display);font-weight:400;font-size:19px;letter-spacing:1.6px;line-height:1;color:#ffecd2}
 .weaponInfo span{font-size:9px;letter-spacing:1.6px;font-weight:800;color:var(--amber)}
+.weaponInfo .ammoBig{font-style:normal;margin-left:5px;font-family:var(--mono);font-size:23px;font-weight:700;line-height:.8;letter-spacing:.4px;color:#fff0d8;text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.weaponInfo .ammoBig.low{color:#ff7c5e}
 #weaponSlots{display:flex;gap:5px}
 .wslot{display:grid;grid-template-columns:1fr auto;grid-template-areas:"key ammo" "name name";gap:2px 8px;align-items:center;min-width:92px;padding:5px 8px 6px;border-radius:8px;border:1px solid rgba(255,170,90,.15);background:rgba(12,8,7,.8);text-align:left;cursor:pointer;transition:border-color .14s,background .14s,transform .1s}
 .wslot:hover{border-color:rgba(255,170,90,.36)}
@@ -223,6 +225,8 @@ kbd{font-family:var(--mono);font-size:10.5px;font-weight:700;color:#ffe0b8;backg
 .rankWrap{display:flex;align-items:center;gap:13px;margin:5px 0 15px}
 .rankBadge{width:58px;height:58px;display:grid;place-items:center;flex:0 0 auto;border-radius:10px;border:1px solid #ffe5b6;background:linear-gradient(180deg,#ffd27a,#ff8a36);color:#1b0c05;font-family:var(--display);font-size:36px;line-height:1;box-shadow:0 4px 0 #7a2d0d,0 7px 20px rgba(255,120,40,.3);transform:rotate(-3deg)}
 .rankBadge.gold{background:linear-gradient(180deg,#fff0b0,#ffbc45);box-shadow:0 4px 0 #7a4a0d,0 7px 22px rgba(255,190,70,.35)}
+.rankBadge{animation:rankStamp .42s cubic-bezier(.2,1.25,.4,1) both}
+@keyframes rankStamp{0%{opacity:0;transform:rotate(-12deg) scale(1.8)}62%{opacity:1;transform:rotate(-3deg) scale(.92)}100%{opacity:1;transform:rotate(-3deg) scale(1)}}
 .rankCopy{display:flex;flex-direction:column;gap:2px;min-width:0}
 .rankCopy span{font-size:9px;font-weight:800;letter-spacing:1.8px;color:#b29b85}
 .rankCopy b{font-family:var(--display);font-weight:400;font-size:19px;letter-spacing:1.4px;color:#ffe1b8}
@@ -389,8 +393,8 @@ body.touchOn #tStick,body.touchOn #tBtns{pointer-events:auto}
 .keyIcon.have{opacity:1;color:#0d0806;background:var(--kc);border-color:var(--kc);box-shadow:0 0 12px var(--kc)}
 .pill.warn{color:#ffd0c0;border-color:rgba(255,90,58,.55);background:rgba(255,70,40,.16)}
 
-#weaponSlots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:min(540px,54vw)}
-.wslot{min-width:0;width:auto;padding:4px 7px 5px;gap:1px 6px}
+#weaponSlots{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;width:auto;max-width:min(540px,54vw)}
+.wslot{flex:0 0 96px;min-width:0;width:auto;padding:4px 7px 5px;gap:1px 6px}
 .wname{font-size:8.5px;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wammo{font-size:13px}
 .wkey{font-size:8px}
@@ -452,7 +456,8 @@ body.touchOn #powerRow{bottom:218px}
 body:not(.touchOn) #powerRow{left:clamp(12px,2vw,24px); transform:none; justify-content:flex-start; bottom:118px}
 
 @media (max-width:700px){
-  #weaponSlots{grid-template-columns:repeat(3,minmax(0,1fr));width:min(176px,46vw)}
+  #weaponSlots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(176px,46vw)}
+  .wslot{flex:none}
   #powerRow{bottom:112px;gap:5px}
   .powerChip{padding:3px 6px 5px;font-size:8.5px;gap:4px}
   .levelsGrid{grid-template-columns:1fr;gap:10px}

@@ -693,7 +693,9 @@ async function runDoorCheck(browser) {
       if (!spot) { res.push(d.key + ':NOSPOT'); bad++; continue; }
       await page.evaluate(({ x, z, tx, tz }) => { window.__ironwake.godMode(true); window.__ironwake.teleport(x, z); window.__ironwake.aimAt(tx, tz, 0); }, { x: spot.x, z: spot.z, tx: d.x, tz: d.z });
       await sleep(80); await page.keyboard.down('KeyW'); await sleep(360); await page.keyboard.up('KeyW'); await sleep(260);
-      const open = await page.evaluate(({ c, r }) => window.__ironwake.getState().doors.find(q => q.c === c && q.r === r).open, { c: d.c, r: d.r });
+      let open = await page.evaluate(({ c, r }) => window.__ironwake.getState().doors.find(q => q.c === c && q.r === r).open, { c: d.c, r: d.r });
+      // slow frames (software rendering, busy CPU) shorten the walk; keep walking with the real key
+      if (!open) { await page.keyboard.down('KeyW'); await sleep(340); await page.keyboard.up('KeyW'); await sleep(260); open = await page.evaluate(({ c, r }) => window.__ironwake.getState().doors.find(q => q.c === c && q.r === r).open, { c: d.c, r: d.r }); }
       res.push(d.key + ':' + (open ? 'WALK-OPEN' : 'FAIL'));
       if (!open) bad++;
     }
@@ -787,6 +789,13 @@ async function runMechanics(browser) {
   const entered = await enterSecretGate(S);
   const stSec = await S.st();
   check(entered && stSec.secret && stSec.levelNumber === 'E1M9', 'hidden gate enters E1M9 The Black Vault', { level: stSec.levelNumber, name: stSec.levelName });
+  // RIVET is the infinite-ammo sidearm: it must still fire when every ammo pool is empty
+  await page.evaluate(() => { window.__ironwake.wipeSave(); window.__ironwake.setDifficulty(1); window.__ironwake.godMode(true); window.__ironwake.startLevel(0); window.__ironwake.skipIntro(); window.__ironwake.giveAmmo(-999, -999, -999, -999, -999); window.__ironwake.setWeapon(1); });
+  await sleep(1300);
+  const riv0 = await S.st();
+  await page.keyboard.down('KeyJ'); await sleep(80); await page.keyboard.up('KeyJ'); await sleep(260);
+  const riv1 = await S.st();
+  check(riv1.ammo.bullets === 0 && riv1.ammo.shells === 0 && riv1.ammo.cells === 0 && riv1.shots > riv0.shots && riv1.weapon === 1, 'RIVET fires with every ammo pool empty (infinite-ammo sidearm fallback)', { bullets: riv1.ammo.bullets, shells: riv1.ammo.shells, shots0: riv0.shots, shots: riv1.shots, weapon: riv1.weaponName });
   const errs = S.errors.concat(await page.evaluate(() => window.__pageErrors || []));
   check(errs.length === 0, 'no page/console errors in mechanics checks', errs.slice(0, 3));
   await page.close();

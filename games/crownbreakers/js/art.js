@@ -1189,6 +1189,22 @@
       c.strokeStyle = C("#5a3a24"); c.lineWidth = 3; c.beginPath(); c.moveTo(-13, -50); c.lineTo(-14, -2); c.moveTo(0, -52); c.lineTo(0, 0); c.moveTo(13, -50); c.lineTo(14, -2); c.stroke();
       c.strokeStyle = C("#5a5a6a"); c.lineWidth = 5; c.beginPath(); c.moveTo(-21, -40); c.lineTo(21, -40); c.moveTo(-23, -14); c.lineTo(23, -14); c.stroke();
       c.fillStyle = C("#6b4630"); ell(c, 0, -52, 20, 6); c.fill(); c.strokeStyle = INK; c.lineWidth = 3.5; c.stroke();
+    } else if (p.type === "chest") {
+      /* Treasure chest: bounces a little and throws two white sparkles so it reads as loot. */
+      var lift = Math.sin(time * 3 + p.x * 0.02) * 1.6;
+      c.translate(0, lift);
+      glow(c, 0, -34, 52, "rgba(255,214,110,.45)", 0.75);
+      c.fillStyle = C("#9a6234"); c.strokeStyle = INK; c.lineWidth = 4.5; rr(c, -30, -36, 60, 36, 7); c.fill(); c.stroke();
+      c.fillStyle = C("#b4743c"); c.beginPath(); c.moveTo(-32, -36); c.quadraticCurveTo(-32, -66, 0, -68); c.quadraticCurveTo(32, -66, 32, -36); c.closePath(); c.fill(); c.stroke();
+      c.strokeStyle = C("#7a4a24"); c.lineWidth = 3; c.beginPath(); c.moveTo(-30, -34); c.lineTo(30, -34); c.stroke();
+      c.strokeStyle = C("#f6c453"); c.lineWidth = 5; c.beginPath(); c.moveTo(-17, -64); c.lineTo(-17, 0); c.moveTo(17, -64); c.lineTo(17, 0); c.stroke();
+      c.strokeStyle = C("#fff3c4"); c.lineWidth = 1.6; c.beginPath(); c.moveTo(-15, -62); c.lineTo(-15, -2); c.moveTo(19, -62); c.lineTo(19, -2); c.stroke();
+      c.fillStyle = C("#f6c453"); c.strokeStyle = INK; c.lineWidth = 3; rr(c, -9, -32, 18, 19, 4); c.fill(); c.stroke();
+      c.fillStyle = INK; c.beginPath(); c.arc(0, -24, 2.8, 0, Math.PI * 2); c.fill(); rr(c, -1.8, -24, 3.6, 7, 1.6); c.fill();
+      var tw = 0.5 + 0.5 * Math.sin(time * 5 + p.x);
+      c.fillStyle = "rgba(255,255,255," + (0.45 + tw * 0.5).toFixed(2) + ")";
+      c.beginPath(); c.moveTo(-25, -58); c.lineTo(-21, -54); c.lineTo(-25, -50); c.lineTo(-29, -54); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(27, -50); c.lineTo(30, -47); c.lineTo(27, -44); c.lineTo(24, -47); c.closePath(); c.fill();
     } else {
       var col = p.type === "bush" ? ["#3f8a48", "#2f6b3a"] : ["#6a7048", "#4f5838"];
       for (var k = 0; k < 5; k++) { c.fillStyle = C(k % 2 ? col[1] : col[0]); c.strokeStyle = INK; c.lineWidth = 3.5; ell(c, -24 + k * 12, -16 - (k % 2) * 8, 18, 16); c.fill(); c.stroke(); }

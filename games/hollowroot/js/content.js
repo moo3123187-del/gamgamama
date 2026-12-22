@@ -529,7 +529,7 @@
   I("crystal_brick", { name: "Crystal Brick", short: "Building block", desc: "A pale crystal brick. Right-click to place.", place: T.CRYSTAL_BRICK, icon: "block", c1: "#5aa2c2", c2: "#c6f2ff" });
   I("arrow", { name: "Barbed Arrow", short: "Ammo for bows", desc: "A sharp arrow. Bows use one arrow per shot.", ammo: true, icon: "misc", c1: "#c8a86a", c2: "#f0e0b8" });
   // placeables
-  I("chest_item", { name: "Storage Chest", short: "Placeable · holds loot", desc: "A sturdy wooden chest. Right-click on firm ground to place it.", place: T.CHEST, icon: "block", c1: "#8a5a2f", c2: "#e0b04a" });
+  I("chest_item", { name: "Storage Chest", short: "Placeable · stores your items", desc: "A sturdy wooden chest. Place it on firm ground, then press E to store or take items. Break it to spill what it holds. Chests found in the wild keep one-time loot.", place: T.CHEST, icon: "block", c1: "#8a5a2f", c2: "#e0b04a" });
   I("furnace", { name: "Furnace", short: "Station · smelts ore into bars", desc: "Place it and stand nearby to smelt dusk, ember, azure, amber and lumen bars.", place: T.FURNACE, icon: "station", c1: "#5a5f66", c2: "#ffb544" });
   I("anvil", { name: "Anvil", short: "Station · forges metal gear", desc: "Place it and stand nearby to forge swords, picks, bows, armour and the Root Hook.", place: T.ANVIL, icon: "station", c1: "#4a4f57", c2: "#aab4be" });
   I("alchemy", { name: "Alchemy Table", short: "Station · brews potions", desc: "Place it and stand nearby to brew greater salves, tonics and buff potions.", place: T.ALCHEMY, icon: "station", c1: "#c79a5c", c2: "#9ad8ff" });
@@ -1505,7 +1505,12 @@
     if (R.dungeon && tx >= R.dungeon.x1 && tx <= R.dungeon.x2 && ty >= R.dungeon.top) return "dungeon";
     const sx = HW.clamp(tx, 0, W - 1);
     const surf = world.surface[sx] || 40;
-    if (ty < surf - 2) { if (R.island && tx >= R.island.x1 && tx <= R.island.x2 && ty >= R.island.y1 && ty <= R.island.y2) return "island"; return "sky"; }
+    if (ty < surf - 2) {
+      if (R.island && tx >= R.island.x1 && tx <= R.island.x2 && ty >= R.island.y1 && ty <= R.island.y2) return "island";
+      /* standing on a tall spire or a placed block above the base terrain still counts as that biome, not sky */
+      const below = TILES[HW.getTile(world, tx, ty + 1)];
+      if (!(below && below.solid)) return "sky";
+    }
     if (ty > surf + 6) { if (R.jungle && tx >= R.jungle.x1 && tx <= R.jungle.x2 && ty >= R.jungle.y1 && ty <= R.jungle.y2) return "jungle"; if (R.blight && tx >= R.blight.x1 && tx <= R.blight.x2) return "blight"; if (R.moor && tx >= R.moor.x1 && tx <= R.moor.x2) return "moor"; if (R.cinder && tx >= R.cinder.x1 && tx <= R.cinder.x2) return "cinderwaste"; return "cave"; }
     if (R.snow && tx <= R.snow.x2) return "snow";
     if (R.desert && tx >= R.desert.x1 && tx <= R.desert.x2) return "desert";
@@ -1528,10 +1533,11 @@
     for (let tx = Math.max(8, nearTx - range); tx <= Math.min(W - 9, nearTx + range); tx++) {
       for (let ty = 24; ty < Math.min(H - 10, 134); ty++) {
         if (G(tx, ty) !== T.AIR || !solid(tx, ty + 1) || G(tx, ty - 1) !== T.AIR) continue;
-        let ceil = false; for (let k = 3; k <= 10; k++) if (solid(tx, ty - k)) { ceil = true; break; }
+        let ceil = false; for (let k = 3; k <= 12; k++) if (solid(tx, ty - k)) { ceil = true; break; }
         if (!ceil) continue;
+        // walls a short step either side count too: a small 5-wide house has walls just 1 tile from its middle
         let lft = 99, rgt = 99;
-        for (let k = 2; k <= 12; k++) { if (lft === 99 && solid(tx - k, ty - 1)) lft = k; if (rgt === 99 && solid(tx + k, ty - 1)) rgt = k; }
+        for (let k = 1; k <= 14; k++) { if (lft === 99 && solid(tx - k, ty - 1)) lft = k; if (rgt === 99 && solid(tx + k, ty - 1)) rgt = k; }
         if (lft === 99 || rgt === 99) continue;
         let door = false, table = false, chair = false, light = false;
         for (let dy = -8; dy <= 3; dy++) for (let dx = -9; dx <= 9; dx++) {

@@ -176,7 +176,7 @@
     this.radius = st.radius; this.speedMul = diff.speedMul || 1;
     this.yaw = Math.atan2(ctx.player.x - x, ctx.player.z - z);
     this.state = "spawn"; this.stateT = 0; this.spawnT = 0; this.spawnDur = st.spawnDur || 0.55;
-    this.dead = false; this.deadT = 0; this.flashT = 0; this.wasFlash = false; this.staggerT = 0;
+    this.dead = false; this.deadT = 0; this.flashT = 0; this.wasFlash = false; this.staggerT = 0; this.gibbed = false;
     this.vx = 0; this.vz = 0; this.cd = rnd(0.35, 1.0); this.walkT = Math.random() * 6; this.t = Math.random() * 4;
     this.burstLeft = 0; this.burstT = 0; this.strafeT = 0; this.chargeCd = rnd(0.8, 1.8); this.slamCd = rnd(0.4, 1.0);
     this.summonCd = rnd(3.2, 5.2); this.summonCount = 0; this.pendingVolley = 0; this.pendingT = 0; this.rocketsLeft = 0; this.rocketT = 0;
@@ -223,6 +223,7 @@
     // Warlord, Overmind and Architect take reduced damage from bodyshots, full from crit spots
     else if ((this.type === "warlord" || this.type === "overmind" || this.type === "architect") && !crit) dmg = amount * 0.8;
     dmg = Math.max(1, Math.round(dmg));
+    var wasHp = this.hp;
     this.hp -= dmg;
     this.flashT = 0.12; this.wasFlash = true; this.setFlash(true);
     if ((this.type === "boss" || this.type === "glazier") && crit && this.exposedCore) ctx.sfx && ctx.sfx("bossCoreHit");
@@ -240,7 +241,11 @@
       var kb = (this.type === "demon" || this.type === "spectre") ? 2.6 : 4.6;
       this.kx += dirx * kb; this.kz += dirz * kb;
     }
-    if (this.hp <= 0) { this.hp = 0; this.die(ctx, dirx, dirz); }
+    if (this.hp <= 0) {
+      /* overkill: a huge hit (or a big chunk of the monster's health) bursts it into gibs */
+      this.gibbed = !st.boss && (st.heavy ? dmg >= 120 : (dmg >= 70 || (dmg >= 25 && (dmg - wasHp) >= this.maxHp * 0.4)));
+      this.hp = 0; this.die(ctx, dirx, dirz);
+    }
     return dmg;
   };
   Enemy.prototype.die = function (ctx, dirx, dirz) {
@@ -251,6 +256,7 @@
     var kb = st.boss ? 0 : st.heavy ? 1.2 : 3.2;
     this.kx = (dirx || 0) * kb; this.kz = (dirz || rnd(-0.6, 0.6)) * kb;
     ctx.sfx && ctx.sfx(st.boss ? "bossSlam" : "kill");
+    if (this.gibbed) ctx.sfx && ctx.sfx("gib");
     ctx.onEnemyKilled && ctx.onEnemyKilled(this, { dirx: dirx || 0, dirz: dirz || 0 });
   };
 
@@ -901,6 +907,8 @@
   Enemy.prototype.updateDead = function (dt, ctx) {
     this.deadT += dt;
     var st = this.stats, big = !!st.boss || !!st.heavy;
+    /* gibbed monsters leave chunks, not a corpse */
+    if (this.gibbed) { this.root.visible = false; if (this.deadT > 0.6) ctx.removeEnemy(this); return; }
     if (this.type === "gazer" || this.type === "skull" || this.type === "shard" || this.type === "wisp") {
       this.root.position.set(this.x + this.kx * this.deadT * 0.4, Math.max(-0.3, 0.4 - this.deadT * 2.2), this.z + this.kz * this.deadT * 0.4);
       this.root.rotation.z += dt * 2.6;

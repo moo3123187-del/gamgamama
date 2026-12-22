@@ -4,10 +4,10 @@ PASS atlas: 79 tile rows rendered (new tiles have art)  {"w":64,"h":1536,"rows":
 PASS expansion II: new marsh and cinder content is registered
 PASS audio: AudioContext runs after a gesture and plays music/sfx  {"muted":false,"ready":true,"scene":"overworld","state":"running","suspended":false,"osc":14,"buf":2}
 PASS audio: mute button mutes and persists  {"muted":true,"stored":"true","pressed":"true"}
-PASS audio: no new sources while muted  {"audBefore":16,"audMuted0":20,"audMuted":20}
-PASS audio: unmute restores sound and saves the setting  {"muted":false,"stored":"false","osc":21}
-PASS input: D key walks right  {"from":1203,"to":1259}
-PASS input: Space jumps  {"y0":736,"airY":697,"vy":-140}
+PASS audio: no new sources while muted  {"audBefore":16,"audMuted0":18,"audMuted":18}
+PASS audio: unmute restores sound and saves the setting  {"muted":false,"stored":"false","osc":19}
+PASS input: D key walks right  {"from":1198,"to":1259}
+PASS input: Space jumps  {"y0":736,"airY":695,"vy":-140}
 PASS world: a reachable tree trunk exists near spawn  {"tx":79,"ty":45,"sx":81,"sy":45}
 PASS input: holding LMB on a trunk fells it, drops wood and completes the goal  {"tile":0,"wood":6,"flag":true}
 PASS inventory: E opens the bag panel
@@ -24,18 +24,18 @@ PASS summon combat: minion + sentry attacks kill nearby enemies  {"kills":1}
 PASS whip: LMB swing hits at long reach and damages the foe  {"hpBefore":41,"hpAfter":-1}
 PASS summon: Summoner's Charm allows a second minion  {"cap":2,"minions":["thornling","thornling"]}
 PASS fishing: found a lake shore tile  {"ax":176,"ay":48,"wtx":177,"wty":48}
-PASS fishing: RMB casts the bobber into water  {"state":"wait","wait":2.99}
+PASS fishing: RMB casts the bobber into water  {"state":"wait","wait":1.76}
 PASS fishing: a fish bites after a short wait
-PASS fishing: using again during the bite reels in a catch  {"fish":["fish_riverfin"],"fishCaught":1,"anglerN":1,"state":null}
+PASS fishing: using again during the bite reels in a catch  {"fish":["junk_boot"],"fishCaught":1,"anglerN":1,"state":null}
 PASS fishing: catch counts toward the Angler quest  {"anglerN":1}
 PASS fishing: using again before a bite reels the line back  {"cast":"wait","after":null}
-PASS fishing: Sunken Crate opens with Use for coin and supplies  {"coins":"9 -> 23","crates":"1 -> 0"}
+PASS fishing: Sunken Crate opens with Use for coin and supplies  {"coins":"8 -> 21","crates":"1 -> 0"}
 PASS fishing: cooked fish restores health when eaten  {"hp":100,"left":1}
 PASS brewing: flat build strip near camp  {"bx":71,"by":46}
 PASS brewing: Brewing Stand places and counts as a brewing station
 PASS brewing: using a Glass Bottle beside water fills it with Spring Water  {"water_bottle":1}
 PASS brewing: Herb Broth (campfire) then Strength Brew and Grove Flask (Brewing Stand) craft  {"base":{"base":true,"inv0":{"brew_base":4}},"pot":{"pot":true,"pot2":true,"inv":{"potion_might":1,"potion_heal3":1}}}
-PASS brewing: drinking Strength Brew starts a timed buff and shows a HUD chip  {"might":179}
+PASS brewing: drinking Strength Brew starts a timed buff and shows a HUD chip  {"might":180}
 PASS brewing: Grove Flask heals a large amount  {"hp":100,"left":0}
 PASS brewing: Alchemy Table brews the new recipes too  {"alTile":32}
 PASS mechanisms: flat ground for the wire rig  {"bx":71,"by":42}
@@ -43,21 +43,21 @@ PASS mechanisms: lever, wires, lamp and spike trap all place as tiles  {"r":[tru
 PASS mechanisms: real E toggles the lever, powering wires, lighting the lamp and arming the spike trap  {"mode":"playing","lamp":58,"spike":61,"lev":[true]}
 PASS mechanisms: armed spike trap wounds an enemy standing on it  {"h0":36,"h1":20,"base":52}
 PASS mechanisms: toggling the lever off darkens the lamp and disarms the spikes  {"lamp":57,"spike":60,"lev":[false]}
-PASS mechanisms: breaking a lamp removes the device and drops it  {"before":8,"after":9,"tile":0}
+PASS mechanisms: breaking a lamp removes the device and drops it  {"before":6,"after":7,"tile":0}
 PASS mechanisms: a fresh lamp on the same wire places dead while the lever is off  {"tile":57}
 PASS events: night of day 6 rises a blood moon with red overlay and HUD label  {"bm":true,"cls":true,"overlay":true,"clock":"Day 6 · 19:13 · BLOOD MOON"}
-PASS events: blood moon night spawns enemies, with blood-marked variants  {"total":4,"blood":1,"types":["mossback","mossback","mossback","duskwing*"]}
+PASS events: blood moon night spawns enemies, with blood-marked variants  {"total":4,"blood":1,"types":["mossback","mossback","mossback","walker*"]}
 PASS events: surviving until dawn completes the Blood Moon goal and clears the sky  {"bm":false,"done":true,"cls":false}
 PASS events: using a Raider Horn starts a three-wave Thornraid  {"wave":1,"left":5,"killed":0}
 PASS events: clearing all three waves completes the Thornraid and pays out  {"inv":null,"done":true}
 PASS events: a starfall meteor lands, places Starfall Ore tiles and completes its goal  {"ok":true,"found":11,"meteors":1,"flag":true}
 PASS events: a placed furnace smelts Starfall Ore into a Starfall Bar  {"furnace":30,"smelted":true}
 PASS angler: E beside Pike opens his panel with quest button and housing info  {"name":"Pike the Angler","line":"The lake is generous today. Bring me three fish and I'll make it worth your while. Housed: fish bite sooner and his ques","anglerN":3}
-PASS angler: trading 3 fish pays 50 coin (40 + 10 housed bonus) and a Sunken Crate  {"before":70,"coins":120,"crate":1,"n":0,"mode":"npc"}
+PASS angler: trading 3 fish pays 50 coin (40 + 10 housed bonus) and a Sunken Crate  {"before":69,"coins":119,"crate":1,"n":0,"mode":"npc"}
 PASS merchant: housed discount applies to shop prices (lantern 18 -> 16, torch 3 -> 3)  {"mode":"npc","lantern":16,"torch":3}
 PASS save: save data includes minions, levers, devices, angler progress, buffs and flags  {"minions":["thornling"],"levers":1,"devices":2,"buffs":{"might":179}}
-PASS save: after reload the title offers Continue with the saved summary  {"cont":true,"txt":"Continue · Day 7 · 0:43 · 2/29 goals","muted":false}
-PASS save: Continue resumes with minions, buffs, flags and mechanism state (lamp lit, spikes armed)  {"mode":"playing","day":7,"minions":["thornling"],"buffs":{"might":178.69979999999995},"anglerN":0,"invasionDone":true,"bloodDone":true,"lamp":58,"spike":61,"coins":120,"inv":16,"leverOn":true}
+PASS save: after reload the title offers Continue with the saved summary  {"cont":true,"txt":"Continue · Day 7 · 0:40 · 2/29 goals","muted":false}
+PASS save: Continue resumes with minions, buffs, flags and mechanism state (lamp lit, spikes armed)  {"mode":"playing","day":7,"minions":["thornling"],"buffs":{"might":178.61679999999998},"anglerN":0,"invasionDone":true,"bloodDone":true,"lamp":58,"spike":61,"coins":119,"inv":15,"leverOn":true}
 PASS campaign: wood -> workbench -> copper pickaxe with real clicks  {"pick":1}
 PASS campaign: Gloom Lens at night summons the Duskwing Matriarch (boss bar up)  {"hp":420,"maxHp":420,"state":"intro","enraged":false,"dead":false,"x":1350,"y":538}
 PASS campaign: Matriarch falls -> eyeDead flag  {"eyeDead":true}
@@ -93,16 +93,16 @@ PASS regions: walking the Mistmoor sets the region, goal flag and HUD label  {"i
 PASS regions: walking the Cinderwaste sets the region, goal flag and HUD label  {"inCinder":{"x":406,"y":36,"b":73},"reg":"cinderwaste","seen":true,"label":"Cinderwaste"}
 PASS craft: pearl and aether bars smelt and their gear forges at the furnace and anvil  {"cs":[true,true,true,true,true,true,true],"pearlBar":9,"sword":1,"helm":1,"pearlGear":true,"aetherGear":true}
 PASS gear: equipping the Pearl set shows its regrowth set bonus  Defense 29 · Pearl Set ✓
-PASS trinkets: Wellspring Tear adds 40 max mana, Aegis Shell adds defense and Aegis Brew adds 12 more  {"mm0":20,"mm1":60,"def0":34,"afterBuf":{"def":46,"aegis":179.53339999999994}}
+PASS trinkets: Wellspring Tear adds 40 max mana, Aegis Shell adds defense and Aegis Brew adds 12 more  {"mm0":20,"mm1":60,"def0":34,"afterBuf":{"def":46,"aegis":179.63339999999994}}
 PASS mechanisms: Timer Relay, wires, lamp and Dart Trap place as new tiles  {"p":[true,true,true,true,true,true],"placed":{"t":75,"w":56,"l":57,"d":77}}
 PASS mechanisms: Timer Relay pulses the wire, switching the lamp and arming and disarming the Dart Trap  {"sawOn":true,"sawOff":true,"timerToggled":true}
-PASS mechanisms: a powered Dart Trap shoots a nearby enemy  {"on":true,"hp":22,"kills":5,"dart":78}
+PASS mechanisms: a powered Dart Trap shoots a nearby enemy  {"on":true,"hp":10,"kills":5,"dart":78}
 PASS mechanisms: standing on a Pressure Plate powers its wire and lamp; stepping off turns them off again  {"p":[true,true,true],"off0":{"plate":[false],"lamp":57},"onP":{"plate":[true],"lamp":58},"offP":{"plate":[false],"lamp":57}}
 PASS enemies: all six new marsh and cinder foes spawn with health  {"spawned":["bogling","reedspitter","glowmoth","cinderling","ashwing","slagbeast"],"all":6}
-PASS enemies: the new foes can be felled  {"kills":7}
-PASS events: a Mistfall starts on day 3 in the morning above ground  {"timers":{"71,41":true},"plates":{"98,38":false},"emberfall":null,"mistfall":{"t":21.9334,"spawnT":1.1334000000000015}}
+PASS enemies: the new foes can be felled  {"kills":6}
+PASS events: a Mistfall starts on day 3 in the morning above ground  {"timers":{"71,41":false},"plates":{"98,38":false},"emberfall":null,"mistfall":{"t":21.9,"spawnT":1.0999999999999999}}
 PASS events: staying above ground until the Mistfall ends completes its goal  {"done":true}
-PASS events: using an Emberfall Horn on the surface starts an Emberfall  {"t":15.5166,"next":1.1834000000000013,"left":7}
+PASS events: using an Emberfall Horn on the surface starts an Emberfall  {"t":15.500100000000002,"next":1.166699999999997,"left":7}
 PASS events: outlasting the Emberfall completes its goal  {"done":true,"active":false}
 PASS bosses: a Marsh Charm used in the Mistmoor summons the Reed Widow  {"v":"widow","hp":760,"reg":"moor"}
 PASS bosses: the Reed Widow falls and sets widowDead  {"flag":true}
@@ -113,16 +113,15 @@ PASS bosses: a Glass Feather at night after Cinderhorn summons the Glass Seraph 
 PASS bosses: the Glass Seraph falls and sets seraphDead  {"flag":true}
 PASS expansion: no JS errors during the expansion checks  []
 PASS phone: touch UI is visible after starting on a phone viewport  {"mode":"playing","screen":{"w":390,"h":844,"dpr":1}}
-PASS phone: dragging the virtual stick walks the player  {"from":1160,"to":1234}
-PASS phone: JUMP button makes the player jump  {"y0":688,"airY":650}
+PASS phone: dragging the virtual stick walks the player  {"from":1160,"to":1236}
+PASS phone: JUMP button makes the player jump  {"y0":688,"airY":651}
 PASS phone: USE button talks to the nearby Wayfarer
 PASS phone: bag button opens the inventory with usable recipes  {"mode":"inventory","vis":true,"btns":162,"fits":true}
 PASS phone: tapping a bag item puts planks on the hotbar  {"hot":0,"tapped":true}
-PASS phone: PLACE mode + tapping a tile places the selected block  {"tile":8,"at":{"x":259,"y":498.0002962372216,"tx":74,"ty":42}}
+PASS phone: PLACE mode + tapping a tile places the selected block  {"tile":8,"at":{"x":259,"y":498.0004284143031,"tx":74,"ty":42}}
 PASS phone: HUD columns, hotbar and touch controls do not overlap each other  {"clashes":[],"rects":{"hearts":{"x":8,"y":8,"w":116,"h":19},"manaRow":{"x":8,"y":32,"w":171.125,"h":21.640625},"chips":{"x":8,"y":63.640625,"w":118.609375,"h":25.59375},"hudBtns":{"x":236,"y":8,"w":146,"h":32},"quests":{"x":140.203125,"y":55,"w":241.796875,"h":100.5},"hotbarWrap":{"x":5.296875,"y":582.5625,"w":379.40625,"h":73.4375},"stick":{"x":16,"y":698,"w":128,"h":128},"tPlace":{"x":264,"y":666,"w":46,"h":36},"tUse":{"x":325,"y":666,"w":46,"h":36},"tSwing":{"x":261,"y":711,"w":52,"h":52},"tJump":{"x":317,"y":764,"w":62,"h":62}}}
 PASS phone: no HUD element spills off the screen horizontally  {"bad":[],"sw":390,"iw":390}
-PASS phone: audio is running after touch gestures  {"muted":false,"ready":true,"scene":"overworld","state":"running","suspended":false,"osc":87}
+PASS phone: audio is running after touch gestures  {"muted":false,"ready":true,"scene":"overworld","state":"running","suspended":false,"osc":88}
 PASS phone: no JS errors during the phone run  []
 
 125/125 checks passed
-EXIT 0

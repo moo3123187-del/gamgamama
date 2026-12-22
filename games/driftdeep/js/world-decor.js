@@ -585,8 +585,8 @@
     var swayUniform = { value: 0 };
     var plants = buildPlants(scene, swayUniform);
     var pod = buildPod(scene, env);
-    var cargo = DW.buildCargoWreck(scene);
-    var trench = DW.buildTrenchWreck(scene);
+    var cargo = DW.buildCargoWreck(scene, colliders);
+    var trench = DW.buildTrenchWreck(scene, colliders);
     var cells = DW.buildCells(scene, env);
 
     function update(dt, time, camera) {
